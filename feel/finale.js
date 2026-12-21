@@ -79,7 +79,7 @@ function rouse(e,fight,raise,crack){
   e.begin(special[key]?special[key]():(own[key]||magic[key])(p))
  }
  tempo(e,fight,{haste:1.12,strings:[2,3],tired:1.75})
- duel(e,fight);e.perfectWin=.17;e.redLead=.4;e.guardRate=.45
+ duel(e,fight,{segs:6});e.perfectWin=.17;e.redLead=.4;e.guardRate=.45;e.rank.lose='You kneel, at last.'
  // A wound from him costs whatever that magic costs.
  e.landed=()=>{if(now==='Blood'){e.hp=Math.min(e.max,e.hp+1);fight.effects.burst(fight.chest(e),{count:30,color:magics.Blood.color,speed:2,fall:-1})}if(now==='Curse')fight.power=0;if(now==='Torment'){P.resolve=0;P.stamina=0}}
  e.damage=b=>{const gap=5-armorTier();return b.kills?Infinity:gap<=0?(b.big?1:.6):gap===1?(b.big?4.4:3.4):(b.big?6:4.4)}

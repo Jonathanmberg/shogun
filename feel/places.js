@@ -7,6 +7,7 @@ import {magics,items,skills,skillOf,armors,swords} from './data.js'
 import {buildVillage,villageStages} from './vkit.js'
 import {village as plan} from './villages.js'
 import {HELD} from './missions.js'
+import {voiced} from './voice.js'
 const pick=a=>a[Math.floor(Math.random()*a.length)],PI=Math.PI
 // Village talk changes with trust and with what you have done.
 const small={
@@ -17,7 +18,8 @@ const small={
 }
 // Never the same line twice in a row, from one person or from the village.
 const fresh=(q,...pools)=>{pools=pools.filter(a=>a?.length);const all=pools.flat().filter(Boolean);let s=all[0];for(let i=0;i<8;i++){const a=pools[Math.min(i>>1,pools.length-1)]||all;s=a[Math.floor(Math.random()*a.length)];if(s!==q?.said&&s!==fresh.last)break}if(s===q?.said||s===fresh.last){const o=all.filter(x=>x!==q?.said&&x!==fresh.last);if(o.length)s=o[Math.floor(Math.random()*o.length)]}if(q)q.said=s;fresh.last=s;return s}
-export const chat=(...own)=>async(t,q)=>{const town=small[trust(q.village)],a=own.length&&Math.random()<.65?fresh(q,own,town):fresh(q,town,own);await t.say(q.name,a)}
+// Only lines that have a recorded voice are said (voice.js); a villager with none says nothing and shows no prompt.
+export const chat=(...own0)=>{const f=async(t,q)=>{const v=x=>(x||[]).filter(l=>voiced(l,q.name)),own=v(own0),town=v(small[trust(q.village)]);if(!own.length&&!town.length)return;const a=own.length&&Math.random()<.65?fresh(q,own,town):fresh(q,town,own);await t.say(q.name,a)};f.lines=[...own0,...Object.values(small).flat()];return f}
 const guardRoute=[[-9,0],[9,0],[0,9]]
 export function places(land){
  const S=n=>land.map.site(n),fight=land.fight

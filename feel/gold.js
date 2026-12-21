@@ -26,7 +26,7 @@ const sword=(shape,x,z,lean,h=1.05)=>{shape(box(.045,h,.03),{x,y:h/2-.1,z,r:[0,0
 export const BREATH=.6
 export const timeScreens=(list,first=1)=>Promise.all(list.map((p,i)=>new Promise(r=>{const a=new Audio();let over=false;const end=()=>{if(!over){over=true;r()}}
  a.preload='auto';a.onloadedmetadata=()=>{if(a.duration>0){p.voice=a.duration;p.breath=BREATH;p.seconds=.2+a.duration+BREATH}if(a.readyState>=4)end()};a.oncanplaythrough=end;a.onerror=end;setTimeout(end,3000)
- a.src='voices/intro_'+String(i+first).padStart(2,'0')+'.mp3'})))
+ a.src='voices/'+(p.file||'intro_'+String(i+first).padStart(2,'0'))+'.mp3'})))
 export const openingScreens=[
  {text:'The Shogun came with ten thousand swords.',seconds:4.3,dusk:.2,tall:5.6,span:10,from:-0.64,to:0.64,sun:[.1,.5,.17],build({put,shape}){
   put(lord,{x:.5,z:.3,yaw:PI/2,pose:poses.stroll,walk:.62})
@@ -90,29 +90,42 @@ export const openingScreens=[
   for(let i=0;i<7;i++)put({...soldier,weapon:i%2?'spear':'katana',...(i===0?{helmet:true,crest:'#e8c878'}:{}),...(i===3?{...look,lite:true}:{})},{x:1.9-i*1.05,z:i===3?.5:i%2?-.3:.2,yaw:PI/2,pose:poses.march[i%3],walk:.55,pale:i===3})
  }}
 ]
-// After the escape. The same gold leaf: what the Shogun did that night.
+// After they leave. The same gold leaf: who he was, what they did, and who told them to (Jonathan, 2026-12-21).
+const him={...look,lite:true}
 export const afterScreens=[
- {text:'That night, Masanori knelt before the Shogun.',seconds:5,dusk:.4,tall:5.4,span:9.6,from:-0.2,to:0.2,sun:[0,.6,.18],build({put,shape}){
-  for(let i=0;i<4;i++)shape(box(3.4+(3-i)*.9,.22,2-i*.2),{x:2.2,y:.11+i*.22,z:-1+i*.02})
-  put(lord,{x:2.2,y:.88,z:-1,yaw:-PI/2});banner(shape,.2,-2,3.6);banner(shape,4.6,-2,3.6)
-  put(captain('Pride'),{x:-1.4,z:.3,yaw:PI/2,pose:poses.bow})
-  for(let i=0;i<2;i++)put({...soldier,weapon:'spear',helmet:true},{x:-3.6-i*1.1,z:-.3,yaw:PI/2})
+ // The seven on the march, and one pale man in the middle of them.
+ {text:'He was one of them once.',file:'fam_1',seconds:4.2,dusk:.35,pale:true,tall:4,span:11,from:-.3,to:.3,sun:[.3,.62,.13],build({put,shape}){
+  hill(shape,-5,5,1);hill(shape,5,5,1.4,-9);const row=['Pride','Greed','Wrath',null,'Envy','Gluttony','Sloth','Lust']
+  row.forEach((n,i)=>put(n?captain(n):him,{x:4.3-i*1.25,z:n?i%2?-.3:.1:.55,yaw:PI/2,pose:poses.march[i%3],walk:.5,pale:!n}))
  }},
- {text:'He had let a Sanada walk away.',seconds:3.5,dusk:.6,tall:4.4,span:8,from:0.1,to:-0.1,sun:[.25,.55,.26],build({put,shape}){
-  put(lord,{x:.7,z:0,yaw:-PI/2,drawn:true,raised:1});put(captain('Pride'),{x:-1.2,z:.3,yaw:PI/2,pose:poses.bow})
-  for(const [x,l] of [[-3.4,.1],[3.2,-.14]])sword(shape,x,-.6,l,1.1)
+ // He is the one with the sword up.
+ {text:'When the Shogun said kill, he killed.',file:'fam_2',seconds:4.6,dusk:.5,pale:true,tall:4.6,span:8.8,from:.2,to:-.2,sun:[0,.5,.25],build({put,shape}){
+  shape(box(8.6,.3,2),{y:.15,z:-.2});for(let i=0;i<4;i++){const x=-3.4+i*1.15;if(i<3)put({...folk},{x,y:.3,z:.2,yaw:PI/2,pose:poses.dead});}
+  put({...folk},{x:.35,y:.3,z:.2,yaw:-PI/2,pose:poses.bow});put(him,{x:1.45,y:.3,z:0,yaw:-PI/2,drawn:true,raised:1,pale:true});put(captain('Pride'),{x:3.3,y:.3,z:-.2,yaw:-PI/2})
  }},
- {text:'The Shogun called his seven commanders to the hall.',seconds:4.5,dusk:.3,tall:5.2,span:11,from:-0.15,to:0.15,build({put,shape}){
-  for(let i=0;i<3;i++)shape(box(2.6+(2-i)*.8,.22,2-i*.2),{y:.11+i*.22,z:-1.2+i*.02});put(lord,{y:.66,z:-1.2,yaw:0})
-  banner(shape,-1.9,-2,3.6);banner(shape,1.6,-2,3.6)
-  const who=['Gluttony','Sloth','Greed','Wrath','Lust','Envy','Pride'],xs=[-4.9,-3.75,-2.6,2.6,3.75,4.9,-1.3]
-  who.forEach((n,i)=>put(captain(n),{x:xs[i],z:.4,yaw:xs[i]<0?PI/2:-PI/2,pose:i===6?poses.bow:poses.kneel}))
+ // The other way round: he stands between them and his own house.
+ {text:'Then they came for his son.',file:'fam_3',seconds:4,dusk:.35,pale:true,tall:4.6,span:10,from:-.25,to:.25,build({put,shape}){
+  house(shape,-4.2,-2.4,3.2,1.35);put({...folk,size:.95},{x:-3.3,z:.2,yaw:PI/2,pose:poses.kneel});put({...folk,size:.62},{x:-2.55,z:.35,yaw:PI/2,pose:poses.kneel})
+  put(him,{x:-.75,z:.3,yaw:PI/2,drawn:true,pale:true});['Pride','Wrath','Greed','Envy'].forEach((n,i)=>put(captain(n),{x:1.5+i*1.15,z:i%2?-.35:.1,yaw:-PI/2,drawn:true,raised:i%2}))
  }},
- {text:'From that night, every one of them hunts the last Sanada.',seconds:6.5,dusk:.5,tall:4.8,span:10,from:-0.35,to:0.35,fire:.22,build({put,shape}){
+ {text:'They killed his wife and his boy in front of him.',file:'fam_4',seconds:5.2,dusk:.65,pale:true,tall:4.4,span:10,from:.15,to:-.15,sun:[.25,.55,.26],build({put,shape}){
+  hill(shape,4,5,.9);put({...folk,size:.95},{x:1.5,z:.2,yaw:PI/2,pose:poses.dead});put({...folk,size:.62},{x:2.7,z:.45,yaw:PI/2,pose:poses.dead})
+  put(him,{x:-.7,z:.4,yaw:PI/2,pose:poses.bow,pale:true});['Lust','Sloth','Gluttony'].forEach((n,i)=>put(captain(n),{x:-2.6-i*1.05,z:-.4,yaw:-PI/2,pose:poses.march[i],walk:-.3}))
+ }},
+ {text:'The Shogun gave the order.',file:'fam_5',seconds:3.8,dusk:.4,tall:5,span:9.6,from:0,to:0,sun:[0,.62,.2],build({put,shape}){
+  for(let i=0;i<4;i++)shape(box(3.2+(3-i)*.9,.22,2-i*.2),{y:.11+i*.22,z:-1+i*.02});put(lord,{y:.88,z:-1});for(const s of [-1,1])banner(shape,s*2.7-.25,-2,3.6)
+  ;[['Greed',-4.4],['Wrath',-3.4],['Envy',-2.4],['Gluttony',2.4],['Sloth',3.4],['Lust',4.4]].forEach(([n,x])=>put(captain(n),{x,z:.3,yaw:x<0?PI/2:-PI/2,pose:poses.kneel}))
+ }},
+ {text:'From that night, every one of them hunts the last Sanada.',file:'intro_16',seconds:6.5,dusk:.5,tall:4.8,span:10,from:-0.35,to:0.35,fire:.22,build({put,shape}){
   // His face on every post: the same red notice nailed up on both sides of the road.
   for(const x of [-1.7,1.7,-6.4,6.4]){shape(box(.07,2.3,.07),{x,y:1.15,z:-1});shape(box(.72,.95,.04),{x,y:1.75,z:-.95,red:true})}
   const out=[['Greed',-3.1,-1],['Wrath',-4.3,-1],['Lust',-5.4,-1],['Envy',3.1,1],['Sloth',4.3,1],['Gluttony',5.4,1]]
   for(const [n,x,d] of out)put(captain(n),{x,z:.3,yaw:d*PI/2,pose:poses.march[Math.abs(x*7|0)%3],drawn:n==='Wrath'||n==='Envy'})
   put(captain('Pride'),{x:0,z:.5,yaw:0})
+ }},
+ // Seven swords in the ground, one for each of them, and him.
+ {text:'And he hunts them. All seven. Then the Shogun.',file:'fam_6',seconds:5.6,dusk:.5,pale:true,tall:4.2,span:9,from:-.15,to:.15,sun:[0,.6,.24],build({put,shape}){
+  hill(shape,-4,5,.8);hill(shape,4,5,1.1,-9);[-3.9,-2.8,-1.7,1.3,2.2,3.1,4].forEach((x,i)=>sword(shape,x,-.7,.12*Math.sin(i*3),1.15+.1*(i%2)))
+  put(him,{x:-.2,z:.4,yaw:0,drawn:true,pale:true})
  }}
 ]

@@ -19,6 +19,8 @@ const guard=function*(s,e){if(!e.attacking)e.begin();s.prompt=e;yield()=>!e.atta
  kill=function*(s,e){s.key('Q');s.F.execute();yield 1.1},
  row=(s,n,o={})=>Array.from({length:n},(_,i)=>s.foe('Recruit',-.2+i*1.75,(i%2?.55:-.35),{aware:false,yaw:E,facing:E,...o})),
  silent=n=>function*(s){s.place(-2.6,0);s.span=n>3?6.4:5;s.look.set(n>2?.9:0,.8,0);const l=row(s,n);s.low=true;s.walk(1,0);yield()=>s.P.pos.x>-1.7;s.walk();yield .25;for(const e of l){yield()=>!s.P.move||s.P.t>=(s.P.move.chain||9);cut(s,e);yield .2}yield .4;yield 1.2}
+// Any skill without its own scene: a man steps in, two cuts, he falls. Never an empty frame.
+const generic=function*(s){const e=s.foe('Duelist',1.3,0,{hp:2,max:2});yield .6;cut(s,e);yield .45;cut(s,e);yield 1.6}
 const acts={
  *'Timed Block'(s){const e=s.foe('Recruit',1,0);yield .6;yield*guard(s,e);yield 2},
  *'Patient Eye'(s){s.mark=.89;const e=s.foe('Recruit',1,0);yield .5;yield*guard(s,e);yield 2},
@@ -71,6 +73,10 @@ const acts={
  *'Read the Wind'(s){s.span=6;s.place(-2.3,.4);const e=s.foe('Recruit',1.5,-.3,{aware:false});s.dark=[e];s.grass(e);yield 3.4},
  *'Trophy Hand'(s){s.P.resolve=5;const e=s.foe('Captain',.8,0,{hp:1,max:1});yield .6;yield*kill(s);s.say({pos:e.pos,size:.6},'Star Iron');s.fx.burst(e.pos.clone().setY(.9),{count:26,color:'#a9c6d6',speed:1.4,up:1.6,fall:-.3,life:1.2,size:.11});yield 2},
  *'Known Habits'(s){const e=s.foe('Captain',1,0);s.say(e,'opens after the last block',true);yield .8;e.begin(e.rank.patterns[0]);yield*guard(s,e);yield()=>!e.attacking;yield()=>e.attacking;yield*guard(s,e);yield .2;cut(s,e);yield 1.6},
+ // Crouched by three who have not seen you: Q holds time, a digit flashes over each head, type them back, all three fall.
+ *'Multikill'(s){s.span=6.6;s.place(-2.6,.2);s.look.set(.4,.8,0);const l=[[.5,-1.3],[1.5,.2],[.3,1.5]].map(([x,z])=>s.foe('Recruit',x,z,{aware:false,yaw:E,facing:E,hush:true}));s.low=true;s.P.crouch=true;s.walk(1,0);yield()=>s.P.pos.x>-1.3;s.walk();yield .3
+  s.key('Q');s.F.slow=3;s.ghost=true;yield .5;const d=['2','3','1'];for(let i=0;i<3;i++){s.say(l[i],d[i]);yield .5}yield .35;for(const k of ['2','3','1']){s.key(k);yield .3}s.ghost=false
+  for(const e of l){s.P.press(s.F,s.to(e));s.P.release();yield .12;if(e.dead===undefined)try{e.struck(9,s.F,{lethal:true})}catch{}s.fx.burst(e.pos.clone().setY(1.1),{count:22,color:'#e9e4d6',speed:2,up:1,fall:-.5,life:.6,size:.09});yield .22}s.P.crouch=false;yield 1.6},
  *'Borrowed Eyes'(s){s.span=5;s.place(-4.5,0);s.look.set(-4.5,.8,0);const e=s.foe('Recruit',5,0,{aware:false,yaw:-E,facing:-E});yield .6;s.key('V');s.fx.ring(s.P.pos.clone().setY(.1),'#e6e3d6',6,.9);yield .3;s.look.set(5,.8,0);yield 2.4;s.look.set(-4.5,.8,0);yield 1}
 }
 export class Rehearsal{
@@ -107,7 +113,7 @@ export class Rehearsal{
   this.state.skills=list;this.state.flags={};this.clear();this.hide(false)
   inside(this.state,()=>{P.reset();P.stop?.(.01);P.draw(false);P.guard=0;P.fx.gone.value=0;P.hat.visible=true;P.crouch=false;this.place(-1.2,0);Object.assign(this.F,{freeze:0,slow:0,shake:0,zoom:0,silents:0,blood:0,tags:0,edge:0})})
   this.walk();this.aim.copy(X);this.low=this.run=this.ghost=this.pockets=false;this.mark=this.prompt=this.dark=this.lit=this.sway=this.pressed=null;this.show='';this.span=5;this.look.set(0,.8,0);this.ground('#7d7a70');this.fade=1
-  this.most=inside(this.state,()=>({hp:P.maxHp,stamina:P.maxStamina}));this.script=acts[this.name]?.(this);this.need=0;this.waited=0;this.over=0;if(!this.eyed){this.eyed=true;this.eye.copy(this.look);this.size=this.span}
+  this.most=inside(this.state,()=>({hp:P.maxHp,stamina:P.maxStamina}));this.script=(acts[this.name]||generic)(this);this.need=0;this.waited=0;this.over=0;if(!this.eyed){this.eyed=true;this.eye.copy(this.look);this.size=this.span}
  }
  go(){for(let i=0;i<40;i++){if(!this.script)return;const r=this.script.next();if(r.done){this.script=null;return}this.need=r.value;this.waited=0;if(typeof r.value==='number'?r.value>0:!r.value())return}}
  step(real){
@@ -138,4 +144,4 @@ export class Rehearsal{
  }
 }
 const P_trail=p=>p.trail.mesh
-export const shown=n=>!!acts[n]
+export const shown=n=>!!(acts[n]||generic)

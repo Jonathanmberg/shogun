@@ -148,14 +148,14 @@ export function hamlet(land){
   // Everyone who lives here, day and night, a different mix in every village. routines.js decides who is outside at this hour and what they do.
   const pool=fish?[['woman','a woman','woman'],['hat','a fisher','fisher'],['old','an old man','old'],['man','a farmer','farmer'],['woman','a woman','woman'],['hat','a fisher','fisher'],['man','a farmer','farmer']]
    :[['woman','a woman','woman'],['man','a farmer','farmer'],['old','an old man','old'],['woman','a woman','woman'],['man','a farmer','farmer'],['old','an old man','old'],['man','a farmer','farmer']]
-  const first=Math.floor(r(11)*pool.length),grown=small?2:wild?3+Math.floor(r(12)*2):4+Math.floor(r(12)*3)
+  const first=Math.floor(r(11)*pool.length),grown=small?4:wild?6+Math.floor(r(12)*3):8+Math.floor(r(12)*4)   // doubled (owner, round 3: too few people)
   // Laid out: everyone starts near a door, the well or a work spot, never in the middle of a house.
   const near=A?[A.well,A.fire,...(A.work||[]),...c.homes.filter(h=>!h.o.store).map(h=>h.door)].filter(Boolean):null
   const spread=i=>{if(near){const b=near[(i*3+Math.floor(r(33)*near.length))%near.length],q=r(30+i)*6.283,m=1.6+r(31+i)*1.6;return {x:b[0]+Math.cos(q)*m,z:b[1]+Math.sin(q)*m,yaw:r(32+i)*6.283}}
    const q=a0+i*2.2+r(30+i),m=3+r(31+i)*R*.4;return {x:X+Math.cos(q)*m,z:Z+Math.sin(q)*m,yaw:r(32+i)*6.283}}
   for(let i=0;i<grown;i++){const [kind,name,role]=pool[(first+i)%pool.length];who(kind,i,{name,role,owl:i===0||(role==='old'&&i<3),...spread(i)})}
   if(!small){const p=who('hat',3,{name:'a night watchman',role:'watch',...spread(9)});hang(p)}
-  const kids=small?0:Math.floor(r(13)*3)+(wild?0:1)
+  const kids=small?1:Math.floor(r(13)*3)+(wild?1:2)
   for(let i=0;i<kids;i++)c.person({name:'',look:dress('child',i+2+Math.floor(r(14)*3)),role:'child',village:n,...spread(20+i)})
  }
  // A paper lantern in the right hand.

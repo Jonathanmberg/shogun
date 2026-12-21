@@ -1,6 +1,7 @@
 import * as THREE from 'three'
-import {glyphs,hash,hero,pool,atlas,ROWS,day} from './ascii.js'
-import {models,material,isKept} from './nature.js'
+import {clouds,glyphs,hash,hero,pool,atlas,ROWS,day} from './ascii.js'
+import {mirrorHead,mirrorUniforms} from './mirror.js'
+import {models,material,stoneMaterial,isKept} from './nature.js'
 const FIELD=46,BLADES=120000,SIZE=32,TEX=256
 const V=THREE.Vector3
 // Ground tint, grass root, grass tip, grass height and tree mix for each region.
@@ -15,6 +16,8 @@ const regions={
  ash:['#665a59','#140d0d','#6d4843',.26,[['bare',.008],['stone',.005]]],
  bamboo:['#626760','#0e1512','#56705a',.34,[['bamboo',.07],['stone',.002]]]
 }
+// The night mist of each land. Dark, but never plain black: far things stand out against it, and no two lands feel the same.
+const MIST={sea:'#0a1218',lake:'#0a1317',plain:'#0c1213',forest:'#0b1612',field:'#13110b',blossom:'#150d12',snow:'#161e25',ash:'#180c0a',bamboo:'#0c1710'}
 const names=Object.keys(regions)
 export const rand=(x,y,k=0)=>{let n=Math.imul(x|0,374761393)+Math.imul(y|0,668265263)+Math.imul(k,1442695041);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296}
 export class World{
@@ -44,9 +47,9 @@ export class World{
     // Rock strata only on real rock faces, and broken by noise so a gentle snow slope never shows contour stripes.
     float rock=smoothstep(.84,.7,vUp)*(1.-.6*vCover.w);base=mix(base,outgoingLight*(.35+.8*step(.3,fract(vWorld.y*1.1+1.2*vn(w*.3)+.45*vn(w*1.4+5.)+.2*hash(floor(w*1.5))))),rock);
     vec2 brick=vec2(1.5,.82);float row=floor(w.y/brick.y);vec2 b=vec2(w.x/brick.x+.5*mod(row,2.)+hash(vec2(row,3.))*.3,w.y/brick.y),bf=fract(b),e=min(bf,1.-bf)*brick;
-    float tone=hash(floor(b)+11.);vec3 paved=outgoingLight*mix(.2,.6+.7*tone,smoothstep(.025,.05,min(e.x,e.y)));
+    float tone=hash(floor(b)+11.);vec3 paved=outgoingLight*mix(.24,.8+.75*tone,smoothstep(.025,.05,min(e.x,e.y)));
     float wear=hash(floor(w/vec2(.31,.22))+4.);vec2 slab=vec2(1.25,.74);float sr=floor(w.y/slab.y);vec2 sb=vec2(w.x/slab.x+hash(vec2(sr,9.)),w.y/slab.y),sf=fract(sb),se=min(sf,1.-sf)*slab;float worn=hash(floor(sb)+23.);vec3 dirt=outgoingLight*(.45+.55*worn)*mix(.42,1.,step(.07,worn))*step(.1*wear,hash(id+61.))*mix(.22,1.,smoothstep(.035,.06,min(se.x,se.y)));
-    float pl=fract(w.x/.42+.0*w.y);vec3 earth=outgoingLight*patchy*(.34+.36*hash(floor(w/vec2(.31,.22))+4.))*mix(.35,1.,step(.05,hash(floor(w/vec2(.17,.13))+29.)));
+    float pl=fract(w.x/.42+.0*w.y);vec3 earth=outgoingLight*patchy*(.58+.5*hash(floor(w/vec2(.31,.22))+4.))*mix(.35,1.,step(.05,hash(floor(w/vec2(.17,.13))+29.)));
     vec3 plank=outgoingLight*mix(0.,.75+.5*hash(vec2(floor(w.x/.42),2.)),smoothstep(.03,.1,min(pl,1.-pl)));
     float ragged=(hash(id+2.)-.5)*.35;
     float level=smoothstep(.8,.9,vUp);dirt=mix(earth,dirt,level);paved=mix(earth,paved,level);
@@ -165,7 +168,7 @@ export class World{
    }
   }
   for(const name in found){
-   const list=found[name],mesh=new THREE.InstancedMesh(models[name].geometry,material,list.length);list.forEach((a,i)=>{mesh.setMatrixAt(i,a);const t=.75+.5*rand(i,ci*31+cj,7);mesh.setColorAt(i,c.setRGB(t,t*(.94+.12*rand(i,cj,9)),t))})
+   const list=found[name],mesh=new THREE.InstancedMesh(models[name].geometry,name==='stone'?stoneMaterial:material,list.length);list.forEach((a,i)=>{mesh.setMatrixAt(i,a);const t=.75+.5*rand(i,ci*31+cj,7);mesh.setColorAt(i,c.setRGB(t,t*(.94+.12*rand(i,cj,9)),t))})
    mesh.castShadow=mesh.receiveShadow=true;mesh.computeBoundingSphere();group.add(mesh)
   }
   this.scene.add(group);this.chunks.set(key,{group,ci,cj})
@@ -256,10 +259,10 @@ export class World{
   this.makeCreeks()
   // Wide enough to reach the fog from any camera, so the sea runs on past the edge of the world instead of ending in a void.
   const g=new THREE.PlaneGeometry(190,190,95,95).rotateX(-Math.PI/2)
-  const mat=glyphs(new THREE.MeshStandardMaterial({color:'#50707c',roughness:.5,transparent:true,opacity:.9}),{cell:[.07,.11],gap:.3,land:true,uniforms:this.u,
+  const mat=glyphs(new THREE.MeshStandardMaterial({color:'#50707c',roughness:.5,transparent:true,opacity:.9}),{cell:[.07,.11],gap:.3,land:true,uniforms:{...this.u,...mirrorUniforms},
    vertexHead:'uniform float time;uniform vec3 center;varying float vWave;float swell(vec2 p){return sin(p.x*.55+time*1.1)*.5+sin(p.y*.8-time*.9+p.x*.2)*.35+sin((p.x+p.y)*1.7+time*2.)*.15;}',
    vertex:'vec2 wp=position.xz+center.xz;vSheet=vec2(wp.x,-wp.y);vWave=swell(wp);transformed.y+=vWave*.07;',
-   fragmentHead:`uniform float time,tide;uniform sampler2D near;uniform vec3 rings[8];varying float vWave;
+   fragmentHead:mirrorHead+`uniform float time,tide;uniform sampler2D near;uniform vec3 rings[8];varying float vWave;float wn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);}
     float depth(vec2 p){ivec2 c=ivec2(floor(p));vec2 f=fract(p);
      #define AT(o) texelFetch(near,ivec2((c.x+o.x)&${TEX-1},(c.y+o.y)&${TEX-1}),0).x
      return -mix(mix(AT(ivec2(0,0)),AT(ivec2(1,0)),f.x),mix(AT(ivec2(0,1)),AT(ivec2(1,1)),f.x),f.y);}`,
@@ -269,8 +272,14 @@ export class World{
     float ring=0.;for(int i=0;i<8;i++){float age=time-rings[i].z,r=distance(wp,rings[i].xy);ring+=smoothstep(.12,0.,abs(r-.25-age*1.1))*max(0.,1.-age/1.8)*step(0.,age);}
     // By day water catches the grey sky: a little lighter than the land, never glowing. A thin pale line where it meets the bank.
     float bank=smoothstep(.16,.03,deep);
-    outgoingLight*=mix(.24+.22*day,.5+.12*day,lip)+crest*(.75+.3*day)+foam*1.1+ring*2.2+bank*(.9+.5*day);
-    outgoingLight+=vec3(.03,.04,.05)*(.3+crest+bank*2.)*(1.-.6*day);`})
+    // Black and still. What moves is thin: broken arcs of light wandering over it, a few letters that catch the moon, a dotted line along the bank.
+    vec2 mid=vec2((id.x+.5)*cell.x,-(id.y+.5)*cell.y);
+    float wander=wn(mid*.33+vec2(time*.05,-time*.035))+.5*wn(mid*.9-vec2(time*.07,0.)),arc=smoothstep(.022,.006,abs(fract(wander*2.6-time*.05)-.5))*step(.42,hash(id+31.));
+    float glint=step(.9925,hash(id+floor(time*.8+hash(id+5.)*7.)*1.7))*(.5+.5*sin(time*3.+hash(id)*6.));
+    vec3 deepc=outgoingLight;outgoingLight*=mix(.10,.42,lip)+crest*.12+arc*.85+foam*.9+ring*2.6+bank*1.5*step(.25,hash(id+13.))+glint*1.5;
+    outgoingLight+=vec3(.012,.018,.026);
+    vec2 wob=vec2(sin(mid.y*3.1+time*1.7),cos(mid.x*2.3+time*1.3))*(.035+.05*crest)+vec2(ring*.18);
+    outgoingLight+=mirrored(mid,vWorld.y,wob)*(1.-.75*lip)*1.25*step(.06,hash(id+floor(time*3.)*.37+41.));`})
   this.water=new THREE.Mesh(g,mat);this.water.receiveShadow=true;this.water.frustumCulled=false;this.scene.add(this.water)
  }
  // Creeks above sea level (map.creeks from the bake): a ribbon of the sea's own water, at the creek's level, along its line.
@@ -282,10 +291,10 @@ export class World{
    for(let i=0;i<p.length;i++){if(i)along+=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);uv.push(-c.half,along,c.half,along);const a=p[Math.max(0,i-1)],b=p[Math.min(p.length-1,i+1)],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1,nx=-dz/l,nz=dx/l,taper=Math.min(1,i/3+.35)
     const lv=p[i][2]??c.level;for(const s of [-1,1])pos.push(p[i][0]+nx*s*c.half*taper,lv,p[i][1]+nz*s*c.half*taper);if(i)idx.push(2*i-2,2*i,2*i-1,2*i-1,2*i,2*i+1)}
    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals()
-   const mat=glyphs(new THREE.MeshStandardMaterial({color:'#50707c',roughness:.5,transparent:true,opacity:.9,side:THREE.DoubleSide}),{cell:[.07,.11],gap:.3,land:true,uniforms:{...this.u,center:{value:new V(0,0,0)},tide:{value:0},posts:{value:[0,1,2,3].map(i=>{const b=(c.bridges||[])[i>>1];return b?new V(b[0],b[1]+(i&1?1.18:-1.18),1):new V(0,0,0)})}},
+   const mat=glyphs(new THREE.MeshStandardMaterial({color:'#50707c',roughness:.5,transparent:true,opacity:.9,side:THREE.DoubleSide}),{cell:[.07,.11],gap:.3,land:true,uniforms:{...this.u,center:{value:new V(0,0,0)},tide:{value:0},...mirrorUniforms,posts:{value:[0,1,2,3].map(i=>{const b=(c.bridges||[])[i>>1];return b?new V(b[0],b[1]+(i&1?1.18:-1.18),1):new V(0,0,0)})}},
     vertexHead:'uniform float time;uniform vec3 center;varying float vWave,vLevel;float swell(vec2 p){return sin(p.x*.55+time*1.1)*.5+sin(p.y*.8-time*.9+p.x*.2)*.35+sin((p.x+p.y)*1.7+time*2.)*.15;}',
     vertex:'vec2 wp=position.xz;vLevel=position.y;vSheet=vec2(uv.x,-uv.y+time*.9);vWave=swell(wp);transformed.y+=vWave*.03;',
-    fragmentHead:`uniform float time,tide;uniform sampler2D near;uniform vec3 posts[4];varying float vWave,vLevel;
+    fragmentHead:mirrorHead+`uniform float time,tide;uniform sampler2D near;uniform vec3 posts[4];varying float vWave,vLevel;
      float depth(vec2 p){ivec2 c=ivec2(floor(p));vec2 f=fract(p);
       #define AT(o) texelFetch(near,ivec2((c.x+o.x)&${TEX-1},(c.y+o.y)&${TEX-1}),0).x
       return -mix(mix(AT(ivec2(0,0)),AT(ivec2(1,0)),f.x),mix(AT(ivec2(0,1)),AT(ivec2(1,1)),f.x),f.y);}`,
@@ -297,14 +306,15 @@ export class World{
      float bank=smoothstep(.22,.04,deep),wake=0.,riffle=smoothstep(.5,.3,deep)*smoothstep(.02,.15,deep)*step(.62,fract(dot(wp,vec2(.6,.8))*1.7-time*1.1+.4*sin(wp.x*.9+wp.y*1.3)));for(int i=0;i<4;i++){if(posts[i].z<.5)continue;vec2 r=wp-posts[i].xy;float d=length(r*vec2(1.,r.y>0.?.45:1.));wake+=smoothstep(.75,.3,d)*smoothstep(.15,.3,d)*(.6+.4*sin(time*6.+d*9.));}
      outgoingLight*=mix(.34+.24*day,.58+.14*day,lip)+crest*(.6+.3*day)+foam*1.1+bank*(1.+.5*day)+wake*1.4+riffle*(.7+.4*day);
      // Moonlight on moving water: just enough to see where the creek runs at night.
-     outgoingLight+=vec3(.03,.04,.05)*(.5+crest+bank*2.+wake+riffle)*(1.-.6*day);`})
+     outgoingLight+=vec3(.03,.04,.05)*(.5+crest+bank*2.+wake+riffle)*(1.-.6*day);
+     outgoingLight+=mirrored(wp,vWorld.y,vec2(sin(wp.y*4.+time*3.),cos(wp.x*3.+time*2.4))*.09)*(1.-.7*lip)*.9;`})
    const m=new THREE.Mesh(g,mat);m.receiveShadow=true;m.renderOrder=1;this.scene.add(m);(this.creekMeshes||=[]).push(m)
    // Fords: river stones on the gravel bar, a few breaking the surface, so the shallow crossing reads from the bank.
    const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),S=new V(),up=new V(0,1,0),list=[]
    for(const [fx,fz,lv] of c.fords||[]){let a=0,b=1e9;p.forEach((q,i)=>{const d=Math.hypot(q[0]-fx,q[1]-fz);if(d<b){b=d;a=i}});const A=p[Math.max(0,a-1)],B=p[Math.min(p.length-1,a+1)],l=Math.hypot(B[0]-A[0],B[1]-A[1])||1,dx=(B[0]-A[0])/l,dz=(B[1]-A[1])/l
     for(let i=0;i<22;i++){const u=(rand(fx+i,fz,11)-.5)*7,v=(rand(fx,fz+i,12)-.5)*2*(c.half+.6),x=fx+dx*u-dz*v,z=fz+dz*u+dx*v,h=this.map.height(x,z),s=.16+.3*rand(x*3,z*3,13)**1.5*(Math.abs(v)>c.half*.6?1.4:1)
      if(h>lv+.25)continue;Q.setFromAxisAngle(up,6.28*rand(x,z,14));M.compose(new V(x,h-.25*s,z),Q,S.set(s*1.2,s*(.6+.3*rand(x,z,15)),s));list.push(M.clone())}}
-   if(list.length){const st=new THREE.InstancedMesh(models.stone.geometry,material,list.length),cc=new THREE.Color();list.forEach((a,i)=>{st.setMatrixAt(i,a);const t=.7+.35*rand(i,7,16);st.setColorAt(i,cc.setRGB(t,t,t*1.03))});st.castShadow=st.receiveShadow=true;st.computeBoundingSphere();this.scene.add(st);(this.creekMeshes||=[]).push(st)}
+   if(list.length){const st=new THREE.InstancedMesh(models.stone.geometry,stoneMaterial,list.length),cc=new THREE.Color();list.forEach((a,i)=>{st.setMatrixAt(i,a);const t=.7+.35*rand(i,7,16);st.setColorAt(i,cc.setRGB(t,t,t*1.03))});st.castShadow=st.receiveShadow=true;st.computeBoundingSphere();this.scene.add(st);(this.creekMeshes||=[]).push(st)}
   }
  }
  // Petals, snow or ash drifting past, depending on where you are.
@@ -325,7 +335,7 @@ export class World{
  daylight(dt){
   // Always night (Jonathan 2026-12-21): the light never follows the clock. The clock still runs for routines and sleep.
   const t=.9,ss=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)},up=this.up=ss(.2,.42,t)*(1-ss(.58,.82,t)),dusk=Math.max(0,1-Math.abs(up-.42)*4),c=this.c_||=[new THREE.Color(),new THREE.Color()]
-  const f=this.flood_=(this.flood_||1)+((this.flood||1)-(this.flood_||1))*Math.min(1,dt*1.2);this.sky.intensity=(1.4+1.1*up)*f;this.moon.intensity=(1.9+1.7*up)*f
+  const f=this.flood_=(this.flood_||1)+((this.flood||1)-(this.flood_||1))*Math.min(1,dt*1.2);this.sky.intensity=(1.75+1.1*up)*f;this.moon.intensity=(2.15+1.7*up)*f
   c[0].set('#a9bfdd').lerp(c[1].set('#fff3dc'),up).lerp(c[1].set('#ffb98a'),dusk*.45);this.moon.color.copy(c[0]);this.night=1-up
  }
  ripple(x,z){this.u.rings.value[this.ringAt++%8].set(x,z,this.u.time.value)}
@@ -333,7 +343,7 @@ export class World{
   this.stream(player)
   const strength=(.35+.65*Math.max(0,Math.sin(time*.43)*Math.sin(time*.19+1)))*(this.hush?.05:1)
   this.wind.set(2.6,0,-.9).multiplyScalar(strength)
-  this.u.time.value=time;hero.value.copy(player);this.u.center.value.copy(focus);this.u.gust.value.set(this.wind.x,this.wind.z).multiplyScalar(.28)
+  this.u.time.value=time;clouds.value.set(time*.075,-time*.05,time*.09,0);hero.value.copy(player);this.u.center.value.copy(focus);this.u.gust.value.set(this.wind.x,this.wind.z).multiplyScalar(.28)
   this.water.position.set(focus.x,this.u.tide.value,focus.z)
   this.moon.target.position.copy(player);this.moon.position.copy(player).add(new V(-11,21,8));this.daylight(dt)
   if(player.y<.12+this.u.tide.value&&this.lastRing.distanceTo(player)>.7){this.lastRing.copy(player);this.ripple(player.x,player.z)}
@@ -341,7 +351,7 @@ export class World{
   const k=Math.min(1,dt*.7);a.color.value.lerp(new THREE.Color(color),k);a.amount.value+=(amount-a.amount.value)*k;a.fall.value=fall;a.size.value=size
   // The sky and haze carry the hour: black at night, a cold grey dawn, a dull overcast grey by day, a rust dusk.
   const up=this.up??0,dusk=Math.max(0,1-Math.abs(up-.3)*3.5)*(this.day>.5?1:.35),sky=this.c_sky||=new THREE.Color(),tint=this.c_tint||=new THREE.Color()
-  sky.set(t==='snow'?'#0d1215':t==='ash'?'#0d0707':'#050808').lerp(tint.set(t==='snow'?'#6c767c':t==='ash'?'#4a3c39':'#566064'),Math.pow(up,.8)).lerp(tint.set('#5a4038'),dusk*.55)
+  sky.set(MIST[t]||MIST.plain).lerp(tint.set(t==='snow'?'#6c767c':t==='ash'?'#4a3c39':'#566064'),Math.pow(up,.8)).lerp(tint.set('#5a4038'),dusk*.55)
   this.scene.fog.color.lerp(sky,k);this.scene.background.copy(this.scene.fog.color)
  }
 }

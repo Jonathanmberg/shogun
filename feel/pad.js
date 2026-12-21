@@ -38,7 +38,7 @@ function mouse(type,button){const f=window.feel,el=f?.canvas||document.body,e=ne
 const vis=s=>{const e=document.querySelector(s);return !!e&&!e.hidden}
 export function mode(){
  const f=window.feel;if(!f||vis('#title'))return 'ui'
- if(f.pause?.open||f.menu?.open||f.hud?.next||f.land?.reading||f.film?.on)return 'ui'
+ if(f.pause?.open||f.menu?.open||f.hud?.next&&!f.hud.free||f.land?.reading||f.film?.on)return 'ui'
  return 'game'
 }
 
@@ -60,7 +60,8 @@ function gameButton(i){
   case B.r1:return plain(K.finish)
   case B.l2:return plain(K.rift)
   case B.l3:return plain(K.eagle)
-  case B.up:return plain(K.tech2)
+  // A choice in a talk you can walk out of: the d-pad picks, □ takes it, the stick still walks.
+  case B.up:return f?.hud?.free&&f.hud.choices?{start(){tap('ArrowUp')}}:plain(K.tech2)
   case B.left:return plain(K.tech1)
   case B.right:return plain(K.tech3)
   case B.r2:return {start(){mouse('mousedown',0)},up(){mouse('mouseup',0)}}
@@ -68,7 +69,7 @@ function gameButton(i){
   case B.triangle:return {start(){key('keydown',K.block)},held(dt,t){if(!this.poised&&t>.18){this.poised=true;mouse('mousedown',2)}},up(){if(this.poised){const p=window.feel?.player;if(p&&p.poisedAt<.18)p.poisedAt=.18;mouse('mouseup',2)}key('keyup',K.block)}}
   case B.circle:return tapHold(()=>tap(K.stance),()=>tap(K.hide))
   case B.l1:return tapHold(()=>tap(K.magic),()=>tap(K.magic,{shift:true}))
-  case B.down:return tapHold(()=>tap(K.item),()=>{dispatchEvent(new WheelEvent('wheel',{deltaY:100}));this_repeat(B.down)})
+  case B.down:if(f?.hud?.free&&f.hud.choices)return {start(){tap('ArrowDown')}};return tapHold(()=>tap(K.item),()=>{dispatchEvent(new WheelEvent('wheel',{deltaY:100}));this_repeat(B.down)})
   case B.share:case B.touch:return tapHold(()=>tap(K.map),()=>tap(K.camera))
   case B.options:return tapHold(()=>tap(K.menu),()=>tap('Escape'))
   // R3: crouch on, crouch off (RDR2). The Shift key stays down while crouched.

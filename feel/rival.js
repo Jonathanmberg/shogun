@@ -12,13 +12,14 @@ const names=['Goro','Shiro','Hanzo','Kenta','Jubei','Saburo','Denzo','Kiku'],tit
 // What he takes, one thing for every win. Read from far away: a flag, then your hat, then shoulders, then men.
 const gifts=['string','guard','weapon','men','rush','second']
 export const rivals=()=>state.rivals||=[]
+export function naming(o={}){const free=names.filter(n=>!rivals().some(r=>r.name===n));return {name:pick(free.length?free:names),title:pick(titles),wins:1,kind:o.kind||'Duelist',color:o.color||'#8a6f52',memory:{place:o.place},met:now(),scars:0}}
 const strong=()=>[...rivals()].sort((a,b)=>b.wins-a.wins||b.met-a.met)[0]
 const memory=r=>{const m=r.memory,bits=[];if(m.place)bits.push(m.place+'.');if(m.rain)bits.push('In the rain.');else if(m.night)bits.push('In the dark.');if(m.ran)bits.push('You ran.');else if(m.back)bits.push('You were looking the other way.');else if(m.many)bits.push('We were '+m.many+'.');return bits.slice(0,3).join(' ')}
 export function rankFor(r){
  const has=g=>gifts.slice(0,r.wins).includes(g),base=ranks[kind[r.kind]]||ranks[0],tone=base.look
  const patterns=[[cutA(.56)],[cutA(.56,{next:.3}),cutB(.5)]];if(has('string'))patterns.push([cutB(.54,{next:.28}),cutA(.48,{next:.55}),over(.7)]);if(has('weapon'))patterns.push([thrust(.85,{next:.3}),cutB(.5)]);if(has('second'))patterns.push([cutA(.46,{next:.2}),cutB(.44,{next:.2}),cutA(.44,{next:.7}),cutB(.42)])
- return {name:r.name+' '+r.title,hp:5+2*Math.min(7,r.wins)+(r.scars||0),rest:[.9,1.6],pace:2.3,skilled:true,armored:has('guard'),captain:true,patterns,
-  look:{...tone,weapon:has('weapon')?'katana':['spear','katana'].includes(tone.weapon)?tone.weapon:'katana',helmet:false,crest:null,mask:null,bare:!has('guard'),size:1.02+.02*Math.min(5,r.wins),steel:has('weapon')?'#ff9a86':tone.steel,trail:'#ff6a50',lite:true,set:'Rival',rival:{wins:r.wins,scars:r.scars||0,armor:has('guard'),men:has('men'),color:r.color}}}
+ return {name:r.name+' '+r.title,hp:5+(r.captain?2:0)+2*Math.min(7,r.wins)+(r.scars||0),rest:[.9,1.6],pace:2.3,skilled:true,armored:has('guard'),captain:true,patterns,
+  look:{...tone,banner:r.captain?'#8e2f28':undefined,weapon:has('weapon')?'katana':['spear','katana'].includes(tone.weapon)?tone.weapon:'katana',helmet:false,crest:null,mask:null,bare:!has('guard'),size:1.02+.02*Math.min(5,r.wins),steel:has('weapon')?'#ff9a86':tone.steel,trail:'#ff6a50',lite:true,set:'Rival',rival:{wins:r.wins,scars:r.scars||0,armor:has('guard'),men:has('men'),color:r.color}}}
 }
 export function rivalry(land){
  const {fight,hud,player:P,effects:fx,map,world}=land
@@ -34,8 +35,8 @@ export function rivalry(land){
    if(this.kneels){this.mercy=0;r.dead=true;this.kneels=false;this.bound_=false;this.hp=.1;return struck.call(this,9,from,{...o,lethal:true})}
    const keep=this.hp;const res=struck.call(this,o.lethal?Math.min(keep,3):Math.min(d,keep-.02>0?d:d),from,{...o,lethal:false,pierce:o.pierce||o.lethal})
    return res}
-  const die=e.die;e.die=function(...a){if(!r.dead&&!this.kneels&&!this.final){this.hp=.5;this.kneels=true;this.mercy=9;this.pattern=null;this.rate=1;this.mode='';this.play(knee);hud.sub(e.name,r.scars?'Finish it this time.':'Do it.',3);fx.burst(fight.chest(this),{count:40,color:'#ff6a50',speed:5});for(const m of fight.alive)if(m.group===this.group&&m!==this)m.fleeing=20;return}die.apply(this,a);if(this.dead!==undefined)gone(r)}
-  const up=e.update;e.update=function(dt,...a){if(this.kneels){this.wait=9;this.aware=true;this.mercy-=dt;if(!this.move)this.play(knee);if(this.mercy<=0||P.pos.distanceTo(this.pos)>15)spare(this,r)}up.call(this,dt,...a)}
+  const die=e.die;e.die=function(...a){if(this.final)r.dead=true;if(!r.dead&&!this.kneels&&!this.final){this.hp=.5;this.kneels=true;this.mercy=9;this.pattern=null;this.rate=1;this.mode='';this.play(knee);hud.sub(e.name,r.scars?'Finish it this time.':'Do it.',3);fx.burst(fight.chest(this),{count:40,color:'#ff6a50',speed:5});for(const m of fight.alive)if(m.group===this.group&&m!==this)m.fleeing=20;return}die.apply(this,a);if(this.dead!==undefined)gone(r)}
+  const up=e.update;e.update=function(dt,...a){if(this.kneels){this.wait=9;this.aware=true;this.mercy-=dt;if(!this.move)this.play(knee);if(this.mercy<=0||P.pos.distanceTo(this.pos)>15)land.mercy?land.mercy.go(this,false):spare(this,r)}up.call(this,dt,...a)}
   r.met=now();r.said=r.wins;return e
  }
  const spare=(e,r)=>{e.kneels=false;e.stop(.3);e.fleeing=99;e.walks_=true;r.scars=(r.scars||0)+1;r.rests=now()+.6;hud.sub(e.name,'You will wish you had.',3.5);save();const t=()=>{if(e.pos.distanceTo(P.pos)>22||!fight.enemies.includes(e)){const i=fight.enemies.indexOf(e);if(i>=0){e.remove();fight.enemies.splice(i,1)}return true}return false};land.timers.push({f:t,r:()=>{}})}
@@ -47,7 +48,10 @@ export function rivalry(land){
   const at=map.where(P.pos.x,P.pos.z),d=P.pos.clone().sub(e.pos).setY(0).normalize(),memo={place:at?at.name:landAt(P.pos.x,P.pos.z).name,rain:!!world.rain,night:deepNight(),ran:(P.run>.5||P.style?.at(-1)==='dash'),back:d.x*Math.sin(P.yaw)+d.z*Math.cos(P.yaw)>.2,many:fight.hostile.length>2?fight.hostile.length:0}
   let r=e.rival
   if(r){if(r===strong()||r.wins<2)r.wins++;r.memory=memo;r.scars=r.scars||0}
-  else{if(rivals().length>2)return;const free=names.filter(n=>!rivals().some(r=>r.name===n));r={name:pick(free),title:pick(titles),wins:1,kind:kind[e.rank.name]===undefined?'Duelist':e.rank.name,color:e.rank.look?.robe||'#8a6f52',memory:memo,met:now(),scars:0};rivals().push(r)}
+  else{if(rivals().length>4)return;const free=names.filter(n=>!rivals().some(r=>r.name===n));r={name:pick(free),title:pick(titles),wins:1,kind:kind[e.rank.name]===undefined?'Duelist':e.rank.name,color:e.rank.look?.robe||'#8a6f52',memory:memo,met:now(),scars:0};rivals().push(r)
+   // A plain soldier who killed you is made captain for it.
+   if(!e.rank.captain){r.captain=r.raised=true}}
+  if(r.raised&&!r.told){r.told=true;land.timers.push({t:3.5,r:()=>hud.toast(r.name+' '+r.title+' killed you. They made him a captain.')})}
   r.rests=now()+.12;state.flags.lastKiller=r.name;changed();save()
  }
  // He finds you: on the road, in a village you freed, or while you are busy with somebody else.
@@ -55,7 +59,7 @@ export function rivalry(land){
  const come=(r,mid)=>{
   let x,z;for(let i=0;i<14;i++){const a=Math.random()*6.283;x=P.pos.x+Math.sin(a)*15;z=P.pos.z+Math.cos(a)*15;if(world.open(x,z)&&Math.abs(world.height(x,z)-P.pos.y)<3)break;x=null}if(x==null)return false
   const id='rival',e=spawn(r,x,z,{aware:true,group:id});e.wait=2.2;hud.sin(r.name+' '+r.title,'');land.glance(e.pos,2.2);land.timers.push({t:1.6,r:()=>{if(e.dead===undefined)hud.sub(e.name,e.greet,4.5)}})
-  if(gifts.slice(0,r.wins).includes('men')&&!mid)for(let i=0;i<2;i++){const m=fight.spawn('Duelist',x+(i?1.6:-1.6),z+1,{aware:true,group:id});m.wait=3+i}
+  if((r.captain||gifts.slice(0,r.wins).includes('men'))&&!mid)for(let i=0;i<2;i++){const m=fight.spawn('Duelist',x+(i?1.6:-1.6),z+1,{aware:true,group:id});m.wait=3+i}
   return e
  }
  land.comes=come

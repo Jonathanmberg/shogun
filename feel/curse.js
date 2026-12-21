@@ -5,7 +5,7 @@ import {blows} from './enemy.js'
 import {Fighter,move} from './fighter.js'
 import {special,heaven} from './heaven.js'
 import {wear} from './regalia.js'
-import {state,save,note,changed} from './state.js'
+import {state,save,note,changed,grantPoint} from './state.js'
 import {WOODS} from './rift.js'
 const V=THREE.Vector3,PI=Math.PI,rnd=(a,b)=>a+(b-a)*Math.random(),{cutA,cutB,over,thrust}=blows,f=()=>state.flags
 const IRON='#2b3034',BONE='#fff8e2',ASH='#8d8c86'
@@ -102,7 +102,7 @@ export function curse(land){
     // One hand on the edge. He looks at you.
     e.fist=mouth.clone().add(new V(.15,.12,.25));e.goal=Math.atan2(P.pos.x-e.pos.x,P.pos.z-e.pos.z);for(let i=0;i<9;i++){fx.burst(e.fist,{count:4,color:'#ffffff',speed:1.6,life:.4});await wait(.22)}
     e.fist=null;k=0;await until(()=>{k=Math.min(1,k+1/60/.5);e.lift=-.75-1.6*k*k;e.fx.gone.value=.12+.88*k;return k>=1});land.shut(t);await wait(.5);pull(e);e=null;land.shot=null;await wait(1.4)
-    P.safe=0;land.staged=land.busy=P.locked=false;document.body.classList.remove('scene');world.hush=false;state.points+=4;state.kills++;hud.toast('4 skill points.');changed();save()
+    P.safe=0;land.staged=land.busy=P.locked=false;document.body.classList.remove('scene');world.hush=false;state.kills++;grantPoint(2);changed();save()
    }
    const start=()=>{
     e=make(X,Z-6,true);e.home=new V(X,P.pos.y,Z);e.fadeIn=1;e.fx.gone.value=1;e.word=()=>{}

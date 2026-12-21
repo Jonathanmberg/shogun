@@ -498,7 +498,13 @@ export function reshape(map){
  map.height=(x,z)=>{const f=find(x,z,'hbb');return f?heightAt(f[0].P,f[1],f[2]):baked.height(x,z)}
  map.road=(x,z)=>{const b=baked.road(x,z),f=find(x,z,'rbb');if(!f)return b;const [r]=roadAt(f[0].P,f[1],f[2]);return Math.max(b,r)}
  map.kind=(x,z)=>{const f=find(x,z,'rbb');if(!f)return baked.kind(x,z);const [r,k]=roadAt(f[0].P,f[1],f[2]);return r>.35&&!(k===0&&baked.road(x,z)>.35)?k:baked.kind(x,z)}
- map.stop=(x,z)=>{if(baked.stop(x,z))return true;const f=find(x,z,'rbb');if(!f)return false;const [e,lx,lz]=f;for(const w of e.P.water)if(inBox(lx,lz,[w.bb[0]-.5,w.bb[1]-.5,w.bb[2]+.5,w.bb[3]+.5])&&(inPoly(lx,lz,w.poly)||polyDist(lx,lz,w.poly)<.45))return true;for(const q of e.P.fields)if(inBox(lx,lz,q.bb)&&inPoly(lx,lz,q.poly))return !(baked.road(x,z)>.3);return false}
+ // Small water is wadeable (owner, round 3: "why can't I walk over that small water"): the creeks' channel and a village's
+ // narrow streams (none yet: their banks are walls, see check-walk) no longer stop you. You wade there, slower (player.js reads map.ford). Ponds, pools, lakes and the sea still stop you.
+ const W0=Math.floor(map.width),D0=Math.floor(map.depth),wadeC=new Int8Array(W0*D0).fill(-1),WADE=/^wade /
+ const creekWet=(x,z)=>{const i=Math.floor(x),j=Math.floor(z);if(i<0||j<0||i>=W0||j>=D0)return 0;const k=j*W0+i;if(wadeC[k]<0){const c=map.creekAt?.(i+.5,j+.5),cr=c&&map.creeks.find(q=>q.points.some(p=>Math.abs(p[0]-i)<14&&Math.abs(p[1]-j)<14));wadeC[k]=c&&c[0]<(cr?.half??1.7)+1.2&&baked.height(i+.5,j+.5)>-.45?1:0}return wadeC[k]}
+ map.wade=(x,z)=>{if(creekWet(x,z)){const c=map.creekAt(x,z);return c&&map.height(x,z)<c[1]-.03?c[1]:0}const f=find(x,z,'rbb');if(!f)return 0;const [e,lx,lz]=f;for(const w of e.P.water)if(WADE.test(w.id)&&inBox(lx,lz,w.bb)&&inPoly(lx,lz,w.poly))return w.level;return 0}
+ const ford0=map.ford;map.ford=(x,z)=>ford0(x,z)||map.wade(x,z)
+ map.stop=(x,z)=>{if(baked.stop(x,z)&&!creekWet(x,z))return true;const f=find(x,z,'rbb');if(!f)return false;const [e,lx,lz]=f;for(const w of e.P.water)if(!WADE.test(w.id)&&inBox(lx,lz,[w.bb[0]-.5,w.bb[1]-.5,w.bb[2]+.5,w.bb[3]+.5])&&(inPoly(lx,lz,w.poly)||polyDist(lx,lz,w.poly)<.45))return true;for(const q of e.P.fields)if(inBox(lx,lz,q.bb)&&inPoly(lx,lz,q.poly))return !(baked.road(x,z)>.3);return false}
  map.villageAt=(x,z)=>{const f=find(x,z,'ext');return f?{key:f[0].key,name:f[0].name,X:f[0].X,Z:f[0].Z}:null}
  // What made the height at a world point: 'nat','terrace','ramp','block','stair','water' (for tools).
  map.groundSrc=(x,z,who)=>{const f=find(x,z,'hbb');if(!f)return who?['nat',null]:'nat';const o={};heightAt(f[0].P,f[1],f[2],o);return who?[o.src,f[0].key]:o.src}

@@ -7,8 +7,8 @@ import {house as kitHouse,leanTo,kitFinish,kitRemove} from './houses.js'
 const V=THREE.Vector3,M=THREE.Matrix4,Q=THREE.Quaternion,E=THREE.Euler
 const UP=new THREE.Vector3(0,1,0),ONE=new THREE.Vector3(1,1,1)
 const std=o=>new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side:THREE.DoubleSide,...o})
-export const solidMaterial=glyphs(std(),{cell:[.055,.095],space:'rest',gap:.36,clear:true,land:true})
-const roofMaterial=glyphs(std(),{cell:[.075,.13],space:'rest',gap:.3,clear:true,land:true})
+export const solidMaterial=glyphs(std(),{cell:[.055,.095],space:'rest',gap:.36,clear:true,land:true,grey:.78})
+const roofMaterial=glyphs(std(),{cell:[.075,.13],space:'rest',gap:.3,clear:true,land:true,grey:.66})
 export const glow=glyphs(new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide}),{cell:[.05,.085],space:'rest',gap:.62,clear:true})
 const WOOD='#6a503a',DARK='#3d3129',PLASTER='#a59e8c',TILE='#4c565a',STONE='#7b7a74',STRAW='#93804f',ROPE='#a89468'
 export class Builder{

@@ -35,8 +35,7 @@ export function tell(land,q,force){
 }
 
 const converse0=Land.prototype.converse
-Land.prototype.converse=async function(q){
- const t=tell(this,q);if(!t||this.player.drawn)return converse0.call(this,q)
- q.talking=true;this.player.goal=Math.atan2(q.pos.x-this.player.pos.x,q.pos.z-this.player.pos.z)
- q.said=t.text;try{prime(t.text,t.files);await this.hud.say(q.name,t.text)}finally{q.talking=false}
+Land.prototype.converse=async function(q,talk){
+ const t=talk?null:tell(this,q);if(!t||this.player.drawn)return converse0.call(this,q,talk)
+ q.said=t.text;return converse0.call(this,q,hud=>{prime(t.text,t.files);return hud.say(q.name,t.text)})
 }

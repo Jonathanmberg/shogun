@@ -113,7 +113,7 @@ export class Fighter{
  // want: {dir, speed, run, sneak}. face: optional yaw.
  locomote(dt,want,face,turn=.12){
   const moving=want.speed>0;this.intent=want.speed
-  this.run+=(want.run-this.run)*follow(want.run>this.run?.28:.12,dt)
+  this.run+=(want.run-this.run)*follow(want.run>this.run?want.rise||.28:.12,dt)
   this.sneak+=(want.sneak-this.sneak)*follow(.1,dt)
   this.speed+=(want.speed-this.speed)*follow(moving?.11:.09,dt)
   if(!moving&&this.speed<.02)this.speed=0
@@ -154,8 +154,10 @@ export class Fighter{
    set('Sword_Idle',(1-mv)*(1-s)*g,this.standing);this.act.Sword_Idlehigh.weight=g
   }
   // The mixer leaves bones alone while its own value stands still, so bends made below would pile up. Start each frame clean.
-  const clean=this.move?.rend?this.clean||=new Map():this.clean=null;if(clean)for(const [b,q] of clean)b.quaternion.copy(q)
-  this.mixer.update(0);if(clean)for(const k in this.bone){const b=this.bone[k],q=clean.get(b);q?q.copy(b.quaternion):clean.set(b,b.quaternion.clone())}
+  // The same goes for a fade into
+  // a pose that holds still (sitting): without this the first faded frame, still standing, stays for good.
+  const clean=this.move?.rend||this.fade>0?this.clean||=new Map():this.clean=null;if(clean)for(const [b,c] of clean){b.quaternion.copy(c.q);b.position.copy(c.p)}
+  this.mixer.update(0);if(clean)for(const k in this.bone){const b=this.bone[k],c=clean.get(b);if(c){c.q.copy(b.quaternion);c.p.copy(b.position)}else clean.set(b,{q:b.quaternion.clone(),p:b.position.clone()})}
   if(this.fade>0){
    this.fade-=dt;const w=smooth(this.fade/this.fadeTime)
    for(const [b,f] of this.from){b.quaternion.slerp(f.q,w);b.position.lerp(f.p,w)}

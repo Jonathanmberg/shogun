@@ -2,10 +2,11 @@
 // Where the Shogun still holds a village, somebody who knows your face goes for the bell.
 import * as THREE from 'three'
 import {dress} from './people.js'
-import {state,save,changed,now} from './state.js'
+import {state,save,changed,now,has} from './state.js'
 import {glyphs} from './ascii.js'
 import {landAt,danger,dead} from './territories.js'
 import {poster,bounty} from './poster.js'
+import {thought} from './letters.js'
 import {village as plan} from './villages.js'
 const V=THREE.Vector3,f=()=>state.flags,pick=a=>a[Math.floor(Math.random()*a.length)],PI=Math.PI
 // What you did, weighed. Nobody on screen explains this number.
@@ -38,7 +39,7 @@ export function hunted(land){
     const glow=new THREE.Mesh(new THREE.PlaneGeometry(.44,.56),new THREE.MeshBasicMaterial({color:'#e8cf98',transparent:true,opacity:.16,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));glow.position.set(0,1.5,.092)
     for(const [nx,ny] of [[-.11,.16],[.11,.16],[-.11,-.16],[.11,-.16]]){const nail=new THREE.Mesh(new THREE.SphereGeometry(.012,5,4),new THREE.MeshBasicMaterial({color:'#1a1714'}));nail.position.set(nx,1.5+ny,.1);g.add(nail)}
     g.add(glow,m);c.b.group.add(g);c.paper=m;const show=()=>{const on=!f()['torn:'+n];m.visible=glow.visible=on};show()
-    c.use({x:b.door[0],z:b.door[1],r:1.8,label:()=>'Read the poster',when:()=>!f()['torn:'+n],act:async t=>{await t.inspect(poster(),bounty(fame())+' ryō');if(await t.ask('','',['Leave it','Tear it down'])===1){f()['torn:'+n]=true;show();fx.burst(new V(b.x,h+1.5,b.z),{count:14,color:'#d9c08a',speed:2,life:.8})}}})}
+    c.use({x:b.door[0],z:b.door[1],r:1.8,label:()=>'Read the poster',when:()=>!f()['torn:'+n],act:async t=>{await t.inspect(poster(),bounty(fame())+' ryō');thought('poster');if(await t.ask('','',['Leave it','Tear it down'])===1){f()['torn:'+n]=true;show();fx.burst(new V(b.x,h+1.5,b.z),{count:14,color:'#d9c08a',speed:2,life:.8})}}})}
   }
   if(level()<2||!held(n))return
   // The bell, and whoever has been told to ring it.
@@ -80,7 +81,7 @@ export function hunted(land){
  // ---------------- talk ----------------
  const talk=land.townsfolk;land.townsfolk=(id,name)=>{const say=talk(id,name);return async(t,q)=>{if(level()&&!held(name)&&Math.random()<.35){let s=pick(rumor);for(let i=0;i<6&&s===q.said;i++)s=pick(rumor);if(s!==q.said){q.said=s;return t.say(q.name,s)}}return say(t,q)}}
  // ---------------- soldiers who run ----------------
- land.onAlert=e=>{if(level()<4||e.rank.boss||e.rank.ghost||e.rival)return;for(const o of fight.alive)if(o.group===e.group&&['Recruit','Spearman','Knife Thrower'].includes(o.rank.name)&&!o.brave_){o.brave_=true;if(Math.random()<.45){o.fleeing=30;if(!land.ranT||now()-land.ranT>.004){land.ranT=now();hud.sub('A soldier','It is him.',2.4)}}}}
+ land.onAlert=e=>{if(level()<4||!has('Cold Stare')||e.rank.boss||e.rank.ghost||e.rival)return;for(const o of fight.alive)if(o.group===e.group&&['Recruit','Spearman','Knife Thrower'].includes(o.rank.name)&&!o.brave_){o.brave_=true;if(Math.random()<.45){o.fleeing=30;if(!land.ranT||now()-land.ranT>.004){land.ranT=now();hud.sub('A soldier','It is him.',2.4)}}}}
  // ---------------- hunters ----------------
  let wait=150
  const hunt=()=>{

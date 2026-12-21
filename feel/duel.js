@@ -12,9 +12,12 @@ import {moves} from './player.js'
 import {stanceMul} from './stances.js'
 export const PERFECT=.2
 const V=THREE.Vector3
-export function duel(e,fight,{phases=true,onPhase=null,lines=[]}={}){
+// segs: his guard is drawn as this many segments (game.js, under his bar). A full segment stays broken: only the one he is filling drains.
+// allow: while he is open (not broken) he takes this many cuts, then turns the next aside and answers with one quick cut. Always the same,
+//  so it can be learned (Jonathan: "its just random shit happening"). Leave it out for the old chance (guardRate) - Masanori keeps that.
+export function duel(e,fight,{phases=true,onPhase=null,lines=[],segs=4,allow}={}){
  const P=fight.player
- e.duel=true;e.posture=0;e.phase_=1;let calm=0,began=false,each=0,word=0,back=null
+ e.duel=true;e.posture=0;e.phase_=1;e.segs=segs;e.allow=allow;let calm=0,began=false,each=0,word=0,back=null
  const at=()=>e.pos.clone().setY(e.pos.y+.1)
  // Posture fills from your good answers and drains when you give him time.
  e.strain=(k)=>{
@@ -27,8 +30,9 @@ export function duel(e,fight,{phases=true,onPhase=null,lines=[]}={}){
  const struck=e.struck;e.struck=function(...a){
   const o=a[2]||{}
   if(this.aware&&this.dead===undefined&&this.opened&&!(this.freeT_>0)&&!o.lethal&&(this.guardRate||0)>0){
-   const mash=this.clock_-(this.guardAt_??-9)<.6;this.cutsIn_++
-   if(mash||Math.random()<this.guardRate){this.guards_++;this.guardAt_=this.clock_;this.stop?.(.05);this.counter_=mash?.05:Math.random()<.5?.28:0;this.counterBig_=mash;fight.effects.burst(fight.chest(this),{count:24,color:'#f3eedb',speed:5,life:.3});fight.shake=Math.max(fight.shake,.06)}
+   const mash=this.clock_-(this.guardAt_??-9)<.6;this.cutsIn_++;this.openCuts_=(this.openCuts_||0)+1
+   const turn=this.allow!==undefined?this.openCuts_>this.allow:Math.random()<this.guardRate
+   if(mash||turn){this.guards_++;this.guardAt_=this.clock_;this.stop?.(.05);this.counter_=mash?.05:this.allow!==undefined?.22:Math.random()<.5?.28:0;this.counterBig_=mash;fight.effects.burst(fight.chest(this),{count:24,color:'#f3eedb',speed:5,life:.3});fight.shake=Math.max(fight.shake,.06)}
   }
   const r=struck.apply(this,a);if(r==='blocked'&&this.aware&&this.dead===undefined)this.strain?.(.035);return r}
  // Turned aside: mid-string it only knocks his blade away; the last blow of a string, parried perfectly, opens him (tempo.js).
@@ -51,7 +55,7 @@ export function duel(e,fight,{phases=true,onPhase=null,lines=[]}={}){
  const update=e.update.bind(e)
  e.update=(dt,...a)=>{
   update(dt,...a);body();if(e.dead!==undefined||!e.aware)return
-  e.clock_+=dt;if(e.freeT_>0)e.freeT_-=dt
+  e.clock_+=dt;if(e.freeT_>0)e.freeT_-=dt;if(!e.opened)e.openCuts_=0
   // His answer to a cut he turned aside: one quick blue cut, parryable.
   if(e.counter_>0&&(e.counter_-=dt)<=0&&!e.pattern&&!e.attacking&&!P.dead){e.counter_=0;e.wait=0;const w=(e.counterBig_?.42:.5);e.begin([e.counterBig_?blows.cutB(w,{big:true}):blows.cutA(w)])}
   // The standoff: the world goes quiet, you face each other, and nobody else is part of it.
@@ -64,7 +68,7 @@ export function duel(e,fight,{phases=true,onPhase=null,lines=[]}={}){
   if(back){const k=Math.min(back.left,back.v*dt);e.pos.addScaledVector(back.dir,k);back.left-=k;if(back.left<1e-4)back=null}
   ring(dt)
   if((each-=dt)<=0){each=.5;for(const o of fight.alive)if(o!==e&&!o.rank.boss&&!o.foe&&!(o.fleeing>0)&&o.pos.distanceTo(e.pos)<40){o.pattern=null;o.stop?.(.1);o.aware=true;o.fleeing=99;o.ran=true}}
-  calm+=dt;if(calm>2.5)e.posture=Math.max(0,e.posture-dt*.06)
+  calm+=dt;if(calm>2.5)e.posture=Math.max(Math.floor(e.posture*e.segs+1e-6)/e.segs,e.posture-dt*.06)
   if(!phases)return
   const q=e.hp/e.max,ph=q>2/3+1e-6?1:q>1/3+1e-6?2:3
   if(ph>e.phase_){

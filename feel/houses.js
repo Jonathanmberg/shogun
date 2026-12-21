@@ -55,8 +55,8 @@ const V=THREE.Vector3,PI=Math.PI,M4=THREE.Matrix4,QT=THREE.Quaternion,EU=THREE.E
 const std=(side=THREE.DoubleSide)=>new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side})
 // Same letter sizes as structures.js (body: solidMaterial, roofs: roofMaterial), so kit houses read like everything else.
 // Front faces only: every body part is a closed box, and back faces would be shaded for nothing (no early-z under discard).
-const bodyMat=glyphs(std(THREE.FrontSide),{cell:[.055,.095],space:'rest',gap:.36,clear:true,land:true})
-const roofMat=glyphs(std(),{cell:[.075,.13],space:'rest',gap:.3,clear:true,land:true})
+const bodyMat=glyphs(std(THREE.FrontSide),{cell:[.055,.095],space:'rest',gap:.36,clear:true,land:true,grey:.78})
+const roofMat=glyphs(std(),{cell:[.075,.13],space:'rest',gap:.3,clear:true,land:true,grey:.66})
 // Chimney smoke in letters: small, dim, cold grey puffs. Each puff is a disc of letters; as it rises its instance colour dims,
 // so fewer and fainter letters survive (the low rows of the glyph ramp: . , ~ - :) and it thins out to nothing.
 const smokeMat=glyphs(new THREE.MeshBasicMaterial({color:'#ffffff',side:THREE.DoubleSide,depthWrite:false}),{cell:[.12,.16],gap:.3,clear:true,

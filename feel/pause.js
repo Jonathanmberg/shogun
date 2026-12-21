@@ -6,14 +6,14 @@ import {padRows} from './padrows.js'
 import {page as stancePage} from './stances.js'
 const $=s=>document.querySelector(s)
 const CONTROLS=[
- ['Move','W A S D'],['Cut','Click'],['Lunge','Hold click'],['Block','F, just before the blow'],['Dash','Space'],
+ ['Move','W A S D'],['Cut','Click, four in a row'],['Lunge','Hold click'],['Guard breaker','Click, then hold click'],['Cut through','Space, then click'],['Point, after a block','F in time, then click'],['Step back cut','S and click, mid-string'],['Block','F, just before the blow'],['Dash','Space'],
  ['Stance','Hold right click, then click'],['Dash cut','Shift and click'],['The Rift','Shift and right click, or T'],
  ['Finish him','Q'],['Sword magic','R, when the bar is full'],['Choose sword magic','Shift and R'],
  ['Techniques','1  2  3'],['Items','Wheel to choose, X to use'],['Sneak','Shift'],['Interact','E'],
  ['Eagle eye','V'],['Hide your face','H'],['Gear','I'],['Map','M'],['Menu','Tab'],['Camera','C'],['Music','N'],['Pause','Esc']]
 // The controls as they are bound now (keys.js), so a changed key shows here too.
 const controls=()=>{if(onPad())return padRows();const k=keyName,w=k('up')+' '+k('left')+' '+k('down')+' '+k('right');return [
- ['Move',w],['Cut','Click'],['Lunge','Hold click'],['Block',k('block')+', just before the blow'],['Dash',k('dash')],
+ ['Move',w],['Cut','Click, four in a row'],['Lunge','Hold click'],['Guard breaker','Click, then hold click'],['Cut through',k('dash')+', then click'],['Point, after a block',k('block')+' in time, then click'],['Step back cut',k('down')+' and click, mid-string'],['Block',k('block')+', just before the blow'],['Dash',k('dash')],
  ['Stance','Hold right click, then click'],['Dash cut','Shift and click'],['The Rift','Shift and right click, or '+k('rift')],
  ['Finish him',k('finish')],['Sword magic',k('magic')+', when the bar is full'],['Choose sword magic','Shift and '+k('magic')],
  ['Techniques',k('tech1')+'  '+k('tech2')+'  '+k('tech3')],['Items','Wheel to choose, '+k('item')+' to use'],['Sneak',k('sneak')],['Interact',k('interact')],
@@ -21,9 +21,11 @@ const controls=()=>{if(onPad())return padRows();const k=keyName,w=k('up')+' '+k(
 const HOW=[
  ['The land','Eight lands, each held by one of the seven commanders, and the temple at the centre. Go anywhere. The far lands are the hardest.'],
  ['Fighting','Cut, block at the last moment, dash out. A blocked man opens up. Q finishes a man when he is open and you have Resolve.'],
+ ['Sword strings','Four cuts, and the fourth turns all the way round. Hold the second or third to break a guard. Cut out of a dash and you go through him. Cut right after a clean block and he gets the point.'],
  ['Resolve','The diamonds under your health. Kills and clean blocks fill them. Executions and techniques spend them.'],
  ['Bosses','They strike in quick strings, then tire. Watch the ground: red marks where they will land. Hit them when they are winded.'],
  ['Sneaking','Shift to crouch. In tall grass you are hard to see. Come from behind and click to kill without a sound.'],
+ ['People','Press E to talk. You are never held there: walk away whenever you like. Whoever you save is not gone.'],
  ['Growing','Points from kills and freed villages buy skills in the menu. Put techniques on 1, 2 and 3 there.'],
  ['Magic','Bring what you find to the Black Rock on the lake and kneel. Each ritual asks for something different.'],
  ['The way','Press M, click a place to mark it, and follow the trail. Press V to see what is hidden.']]
@@ -43,7 +45,7 @@ export class Pause{
   this.page.className=what||'';this.opts=null;if(!what){this.page.innerHTML='';return}
   if(what==='stances'){stancePage(this.page,t=>this.toast(t));return}
   if(what==='options'){this.opts=new Options(this.page,{where:'pause',back:()=>this.show(null),toast:t=>this.toast(t)});return}
-  const rows=what==='controls'?controls().map(([a,b])=>`<p><span>${a}</span><kbd>${b}</kbd></p>`):HOW.map(([a,b])=>`<p><b>${a}</b>${onPad()?padWords(b).replace(/\bPress M\b/,'Press '+padName('map')).replace(/\bPress V\b/,'Press '+padName('eagle')).replace(/\bQ finishes\b/,padName('finish')+' finishes').replace(/^Shift to crouch/,padName('sneak')+' to crouch'):b}</p>`)
+  const rows=what==='controls'?controls().map(([a,b])=>`<p><span>${a}</span><kbd>${b}</kbd></p>`):HOW.map(([a,b])=>`<p><b>${a}</b>${onPad()?padWords(b).replace(/\bPress M\b/,'Press '+padName('map')).replace(/\bPress V\b/,'Press '+padName('eagle')).replace(/\bQ finishes\b/,padName('finish')+' finishes').replace(/^Press E\b/,'Press '+padName('interact')).replace(/^Shift to crouch/,padName('sneak')+' to crouch'):b}</p>`)
   this.page.innerHTML=`<h3>${what==='controls'?'Controls':'How to play'}</h3>`+rows.join('')
  }
  act(a){

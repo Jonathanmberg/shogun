@@ -10,7 +10,7 @@ import {village,inPoly} from './villages.js'
 const V3=THREE.Vector3,PI=Math.PI
 const WOOD='#6a503a',DARK='#3d3129',STONE='#7b7a74',STONE2='#6c6a64',STRAW='#93804f',PLANK='#7a6248',PAPER='#e7a457',RED='#93392e'
 // Rough dry stone: irregular courses of blocks, dark joints, each stone its own tone. Walls, stair treads and parapets.
-const stoneMat=glyphs(new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side:THREE.DoubleSide}),{cell:[.055,.095],space:'rest',gap:.36,clear:true,land:true,
+const stoneMat=glyphs(new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side:THREE.DoubleSide}),{cell:[.055,.095],space:'rest',gap:.36,clear:true,land:true,grey:.78,
  fragment:`{vec2 w=sheet;float rh=.3+.16*hash(vec2(floor(w.y/.4),4.));float row=floor(w.y/rh);float sw=.45+.5*hash(vec2(row,8.));
   vec2 b=vec2(w.x/sw+hash(vec2(row,5.)),w.y/rh),bf=fract(b),e=min(bf,1.-bf)*vec2(sw,rh);float tone=hash(floor(b)+3.);
   float j=smoothstep(.018,.05,min(e.x,e.y)+.03*(hash(floor(w*9.))-.5));outgoingLight*=mix(.12,.62+.6*tone,j);}`})

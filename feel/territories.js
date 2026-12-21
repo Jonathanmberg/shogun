@@ -3,6 +3,7 @@
 import {state} from './state.js'
 export const MIDDLE=[1050,600]
 // Every land is the ground nearest to its own seeds. order: how hard its commander is.
+import {digGraves} from './pits.js'
 export const lands=[
  {id:'plains',sin:'Greed',who:'Genzō',name:'The Plains',color:'#ff5f4d',seeds:[[826,343],[877,550],[816,581],[820,700],[950,640]],label:[860,470]},
  {id:'war',sin:'Wrath',who:'Isamu',name:'The Killing Fields',color:'#ffa336',seeds:[[1197,640],[1300,864],[1117,953],[1225,935],[1010,821],[1493,960],[1190,1113],[1724,1110],[1518,1218],[1063,620]],label:[1270,1020]},
@@ -36,4 +37,7 @@ export const wilds=[
 ].map(([name,kind,x,y])=>({name,kind,x,y,r:K[kind],icon:kind==='village'?'village':'site',wild:true,land:landAt(x,y).id}))
 // The one scene each commander has of his own.
 export const scenes=[['The Salt Gate','plains',950,545,22],['The Two Banners','war',1180,680,28],['The Other Hat','cedar',1500,285,24],['The Long Table','blossom',1570,630,16],['The Low Cells','shore',684,1108,18],['The Lamp Road','snow',825,85,27]].map(([name,land,x,y,r])=>({name,kind:'scene',land,x,y,r,icon:'site',wild:true}))
-export const settle=map=>{for(const w of [...wilds,...scenes])if(!map.site(w.name))map.sites.push(w);return map}
+// The five islands nobody lived on (isles.js). name, land, x, y, r.
+export const ISLES={master:['The Old Man’s Island','west',1886,926,15],witch:['The Island of Seven Flames','shore',22,1102,13],ring:['The Nine Stones','cedar',1618,26,14],spring:['The Black Water','shore',582,1102,12],bells:['The Three Bells','shore',1050,1166,14]}
+const isles=Object.values(ISLES).map(([name,land,x,y,r])=>({name,kind:'isle',land,x,y,r,icon:'site',wild:true,isle:true}))
+export const settle=map=>{for(const w of [...wilds,...scenes,...isles])if(!map.site(w.name))map.sites.push(w);return digGraves(map,landAt)}

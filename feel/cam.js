@@ -30,8 +30,8 @@ export class Cam{
   this.canvas=canvas;this.yaw=0;this.pitch=CAM.pitch;this.idle=9;this.lift=0;this.war=0;this.inside=0;this.roofT=0;this.roofs=[false,false,false,false,false];this.under=false;this.want=false;this.locked=false;this.lost=0;this.failed=0
   this.frame=new V();this.rc=new THREE.Raycaster();this.hits=[1,1,1];this.lifts=[0,0,0];this.arm=1;this.ray=0;this.solidsAt=-9;this.meshes=[]
   addEventListener('mousemove',e=>this.mouse(e))
-  document.addEventListener('pointerlockchange',()=>{const on=document.pointerLockElement===canvas;if(this.locked&&!on&&!this.leaving){this.lost=performance.now();this.onLost?.()}this.locked=on;this.leaving=false;this.asking=false})
-  document.addEventListener('pointerlockerror',()=>{this.failed=performance.now();this.asking=false})
+  document.addEventListener('pointerlockchange',()=>{const on=document.pointerLockElement===canvas;if(this.locked&&!on&&!this.leaving){this.lost=performance.now();this.soft=false;this.onLost?.()}if(this.locked&&!on&&this.leaving)this.soft=true;this.locked=on;this.leaving=false;this.asking=false})
+  document.addEventListener('pointerlockerror',()=>{this.failed=performance.now();this.asking=false;this.soft=false})
  }
  // Without pointer lock (it can fail, or a test window has none) plain mouse movement turns the view too.
  mouse(e){
@@ -47,7 +47,9 @@ export class Cam{
  sync(want){
   this.want=want;document.body.classList.toggle('looking',want)
   if(!want){if(this.locked&&!this.leaving){this.leaving=true;document.exitPointerLock()}return}
-  if(!this.locked&&!this.asking&&!this.pad&&navigator.userActivation?.isActive&&performance.now()-this.failed>1200&&performance.now()-this.lost>700)this.ask()
+  // After a scene, a talk or a letter let the pointer go (we did, not the player), it is taken back at once: no click needed,
+  // so the view turns with the mouse the moment the scene ends (round 3: the camera stayed put after the rescue).
+  if(!this.locked&&!this.asking&&!this.pad&&(navigator.userActivation?.isActive||this.soft)&&performance.now()-this.failed>1200&&performance.now()-this.lost>700)this.ask()
  }
  get trying(){return this.want&&!this.pad&&!this.locked&&performance.now()-this.failed>1200}
  ask(){

@@ -1,6 +1,7 @@
 // What happens after the letters are drawn: thin outlines around people and things, and a soft glow around bright letters.
 import * as THREE from 'three'
 import {bare,hash} from './ascii.js'
+import {eye} from './sharingan.js'
 // How far the strip of the other side reaches: wide and low, like a view through a slit.
 const SLIT=[2048,160],V=THREE.Vector3
 const vert='varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}'
@@ -54,7 +55,7 @@ export class Lens{
       k+=vec3(2.6,2.3,2.2)*mix(vec3(1.),color,.4)*keep*step(w.x,s*1.5)*step(w.y,s*.7)*bits*ends*(1.-hid);}
     }
     gl_FragColor=vec4(k,c.a);}`,Object.fromEntries(['map','deep','beyond','unit','reach','grown','high','hair','bits','age','time','depth','slope','seed','drawn','near'].map(n=>[n,v(0)]).concat([['size',v(new THREE.Vector2())],['range',v(new THREE.Vector2())],['mid',v(new THREE.Vector2())],['along',v(new THREE.Vector2(1,0))],['color',v(new THREE.Color())]])))
-  this.last=m(`varying vec2 v;uniform sampler2D map,glow,deep;uniform vec2 px,range;uniform float fogNear,fogFar,dim,drain;
+  this.last=m(`varying vec2 v;uniform sampler2D map,glow,deep;uniform vec2 px,range;uniform float fogNear,fogFar,dim,drain,red;
    float z(vec2 p){float d=texture2D(deep,p).r;return range.x*range.y/(range.y-d*(range.y-range.x));}
    void main(){vec4 c=texture2D(map,v);float me=z(v),line=0.;
     // Drawn on the near side of an edge, only around things that ask for it.
@@ -62,7 +63,9 @@ export class Lens{
     vec3 k=c.rgb+vec3(.30,.31,.33)*line+texture2D(glow,v).rgb*.95;
     vec2 e=v-.5;k*=1.-.55*smoothstep(.35,.95,length(e)*1.25);
     k=mix(k,vec3(dot(k,vec3(.3,.59,.11))),drain);k*=1.-dim*(.35+.6*smoothstep(.06,.34,length(e*vec2(1.5,1.))));
-    gl_FragColor=vec4(k,1.);\n#include <colorspace_fragment>\n}`,{map:v(this.full.texture),glow:v(this.a.texture),deep:v(this.full.depthTexture),px:v(new THREE.Vector2()),range:v(new THREE.Vector2()),fogNear:v(24),fogFar:v(50),dim:v(0),drain:v(0)})
+    // The open eye: everything is one red, bright things burn, the edges close in.
+    if(red>0.){float g=dot(k,vec3(.34,.5,.16)),q=length(e*vec2(1.25,1.));vec3 r=vec3(1.05,.055,.03)*pow(clamp(g*1.9,0.,1.),1.25)+vec3(1.,.62,.5)*smoothstep(.42,1.15,g)+vec3(.022,0.,.001);k=mix(k,r*(1.-.6*smoothstep(.3,.85,q)),red*.94);}
+    gl_FragColor=vec4(k,1.);\n#include <colorspace_fragment>\n}`,{red:eye.red,map:v(this.full.texture),glow:v(this.a.texture),deep:v(this.full.depthTexture),px:v(new THREE.Vector2()),range:v(new THREE.Vector2()),fogNear:v(24),fogFar:v(50),dim:v(0),drain:v(0)})
  }
  // Four-sample antialiasing only below 1.75 pixels per point: on a retina screen at full resolution it costs a third of the frame and shows nothing.
  size(w,h){const smp=w>=innerWidth*1.5?0:4;if(this.full.samples!==smp){this.full.dispose();this.full.samples=smp}this.full.setSize(w,h);this.W=w;this.H=h;for(const t of this.torn)t.setSize(w,h);const a=Math.max(1,w>>2),b=Math.max(1,h>>2);this.a.setSize(a,b);this.b.setSize(a,b);this.bright.uniforms.px.value.set(1/w,1/h);this.w=a;this.h=b;const t=Math.max(1,Math.round(h/900));this.last.uniforms.px.value.set(t/w,t/h)}

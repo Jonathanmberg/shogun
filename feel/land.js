@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import {glyphs} from './ascii.js'
 import {Builder} from './structures.js'
 import {Person,dress} from './people.js'
-import {state,save,note,give,take,count,befriend,has,changed,price,trust,now,onChange} from './state.js'
+import {state,save,note,give,take,count,befriend,has,changed,price,trust,now,onChange,grantPoint} from './state.js'
 import {village as plan,houseAt,KEYS,inPoly} from './villages.js'
 import {items} from './data.js'
 import {Fighter} from './fighter.js'
@@ -12,9 +12,11 @@ import {moves} from './player.js'
 import {rand} from './world.js'
 import {lands,landAt,danger,dead} from './territories.js'
 import {sins} from './sins.js'
+// voice.js imports the fight and the hud, which lead back here: loaded once the modules are in place.
+let talkable=()=>true;import('./voice.js').then(m=>{talkable=m.talkable}).catch(()=>{})
 import {goals as letterGoals} from './letters.js'
 import {explain,sideGoals,placeLine,begin,tell,via,unlocked,gateGoals} from './missions.js'
-const V=THREE.Vector3
+const V=THREE.Vector3,LEAVE=4.2
 export class Land{
  constructor(ctx){
   Object.assign(this,ctx);this.defs=[];this.live=new Map();this.uses=[];this.people=[];this.visited=null;this.since=20;this.timers=[];this.systems=[]
@@ -73,17 +75,19 @@ export class Land{
   return c
  }
  killed(e){
-  const coins=e.rank.ghost||e.rank.wet||e.rank.jerks?0:1+Math.floor(Math.random()*4)+(e.rank.captain?14:0)+(e.level===2?3:0)
+  const coins=e.rank.ghost||e.rank.wet||e.rank.jerks||e.rank.shade?0:1+Math.floor(Math.random()*4)+(e.rank.captain?14:0)+(e.level===2?3:0)
   if(coins){state.coins+=coins;this.hud.float('+'+coins+' coins')}
   if(e.rank.name==='Hollow Guard'&&Math.random()<.5&&give('Old Name Tag'))this.hud.float('Old Name Tag')
   else if(e.rank.captain&&Math.random()<(has('Trophy Hand')?.8:.4)){const i=Math.random()<.5?'Lacquer Plate':'Star Iron';if(give(i))this.hud.float(i)}
   else if(Math.random()<.14&&!e.rank.ghost){const i=['Linen Bandage','Ash Powder','Rice Ball','Whetstone'][Math.floor(Math.random()*4)];if(give(i))this.hud.float(i)}
-  if(e.rank.captain&&!e.rank.ghost)this.point('A captain is dead.')
+  // Captains drop one skill point; it is the main way to earn them.
+  if(e.rank.captain&&!e.rank.ghost)grantPoint(1,'The captain is dead.')
   this.beaten(e);e.onFall?.();changed()
  }
  // Dead, or run off for good: once nobody of a group is left, its place is free.
  beaten(e){const g=e.owner_;if(g&&!g.done&&g.members.every(m=>m.dead!==undefined||m.ally)){state.flags[g.key]=now();g.done=true;g.reward?.();save()}}
- point(why,n=1){state.points+=n;this.hud.toast(why+' '+(n>1?n+' skill points.':n?'One skill point.':''));changed()}
+ // Round 3: points are scarce. A deed that used to give two gives one; small ones give none (only their line shows).
+ point(why,n=1){const k=Math.floor(n/2);if(k)grantPoint(k,why);else if(why)this.hud.toast(why);changed()}
  // One place that fails to build is logged and skipped; it must never stop the land from updating.
  enter(def,c0){const c=c0||this.ctx(def);this.live.set(def.id,c);try{def.build(c);this.onEnter?.(c,def);c.b.finish()}catch(e){console.error('Place '+def.id+' failed to build:',e);(this.broken||=new Set()).add(def.id);try{this.leave(def.id)}catch(e2){this.live.delete(def.id)}return}for(const l of c.b.lamps)l.place=def.id;for(const p of c.people){const q={x:p.pos.x,z:p.pos.z};this.world.push(q,.4);p.pos.x=q.x;p.pos.z=q.z;p.home.copy(p.pos);p.sure=null}}
  leave(id){
@@ -108,21 +112,27 @@ export class Land{
  unstage(){const s=this.staging;if(!s)return;this.staging=null;try{s.c.b.remove()}catch(e){}}
  near(){
   const p=this.player.pos;let best=null,score=1e9
-  if(this.busy||this.player.dead)return null
+  if(this.busy||this.chat||this.player.dead)return null
   if(this.player.boat)return this.canoe.ashore()
   const tense=this.fight.near(p,10)
   for(const u of this.uses){if((tense&&!u.urgent)||(u.when&&!u.when()))continue;const d=Math.hypot(u.x-p.x,u.z-p.z);if(d<u.r&&d-(u.urgent?9:0)<score){best=u;score=d-(u.urgent?9:0)}}
-  if(!tense)for(const q of this.people){if(!q.talk||q.dead!==undefined||(q.when&&!q.when()))continue;const d=q.pos.distanceTo(p);if(d<2.4&&d-.3<score){score=d-.3;best={x:q.pos.x,z:q.pos.z,person:q,label:()=>(q.verb||'Talk to')+' '+q.name,act:()=>this.converse(q)}}}
+  if(!tense)for(const q of this.people){if(!q.talk||!talkable(q)||q.dead!==undefined||(q.when&&!q.when()))continue;const d=q.pos.distanceTo(p);if(d<2.7&&d-.3<score){score=d-.3;best={x:q.pos.x,z:q.pos.z,person:q,label:()=>(q.verb||'Talk to')+' '+q.name,act:()=>this.converse(q)}}}
   return best
  }
- async run(f){if(this.busy)return;this.busy=true;this.player.locked=true;try{await f(this.hud)}catch(e){console.error(e)}finally{this.busy=false;this.player.locked=false;this.hud.close();changed();save()}}
+ async run(f){if(this.busy)return;if(this.chat){this.hud.leave();this.endChat(this.chat)}this.busy=true;this.player.locked=true;try{await f(this.hud)}catch(e){console.error(e)}finally{this.busy=false;this.player.locked=false;this.hud.close();changed();save()}}
  // Run a scene a little later, once nobody is talking.
- async after(t,f){await new Promise(r=>this.timers.push({t,r}));await new Promise(r=>this.timers.push({f:()=>!this.busy&&!this.player.dead,r}));return this.run(f)}
- interact(){const u=this.near();if(!u)return false;this.player.reachOut();this.run(()=>u.act(this.hud));return true}
- async converse(q){
-  q.talking=true;this.player.goal=Math.atan2(q.pos.x-this.player.pos.x,q.pos.z-this.player.pos.z)
-  try{if(this.player.drawn){this.player.draw(false);this.player.calmFor=9;await this.hud.say(q.name,'Put that away first.')}await q.talk(this.hud,q)}finally{q.talking=false}
+ async after(t,f){await new Promise(r=>this.timers.push({t,r}));await new Promise(r=>this.timers.push({f:()=>!this.busy&&!this.chat&&!this.player.dead,r}));return this.run(f)}
+ interact(){const u=this.near();if(!u)return false;if(u.person){this.converse(u.person);return true}this.player.reachOut();this.run(()=>u.act(this.hud));return true}
+ // Talking: E, and he talks. You are not held: walk about, look round, or just leave (LEAVE m) and he stops. Only when the
+ // talk turns into something more (a letter in your hands, a fade, a crossing) are you held until it is done (hud.scene).
+ async converse(q,talk){
+  const p=this.player,c=this.chat={q,hold:()=>{p.locked=true},over:()=>this.endChat(c)};this.hud.chat=c;q.talking=true
+  p.goal=Math.atan2(q.pos.x-p.pos.x,q.pos.z-p.pos.z);if(p.drawn){p.draw(false);p.calmFor=9}
+  try{await (talk||q.talk).call(q,this.hud,q)}catch(e){console.error(e)}finally{this.endChat(c)}
  }
+ endChat(c){if(this.chat!==c)return;this.chat=null;this.hud.chat=null;c.q.talking=false;if(c.scene)this.player.locked=false;this.hud.close();changed();save()}
+ // Every frame: too far, a fight, or death ends it.
+ chatting(){const c=this.chat,p=this.player;if(!c||c.scene||c.left)return;if(c.q.pos.distanceTo(p.pos)>LEAVE||p.dead||p.boat||c.q.dead!==undefined||this.fight.near(p.pos,12)){c.q.talking=false;this.hud.leave()}}
  async shop(v,stock,who){
   for(;;){
    const list=stock.filter(i=>items[i]),i=await this.hud.ask(who,'You have '+state.coins+' coins.'+((state.cheap[v]||0)>now()?' Prices are lower for you this week.':''),[...list.map(i=>i+' · '+price(i,v)),'Nothing'])
@@ -133,7 +143,7 @@ export class Land{
  async rest(text='You sleep badly, but you sleep.'){
   await this.hud.fade(1);const p=this.player;state.clock=(state.clock+.33);if(state.clock>=1){state.clock-=1;state.days++}
   for(const k of ['curseSpent','debtSpent','bloodSpent'])delete state.flags[k];p.hp=p.maxHp;p.stamina=p.maxStamina
-  state.pos=[p.pos.x,p.pos.z];save();await this.hud.say('',text+' Progress saved.');await this.hud.fade(0)
+  state.pos=[p.pos.x,p.pos.z];save();this.hud.toast(text+' Progress saved.');await new Promise(r=>setTimeout(r,this.hud.fast?1:1600));await this.hud.fade(0)
  }
  // A dry, open place near a landmark.
  // land.landAt[name] = [x,z]: a fixed landing for a place whose middle must stay clear (arenas/index.js).
@@ -160,7 +170,11 @@ export class Land{
  }
  goalStep(){
   if(!state.flags.prologue)return ['',null]
-  const all=this.goals(),g=all.find(g=>g.id===state.track)||all[0];return g?[g.text,g.at,g]:[state.flags.shogun?'Without him, the war comes back':'',null]
+  // Round 3: the goal at the top left is the one for the land you stand in. A Sin's goal shows once you are inside his
+  // land; another land's goal only when you picked it on the map (state.picked) or follow a letter's lead. The map lists everything.
+  const all=this.goals(),P=this.player.pos,here=landAt(P.x,P.z)?.id||this.in_?.id,local=g=>!g.at||!here||landAt(g.at[0],g.at[1])?.id===here
+  const ok=g=>local(g)||g.id===state.picked&&!g.sin||g.id===state.picked&&g.sin&&state.pickedSin||String(g.id).startsWith('letter:')&&g.id===state.track
+  const g=all.find(g=>g.id===state.track&&ok(g))||all.find(local);return g?[g.text,g.at,g]:[state.flags.shogun?'Without him, the war comes back':'',null]
  }
  goalText(){return this.goalStep()[0]}
  goalPlace(){return this.goalStep()[1]}
@@ -183,7 +197,7 @@ export class Land{
  async sail(name,x,z){await this.hud.fade(1);this.go(x,z);this.hud.place(name);await this.hud.fade(0)}
  // ---- every frame ----
  update(dt,time){
-  const p=this.player;this.stream(p.pos)
+  const p=this.player;this.stream(p.pos);this.chatting()
   if(!this.frozenClock)state.clock+=dt/1500;if(state.clock>=1){state.clock-=1;state.days++}this.world.day=state.clock
   for(const q of this.people){const far=q.pos.distanceTo(p.pos),on=far<(this.peopleFar||30)&&!q.inside;if(q.shown!==on){q.shown=on;for(const m of [q.root,...q.props,...q.cloths.map(c=>c.mesh)])m.visible=on;if(on)for(const c of q.cloths)c.first=true}if(on||q.follow_||q.always)q.update(dt,p,time,this.world.wind,this.fight)}
   // Water: splashes at your feet while you wade (you are slower there, player.js), and a word when it gets too deep to cross.
@@ -212,9 +226,9 @@ export class Land{
  border(dt){
   this.crossed=(this.crossed||0)-dt;this.borderT=(this.borderT||0)-dt;if(this.quiet||this.borderT>0)return;this.borderT=.5
   const p=this.player.pos,l=landAt(p.x,p.z);if(l&&!state.flags['seen:'+l.id]&&!this.quiet){state.flags['seen:'+l.id]=true;changed()}// Where you wake (a new game or Continue) needs no banner: the first land is taken silently, and so is the place you stand in.
-  if(!this.in_&&l){this.in_=l;this.next_=null;this.visited=this.map.where(p.x,p.z)?.name||null;return}
+  if(!this.in_&&l){this.in_=l;this.next_=null;this.visited=this.map.where(p.x,p.z)?.name||null;this.lastGoal=null;this.goalNow();return}
   if(l===this.in_){this.next_=null;return}if(this.in_&&this.next_!==l){this.next_=l;return}
-  if(this.hud.foe||this.busy||this.fight.near(p,12))return;this.in_=l;this.next_=null;this.crossed=4.6;this.visited=null;this.hud.land(l.name,l.sin?(dead(l)?l.who+' is dead':state.track===l.sin?l.who:''):'',l.color)
+  if(this.hud.foe||this.busy||this.fight.near(p,12))return;this.in_=l;this.next_=null;this.crossed=4.6;this.visited=null;this.lastGoal=null;this.goalNow();this.hud.land(l.name,l.sin?(dead(l)?l.who+' is dead':state.track===l.sin?l.who:''):'',l.color)
  }
  // Bitter root grows away from the roads. The same patch comes back two days after it is picked.
  forage(dt){

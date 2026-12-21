@@ -10,7 +10,7 @@ const core={
 }
 const side={
  Combat:[[2,'Return the Knife','Blocked knives fly back at the thrower.'],[2,'Shoulder Break','Technique, one Resolve. Drive your shoulder into the man in front of you. He staggers open, so Q can finish him.'],[3,'Iron Wrist','Deflected enemies stay open 40% longer.'],[3,'Flowing Cut','The third cut hits everyone close to you.'],[4,'Last Stand','Blocks give double Resolve while you have one health.'],[1,'High Stance','Your stance is ready a third faster, steps in farther and cuts harder.'],[1,'Reed Cutter','The crouching cut goes two meters farther and cuts deeper.'],[4,'Falling Sky','A full stance cut hits everyone in front of you and staggers those beside them.'],[5,'Second Reed','Click again after a crouching cut to cut back for free.']],
- Execution:[[1,'Chiburi','Technique, one Resolve. Within three seconds of a kill, flick the blood off your blade into the nearest man’s eyes. He is blind and open for two seconds.'],[2,'Cold Stare','Executions send nearby soldiers running too, not only recruits.'],[3,'Borrowed Blade','After an execution, the victim’s sword flies into another enemy.'],[3,'Clean Hands','Executions restore one health.'],[4,'No Witnesses','Keep two Resolve after an execution.']],
+ Execution:[[1,'Chiburi','Technique, one Resolve. Within three seconds of a kill, flick the blood off your blade into the nearest man’s eyes. He is blind and open for two seconds.'],[2,'Cold Stare','Executions send nearby soldiers running too, not only recruits.'],[3,'Borrowed Blade','After an execution, the victim’s sword flies into another enemy.'],[3,'Clean Hands','Executions restore one health.'],[4,'No Witnesses','Keep two Resolve after an execution.'],[5,'Mangekyō Sharingan','Technique. The world turns red. For five seconds everyone else moves in slow time and you do not. The execution meter fills three times as fast. Rests ninety seconds.']],
  Stealth:[[1,'Soft Step','Enemies hear you from half as far.'],[2,'Straw Man','Technique. Leave your hat behind for nine seconds. Guards walk to it.'],[2,'Drag','Silent kills leave no body for others to find.'],[3,'Rope Walker','Walk quietly on planks and bridges.'],[4,'Multikill','Crouched near two or more enemies who have not seen you, Q holds time. A digit flashes over each head in turn. Type them back in that order and cut down every one you got right.']],
  Survival:[[1,'Field Dressing','Bandages work while you walk.'],[2,'Mountain Lungs','Snow and steep paths no longer slow you.'],[3,'Deep Pockets','Two more satchel rows.'],[4,'Second Wind','A close dodge returns its stamina.']],
  Hunting:[[1,'Forager','Find twice as many herbs.'],[2,'Read the Wind','Grass bends around hidden enemies.'],[3,'Trophy Hand','Captains drop binding metal more often.'],[4,'Known Habits','Read a captain’s weakness before the fight.']]
@@ -22,9 +22,11 @@ const sealed={
  Survival:['The Debt','Once between rests, stand up after a fatal blow.','Split Lantern','Curse','Let the second shadow strike you, then cut its cord.'],
  Hunting:['Borrowed Eyes','V lets you see through an enemy far away.','Puppet Isle','Possession','Wear the gatekeeper’s mask until the strings go slack.']
 }
+// Skill points each tier costs (round 3, Jonathan: three for the basic ones, up to ten for the best). Sealed skills are earned by their ritual.
+export const COST=[0,3,4,5,7,10]
 export const skills=branches.flatMap(b=>[
- ...core[b].map(([name,text],i)=>({name,text,branch:b,kind:'core',tier:i+1,needs:i?core[b][i-1][0]:null})),
- ...side[b].map(([tier,name,text])=>({name,text,branch:b,kind:'side',tier,needs:core[b][tier-1][0]})),
+ ...core[b].map(([name,text],i)=>({name,text,branch:b,kind:'core',tier:i+1,cost:COST[i+1],needs:i?core[b][i-1][0]:null})),
+ ...side[b].map(([tier,name,text])=>({name,text,branch:b,kind:'side',tier,cost:COST[tier],needs:core[b][tier-1][0],...(name==='Mangekyō Sharingan'?{sins:5}:{})})),
  (([name,text,site,magic,rite])=>({name,text,branch:b,kind:'sealed',tier:6,needs:core[b][4][0],site,magic,rite}))(sealed[b])
 ])
 export const skillOf=Object.fromEntries(skills.map(s=>[s.name,s]))

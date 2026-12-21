@@ -154,7 +154,7 @@ function feet(f,volume,range){
  let g=ground(f.pos.x,f.pos.z,f.pos.y);if(g==='wade')g='water'
  const run=f.run||0,sneak=f.sneak||0;play('step_'+g,{at:f,range,volume:volume*(.75+.45*run)*(1-.65*sneak),rate:1+.06*run,jitter:.07})
 }
-const SWING=m=>m===moves.cuts[2]||m===moves.fall?'swing_heavy':m===moves.lunge||m===moves.silent?'thrust':m===moves.block?'block':moves.cuts.includes(m)||m===moves.counter||m===moves.reed?'swing_light':null
+const SWING=m=>m?.snd?m.snd:m===moves.cuts[2]||m===moves.fall?'swing_heavy':m===moves.lunge||m===moves.silent?'thrust':m===moves.block?'block':moves.cuts.includes(m)||m===moves.counter||m===moves.reed?'swing_light':null
 function player(P){
  const s=memo(P)
  if(P.move!==s.move||(P.move&&P.t<(s.t??0)-.05)){

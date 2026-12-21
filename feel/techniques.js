@@ -7,6 +7,8 @@ import {moves} from './player.js'
 import {blind} from './enemy.js'
 import {state,has,count,changed,save} from './state.js'
 import {items} from './data.js'
+import {FORMS,form,formCan,hook as formHook,tick as formTick} from './forms.js'
+import {NAME as EYENAME,EYE,openEye,eye as sharingan} from './sharingan.js'
 import {is as keyIs,name as keyName} from './keys.js'
 
 // ---- tuning ----
@@ -20,8 +22,9 @@ export const TECH={
  'Straw Man':{cooldown:9}                                          // seconds the hat stays and the technique rests
 }
 // Every technique, in the order the HUD names them. Anything here that you have learned can go in a slot.
-export const TECHNIQUES=['Shoulder Break','Chiburi','Straw Man']
-const short={'Shoulder Break':'Shoulder','Chiburi':'Chiburi','Straw Man':'Straw Man'}
+export const TECHNIQUES=['Shoulder Break','Chiburi','Straw Man',...Object.keys(FORMS),EYENAME]
+Object.assign(TECH,FORMS,{[EYENAME]:{cooldown:EYE.cooldown}})
+const short={'Shoulder Break':'Shoulder','Chiburi':'Chiburi','Straw Man':'Straw Man',[EYENAME]:'Sharingan',...Object.fromEntries(Object.entries(FORMS).map(([n,q])=>[n,q.short]))}
 const V=THREE.Vector3,flat=v=>v.clone().setY(0)
 
 // ---- the moves ----
@@ -89,7 +92,7 @@ const CSS=`#quick{align-items:flex-end}#quick .tq{transition:opacity .4s}#quick.
 export class Techniques{
  // free(): the player may act (no menu, no scene, not dead, not talking).
  constructor({fight,player,effects,land,hud,scene,multi,free}){
-  Object.assign(this,{fight,player,effects,land,hud,scene,multi,free,cool:{},after:0,wait:null,shown:0,step:0,last:0,box:null});fight.wet=0
+  Object.assign(this,{fight,player,effects,land,hud,scene,multi,free,cool:{},after:0,wait:null,shown:0,step:0,last:0,box:null});fight.wet=0;formHook(fight)
   const s=document.createElement('style');s.textContent=CSS;document.head.append(s)
   // The blade is wet for a few seconds after anything that bleeds dies.
   const killed=fight.onKill;fight.onKill=e=>{killed?.(e);const r=e.rank;if(!r.ghost&&!r.spirit&&!r.jerks&&!e.fake)fight.wet=TECH.Chiburi.wet}
@@ -114,6 +117,8 @@ export class Techniques{
   if(name==='Shoulder Break'){if(p.resolve<TECH[name].cost)return quiet?false:'Not enough Resolve.';return shoulderTarget(F,this.aim?.())?'':quiet?false:'Nobody close enough.'}
   if(name==='Chiburi'){if(!(F.wet>0))return quiet?false:'The blade is clean.';if(p.resolve<TECH[name].cost)return quiet?false:'Not enough Resolve.';return flickTarget(F,this.aim?.())?'':quiet?false:'Nobody to throw it at.'}
   if(name==='Straw Man'){if(F.lure||this.cool[name]>0)return quiet?false:'The hat is still out there.';return ''}
+  if(name===EYENAME)return sharingan.on||this.cool[name]>0?(quiet?false:'Your eyes are still bleeding.'):''
+  if(FORMS[name]){const c=FORMS[name];if(this.cool[name]>0)return quiet?false:'Not yet.';if(c.cost&&p.resolve<c.cost)return quiet?false:'Not enough Resolve.';const w=formCan(F,name,this.aim?.());return w?(quiet?false:w):''}
   return quiet?false:''
  }
  busy(){const p=this.player,m=p.move;return p.dead||p.grabbed||p.locked||p.rooted||p.boat||m===moves.execute||m===moves.silent||(m&&m!==moves.block&&p.t<(m.chain??m.free??m.length))}
@@ -134,6 +139,8 @@ export class Techniques{
   if(name==='Shoulder Break')ok=shoulder(F,aim)
   else if(name==='Chiburi')ok=chiburi(F,aim)
   else if(name==='Straw Man')ok=this.straw()
+  else if(name===EYENAME)ok=openEye(F)
+  else if(FORMS[name])ok=form(F,name,aim)
   if(!ok)return false
   const c=TECH[name];if(c.cost)p.gain(-c.cost);if(c.cooldown)this.cool[name]=c.cooldown
   this.used=name;this.wait=null;this.onUse?.(name);return true
@@ -157,7 +164,7 @@ export class Techniques{
  ask(e){return this.prompts?.get(e)||null}
  // ---- every frame ----
  update(real){
-  const F=this.fight,p=this.player;F.wet-=real;this.after-=real;this.shown-=real;for(const k in this.cool)this.cool[k]-=real
+  const F=this.fight,p=this.player;F.wet-=real;formTick(F,real);this.after-=real;this.shown-=real;for(const k in this.cool)this.cool[k]-=real
   if(this.multi?.on)this.after=TECH.guard
   if(this.wait){this.wait.t-=real;if(this.wait.t<=0)this.wait=null;else if(!this.busy())this.fire(this.wait.i,true)}
   // Emblems: only for what is slotted, only when it would work.
@@ -183,10 +190,13 @@ export class Techniques{
  }
  // ---- the Skills page: the three boxes over the tree ----
  strip(menu,b,name){
+  if(menu.form_&&(!has(menu.form_)||menu.formAt!==menu.skill+':'+menu.branch))menu.form_=null
+  if(menu.form_)name=menu.form_
   const w=document.createElement('div');w.className='slots';const s=this.slots,mine=TECHNIQUES.includes(name)&&has(name)
   s.forEach((n,i)=>{const x=document.createElement('button');x.className=n&&n===name?'on':'';x.innerHTML='<b></b><span></span>';x.children[0].textContent=i+1;x.children[1].textContent=n?short[n]:'—';x.onclick=()=>{if(mine)this.pick(menu,name,i)};w.append(x)})
   const why=this.locked(),tip=document.createElement('p');tip.textContent=!this.learned().length?'Techniques you learn go here. 1, 2 and 3 use them.':mine?(why||'Press 1, 2 or 3 to put '+name+' there.'):'Techniques are marked [ ]. Choose one to put it on 1, 2 or 3.';w.append(tip);b.prepend(w)
+  const old=Object.keys(FORMS).filter(has);if(old.length){const r=document.createElement('div');r.className='slots forms';const t=document.createElement('p');t.textContent='From the old man';r.append(t);for(const n of old){const x=document.createElement('button');x.textContent=n;x.className=menu.form_===n?'on':'';x.onclick=()=>{menu.form_=menu.form_===n?null:n;menu.formAt=menu.skill+':'+menu.branch;menu.draw()};r.append(x)}w.after(r);if(menu.form_){const d=document.createElement('p');d.className='formtext';d.textContent=FORMS[menu.form_].text;r.after(d)}}
   for(const n of document.querySelectorAll('#menu .web .node'))if(TECHNIQUES.includes(n.textContent)){n.classList.add('tech');n.lastChild.dataset.k=s.indexOf(n.textContent)+1||' '}
  }
- pick(menu,name,i){if(this.locked()){menu.land.hud.toast(this.locked());return false}const ok=this.assign(name,i);if(ok)menu.draw();return ok}
+ pick(menu,name,i){if(menu.form_&&has(menu.form_))name=menu.form_;if(this.locked()){menu.land.hud.toast(this.locked());return false}const ok=this.assign(name,i);if(ok)menu.draw();return ok}
 }

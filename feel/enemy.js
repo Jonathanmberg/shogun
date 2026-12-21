@@ -23,9 +23,13 @@ const sweep=(w,o)=>blow([[w*.72,'Sword_Regular_B',0,.14],[w*.28,'Sword_Regular_B
 const hop=move([[.1,'Sword_Block',0,.112],[.28,'Sword_Block',.112,.5],[.12,'Sword_Block',.65,.8]],{grip:.6,fade:.06,hop:true})
 export const blows={chopSlow,cutA,cutB,over,thrust,throwKnife,grab,poke,sweep}
 // Which spear move fits the distance. long: from reach. double: two pokes. sweep: when you are too close. hop: step back, then thrust.
-const spearman={long:[thrust(.95,{spear:'long'})],double:[poke(.7,{next:.24}),poke(.52)],sweep:[sweep(1)],after:[thrust(.85,{spear:'long'})]}
-const guardSpear={long:[thrust(.78,{spear:'long'})],double:[poke(.56,{next:.18}),poke(.42)],sweep:[sweep(.82)],after:[thrust(.72,{spear:'long'})],more:[[poke(.55,{next:.2}),sweep(.8)],[thrust(.82,{next:.35,spear:'long'}),thrust(.62,{spear:'long'})]]}
+// Tells (fight.js glint): blue = parry only (F at the last moment), red = dodge only, yellow = dodge or lose the sword. No colour: block.
+// The long thrust is blue: hold F early and the point goes past the guard. The sweep is red.
+const spearman={long:[thrust(.95,{spear:'long',red:false,parry:true})],double:[poke(.7,{next:.24}),poke(.52)],sweep:[sweep(1)],after:[thrust(.85,{spear:'long',red:false,parry:true})]}
+const guardSpear={long:[thrust(.78,{spear:'long',red:false,parry:true})],double:[poke(.56,{next:.18}),poke(.42)],sweep:[sweep(.82)],after:[thrust(.72,{spear:'long',red:false,parry:true})],more:[[poke(.55,{next:.2}),sweep(.8)],[thrust(.82,{next:.35,spear:'long',red:false,parry:true}),thrust(.62,{spear:'long'})]]}
 const dark={...common,rim:'#59605c',hat:'#3a3a36'}
+// Captain strings: ~0.5 s from contact to contact.
+const CAP={three:[cutA(.5,{next:.16}),cutB(.34,{next:.16}),cutA(.34)],red:[cutA(.5,{next:.16}),cutB(.34,{next:.2}),over(.62,{red:true,big:true})],blue:[cutB(.5,{next:.16}),cutA(.34,{next:.2}),thrust(.6,{red:false,parry:true,reach:3.6})]}
 // Every soldier of the Shogun wears the same colors (army.js). How much armor shows his rank.
 const army={...common,robe:ARMY.robe,body:ARMY.body,accent:ARMY.accent,hat:ARMY.hat,rim:ARMY.rim,steel:ARMY.steel,trail:ARMY.trail,set:'Army'}
 // Spirits are a sick pale green, never white.
@@ -33,18 +37,19 @@ const wraith={robe:'#8fb08f',body:'#5f7c62',accent:'#b3cfa9',hat:'#82a385',rim:'
 // A pattern is a list of blows. Deflecting one leads into the next. Deflecting the last leaves them open.
 export const ranks=[
  {name:'Recruit',hp:2,rest:[1.1,2.2],pace:1.9,patterns:[[chopSlow(.82)]],look:{...army,robe:'#3d3f46',army:'recruit'}},
- {name:'Duelist',hp:3,rest:[.9,1.7],pace:2.3,skilled:true,patterns:[[cutA(.55)]],look:{...army,army:'light'}},
- {name:'Heavy',hp:5,rest:[1.3,2.2],pace:1.6,skilled:true,armored:true,patterns:[[over(.69)]],look:{...army,army:'heavy',size:1.2}},
+ {name:'Duelist',hp:3,rest:[.9,1.7],pace:2.3,skilled:true,patterns:[[cutA(.55)],[cutA(.55)],[cutA(.55,{next:.3}),thrust(.66,{red:false,parry:true,reach:3.4})]],look:{...army,army:'light'}},
+ {name:'Heavy',hp:5,rest:[1.3,2.2],pace:1.6,skilled:true,armored:true,patterns:[[over(.69)],[over(.69)],[over(.86,{red:true,disarm:true,big:true})]],look:{...army,army:'heavy',size:1.2}},
  {name:'Spearman',hp:3,rest:[1.2,2.3],pace:2,far:3.4,near:4.6,spear:spearman,patterns:[spearman.long,spearman.double,spearman.sweep],look:{...army,army:'light',weapon:'spear'}},
  {name:'Knife Thrower',hp:1,rest:[1.4,2.6],pace:2.4,far:7.5,near:12,shy:true,patterns:[[throwKnife(.6)]],look:{...army,army:'light',weapon:'knives',size:.96}},
- {name:'Captain',hp:6,rest:[1.1,1.9],pace:2.3,skilled:true,armored:true,captain:true,calls:true,patterns:[[cutA(.6),cutB(.52)],[over(.72)],[cutB(.6),over(.7)]],look:{...army,army:'captain',size:1.15}},
+ // A captain is quick and strings three cuts with short gaps: F F F in rhythm, or dash out after the first. The last cut may be red (dash) or blue (parry late).
+ {name:'Captain',hp:6,rest:[.8,1.4],pace:2.7,skilled:true,armored:true,captain:true,calls:true,patterns:[CAP.three,CAP.red,CAP.blue,[over(.62)],CAP.three],look:{...army,army:'captain',size:1.15,banner:'#a3271f'}},
  {name:'Hollow Guard',hp:2,rest:[1.2,2.2],pace:1.5,ghost:true,blinks:true,patterns:[[cutA(.7)]],look:{...common,...wraith,helmet:true,ghost:true}},
  {name:'Hollow Captain',hp:7,rest:[1.4,2.1],pace:1.6,ghost:true,blinks:true,splits:true,captain:true,skilled:true,patterns:[[cutA(.66)],[cutB(.62),cutA(.5)]],look:{...common,...wraith,robe:'#a1c19e',accent:'#c6e0ba',rim:'#d2ecc6',steel:'#dcf6d2',trail:'#bdeeb2',helmet:true,ghost:true,size:1.28,crest:'#c9e8b9'}},
  {name:'Drowned',hp:3,rest:[.8,1.8],pace:1.1,creeps:true,wet:true,patterns:[[grab(.85)]],look:{...common,robe:'#2c3f3d',body:'#1a2624',accent:'#45604a',hat:'#22302c',rim:'#3d574f',weapon:'none',bare:true,drips:true}},
  {name:'Masked',hp:2,rest:[1.6,2.4],pace:1.9,echoes:true,patterns:[[cutA(.78)]],look:{...common,robe:'#7f9a80',body:'#3e4a3f',accent:'#8a2f2a',hat:'#3e4a3f',rim:'#9fbb9a',steel:'#c4dcbc',mask:'#b9d2ae',bare:true}},
  {name:'Puppet',hp:4,rest:[.9,1.6],pace:1.7,jerks:true,armored:true,skilled:true,slowTurn:.7,patterns:[[cutA(.9)],[over(.95)]],look:{...common,robe:'#5f5a3a',body:'#77744a',accent:'#b5322e',hat:'#4a4630',rim:'#b5322e',mask:'#b4bd90',bare:true,cords:true}},
  {name:'Mourner',hp:1,rest:[9,9],pace:1.2,far:9,shy:true,wails:true,patterns:[],look:{...common,robe:'#a3c09f',body:'#62785f',accent:'#9fbb98',hat:'#9fbb98',rim:'#bcd6b4',weapon:'none',veil:'#b2cea9'}},
- {name:'Hatamoto',hp:5,rest:[.8,1.5],pace:2.5,skilled:true,armored:true,elite:true,patterns:[[cutA(.52,{next:.3}),cutB(.48)],[cutB(.5,{next:.28}),cutA(.46,{next:.5}),over(.62)],[thrust(.78,{next:.3}),cutB(.5)]],look:{...army,army:'elite',size:1.05}},
+ {name:'Hatamoto',hp:5,rest:[.8,1.5],pace:2.5,skilled:true,armored:true,elite:true,patterns:[[cutA(.5,{next:.2}),cutB(.36,{next:.2}),cutA(.34,{next:.2}),cutB(.5,{red:true,big:true})],[cutB(.5,{next:.28}),cutA(.46,{next:.5}),over(.62)],[thrust(.78,{next:.3,red:false,parry:true}),cutB(.5)]],look:{...army,army:'elite',size:1.05}},
  {name:'Hunter',hp:4,rest:[.9,1.6],pace:2.6,skilled:true,elite:true,patterns:[[cutA(.54,{next:.3}),cutB(.5)],[cutB(.54)],[thrust(.85)]],look:{...common,robe:'#4f4740',body:'#211d1a',accent:'#8a6a3c',hat:'#2c2824',rim:'#5a4630',trail:'#ffb27a',set:'Hunter'}},
  {name:'Hunter Knives',hp:3,rest:[1.3,2.2],pace:2.6,far:6.5,near:12,shy:true,elite:true,patterns:[[throwKnife(.55)]],look:{...common,robe:'#4f4740',body:'#211d1a',accent:'#8a6a3c',hat:'#2c2824',rim:'#5a4630',weapon:'knives',set:'Hunter'}},
  {name:'Hatamoto Spear',hp:4,rest:[.9,1.7],pace:2.3,skilled:true,elite:true,far:3.4,near:4.8,spear:guardSpear,patterns:[guardSpear.long,guardSpear.double,guardSpear.sweep,...guardSpear.more],look:{...army,army:'elite',weapon:'spear',size:1.05}}
@@ -53,6 +58,8 @@ export const kind=Object.fromEntries(ranks.map((r,i)=>[r.name,i]))
 const hurt=move([[.4,'Hit_Chest',0,.33]],{grip:.3,fade:.03})
 export const bow=(t=1.5,answer)=>({...move([[t,'Idle_Loop',0,t]],{grip:0,fade:.2}),bow:true,answer})
 const guard=move([[.06,'Sword_Block',0,.112],[.22,'Sword_Block',.112,.5],[.25,'Sword_Block',.65,1.1]],{fade:.04})
+// A feint: he jerks the blade up and steps in, then stops. Not a blow.
+export const feint=move([[.1,'Sword_Block',0,.112],[.16,'Sword_Block',.112,.32],[.2,'Sword_Block',.65,.95]],{grip:.6,fade:.05,feint:true})
 export const parried=move([[.16,'Hit_Chest',0,.2]],{grip:.5,fade:.03})
 const open=move([[.3,'Hit_Chest',0,.33],[.85,'Crouch_Idle_Loop',0,.85]],{grip:.4,fade:.04,open:true})
 const longOpen=move([[.3,'Hit_Chest',0,.33],[1.35,'Crouch_Idle_Loop',0,1.35]],{grip:.4,fade:.04,open:true})
@@ -69,11 +76,15 @@ export function trim(prop,glyphs,std,look){
   const s=new THREE.Shape();s.moveTo(0,-.02);s.quadraticCurveTo(.26,.06,.3,.34);s.quadraticCurveTo(.16,.12,0,.1);s.quadraticCurveTo(-.16,.12,-.3,.34);s.quadraticCurveTo(-.26,.06,0,-.02)
   const c=mesh(new THREE.ShapeGeometry(s),glyphs(new THREE.MeshBasicMaterial({color:look.crest,side:THREE.DoubleSide}),{cell:[.03,.05],gap:.55,space:'rest'}));c.position.set(0,.06,.13);this.hat.add(c)
  }
+ // A captain carries a banner on his back, so he reads from far off.
+ if(look.banner){const g=prop('spine003',mesh(new THREE.CylinderGeometry(.013,.013,1.55,5),mat('#2a211b')),[0,.62,-.2]),f=mesh(new THREE.BoxGeometry(.32,.62,.025),glyphs(new THREE.MeshBasicMaterial({color:look.banner}),{cell:[.03,.05],gap:.3,space:'rest'}));f.position.set(.17,.42,0);g.add(f);const mon=mesh(new THREE.BoxGeometry(.14,.14,.045),glyphs(new THREE.MeshBasicMaterial({color:'#e9e1cc'}),{cell:[.02,.03],gap:.3,space:'rest'}));mon.position.set(.17,.5,0);g.add(mon);g.parent.steady=1}
  if(look.mask){
   const g=new THREE.SphereGeometry(.125,14,10,0,Math.PI*2,0,Math.PI*.52).rotateX(Math.PI/2);const m=prop('head',mesh(g,glyphs(new THREE.MeshBasicMaterial({color:look.mask,side:THREE.DoubleSide}),{cell:[.03,.04],gap:.7,space:'rest'})),[0,.08,.06])
   for(const x of [-.045,.045]){const e=mesh(new THREE.BoxGeometry(.045,.012,.02),new THREE.MeshBasicMaterial({color:'#080808'}));e.position.set(x,.03,.115);m.add(e)}
   const hair=prop('head',mesh(new THREE.SphereGeometry(.135,14,10),mat('#1b1a19')),[0,.1,-.02]);hair.scale.y=1.05
  }else if(look.bare){const h=prop('head',mesh(new THREE.SphereGeometry(.13,14,10),mat(look.hair||'#201d1b')),[0,.11,-.015]);const k=mesh(new THREE.SphereGeometry(.05,8,6),h.material);k.position.set(0,.13,-.06);h.add(k)}
+ // Old cuts, healed badly: across the chest, then the face, then the arm.
+ if(look.scars)for(let i=0;i<look.scars;i++){const m=mesh(new THREE.BoxGeometry([.42,.17,.05][i],.022,.02),new THREE.MeshBasicMaterial({color:'#ff7a66'}));m.rotation.z=[.75,-.9,.3][i];prop(['spine003','head','spine003'][i],m,[[0,.04,.175],[.02,.07,.14],[-.1,-.1,.17]][i])}
  if(look.veil)for(let i=0;i<10;i++){const a=i/10*6.283,m=mesh(new THREE.PlaneGeometry(.17,.42),mat(look.veil===true?'#f0eee6':look.veil,[.02,.034],.2));m.material.side=THREE.DoubleSide;m.position.set(Math.sin(a)*.28,-.2,Math.cos(a)*.28);m.rotation.y=a;this.hat.add(m)}
  if(look.drips)for(let i=0;i<9;i++){const m=mesh(new THREE.ConeGeometry(.03,.5+.3*Math.random(),4),mat(i%2?'#42614a':'#1a2a28'));m.rotation.x=Math.PI;prop(i<5?'spine003':'head',m,[(Math.random()-.5)*.35,i<5?-.1:-.05,(Math.random()-.5)*.3])}
  if(look.cords)for(const b of ['handL','handR','head','footL','footR']){const m=mesh(new THREE.CylinderGeometry(.008,.008,5,4),new THREE.MeshBasicMaterial({color:'#c8352f'}));m.position.y=2.5;const p=prop(b,m,[0,0,0]);m.parent.upright=true}

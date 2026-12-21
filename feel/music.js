@@ -10,7 +10,7 @@ import {wilds} from './territories.js'
 import {state as game} from './state.js'
 import {is as keyIs} from './keys.js'
 const TRACKS={
- wander:{src:'music/longer.ogg',stream:true,level:1},        // Longer, the hour-long piece from the Desktop
+ wander:{src:'music/wander.ogg',stream:true,level:.7},        // Walking: an hour of koto, flute and a far drum. Original, made by tools/compose.mjs
  battle:{src:'music/main-theme.ogg',level:1},              // The Broken Oath (Codex main theme)
  boss:{src:'music/night-watch.ogg',level:.86},              // Night Watch (Codex: drums, for boss encounters)
  title:{src:'music/title.mp3',stream:true,level:1}                     // Home screen: Night Watch, then The Broken Oath, looping (made from the two files)

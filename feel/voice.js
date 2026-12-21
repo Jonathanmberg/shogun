@@ -48,6 +48,15 @@ export function find(text,who){
  return list.find(same)||list.find(l=>!l.strict)||null
 }
 function fileFor(l,who){if(!l)return null;if(l.role==='villager'&&women.has(who))return l.id+'_w';return l.file||l.id}
+// Only spoken words are shown (Jonathan, round 3): a line with no recorded voice is not shown or said at all.
+export const voiced=(text,who)=>{const l=find(text,who),f=l&&fileFor(l,who);return !!f&&have.has(f)}
+// Every line a talk function can say: its own string literals, and the pools it picks from (talk.lines).
+// Someone worth walking up to: he says something with a voice, or his talk does something (a choice, a trade, a quest).
+const DOES=/\b(ask|shop|give|take|learn|letter|paper|read|strikes|point|befriend|note|fade)\(|state\.|flags|quests|\.coins/
+export const talkable=q=>{const t=q?.talk;if(!t)return false;if(t.does_===undefined)t.does_=DOES.test(String(t));return t.does_||speaks(t,q.name)}
+export function speaks(talk,who){if(!talk)return false;if(talk.speaks_!==undefined&&talk.have_===have.size)return talk.speaks_
+ const own=[...String(talk).matchAll(/'((?:[^'\\]|\\.){2,})'|"((?:[^"\\]|\\.){2,})"/g)].map(m=>(m[1]??m[2]).replace(/\\'/g,"'")),all=[...own,...(talk.lines||[])]
+ talk.have_=have.size;return talk.speaks_=all.some(t=>voiced(t,who))}
 const reading=text=>Math.max(1.6,.8+.33*norm(text).split(' ').length)
 
 // ---- The subtitle. One or two lines stacked at the bottom.
@@ -69,6 +78,8 @@ export function say(x,o={}){
  const q=typeof x==='string'?(byId.get(x)?{who:byId.get(x).who,text:byId.get(x).en,line:byId.get(x)}:{who:'',text:x}):{...x}
  const l=q.line||(q.file?null:find(q.text,q.who)),file=q.file||fileFor(l,q.who)
  const who=q.who===undefined?(l?.who||''):q.who,base=q.seconds||reading(q.text)
+ // No voice, no words: nothing is shown, and the scene waits only a breath.
+ if(!o.force&&!(file&&have.has(file)))return new Promise(r=>setTimeout(r,Math.min(base,1)*1000))
  const sub=o.silent?{gone(){},hold(){}}:show(who,q.text,base+.9)
  const p=play(file,{onLength:d=>sub.hold?.(Math.max(base*.6,d)+1.2)})
  return p.done.then(d=>new Promise(r=>{const left=d?.25:base;setTimeout(()=>{if(d)sub.hold?.(.9);r()},left*1000)}))
@@ -89,14 +100,30 @@ const show0=Hud.prototype.show,done0=Hud.prototype.done
 let primed=null
 export function prime(text,list){primed={text,list}}
 function chain(list){let cur=null,stopped=false;const done=(async()=>{let t=0;for(const f of list){if(stopped)break;cur=play(f);t+=await cur.done}return t})();return {done,stop(){stopped=true;cur?.stop()}}}
+// The talk box is gone (round 3). A spoken line is the same small subtitle as every other line, held while the voice
+// plays and closed when it ends (E skips it). A line without a voice shows nothing. A choice keeps a short list of
+// options at the bottom, with no box; its question shows only when it is spoken.
+let talkSub=null
+const endTalk=()=>{talking?.stop();talking=null;talkSub?.gone();talkSub=null}
 Hud.prototype.show=function(who,text,options,letter){
- talking?.stop();talking=null
- const r=show0.call(this,who,text,options,letter),w=document.querySelector('#who');if(w)w.className=who==='You'?'you':''
- if(primed&&primed.text===text){talking=chain(primed.list.filter(f=>have.has(f)));primed=null}
- else if(!letter){const l=find(text,who);if(l)talking=play(fileFor(l,who))}
+ endTalk()
+ // You walked off (land.leave): what he still had to say goes by unheard, and a choice nobody is there to make ends it.
+ if(this.chat?.left){if(!options)return Promise.resolve();this.chat.over?.();return new Promise(()=>{})}
+ if(letter)this.scene()
+ if(this.chat)this.chat.speaker=who
+ if(letter)return show0.call(this,who,text,options,letter)
+ let list=null;if(primed&&primed.text===text){list=primed.list.filter(f=>have.has(f));primed=null}
+ const l=list?null:find(text,who),file=l&&fileFor(l,who),spoken=list?list.length>0:!!file&&have.has(file)
+ if(options){const r=show0.call(this,spoken?who:'',spoken?text:'',options);const t=document.querySelector('#talk');t.classList.add('choice');const w=document.querySelector('#who');if(w)w.className=who==='You'?'you':'';if(spoken)talking=list?chain(list):play(file);return r}
+ if(!spoken)return Promise.resolve()
+ talkSub=show(who,text,600);const me=talking=list?chain(list):play(file)
+ const r=new Promise(res=>{this.next=res});this.choices=null;this.shown=performance.now();const mine=this.next
+ me.done.then(()=>setTimeout(()=>{if(this.next===mine)this.done()},380))
  return r
 }
-Hud.prototype.done=function(v){const was=this.next;done0.call(this,v);if(was&&!this.next){talking?.stop();talking=null}}
+// Walking out of a talk: the voice stops in the middle of the word.
+Hud.prototype.leave=function(){const c=this.chat;if(!c||c.scene||c.left)return;c.left=true;const n=this.next,had=!!this.choices;this.next=null;this.choices=null;const t=document.querySelector('#talk');if(t)t.hidden=true;endTalk();if(had)c.over?.();else n?.()}
+Hud.prototype.done=function(v){const was=this.next;done0.call(this,v);if(was&&!this.next)endTalk()}
 
 // ---- The gold screens. The text is already on the picture; only the narrator is added.
 // A picture holds at least as long as its line (start + voice + 0.9 s), as gold.js asks.

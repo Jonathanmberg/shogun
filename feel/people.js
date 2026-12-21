@@ -31,6 +31,9 @@ export class Person extends Fighter{
    const foe=fight.nearest(this.pos),d=this.pos.clone().sub(foe.pos).setY(0)
    if(this.move)this.stop(.15)
    if(d.length()<7&&this.pos.distanceTo(this.home)<12)this.locomote(dt,{dir:d.normalize(),speed:this.pace.run*.8,run:1,sneak:0});else this.locomote(dt,{dir:this.dir,speed:0,run:0,sneak:1},Math.atan2(-d.x,-d.z))
+  }else if(this.talking&&this.speaks_&&!this.bound){
+   // His hands move while his voice does.
+   if(this.move&&this.move!==clip(this.kit,'Idle_Talking_Loop'))this.stop(.25);if(!this.move)this.play(clip(this.kit,'Idle_Talking_Loop'));this.goal=Math.atan2(to.x,to.z);this.look(dt,.2);this.tick(dt);this.speed=0
   }else if(this.talking){
    if(this.move&&!this.bound)this.stop(.25);if(this.bound)this.tick(dt);else this.locomote(dt,{dir:this.dir,speed:0,run:0,sneak:0},Math.atan2(to.x,to.z),.2)
   }else if(this.follow_){

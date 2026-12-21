@@ -63,6 +63,8 @@ const have=JSON.parse(read('voices/have.js').match(/export default (\[[\s\S]*?\]
 add('voices/have.js')
 for(const id of have){const f='voices/'+id+'.mp3';if(!fs.existsSync(path.join(SRC,f)))throw new Error('voices/have.js lists a missing file '+f);opus(f,'voices/'+id+'.ogg',48,true)}
 text('voice.js',swap(read('voice.js'),"+'.mp3'","+'.ogg'"))
+// The opening reads each narration's length before the first gold screen (gold.js timeScreens). Missing this cost 0.2.0 its timing.
+text('gold.js',swap(read('gold.js'),"+'.mp3'","+'.ogg'"))
 
 // ---- package.json for the app inside the package.
 const pkg=JSON.parse(read('package.json'))
@@ -76,6 +78,15 @@ for(const [to,f] of files){
  if(f.text!==undefined&&!files.get(to).from)fs.writeFileSync(p,f.text);else fs.copyFileSync(f.abs||path.join(SRC,f.from),p)
 }
 // Nothing staged may still ask for an mp3.
-for(const [to] of files)if(to.endsWith('.js')&&/['"]\.mp3['"]|\.mp3'/.test(fs.readFileSync(path.join(OUT,to),'utf8').replace(/\/\/.*$/gm,'')))console.warn('warning: '+to+' still names an .mp3')
+// Nothing staged may still ask for an mp3, and every asset a staged script names in full must be in the package. Loud: the build stops.
+const bad=[]
+for(const [to] of files){if(!to.endsWith('.js')||to.startsWith('three/')||to==='main.js')continue // main.js runs in Node: its paths are the player's own files
+ const src=fs.readFileSync(path.join(OUT,to),'utf8').replace(/\/\*[\s\S]*?\*\//g,'').replace(/^\s*\/\/.*$/gm,'')
+ if(/['"`]\.mp3['"`]|\.mp3['"`]/.test(src))bad.push(to+' still names an .mp3')
+ for(const m of src.matchAll(/['"`](\.?\/?(?:[\w-]+\/)*[\w-]+\.(?:ogg|mp3|wav|png|jpe?g|json|bin|glb|gltf|woff2?|ttf|otf|css))['"`]/g)){const f=path.posix.normalize(path.posix.join(path.posix.dirname(to),m[1]));if(!files.has(f)&&!files.has(m[1].replace(/^\.\//,'')))bad.push(to+' loads '+m[1]+', which is not staged')}
+ // A folder prefix joined at run time ('voices/'+id): the folder must be staged and non-empty.
+ for(const m of src.matchAll(/['"`]\.?\/?((?:voices|sfx|music|fonts|arenas)\/)['"`]/g))if(![...files.keys()].some(k=>k.startsWith(m[1])))bad.push(to+' reads from '+m[1]+', and nothing is staged there')
+}
+if(bad.length){console.error('stage: missing assets\n  '+bad.join('\n  '));process.exit(1)}
 let bytes=0;for(const [to] of files)bytes+=fs.statSync(path.join(OUT,to)).size
 console.log(`staged ${files.size} files, ${(bytes/1048576).toFixed(1)} MB in ${path.relative(ROOT,OUT)}`)

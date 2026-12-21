@@ -3,6 +3,9 @@ import {skillOf,items,armors,pairs,magics} from './data.js'
 // Four save slots. Slot 1 is the old single save, so saved games from before the slots keep working.
 // The active slot is the one save(), load() and wipe() use. Options > Save slots changes it.
 const BASE='broken-oath-save-1'
+// The opening a save has seen. A save without it (0.1.0 and older) started before the gold-screen opening: Continue is not offered for it, so New game plays the opening.
+export const OPENING=2
+export const current=s=>!!s&&(s.opening>=OPENING||!s.flags?.prologue&&!s.flags?.grave)
 export const SLOTS=4,slotKey=n=>n>1?BASE+'-slot'+n:BASE
 export let slot=Math.min(SLOTS,Math.max(1,+localStorage.getItem('save.slot')||1))
 export function useSlot(n){slot=n;localStorage.setItem('save.slot',n)}
@@ -13,7 +16,7 @@ export function erase(n){localStorage.removeItem(slotKey(n))}
 let frozen=false;export const freeze=()=>{frozen=true}
 let KEY=slotKey(slot)
 const fresh=()=>({skills:['Timed Block'],points:1,coins:20,bag:{'Linen Bandage':2},armor:'Akatsuki',sword:'Akatsuki',armors:['Akatsuki'],swords:['Akatsuki'],
- magics:[],onSword:{},onArmor:{},flags:{},trust:{},cheap:{},quests:{},journal:[],found:[],sins:0,clock:.35,days:0,pos:null,marked:{},rivals:[],kills:0,rested:true,way:null,canoe:null,temper:{},plated:{}})
+ magics:[],onSword:{},onArmor:{},flags:{},trust:{},cheap:{},quests:{},journal:[],found:[],sins:0,clock:.35,days:0,pos:null,marked:{},rivals:[],kills:0,rested:true,way:null,canoe:null,temper:{},plated:{},saved:[]})
 export const state=fresh()
 const listeners=[]
 export const onChange=f=>listeners.push(f)
@@ -31,11 +34,16 @@ export function blocked(name){
  const s=skillOf[name]
  if(has(name))return 'Learned'
  if(s.needs&&!has(s.needs))return 'Needs '+s.needs
+ if(s.sins&&(state.sins||0)<s.sins)return 'Needs '+s.sins+' dead Sins'
  if(s.kind==='sealed')return 'Sealed. Finish the ritual at '+s.site
- if(state.points<1)return 'Needs a skill point'
+ const c=s.cost||1;if(state.points<c)return 'Needs '+c+' skill points · you have '+state.points
  return ''
 }
-export function learn(name,ritual){if(!ritual){if(blocked(name))return false;state.points--}else if(has(name))return false;state.skills.push(name);changed();return true}
+export function learn(name,ritual){if(!ritual){if(blocked(name))return false;state.points-=skillOf[name].cost||1}else if(has(name))return false;state.skills.push(name);changed();return true}
+// The one way to earn skill points (round 3; replaces the Fights team's first version, same call). Captains drop them
+// (the Fights team calls this); a few big deeds give one.
+// why: shown as a toast with the count. Returns the new total.
+export function grantPoint(n=1,why=''){state.points=(state.points||0)+n;changed();const h=globalThis.window?.feel?.hud;if(h&&n)h.toast((why?why+' ':'')+(n>1?n+' skill points.':'One skill point.'));return state.points}
 export const note=(title,text)=>{if(state.journal.some(j=>j.title===title&&j.text===text))return;state.journal.unshift({title,text,day:state.days+1});changed()}
 // The last set holds everything: all armor magics at once, and any sword magic you choose.
 export const FIRST='First Shogun'

@@ -15,7 +15,7 @@ Source of truth is `cast` in `feel/lines.js`. Voice ids come from the ElevenLabs
 | sin_a | Henry, deep villain `2UGDsJpBJAiAlF0jQQ7x` | Azel, commanding `FWySLPyI58wEujI5OCqQ` | Genzō, Ren, Sōen | Deep, cold, each with one habit |
 | sin_b | PiropiroRX, gravelly 50s `YkUoVuNq2782tso28g8Q` | Ryo Kazuma, deep `jyogAI7BN5DyoykAgSk6` | Isamu, Daigo | Heavy, gravel, slow burn |
 | ayame | Ayayan, deep theatrical `m4vnqJZVruXFkaNDSfuK` | Hijiri (saves a slot) | Ayame | Low, unhurried, cold invitation |
-| elder | Akiyoshi, 60s narration `a5QdmyIC0KRFfXgqKh7s` | Hiroshi, calm storyteller `3CQl06eGhkeJ2SzHqERI` | Old men, smith, sailors, grave robber, villagers (male take) | Old, tired, afraid underneath |
+| elder, old | Akio, 47 years a voice professional `eRD4wLHoHH7P30TZIexm` (Akiyoshi dropped for hiss, Hiroshi because it sounded like a man at a microphone; every take goes through voices/outdoors.mjs) | | Old men, smith, sailors, grave robber, villagers (male take) | Old, tired, afraid underneath |
 | soldier | Kiyo, mid-low horror narration `KdlbMHGeafEyWqPCWkW0` | Riku, deep calm `KJje3wzepLiSIQjVGCB6` | Recruits, samurai, spearmen, brutes, guards, younger village men | Rough, low, tired |
 | elite | Koichi Yashiro, deep cinematic `4oeIbMTUt5QeJy4ZX1FC` | Takashi, deep mature `ok4ERsdqy0XfV8XdOi3U` | Kuroda, captains, bounty hunters, Hatamoto, officers, rivals | Hard, commanding, hunters dry and bored |
 

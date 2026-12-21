@@ -1,17 +1,26 @@
 // What fills the eight lands: villages to free, sealed shrines, massacres, camps, and the one sight each land is known by.
+import {graves} from './graves.js'
+import {uprisings} from './uprising.js'
+import {gibbets} from './gibbets.js'
+import {wayside} from './wayside.js'
 import * as THREE from 'three'
 import {dress} from './people.js'
 import {move} from './fighter.js'
 import {look as mine} from './player.js'
-import {state,save,note,give,befriend,changed} from './state.js'
+import {state,save,note,give,befriend,changed,has} from './state.js'
 import {glyphs,atlas,hash,ROWS} from './ascii.js'
 import {rand} from './world.js'
+import {isles} from './isles.js'
+import {bounties} from './bounty.js'
+import {life} from './life.js'
 import {lands,landOf,landAt,danger,dead,wilds,scenes} from './territories.js'
 import {HELD} from './missions.js'
 import {glow} from './structures.js'
 import {paint} from './nature.js'
 import {layoutOf,village as laid,houseAt} from './villages.js'
 import {buildVillage} from './vkit.js'
+import {encounters} from './encounters.js'
+import {kin} from './kin.js'
 const PI=Math.PI,pick=a=>a[Math.floor(Math.random()*a.length)],f=()=>state.flags
 const lying=move([[900,'Death01',2.38,2.39]],{stay:true,grip:0,fade:0})
 const CHAR='#1d1a19',STRAW='#8f7f52'
@@ -200,6 +209,13 @@ export function territories(land){
  land.hold=(c,name,list,houses)=>{
   if(HELD.includes(name))raid(c,name,houses)
   const key='free:'+name;if(f()[key])return null
+  // More of his men about the place (owner, round 3): two more walk between the ways in and the well.
+  // (Not Karasawa: the story's first fight stays easy.)
+  if(name!=='Karasawa'){const R=c.layout_,A=R?.anchors,pts=A?[...(A.entries||[]),A.well,A.fire].filter(Boolean).map(([x,z])=>[x-c.X,z-c.Z]):[[9,-6],[-8,8],[0,0],[-9,-7]],kinds=danger(c.X,c.Z)>.5?['Duelist','Spearman']:['Recruit','Spearman']
+   const more=[];for(let i=0;i<2&&pts.length>1;i++){const p0=pts[(i*2)%pts.length],p1=pts[(i*2+1)%pts.length];more.push(post(kinds[i],p0[0]+1.5,p0[1]+1.5,[[p0[0]+1.5,p0[1]+1.5],[p1[0]-1.5,p1[1]-1.5]]))}if(list?.length)list=[list[0],...more,...list.slice(1)]}
+  // The ones who would not kneel: two or three villagers with tools and old swords, fighting his men by their dead.
+  if(HELD.includes(name)&&land.skirmish){const R=c.layout_,A=R?.anchors,w=A?.fire||A?.well||[c.X+4,c.Z+4],ent=A?.entries?.[0]||[c.X+12,c.Z],x=(w[0]*2+ent[0])/3,z=(w[1]*2+ent[1])/3,a=Math.atan2(ent[0]-w[0],ent[1]-w[1])
+   try{land.skirmish(c,{x,z,a,allies:2+(rand(c.X,c.Z,77)<.5?1:0),foes:2+(rand(c.X,c.Z,78)<.5?1:0),gid:'raid fight '+name})}catch(e){console.error('raid fight',e)}}
   const g=c.group('hold '+name,list,{again:1e9}),o=g?.members[0];if(!o)return null
   const kneel=c.people.filter(p=>p.held||/^an? /.test(p.name));for(const p of kneel){p.was=[p.work,p.route];p.route=null;p.bound=true;p.set('Fixing_Kneeling')}
   // One of his men stands over a kneeling villager, sword raised overhead, until you come close.
@@ -222,11 +238,13 @@ export function territories(land){
   if(name!=='Karasawa'){o.rank={...o.rank,armored:true};o.hp=o.max=Math.max(o.max,6)}
   o.onFall=()=>{
    was?.();f()[key]=true;f()['clear:hold '+name]=1e9;land.freed?.(name,o.pos.x,o.pos.z)
-   for(const e of g.members)if(e.dead===undefined&&e!==o){e.pattern=null;e.stop(.1);e.aware=true;e.fleeing=99;e.ran=true}
+   // His men break and run only once you have Cold Stare (owner, round 3: fear is earned). Before that they fight on.
+   const fear=has('Cold Stare')
+   for(const e of g.members)if(e.dead===undefined&&e!==o){if(fear){e.pattern=null;e.stop(.1);e.fleeing=99;e.ran=true}e.aware=true}
    // The village is free once his men are gone too: dead, or run far enough to be out of the fight (QA r2b: it was called free with three still standing).
    // Game time: this is polled once per running frame, so a pause (no frames) does not count; each step is capped at .1 s.
    let waited=0,last=performance.now();const gone=()=>g.members.every(e=>e===o||e.dead!==undefined||!fight.enemies.includes(e))
-   land.timers.push({f:()=>{const n=performance.now();waited+=Math.min(100,n-last);last=n;return gone()||waited>30000},r:()=>{befriend(name,2);land.point(name+' is free.',2);{const s=scenes.find(s=>s.land===landAt(c.X,c.Z).id);if(s&&!state.found.includes(s.name)){state.found.push(s.name);hud_(s.name+' is on your map now.')}}
+   land.timers.push({f:()=>{const n=performance.now();waited+=Math.min(100,n-last);last=n;return gone()||waited>30000},r:()=>{befriend(name,2);land.point(name+' is free.',f()['again:'+name]?0:2);f()['again:'+name]=true;{const s=scenes.find(s=>s.land===landAt(c.X,c.Z).id);if(s&&!state.found.includes(s.name)){state.found.push(s.name);hud_(s.name+' is on your map now.')}}
     for(const p of kneel){p.bound=false;p.stop(.3);[p.work,p.route]=p.was}save()}})
   }
   c.tick(()=>{for(const e of g.members)if(e.ran&&e.dead===undefined&&e.pos.distanceTo(P.pos)>24&&fight.enemies.includes(e)){e.remove();fight.enemies.splice(fight.enemies.indexOf(e),1)}})
@@ -450,4 +468,9 @@ export function territories(land){
  for(const p of placed)if(p.l.id!=='shore')land.world.clearings.push({x:p.x,y:p.z,r:14})
  placed.forEach((p,n)=>land.add('sight '+p.l.id+' '+Math.round(p.x)+','+Math.round(p.z),p.x,p.z,7,c=>(p.l.id==='shore'?boats:sights[p.l.id])(c,p.a,n)))
  land.sights=placed
+ // Camps, roadside events, strangers and the first magic's clue (encounters.js).
+ graves(land)
+ encounters(land)
+ kin(land)
+ isles(land);uprisings(land);gibbets(land);wayside(land);bounties(land);life(land)
 }

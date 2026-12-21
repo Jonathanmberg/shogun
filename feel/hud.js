@@ -1,6 +1,6 @@
 // Everything drawn over the world: bars, names, dialogue, letters and timers.
 import {state} from './state.js'
-import {keyText,onPad,padName} from './keys.js'
+import {keyText,onPad,padName,is} from './keys.js'
 const $=s=>document.querySelector(s),el=(tag,cls,text='')=>{const e=document.createElement(tag);e.className=cls;e.textContent=text;return e}
 // The goal line and the card. A soft dark wash behind them keeps them readable over snow and lantern light.
 document.head.append(Object.assign(document.createElement('style'),{textContent:`
@@ -21,30 +21,47 @@ document.head.append(Object.assign(document.createElement('style'),{textContent:
 /* Boss fights: only the boss name and bar on top, his lines, and your own bars. No goal, no key hints. */
 body.bossfight #hint,body.bossfight #goal,body.bossfight #place,body.bossfight #task,body.bossfight #goalcard{visibility:hidden!important}
 #sub,#sub p{font-size:15px}
+#say b{display:block;font:400 24px/1.3 "Spectral SC",Copperplate,serif;letter-spacing:4px;color:#cfc6b2;text-shadow:0 0 18px #000,0 2px 6px #000}#say small{display:block;margin-top:16px;font:500 11px/1 Inter,sans-serif;letter-spacing:2.5px;color:#7f7a6e;text-transform:uppercase}
+/* Round 3: no key hints in any fight, bosses or not. The marks over heads, your bars and your item slot stay. */
+body.infight #hint,body.bossfight #hint{visibility:hidden!important}
+/* The talk key over a person's head: the enemy mark, smaller and still, with the name under it. */
+.tag.talkmark .mark{scale:.6;top:-70px;animation:none}.tag.talkmark u{transform:translate(-50%,-14px);font:500 11px/1 Inter,sans-serif;letter-spacing:1px;color:#d8d2c2;text-shadow:0 1px 3px #000}.menu .tag.talkmark,.scene .tag.talkmark,.paused .tag.talkmark,body.dark .tag.talkmark{visibility:hidden}
+/* Round 3: no talk box. Spoken lines are subtitles (voice.js); a choice is a short list at the bottom, no frame, no name plate, no E corner. */
+#talk:not(.letter){background:none;border:0;padding:0;width:auto;max-width:70vw;bottom:max(62px,6.5vh);text-align:center;text-shadow:0 1px 5px #000,0 0 14px #000;font:500 15px/1.35 Inter,"Helvetica Neue",Arial,sans-serif;color:#efe9dc}
+#talk:not(.letter) #who{display:inline;font-weight:600;color:#b3282c}#talk:not(.letter) #who.you{color:#e4b65c}#talk:not(.letter) #who:not(:empty)::after{content:": ";color:#efe9dc;font-weight:500}
+#talk:not(.letter) #words{display:inline;margin:0}#talk:not(.letter) #words:empty{display:none}#talk #more{display:none}
+#talk:not(.letter) #options{margin-top:7px;display:flex;flex-direction:column;align-items:center;gap:1px}
+#talk:not(.letter) .option{padding:2px 10px;margin:0;font-size:14px;color:#a9a597;background:none}#talk:not(.letter) .option.on{background:none;color:#f4efe2}#talk:not(.letter) .option.on::before{content:"◆ ";color:#e4b65c;font-size:10px;vertical-align:2px}
 `}))
 export class Hud{
  constructor(){this.next=null;this.option=0;this.timers={};
   // One defence instruction at a time: while a block key shows over an enemy, the bottom hint steps aside (QA r1 #15).
-  setInterval(()=>{document.body.classList.toggle('fallen',!!window.feel?.player?.dead);const h=$('#hint');if(!h||h.hidden)return;const due=[...document.querySelectorAll('#tags .tag .mark')].some(b=>!b.hidden&&!b.closest('.tag').hidden&&b.said&&b.said!=='Q');h.classList.toggle('yield',due)},150);this.pain_=0
+  setInterval(()=>{document.body.classList.toggle('fallen',!!window.feel?.player?.dead);{const F=window.feel?.fight,P=window.feel?.player;document.body.classList.toggle('infight',!!this.foe||!!(F&&P&&F.hostile?.some(e=>e.aware&&e.dead===undefined&&e.pos.distanceTo(P.pos)<18)))};const h=$('#hint');if(!h||h.hidden)return;const due=[...document.querySelectorAll('#tags .tag .mark')].some(b=>!b.hidden&&!b.closest('.tag').hidden&&b.said&&b.said!=='Q');h.classList.toggle('yield',due)},150);this.pain_=0
   addEventListener('keydown',e=>{if(!this.next)return;const n=this.choices?.length
+   // A talk with somebody (land.chat): you keep your legs. E goes on or takes the choice; arrows, the wheel or a number pick it. Every other key stays yours.
+   if(this.free){const ok=['Enter','KeyE'].includes(e.code)||is(e.code,'interact');if(n&&e.code==='ArrowUp')this.select((this.option+n-1)%n);else if(n&&e.code==='ArrowDown')this.select((this.option+1)%n);else if(n&&+e.key>=1&&+e.key<=n)this.done(+e.key-1);else if(ok){if(!e.repeat)this.done(n?this.option:undefined)}else return;e.preventDefault();e.stopImmediatePropagation();return}
    if(n){if(['ArrowUp','KeyW'].includes(e.code))this.select((this.option+n-1)%n);else if(['ArrowDown','KeyS'].includes(e.code))this.select((this.option+1)%n);else if(['Enter','KeyE','Space'].includes(e.code)&&!e.repeat)this.done(this.option);else if(+e.key>=1&&+e.key<=n)this.done(+e.key-1);else return}
    else if(['Enter','KeyE','Space','KeyF'].includes(e.code)&&!e.repeat)this.done();else return
    e.preventDefault();e.stopImmediatePropagation()},true)
+  addEventListener('wheel',e=>{const n=this.choices?.length;if(!n||!this.free||performance.now()-(this.wheelAt||0)<90)return;this.wheelAt=performance.now();this.select((this.option+(e.deltaY>0?1:n-1))%n)},{passive:true})
   $('#talk').addEventListener('click',()=>{if(this.next&&!this.choices)this.done()})
  }
  get talking(){return !!this.next}
- done(v){if(performance.now()-this.shown<(this.choices?320:140)&&!this.fast)return;const n=this.next;this.next=null;this.choices=null;n(v)}
+ // A talk you can walk out of. scene: it has turned into something that holds you (a fade, a letter in your hands).
+ get free(){return !!this.chat&&!this.chat.scene}
+ scene(){const c=this.chat;if(c&&!c.scene&&!c.left){c.scene=true;c.hold?.()}}
+ done(v){if(performance.now()-this.shown<(this.choices?320:140)&&!this.fast)return;const n=this.next;this.next=null;this.choices=null;$('#talk').hidden=true;n(v)}
  select(i){this.option=i;this.choices.forEach((c,k)=>c.classList.toggle('on',k===i))}
  show(who,text,options,letter){
   const t=$('#talk');t.hidden=false;t.className=letter?'letter':'';$('#who').textContent=who||'';$('#words').textContent=text;const box=$('#options');box.replaceChildren();this.choices=null;this.shown=performance.now()
-  if(options){this.choices=options.map((o,i)=>{const b=el('div','option',o);b.onclick=e=>{e.stopPropagation();this.done(i)};b.onmouseenter=()=>this.select(i);box.append(b);return b});this.select(0)}
+  if(options){this.choices=options.map((o,i)=>{const b=el('div','option',this.free&&!onPad()?(i+1)+'  '+o:o);b.onclick=e=>{e.stopPropagation();this.done(i)};b.onmouseenter=()=>this.select(i);box.append(b);return b});this.select(0)}
   $('#more').textContent=options?'':onPad()?padName('ok'):'E';return new Promise(r=>this.next=r)
  }
  say(who,text){return this.show(who,text)}
  ask(who,text,options){return this.show(who,text,options)}
  letter(title,text){return this.show(title,text,null,true)}
  // Something held up to the light: a poster, a letter, a drawing.
- inspect(node,text=''){const b=$('#inspect');b.replaceChildren(node,el('p','',text));b.hidden=false;document.body.classList.add('inspecting');this.shown=performance.now();return new Promise(r=>this.next=r).then(()=>{b.hidden=true;document.body.classList.remove('inspecting')})}
+ inspect(node,text=''){this.scene();const b=$('#inspect');b.replaceChildren(node,el('p','',text));b.hidden=false;document.body.classList.add('inspecting');this.shown=performance.now();return new Promise(r=>this.next=r).then(()=>{b.hidden=true;document.body.classList.remove('inspecting')})}
  close(){if(!this.next)$('#talk').hidden=true}
  // Short lines over the action that do not stop the game.
  sub(who,text,seconds=3.6){const s=$('#sub');s.textContent=(who?who+': ':'')+text;s.classList.add('on');clearTimeout(this.timers.sub);this.timers.sub=setTimeout(()=>s.classList.remove('on'),seconds*1000)}
@@ -63,12 +80,12 @@ export class Hud{
  timer(text,part=1){const t=$('#timer');t.hidden=!text;if(text){t.firstElementChild.textContent=text;t.lastElementChild.style.setProperty('--p',Math.max(0,Math.min(1,part))*100+'%')}}
  boss(e,s){if(e){const p=$('#place');if(!p.classList.contains('sin'))p.className=''}else if(this.foe)this.bossAt=performance.now();this.foe=e;$('#boss').hidden=!e;document.body.classList.toggle('bossfight',!!e);if(e)$('#boss b').textContent=s?s.name+' · '+s.title:e.name}
  pain(){this.pain_=1}
- fade(on){$('#fade').style.opacity=on;document.body.classList.toggle('dark',on>=.5);return new Promise(r=>setTimeout(r,this.fast?1:650))}
+ fade(on){if(on)this.scene();$('#fade').style.opacity=on;document.body.classList.toggle('dark',on>=.5);return new Promise(r=>setTimeout(r,this.fast?1:650))}
  // Black at once, or black that lifts slowly.
  dark(on){const f=$('#fade');f.style.transition='none';f.style.opacity=+on;void f.offsetWidth;f.style.transition=''}
  slow(to,seconds){const f=$('#fade');f.style.transition='opacity '+seconds+'s';f.style.opacity=to;setTimeout(()=>f.style.transition='',seconds*1000+60)}
  name(text){const n=$('#name');n.textContent=text;n.hidden=false;n.className='';void n.offsetWidth;n.className='on';setTimeout(()=>n.hidden=true,7100)}
- vista(on){this.wide=on;return new Promise(r=>setTimeout(r,this.fast?1:900))}
+ vista(on){if(on)this.scene();this.wide=on;return new Promise(r=>setTimeout(r,this.fast?1:900))}
  goal(at,text){this.target=at;$('#goal').hidden=!at;if(at)$('#goal span').textContent=text||''}
  // The goal, top left: what to do, and under it, smaller, where or why.
  task(text,sub,color){const t=$('#task');if(this.carding&&this.carding!==text){clearTimeout(this.timers.card);this.carding=null;const c=$('#goalcard');if(c)c.className='';this.cardDone()}t.replaceChildren();t.classList.toggle('on',!!text);if(!text)return;const b=el('b','',text);if(color)t.style.setProperty('--c',color);else t.style.removeProperty('--c');t.append(b);if(sub)t.append(el('span','',sub))}
@@ -85,6 +102,7 @@ export class Hud{
  hint(html){const h=$('#hint');h.hidden=!html;this.hintRaw=html;if(html)h.innerHTML=keyText(html)}
  // Three marks close in. Strike as each one meets the edge.
  async strikes(){
+  this.scene()
   const box=$('#strike');box.hidden=false;let good=0
   for(let i=0;i<3;i++){const speed=1.15+.25*i,at=performance.now();const t=await new Promise(r=>{let raf;const loop=()=>{const q=(performance.now()-at)/1000*speed/1.3;box.style.setProperty('--r',Math.max(0,1.9-q*1.3));if(q>1.12)return end(q);raf=requestAnimationFrame(loop)},end=q=>{cancelAnimationFrame(raf);removeEventListener('keydown',key,true);removeEventListener('pointerdown',key,true);r(q)},key=e=>{if(e.repeat)return;e.stopImmediatePropagation();e.preventDefault();end((performance.now()-at)/1000*speed/1.3)};addEventListener('keydown',key,true);addEventListener('pointerdown',key,true);loop()})
    const radius=1.9-t*1.3,ok=Math.abs(radius-1)<.13;if(ok)good++;box.classList.add(ok?'good':'bad');this.onStrike?.(ok);await new Promise(r=>setTimeout(r,380));box.classList.remove('good','bad')}

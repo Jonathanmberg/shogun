@@ -4,7 +4,8 @@ import {skills,branches,items,armors,swords,magics} from './data.js'
 import {picture,frame} from './icons.js'
 import {Chart} from './chart.js'
 import {Stage} from './stage.js'
-import {is as keyIs,onPad,padName as P} from './keys.js'
+import {is as keyIs,onPad,padName as P,device} from './keys.js'
+import {TECHNIQUES} from './techniques.js'
 import {seven,heading} from './missions.js'
 const $=s=>document.querySelector(s),E=(t,c,x='')=>{const e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e}
 const tabs=['Gear','Map','Skills','Journal'],keys={KeyI:0,KeyM:1}
@@ -19,6 +20,9 @@ document.head.append(Object.assign(document.createElement('style'),{textContent:
 .about .sin i{display:inline;margin-left:12px;font-style:normal;font-size:12px;color:#8f887a;letter-spacing:.5px}.about .sin p{margin:2px 0 0;font-size:13px;line-height:1.4;color:#b9b09c}
 .about .sin.dead{opacity:.45;border-left-style:dotted}.about .sin.dead b{text-decoration:line-through;text-decoration-thickness:1px}.about .sin.on b::after{content:"  ◆ following";font:400 11px "Game Mono",Menlo,monospace;letter-spacing:1px;color:#e4b65c}
 .paths .gap{margin-bottom:14px}
+.node em.cost{display:block;margin-top:1px;font:400 10px/1 "Game Mono",Menlo,monospace;letter-spacing:1px;color:#8d877a;font-style:normal}.node.can em.cost{color:#e4b65c}
+.about .equip{display:flex;gap:8px;margin:14px 0 0;flex-wrap:wrap}.about button.equip{display:inline-flex;align-items:center;gap:8px;margin:0}.about button.equip kbd{font:600 11px/1 Inter,sans-serif;padding:3px 6px;border:1px solid currentColor;border-radius:3px}
+.about button.equip.on{color:#e4b65c;border-color:#e4b65c}
 `}))
 export class Menu{
  constructor(land,{renderer,kit,lens}){this.land=land;this.tab=0;this.open=false;this.branch=0;this.skill=0;this.entry=0;this.pick=null;this.stage=new Stage(renderer,kit,lens);this.chart=new Chart(land);this.ready()
@@ -29,7 +33,7 @@ export class Menu{
   addEventListener('keydown',e=>{if(!this.open)return
    const k=e.code,n=tabs.length;const kk=keyIs(k,'gear')?0:keyIs(k,'map')?1:undefined;if(k==='Tab'||k==='Escape'||keyIs(k,'menu')||kk===this.tab)this.toggle(false);else if(kk!==undefined)this.go(kk);else if(k==='KeyQ')this.go((this.tab+n-1)%n);else if(k==='KeyE')this.go((this.tab+1)%n)
    else if(this.tab===1){const d={KeyA:[-1,0],ArrowLeft:[-1,0],KeyD:[1,0],ArrowRight:[1,0],KeyW:[0,-1],ArrowUp:[0,-1],KeyS:[0,1],ArrowDown:[0,1]}[k];if(d)this.chart.pan(...d);else if(k==='Equal')this.chart.zoom(1.3);else if(k==='Minus')this.chart.zoom(1/1.3);else if(k==='Backspace'||k==='KeyX')this.land.way.clear();else if(k==='Enter'||k==='Space'){const c=this.chart;if(c.W)c.click([c.W/2,c.H/2],0)}else return}
-   else if(this.tab===2&&/^(Digit|Numpad)[1-3]$/.test(k)){const s=skills.filter(s=>s.branch===branches[this.branch])[this.skill];if(s&&this.tech?.learned().includes(s.name))this.tech.pick(this,s.name,+k.slice(-1)-1)}
+   else if(this.tab===2&&/^(Digit|Numpad)[1-3]$/.test(k)){const s=skills.filter(s=>s.branch===branches[this.branch])[this.skill];if(s&&(this.form_||this.tech?.learned().includes(s.name)))this.tech.pick(this,s.name,+k.slice(-1)-1)}
    else if(this.tab===2&&['ArrowLeft','KeyA'].includes(k)){this.branch=(this.branch+4)%5;this.skill=0;this.draw()}else if(this.tab===2&&['ArrowRight','KeyD'].includes(k)){this.branch=(this.branch+1)%5;this.skill=0;this.draw()}
    else if(this.tab===0&&/^(Arrow|Key[WASD])/.test(k))this.move({ArrowLeft:-1,KeyA:-1,ArrowRight:1,KeyD:1,ArrowUp:-4,KeyW:-4,ArrowDown:4,KeyS:4}[k]||0)
    else if(['ArrowUp','KeyW'].includes(k))this.step(-1);else if(['ArrowDown','KeyS'].includes(k))this.step(1);else if(k==='Enter'||k==='Space')this.tab===0?this.act():$('#menu .act')?.click();else return
@@ -82,8 +86,11 @@ export class Menu{
  tree(b){
   const l=E('div','paths');b.append(l);branches.forEach((n,i)=>{const r=E('button',i===this.branch?'on':'',n);r.onclick=()=>{this.branch=i;this.skill=0;this.draw()};l.append(r)})
   const list=skills.filter(s=>s.branch===branches[this.branch]),t=E('div','web');b.append(t)
-  list.forEach((s,i)=>{const why=blocked(s.name),e=E('button','node '+s.kind+(has(s.name)?' own':why?' shut':' can')+(i===this.skill?' on':'')),mates=list.filter(o=>o.kind==='side'&&o.tier===s.tier),all=list.filter(o=>o.kind==='side'),n=all.indexOf(s);e.style.gridRow=s.tier;e.style.gridColumn=s.kind==='side'?(mates.indexOf(s)?mates.indexOf(s)===1?(all.indexOf(mates[0])%2?1:3):n%2?3:1:n%2?3:1):2;e.append(E('b'),E('span','',s.name));e.onclick=()=>{this.skill=i;this.draw()};t.append(e)})
-  const s=list[this.skill],d=E('div','about'),why=blocked(s.name);b.append(d);this.tech?.strip(this,d,s.name);d.append(E('h2','',s.name),E('p','',s.text));if(s.kind==='sealed')d.append(E('p','dim',s.site+'. '+s.rite));if(has(s.name))d.append(E('p','dim','Yours'));else{const u=E('button','act'+(why?' no':''),why||'Learn');u.onclick=()=>{if(learn(s.name)){this.land.hud.toast('Learned '+s.name);this.stage.surge=1; this.draw()}};d.append(u)}
+  list.forEach((s,i)=>{const why=blocked(s.name),e=E('button','node '+s.kind+(has(s.name)?' own':why?' shut':' can')+(i===this.skill?' on':'')),mates=list.filter(o=>o.kind==='side'&&o.tier===s.tier),all=list.filter(o=>o.kind==='side'),n=all.indexOf(s);e.style.gridRow=s.tier;e.style.gridColumn=s.kind==='side'?(mates.indexOf(s)?mates.indexOf(s)===1?(all.indexOf(mates[0])%2?1:3):n%2?3:1:n%2?3:1):2;e.append(E('b'),E('span','',s.name));if(!has(s.name)&&s.kind!=='sealed')e.append(E('em','cost',s.cost+' pt'));e.onclick=()=>{this.skill=i;this.draw()};t.append(e)})
+  const s=list[this.skill],d=E('div','about'),why=blocked(s.name);b.append(d);this.tech?.strip(this,d,s.name);d.append(E('h2','',s.name),E('p','',s.text));if(s.kind==='sealed')d.append(E('p','dim',s.site+'. '+s.rite));if(has(s.name))d.append(E('p','dim','Yours'));else{const u=E('button','act'+(why?' no':''),why||(s.kind==='sealed'?'Learn':'Learn · '+s.cost+' points'));u.onclick=()=>{if(learn(s.name)){this.land.hud.toast('Learned '+s.name);this.stage.surge=1; this.draw()}};d.append(u)}
+  // A learned technique: one button per slot, clickable, and on a pad the same buttons the slots answer (□ △ R2 / X Y RT).
+  if(this.tech&&TECHNIQUES.includes(s.name)&&has(s.name)){const row=E('div','equip'),keys=onPad()?(device.family==='xbox'?['X','Y','RT']:['□','△','R2']):['1','2','3'],on=this.tech.slots.indexOf(s.name)
+   keys.forEach((k,i)=>{const b=E('button','act equip'+(on===i?' on':''));b.append(E('kbd','',k),document.createTextNode(on===i?'On '+(i+1):'Equip to '+(i+1)));b.onclick=()=>{this.tech.pick(this,s.name,i)};row.append(b)});d.append(row)}
   const v=E('div','scene');v.innerHTML='<div class="over"></div><div class="pips"></div><kbd hidden></kbd><div class="pockets" hidden></div>';v.querySelector('.pockets').innerHTML='<i></i>'.repeat(28);d.append(v);this.stage.rehearse(s.name)
  }
  // What the small scene needs written over it: the key, the marks and the prompts.
