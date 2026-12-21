@@ -23,8 +23,9 @@ export class Chart{
   this.masks=lands.map((l,n)=>{const c=canvas(w,h),g=c.getContext('2d'),d=g.createImageData(w,h),v=parseInt(l.color.slice(1),16);for(let k=0;k<w*h;k++)if(id[k]===n+1){d.data[k*4]=v>>16;d.data[k*4+1]=v>>8&255;d.data[k*4+2]=v&255;d.data[k*4+3]=255}g.putImageData(d,0,0);const s=canvas(w,h),q=s.getContext('2d');q.filter='blur(1.4px)';q.drawImage(c,0,0);return s})
  }
  // A land is open once you have walked in it (or found a place in it, for old saves). Nothing in a closed land is shown (Jonathan 2026-12-21).
+ isleSpot(n){this.spots=this.spots||new Map();if(!this.spots.has(n)){const k=this.isleOf.indexOf(n);this.spots.set(n,[(k%this.w)*4+2,(k/this.w|0)*4+2])}return this.spots.get(n)}
  seen=l=>!!l&&(state.flags['seen:'+l.id]||this.map.sites.some(s=>state.found.includes(s.name)&&landAt(s.x,s.y)===l))
- lit=(x,z)=>this.seen(landAt(x,z))
+ lit=(x,z)=>this.seen(landAt(x,z))&&(this.land.way?.isleOpen?.(x,z)??true)
  open(box){
   if(!this.sheet)this.build();this.box=box;const c=this.el=canvas(2,2);c.className='chart';box.append(c);this.g=c.getContext('2d');this.down=null;this.mouse=null
   const at=e=>{const r=c.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
@@ -43,14 +44,14 @@ export class Chart{
  screen(x,z){const v=this.view;return [(x-v.x)*v.k+this.W/2,(z-v.y)*v.k+this.H/2]}
  under(p){const near=(x,z,r)=>{const s=this.screen(x,z);return Math.hypot(s[0]-p[0],s[1]-p[1])<r},way=state.way
   if(way&&near(way[0],way[1],13))return {way:true,text:'Your mark'}
-  const q=this.land.goals().find(q=>q.at&&this.lit(...q.at)&&near(q.at[0],q.at[1],q.r?Math.max(14,q.r*this.view.k*.7):14));if(q)return {goal:q,text:q.name,color:q.color,at:q.at}
+  const q=this.land.goals().find(q=>q.at&&this.lit(...q.at)&&near(q.at[0],q.at[1],q.r?Math.max(14,q.r*this.view.k*.7):14));if(q)return {goal:q,text:q.text||q.name,color:q.color,at:q.at}
   const s=this.map.sites.find(s=>(state.found.includes(s.name)||['village','port'].includes(s.icon))&&this.lit(s.x,s.y)&&near(s.x,s.y,12));if(s)return {text:state.found.includes(s.name)?s.name:s.icon==='port'?'A harbor':'A village',at:[s.x,s.y]}
   return null
  }
  click(p,button){
   if(this.land.letters?.click(this,p))return
   const way=this.land.way,u=this.under(p);if(button===2||u?.way)return way.clear()
-  if(u?.goal){state.track=u.goal.id;changed()}const [x,z]=u?.goal?.edge?.(this.land.player.pos)||u?.at||this.world(p);if(way.set(x,z)){way.plan(this.land.player.pos);this.hit=0}this.onPick?.()
+  if(u?.goal){state.track=u.goal.id;changed()}const [x,z]=u?.goal?.edge?.(this.land.player.pos)||u?.at||this.world(p);if(way.set(x,z,!u?.goal)){way.plan(this.land.player.pos);this.hit=0}this.onPick?.()
  }
  draw(dt){
   this.time+=dt;this.size();const g=this.g,d=this.d,v=this.view,t=this.time,land=this.land,m=this.map;g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';g.clearRect(0,0,this.el.width,this.el.height)
@@ -58,7 +59,15 @@ export class Chart{
   // Lands you have never walked in stay dark (Jonathan 2026-12-21). Old saves: a land counts as seen if you found a place in it.
   if(!this.fog)this.fog=lands.map((l,n)=>{const c=canvas(this.w,this.h),q=c.getContext('2d'),dd=q.createImageData(this.w,this.h);for(let k=0;k<this.w*this.h;k++){const own=this.id[k]===n+1;if(own){dd.data[k*4]=3;dd.data[k*4+1]=4;dd.data[k*4+2]=4;dd.data[k*4+3]=255}}q.putImageData(dd,0,0);return c})
   const seen=this.seen
-  lands.forEach((l,i)=>{if(seen(l))return;g.globalAlpha=.97;g.drawImage(this.fog[i],x0,y0,W,H)})
+  // All the dark lands as one layer, rebuilt only when a land opens: eight full-screen upscaled layers cost ~90 ms a frame on the GPU (QA r2b: map at 7 fps).
+  {const key=lands.map(l=>seen(l)?1:0).join('');if(key!==this.fogKey){this.fogKey=key;const c=this.fogAll||=canvas(this.w,this.h),q=c.getContext('2d');q.clearRect(0,0,this.w,this.h);lands.forEach((l,i)=>{if(!seen(l))q.drawImage(this.fog[i],0,0)})}
+   if(key.includes('0')){g.globalAlpha=.97;g.imageSmoothingQuality='low';g.drawImage(this.fogAll,x0,y0,W,H);g.imageSmoothingQuality='high'}}
+  // Islands of an open land stay dark until you set foot on them.
+  {const way=land.way,iw=this.w,at=k=>way.isleAt((k%iw)*4+2,(k/iw|0)*4+2)
+   if(!this.isleOf&&way?.isle){this.isleOf=new Int32Array(this.id.length);for(let k=0;k<this.id.length;k++)this.isleOf[k]=this.id[k]?at(k):0}
+   const shut=this.isleOf?[...new Set(this.isleOf)].filter(n=>n&&n!==way.main&&!way.isleOpen(...this.isleSpot(n))).join(','):''
+   if(shut!==this.shutKey){this.shutKey=shut;const set=new Set(shut.split(',').map(Number)),c=this.isleFog=canvas(this.w,this.h),q=c.getContext('2d'),dd=q.createImageData(this.w,this.h);for(let k=0;k<this.id.length;k++)if(set.has(this.isleOf[k])&&seen(lands[this.id[k]-1])){dd.data[k*4]=3;dd.data[k*4+1]=4;dd.data[k*4+2]=4;dd.data[k*4+3]=255}q.putImageData(dd,0,0)}
+   if(shut){g.globalAlpha=.97;g.imageSmoothingQuality='low';g.drawImage(this.isleFog,x0,y0,W,H);g.imageSmoothingQuality='high'}}
   g.globalAlpha=1
   // The land under the cursor takes its commander's color.
   let over=null;if(this.mouse){const [x,z]=this.world(this.mouse),n=this.id[Math.max(0,Math.min(this.h-1,z/4|0))*this.w+Math.max(0,Math.min(this.w-1,x/4|0))];over=lands[n-1]||null}
@@ -76,15 +85,15 @@ export class Chart{
   if(near>.02){g.strokeStyle='#9fb4bb';g.lineWidth=1.3;g.globalAlpha=near*.7;for(const c of [...land.way.moor.map(c=>[c.x,c.z]),...(state.canoe?[state.canoe]:[])]){if(!this.lit(c[0],c[1]))continue;const [x,y]=this.screen(c[0],c[1]);g.beginPath();g.arc(x,y-4,6,.5,2.64);g.stroke()}}
   land.letters?.draw(g,this,t)
   if(!land.fire?.at||this.lit(...land.fire.at))land.fire?.draw?.(g,this,t)
-  const path=land.way.path;if(path&&state.way){let walk=true;g.lineCap='round';for(let i=Math.max(0,land.way.at||0),n=0;i<path.length;i++,n++){const [x,y]=this.screen(path[i][0],path[i][1]),wet=path[i][2],k=v.k*4,gap=Math.max(1,Math.round(5/k));if(n%gap)continue;const beat=Math.pow(.5+.5*Math.sin(n*.16-t*3.2),3);g.globalAlpha=.4+.6*beat;g.fillStyle=wet?'#9fd0e0':'#fff4d8';g.beginPath();g.arc(x,y,wet?1:1.35+.5*beat,0,7);g.fill()}}
+  const path=land.way.path;if(path&&state.way){let walk=true;g.lineCap='round';for(let i=Math.max(0,land.way.at||0),n=0;i<path.length;i++,n++){if(!this.lit(path[i][0],path[i][1]))continue;const [x,y]=this.screen(path[i][0],path[i][1]),wet=path[i][2],k=v.k*(path.clear_?1:4),gap=Math.max(1,Math.round(5/k));if(n%gap)continue;const beat=Math.pow(.5+.5*Math.sin(n*.16-t*3.2),3);g.globalAlpha=.4+.6*beat;g.fillStyle=wet?'#9fd0e0':'#fff4d8';g.beginPath();g.arc(x,y,wet?1:1.35+.5*beat,0,7);g.fill()}}
   const goal=land.goalStep()[2];for(const q of land.goals()){if(!q.at||q.paint||!this.lit(...q.at))continue;const [x,y]=this.screen(...q.at),on=goal?.id===q.id;if(on){g.globalAlpha=.35+.25*Math.sin(t*2.4);g.strokeStyle=q.color;g.lineWidth=1;g.beginPath();g.arc(x,y,13+1.5*Math.sin(t*2.4),0,7);g.stroke()}mark(x,y,on?7:5.5,q.color,on?1:.8,on)}
-  if(state.way){const [x,y]=this.screen(...state.way);g.strokeStyle='#fff4d8';g.lineWidth=1.5;const r=(t*.55)%1;g.globalAlpha=1-r;g.beginPath();g.arc(x,y,4+20*r,0,7);g.stroke();g.globalAlpha=1;g.beginPath();g.moveTo(x-5,y-5);g.lineTo(x+5,y+5);g.moveTo(x+5,y-5);g.lineTo(x-5,y+5);g.stroke()}
+  if(state.way&&this.lit(...state.way)){const [x,y]=this.screen(...state.way);g.strokeStyle='#fff4d8';g.lineWidth=1.5;const r=(t*.55)%1;g.globalAlpha=1-r;g.beginPath();g.arc(x,y,4+20*r,0,7);g.stroke();g.globalAlpha=1;g.beginPath();g.moveTo(x-5,y-5);g.lineTo(x+5,y+5);g.moveTo(x+5,y-5);g.lineTo(x-5,y+5);g.stroke()}
   {const [x,y]=this.screen(p.x,p.z),a=land.player.yaw,t=performance.now()/1000%1.6/1.6;g.save();g.translate(x,y)
    // Where you are: a ring that keeps pulsing out, a dark halo and a big white arrow, so it is found at a glance.
    g.strokeStyle='#e4b65c';g.lineWidth=2;g.globalAlpha=(1-t)*.9;g.beginPath();g.arc(0,0,9+t*26,0,6.283);g.stroke()
    g.globalAlpha=.55;g.fillStyle='#000';g.beginPath();g.arc(0,0,15,0,6.283);g.fill();g.globalAlpha=1;g.strokeStyle='#e4b65c';g.lineWidth=1.5;g.beginPath();g.arc(0,0,15,0,6.283);g.stroke()
    g.rotate(-a+Math.PI);g.shadowColor='#fff';g.shadowBlur=14;g.fillStyle='#fff';g.beginPath();g.moveTo(0,-12);g.lineTo(7.5,8.5);g.lineTo(0,4);g.lineTo(-7.5,8.5);g.closePath();g.fill();g.restore()}
-  for(const l of lands){const a=this.glow.get(l.id)||0;if(a<.03||!this.seen(l))continue;const [x,y]=this.screen(...l.label);text(l.name,x,y,Math.min(34,20+v.k*8),l.color,a,3+3*(1-a));const who=l.sin?(dead(l)?l.who+' is dead':l.who):'';if(who)text(who,x,y+28,13,'#e9e0cb',a*.8,1)}
+  for(const l of lands){const a=this.glow.get(l.id)||0;if(a<.03||!this.seen(l))continue;const [x,y]=this.screen(...l.label);text(l.name,x,y,Math.min(34,20+v.k*8),'#ff5f4d',a,3+3*(1-a));const who=l.sin?(dead(l)?l.who+' is dead':l.who):'';if(who)text(who,x,y+28,13,'#e9e0cb',a*.8,1)}
   const u=this.mouse&&this.under(this.mouse);if(u&&!u.way)text(u.text,this.mouse[0],this.mouse[1]-24,14,u.color||'#fff4d8',1,.5);this.el.style.cursor=this.down?.moved?'grabbing':u?'pointer':'crosshair'
   g.globalAlpha=1
  }

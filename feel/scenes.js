@@ -1,11 +1,13 @@
 // One scene in every land that only its commander could have made. No one explains them.
 import * as THREE from 'three'
 import {Builder} from './structures.js'
+import {seat} from './routines.js'
 import {is as keyIs} from './keys.js'
 import {dress} from './people.js'
 import {move} from './fighter.js'
 import {look as mine} from './player.js'
 import {glyphs} from './ascii.js'
+import {glowMat} from './arenas/props.js'
 import {sins,rankOf} from './sins.js'
 import {state,save,note,give,befriend,changed} from './state.js'
 import {scenes} from './territories.js'
@@ -119,7 +121,7 @@ export function commanders(land){
 
  // ================= Daigo · sit and eat =================
  scene('blossom',c=>{
-  c.at(0,-2).box(0,.42,0,1.5,.1,9,'#5c3a2a');for(const z of [-3.8,0,3.8])c.b.box(0,0,z,1.1,.42,.2,'#3a2620');c.b.wall(0,0,.8,4.5);for(let i=0;i<9;i++)c.b.add(new THREE.SphereGeometry(.16,9,6,0,6.283,0,1.5).rotateX(PI),['#a7874d','#7d4a3a','#b9b2a0'][i%3],(i%2?.36:-.36),.68,-3.8+i*.95)
+  c.at(0,-2).box(0,.42,0,1.5,.1,9,'#5c3a2a');for(const z of [-3.8,0,3.8])c.b.box(0,0,z,1.1,.42,.2,'#3a2620');c.b.wall(0,0,.8,4.5);seat(c.b,c.X,c.Z+3.4,PI,0);c.at(0,-2);for(let i=0;i<9;i++)c.b.add(new THREE.SphereGeometry(.16,9,6,0,6.283,0,1.5).rotateX(PI),['#a7874d','#7d4a3a','#b9b2a0'][i%3],(i%2?.36:-.36),.68,-3.8+i*.95)
   c.at(-8,-7).jars(6);c.at(8,-7).crates(5);c.at(-9,4).crates(4);for(const x of [-5.5,5.5])c.at(x,-9).banner('#b59a58',4.4);for(const x of [-5,5])c.at(x,5).stoneLamp(true)
   const thin=[[-2.2,-3.8,0],[2.2,-2.6,1],[-2.2,-.6,2],[2.2,.8,3]].map(([x,z,i])=>c.person({name:'a servant',look:dress(i%2?'woman':'man',i,{size:.9}),dx:x,dz:z,yaw:x<0?PI/2:-PI/2,work:'Fixing_Kneeling',brave:true,talk:async(t,q)=>t.say(q.name,c.done()?'We buried the rest of it.':'Do not ask what it is.')}))
   if(c.done())return
@@ -147,7 +149,7 @@ export function commanders(land){
  // ================= Sōen · twice a day =================
  scene('shore',c=>{
   const tide=world.u.tide,G=H(c.X,c.Z),top=G+1.15,high=c.free(c.X+8,c.Z-22),spots=[[0,0],[-6,3],[6,4],[-3,-6],[5,-5],[0,8]]
-  for(const [x,z] of spots){c.at(x,z).post(0,-.4,2.4,.1,'#3f3a33');c.b.round(0,0,.14)}for(let i=0;i<10;i++){const a=i*.63;c.at(Math.cos(a)*11,Math.sin(a)*11).post(0,-.4,1.5+.5*(i%3),.08,'#4d4a40')}
+  for(const [x,z] of spots){c.at(x,z).post(0,-.4,2.4,.1,'#3f3a33');c.b.round(0,-.4,.14)}for(let i=0;i<10;i++){const a=i*.63;c.at(Math.cos(a)*11,Math.sin(a)*11).post(0,-.4,1.5+.5*(i%3),.08,'#4d4a40')}
   if(c.done()){spots.forEach(([x,z],i)=>{if(!(F().cells||[]).includes(i))body(c,c.X+x+.4,c.Z+z+.3,'man',i)});return}
   let t=-1,saved=[],down=0,risen=0;const held=spots.map(([x,z],i)=>{const p=c.person({name:'a prisoner',look:dress(['man','woman','old'][i%3],i,{robe:'#6d6a60'}),dx:x+.35,dz:z+.35,yaw:i,work:'Fixing_Kneeling',bound:true,brave:true});p.i=i
    c.use({x:p.pos.x,z:p.pos.z,r:1.8,urgent:true,label:()=>'Cut the rope',when:()=>p.bound&&p.dead===undefined&&!c.over,act:()=>{p.bound=false;p.stop(.3);p.set('Idle_Loop');p.home.set(high.x,H(high.x,high.z),high.z);p.follow_=p.home.clone().add(new V((i%3)*1.1-1.1,0,(i>>1)*.9));saved.push(i);fx.burst(chest(p),{count:10,color:'#c9b990',speed:2,life:.4})}});return p})
@@ -169,7 +171,9 @@ export function commanders(land){
   for(const [x,z] of [[0,17],[-3,10],[4,7],[-1,1],[4,-3],[-3,-5],[1,-11],[-4,-14],[3,-18]]){c.at(x,z,x*.4).add(new THREE.DodecahedronGeometry(1.25).scale(1,1,.95),'#7a7d82',0,.45,0);c.b.round(0,0,1.05)}
   for(let i=0;i<7;i++){const p=c.person({name:'',look:dress(['man','woman','child','old'][i%4],i,{robe:'#8d989f',body:'#6a757c'}),dx:-4.5+i*1.5,dz:-25.4+.5*(i%2),yaw:0,brave:true});p.bound=true;p.fx.gone.value=.12;if(i%2)p.carry=1}
   if(c.done())return
-  for(const l of lamps){const g=new THREE.CircleGeometry(L,18,-.115,.23).rotateX(-PI/2),q=g.attributes.position;l.m=new THREE.Mesh(g,dark('#ffdca0'));l.m.material.opacity=.75;l.m.material.polygonOffset=true;l.base=q.array.slice();l.m.frustumCulled=false;l.m.visible=false;c.b.group.add(l.m)
+  for(const l of lamps){const g=new THREE.CircleGeometry(L,18,-.115,.23).rotateX(-PI/2),q=g.attributes.position;{const n=q.count,C=new Float32Array(n*3),c0=new THREE.Color('#ffdca0');for(let i=0;i<n;i++){const k=i===0?1:.55;C[i*3]=c0.r*k;C[i*3+1]=c0.g*k;C[i*3+2]=c0.b*k}g.setAttribute('color',new THREE.BufferAttribute(C,3))}
+   // The beam on the snow is letters that light by chance (glowMat), strongest at the lamp, not a flat solid wedge.
+   l.m=new THREE.Mesh(g,glowMat);l.m.renderOrder=3;l.base=q.array.slice();l.m.frustumCulled=false;l.m.visible=false;c.b.group.add(l.m)
    l.eye=new THREE.Mesh(new THREE.SphereGeometry(.3,10,8),new THREE.MeshBasicMaterial({color:'#ffdca0'}));l.eye.position.set(l.x,H(l.x,l.z)+5.4,l.z);c.b.group.add(l.eye)
    c.use({x:l.x+l.side*2.1,z:l.z,r:1.9,urgent:true,label:()=>'Cut the lamp rope',when:()=>l.on&&night()&&!c.done(),act:()=>{l.on=false;l.m.visible=l.eye.visible=false;fx.burst(new V(l.x,H(l.x,l.z)+4,l.z),{count:50,color:'#ffcf8a',speed:3,life:.9})}})}
   c.use({dx:0,dz:22.5,r:2.4,label:()=>'Wait for the dark',when:()=>!night(),act:async t=>{await t.fade(1);if(state.clock>.9)state.days++;state.clock=.93;world.day=.93;world.daylight(1);save();await t.fade(0)}})
@@ -177,7 +181,7 @@ export function commanders(land){
   c.tick(dt=>{
    const dark=night();a+=dt;for(const l of lamps){l.eye.visible=l.on&&dark;l.m.visible=l.on&&dark;if(!l.on||!dark)continue
     const mid=l.side>0?0:PI;if(l.hold>0){l.hold-=dt;const to=Math.atan2(-(P.pos.z-l.z),P.pos.x-l.x);l.a+=Math.atan2(Math.sin(to-l.a),Math.cos(to-l.a))*Math.min(1,dt*3)}else l.a=mid+Math.sin(a*l.w+l.p*3)*.95
-    l.m.material.color.set(l.hold>0?'#ff7a5a':'#ffdca0')
+    {const red=l.hold>0;if(l.red_!==red){l.red_=red;const C=l.m.geometry.attributes.color,c0=new THREE.Color(red?'#ff7a5a':'#ffdca0');for(let i=0;i<C.count;i++){const k=i===0?1:.55;C.setXYZ(i,c0.r*k,c0.g*k,c0.b*k)}C.needsUpdate=true}}
     // The beam lies on the snow, so it has to follow the ground.
     const q=l.m.geometry.attributes.position,C=Math.cos(l.a),S=Math.sin(l.a);for(let i=0;i<q.count;i++){const x=l.base[i*3],z=l.base[i*3+2],X=l.x+x*C+z*S,Z=l.z-x*S+z*C;q.setXYZ(i,X,H(X,Z)+.22,Z)}q.needsUpdate=true
     if(!c.done()&&!P.dead&&c.sees(l)){l.seen=(l.seen||0)+dt;if(l.seen>.32&&!(l.hold>0)&&!(l.rest>a)){c.spotted=(c.spotted||0)+1;l.hold=2;l.rest=a+5;l.shots=2;l.next=.55;fx.ring(at(P.pos.x,P.pos.z),'#ff7a5a',2.4,.4);hud.pain()}}else l.seen=0

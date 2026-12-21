@@ -106,7 +106,9 @@ Film.prototype.stage=function(picture){
  told?.stop();told=null;stage0.call(this,picture)
  const l=picture&&find(picture.text);if(!l||!have.has(fileFor(l)))return
  const start=l.at?.start??1.3,me=picture;setTimeout(()=>{if(this.picture!==me||!this.on)return
-  told=play(fileFor(l),{onLength:d=>{const need=start+d+.9;if(need>(me.seconds||8)){me.seconds=need}}})},start*1000)
+  told=play(fileFor(l),{onLength:d=>{const need=start+d+(me.breath??.9);if(need>(me.seconds||8)){me.seconds=need}}})
+  // If the file starts late (first load), the picture waits for the whole line: it holds until the voice ends plus the breath.
+  const au=told.audio;au?.addEventListener('playing',()=>{if(this.picture!==me)return;const need=(this.age||0)+Math.max(0,(au.duration||0)-au.currentTime)+(me.breath??.9);if(need>(me.seconds||8))me.seconds=need},{once:true})},start*1000)
 }
 Film.prototype.play=async function(list){try{return await play0.call(this,list)}finally{told?.stop();told=null}}
 

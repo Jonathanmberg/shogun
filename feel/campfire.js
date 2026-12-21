@@ -76,8 +76,8 @@ export function campfire(land){
   // A log to sit on, facing the fire, a bedroll beside it, wood stacked against the tree.
   b.frame(F.x+SEAT[0],F.z+SEAT[1]+.08,0).add(new THREE.CylinderGeometry(.24,.27,1.9,9).rotateZ(PI/2),'#5e4835',0,.24,0,[0,0,0],.4)
   b.add(new THREE.CircleGeometry(.24,9).rotateY(PI/2),'#8f7556',.95,.24,0).add(new THREE.CircleGeometry(.24,9).rotateY(-PI/2),'#8f7556',-.95,.24,0)
-  b.frame(F.x+2.3,F.z+.9,1.3).box(0,0,0,.85,.07,1.9,'#3c3a46').add(new THREE.CylinderGeometry(.2,.2,.85,9).rotateZ(PI/2),'#4a4651',0,.2,-.8).add(new THREE.CylinderGeometry(.04,.04,.86,5).rotateZ(PI/2),'#8a7a5c',0,.2,-.6)
-  b.frame(F.x-2.6,F.z-3.3,.5);for(let i=0;i<7;i++)b.add(new THREE.CylinderGeometry(.08,.09,1.2,6).rotateZ(PI/2),i%2?WOOD:DARK,0,.09+.16*Math.floor(i/3),(i%3-1)*.18+(i>2?.09:0))
+  b.frame(F.x+2.3,F.z+.9,1.3).lean(.43,.95,.35).box(0,0,0,.85,.07,1.9,'#3c3a46').add(new THREE.CylinderGeometry(.2,.2,.85,9).rotateZ(PI/2),'#4a4651',0,.2,-.8).add(new THREE.CylinderGeometry(.04,.04,.86,5).rotateZ(PI/2),'#8a7a5c',0,.2,-.6)
+  b.frame(F.x-2.6,F.z-3.3,.5).settle(.68,.4,.5);for(let i=0;i<7;i++)b.add(new THREE.CylinderGeometry(.08,.09,1.2,6).rotateZ(PI/2),i%2?WOOD:DARK,0,.09+.16*Math.floor(i/3),(i%3-1)*.18+(i>2?.09:0))
   b.wall(0,0,.65,.3)
   // A kettle on a stone, and the stone you could sit on if the log were taken.
   b.frame(F.x-1.45,F.z+.55,0).add(new THREE.DodecahedronGeometry(.26),S,0,.16,0,[0,.5,0],.6).add(new THREE.CylinderGeometry(.16,.19,.24,9),'#2b2c2d',0,.45,0).add(new THREE.CylinderGeometry(.06,.06,.06,6),'#2b2c2d',0,.6,0)

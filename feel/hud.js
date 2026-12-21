@@ -1,9 +1,31 @@
 // Everything drawn over the world: bars, names, dialogue, letters and timers.
 import {state} from './state.js'
-import {keyText} from './keys.js'
+import {keyText,onPad,padName} from './keys.js'
 const $=s=>document.querySelector(s),el=(tag,cls,text='')=>{const e=document.createElement(tag);e.className=cls;e.textContent=text;return e}
+// The goal line and the card. A soft dark wash behind them keeps them readable over snow and lantern light.
+document.head.append(Object.assign(document.createElement('style'),{textContent:`
+#task{left:0;top:32px;padding:10px 60px 12px 28px;max-width:640px;background:linear-gradient(90deg,#040606c8 0,#04060690 60%,#04060600);text-shadow:0 1px 3px #000,0 0 10px #000}
+#task:not(.on){display:none}
+#task b{display:block;font-weight:400;font-size:17px;letter-spacing:.4px;color:#f2eee2}
+#task b::before{content:"";display:inline-block;width:8px;height:8px;margin:0 11px 2px 1px;transform:rotate(45deg);background:var(--c,#e6e3d6);box-shadow:0 0 8px var(--c,#e6e3d6)}
+#task span{display:block;margin:3px 0 0 21px;font-size:13px;color:#b9b3a3}
+#goalcard{position:fixed;left:0;top:104px;padding:16px 90px 18px 49px;max-width:560px;pointer-events:none;opacity:0;transform:translateX(-12px);transition:opacity .9s,transform .9s;background:linear-gradient(90deg,#040606ea 0,#040606d0 72%,#04060600);text-shadow:0 1px 3px #000,0 0 8px #000}
+#goalcard.on{opacity:1;transform:none}
+#goalcard b{display:block;font:400 30px/1.15 "Spectral SC",Copperplate,serif;letter-spacing:6px;color:var(--c);text-shadow:0 0 18px #000,0 2px 6px #000}
+#goalcard i{display:block;font-style:normal;margin:2px 0 10px;font:400 14px/1.4 "Spectral SC",Copperplate,serif;letter-spacing:3px;color:#cfc8b6}
+#goalcard p{margin:4px 0 0;font-size:14px;line-height:1.45;color:#ddd6c4}#goalcard p:last-child{color:#9f9a8b;margin-top:8px}
+.menu #goalcard,.scene #goalcard,.paused #goalcard{visibility:hidden}
+/* The camera puts the player low on screen, so prompts sit at the very bottom, on the line of the health bars, never on him. */
+#hint{bottom:22px}#place{z-index:4}body.titled #marks,body.titled #tags{opacity:.25;transition:opacity .3s}body.fallen #marks,body.fallen #tags,body.fallen #goal{visibility:hidden}#hint.yield{visibility:hidden}body.dark #marks,body.dark #tags,body.dark #charms,body.dark #use,body.dark #goal,body.dark #hint,body.dark #task,body.dark #goalcard{visibility:hidden}#use{bottom:max(74px,7.4vh)}
+#sub{bottom:max(62px,6.5vh)}
+/* Boss fights: only the boss name and bar on top, his lines, and your own bars. No goal, no key hints. */
+body.bossfight #hint,body.bossfight #goal,body.bossfight #place,body.bossfight #task,body.bossfight #goalcard{visibility:hidden!important}
+#sub,#sub p{font-size:15px}
+`}))
 export class Hud{
- constructor(){this.next=null;this.option=0;this.timers={};this.pain_=0
+ constructor(){this.next=null;this.option=0;this.timers={};
+  // One defence instruction at a time: while a block key shows over an enemy, the bottom hint steps aside (QA r1 #15).
+  setInterval(()=>{document.body.classList.toggle('fallen',!!window.feel?.player?.dead);const h=$('#hint');if(!h||h.hidden)return;const due=[...document.querySelectorAll('#tags .tag .mark')].some(b=>!b.hidden&&!b.closest('.tag').hidden&&b.said&&b.said!=='Q');h.classList.toggle('yield',due)},150);this.pain_=0
   addEventListener('keydown',e=>{if(!this.next)return;const n=this.choices?.length
    if(n){if(['ArrowUp','KeyW'].includes(e.code))this.select((this.option+n-1)%n);else if(['ArrowDown','KeyS'].includes(e.code))this.select((this.option+1)%n);else if(['Enter','KeyE','Space'].includes(e.code)&&!e.repeat)this.done(this.option);else if(+e.key>=1&&+e.key<=n)this.done(+e.key-1);else return}
    else if(['Enter','KeyE','Space','KeyF'].includes(e.code)&&!e.repeat)this.done();else return
@@ -16,34 +38,51 @@ export class Hud{
  show(who,text,options,letter){
   const t=$('#talk');t.hidden=false;t.className=letter?'letter':'';$('#who').textContent=who||'';$('#words').textContent=text;const box=$('#options');box.replaceChildren();this.choices=null;this.shown=performance.now()
   if(options){this.choices=options.map((o,i)=>{const b=el('div','option',o);b.onclick=e=>{e.stopPropagation();this.done(i)};b.onmouseenter=()=>this.select(i);box.append(b);return b});this.select(0)}
-  $('#more').textContent=options?'':'E';return new Promise(r=>this.next=r)
+  $('#more').textContent=options?'':onPad()?padName('ok'):'E';return new Promise(r=>this.next=r)
  }
  say(who,text){return this.show(who,text)}
  ask(who,text,options){return this.show(who,text,options)}
  letter(title,text){return this.show(title,text,null,true)}
  // Something held up to the light: a poster, a letter, a drawing.
- inspect(node,text=''){const b=$('#inspect');b.replaceChildren(node,el('p','',text));b.hidden=false;this.shown=performance.now();return new Promise(r=>this.next=r).then(()=>{b.hidden=true})}
+ inspect(node,text=''){const b=$('#inspect');b.replaceChildren(node,el('p','',text));b.hidden=false;document.body.classList.add('inspecting');this.shown=performance.now();return new Promise(r=>this.next=r).then(()=>{b.hidden=true;document.body.classList.remove('inspecting')})}
  close(){if(!this.next)$('#talk').hidden=true}
  // Short lines over the action that do not stop the game.
  sub(who,text,seconds=3.6){const s=$('#sub');s.textContent=(who?who+': ':'')+text;s.classList.add('on');clearTimeout(this.timers.sub);this.timers.sub=setTimeout(()=>s.classList.remove('on'),seconds*1000)}
  toast(text){const t=el('div','toast',text);$('#toasts').append(t);setTimeout(()=>t.classList.add('off'),4200);setTimeout(()=>t.remove(),5000);while($('#toasts').children.length>4)$('#toasts').firstChild.remove()}
  float(text){const t=el('div','gain','+ '+text.replace(/^\+/,''));$('#gains').append(t);setTimeout(()=>t.remove(),2400)}
- title(big,small,cls=''){const p=$('#place');p.className='';void p.offsetWidth;$('#place b').textContent=big;$('#place span').textContent=small;p.className='on '+cls}
- place(name,trust){this.title(name,trust||'')}
- land(name,who,color){this.title(name,who,'land');$('#place').style.setProperty('--land',color)}
+ title(big,small,cls=''){if(cls!=='sin'&&this.naming())return this.wait(()=>this.title(big,small,cls));if(this.cardOn&&cls==='sin'){clearTimeout(this.timers.card);$('#goalcard').className='';this.carding=null;this.cardOn=false}if(this.cardOn){this.pendingTitle=[big,small,cls,$('#place').style.getPropertyValue('--land')];return}this.titleAt=performance.now();document.body.classList.add('titled');clearTimeout(this.timers.titled);this.timers.titled=setTimeout(()=>document.body.classList.remove('titled'),this.fast?1:5000);if(cls==='land')this.landShown=this.titleAt;if(cls==='sin')this.sinShown=this.titleAt;const p=$('#place');p.className='';void p.offsetWidth;$('#place b').textContent=big;$('#place span').textContent=small;p.className='on '+cls}
+ // A place name is dropped during a boss fight and just after it, and when it was shown in the last three minutes.
+ place(name,trust){const t=performance.now(),seen=this.placeAt||(this.placeAt={});if(this.foe||t-(this.bossAt??-1e9)<8000||t-(seen[name]??-1e9)<180000)return;seen[name]=t;this.title(name,trust||'')}
+ // The big name card (#name, e.g. SHOGUN at world start) holds every other title back until it is gone.
+ naming(){const n=$('#name');return !!n&&!n.hidden}
+ wait(f){clearTimeout(this.timers.naming);this.timers.naming=setTimeout(f,500)}
+ land(name,who,color){if(this.naming())return this.wait(()=>this.land(name,who,color));if(this.cardOn){this.pendingTitle=[name,who,'land',color];return}this.title(name,who,'land');$('#place').style.setProperty('--land','#ff5f4d')}
  sin(name,text){this.title(name,text,'sin')}
+ // One big title at a time: a village name waits while a land banner (or one queued behind the goal card) is up, and for 6 s after it.
+ titleBusy(){const t=performance.now();return !!(this.cardOn||this.pendingTitle||this.naming()||this.talking||t-(this.landShown??-1e9)<6000||t-(this.sinShown??-1e9)<6000)}
  timer(text,part=1){const t=$('#timer');t.hidden=!text;if(text){t.firstElementChild.textContent=text;t.lastElementChild.style.setProperty('--p',Math.max(0,Math.min(1,part))*100+'%')}}
- boss(e,s){this.foe=e;$('#boss').hidden=!e;if(e)$('#boss b').textContent=s?s.name+' · '+s.title:e.name}
+ boss(e,s){if(e){const p=$('#place');if(!p.classList.contains('sin'))p.className=''}else if(this.foe)this.bossAt=performance.now();this.foe=e;$('#boss').hidden=!e;document.body.classList.toggle('bossfight',!!e);if(e)$('#boss b').textContent=s?s.name+' · '+s.title:e.name}
  pain(){this.pain_=1}
- fade(on){$('#fade').style.opacity=on;return new Promise(r=>setTimeout(r,this.fast?1:650))}
+ fade(on){$('#fade').style.opacity=on;document.body.classList.toggle('dark',on>=.5);return new Promise(r=>setTimeout(r,this.fast?1:650))}
  // Black at once, or black that lifts slowly.
  dark(on){const f=$('#fade');f.style.transition='none';f.style.opacity=+on;void f.offsetWidth;f.style.transition=''}
  slow(to,seconds){const f=$('#fade');f.style.transition='opacity '+seconds+'s';f.style.opacity=to;setTimeout(()=>f.style.transition='',seconds*1000+60)}
  name(text){const n=$('#name');n.textContent=text;n.hidden=false;n.className='';void n.offsetWidth;n.className='on';setTimeout(()=>n.hidden=true,7100)}
  vista(on){this.wide=on;return new Promise(r=>setTimeout(r,this.fast?1:900))}
  goal(at,text){this.target=at;$('#goal').hidden=!at;if(at)$('#goal span').textContent=text||''}
- task(text){$('#task').textContent=text||''}
- hint(html){const h=$('#hint');h.hidden=!html;if(html)h.innerHTML=keyText(html)}
+ // The goal, top left: what to do, and under it, smaller, where or why.
+ task(text,sub,color){const t=$('#task');if(this.carding&&this.carding!==text){clearTimeout(this.timers.card);this.carding=null;const c=$('#goalcard');if(c)c.className='';this.cardDone()}t.replaceChildren();t.classList.toggle('on',!!text);if(!text)return;const b=el('b','',text);if(color)t.style.setProperty('--c',color);else t.style.removeProperty('--c');t.append(b);if(sub)t.append(el('span','',sub))}
+ // A banner held back while the card showed comes once the card has gone.
+ cardDone(){if(!this.cardOn)return;this.cardOn=false;const q=this.pendingTitle;this.pendingTitle=null;if(q)setTimeout(()=>{if(q[2]==='land')this.land(q[0],q[1],q[3]);else this.title(q[0],q[1],q[2])},this.fast?1:1000)}
+ // A new target: who he is, what he holds, where. Shown under the goal for a few seconds, never over a scene or a talk.
+ card(c){
+  if(!c)return;clearTimeout(this.timers.card);this.carding=c.goal||null;const box=$('#goalcard')||document.body.appendChild(el('div','',''));box.id='goalcard'
+  const show=()=>{if(performance.now()-(this.titleAt||-1e9)<5200||document.body.classList.contains('scene')||document.body.classList.contains('menu')||this.next||this.cardWait?.()||+getComputedStyle($('#fade')).opacity>.4){this.timers.card=setTimeout(show,400);return}
+   box.replaceChildren(el('b','',c.big||''),el('i','',c.small||''),...(c.lines||[]).map(l=>el('p','',l)));box.style.setProperty('--c',c.color||'#e6e3d6');box.style.top=Math.round(($('#task').getBoundingClientRect().bottom||90)+6)+'px';box.className='';void box.offsetWidth;box.className='on';this.cardOn=true
+   this.timers.card=setTimeout(()=>{box.className='';this.carding=null;this.cardDone()},this.fast?10:(c.seconds||10)*1000)}
+  this.timers.card=setTimeout(show,this.fast?1:900)
+ }
+ hint(html){const h=$('#hint');h.hidden=!html;this.hintRaw=html;if(html)h.innerHTML=keyText(html)}
  // Three marks close in. Strike as each one meets the edge.
  async strikes(){
   const box=$('#strike');box.hidden=false;let good=0

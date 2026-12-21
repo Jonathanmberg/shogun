@@ -4,8 +4,10 @@ import {glyphs} from './ascii.js'
 import {Enemy,ranks,kind,pinned,blind,blows} from './enemy.js'
 import {moves,tune,executions} from './player.js'
 import {Gore} from './gore.js'
+import {PERFECT,asks as duelAsks} from './duel.js'
 import {has,tier,state,swordMagic,armorHas,blade,pair,armorTier,changed,FIRST} from './state.js'
 import {swords,magics} from './data.js'
+import {stanceMul} from './stances.js'
 import * as sfx from './sfx.js'
 export const BOSS_CUT=.18
 const V=THREE.Vector3,flat=v=>v.clone().setY(0)
@@ -48,7 +50,7 @@ export class Fight{
   return {dir,target}
  }
  chest(e){return e.pos.clone().add(new V(0,1.15*e.size,0))}
- get damage(){let d=swords[state.sword].damage*(1+.12*(state.temper?.[state.sword]||0));if(this.edge>0)d*=1.5;if(this.blood>0)d*=2;return d}
+ get damage(){let d=swords[state.sword].damage*(1+.12*(state.temper?.[state.sword]||0));if(this.edge>0)d*=1.5;if(this.blood>0)d*=2;return d*stanceMul('damage')}
  // ---- the player's blows ----
  land(m){
   const p=this.player,dir=new V(Math.sin(p.goal),0,Math.cos(p.goal));let hit=0
@@ -84,7 +86,7 @@ export class Fight{
   if(r==='passed'){fx.burst(at,{count:14,color:'#9fc4d0',speed:1.6,fall:-1,life:.7,spread:.5});return r}
   if(r==='blocked'){fx.burst(at,{count:18,color:'#bfe9ff',speed:5});this.shake=.05;p.streak=0;return r}
   if(m!==moves.counter||true){p.gain(this.marked_?0:1);this.marked_=true}
-  p.streak++;this.power=Math.min(1,this.power+(swordMagic()?.07:0));if(this.blood>0)p.hp=Math.min(p.maxHp,p.hp+.5);e.mark=has('Marked Target')
+  p.streak++;this.power=Math.min(1,this.power+(swordMagic()?.07/stanceMul('meter'):0));if(this.blood>0)p.hp=Math.min(p.maxHp,p.hp+.5);e.mark=has('Marked Target')
   if(this.torment){e.torment=this.torment;this.torment=0}
   if(this.possess>0&&r!=='killed'&&!e.rank.boss)this.turn(e,15)
   const ghost=e.rank.ghost||e.rank.spirit,c=ghost?'#bfe6f2':e.rank.wet?'#4d7a66':e.rank.jerks?'#c59a62':'#ff6a50',big=r==='killed'
@@ -186,7 +188,7 @@ export class Fight{
   // Low enough and the turning blade goes over you.
   if(b.spin&&hit&&p.crouch&&!p.move&&!p.dead){this.effects.slash(p.pos.clone().setY(p.pos.y+1.5),0,{length:5,width:.07,color:'#e9f4f8',life:.22});p.gain(1);this.freeze=.06;e.stun(1.7);return}
   // The guard was already up when it came.
-  if(hit&&!p.dead&&!this.clash&&!b.red&&!b.grabs&&p.move===moves.block&&p.t<.3){this.answered(e,'F');this.meet({e});return}
+  if(hit&&!p.dead&&!this.clash&&!b.red&&!b.grabs&&p.move===moves.block&&p.t<.3*stanceMul('perfect')){this.answered(e,'F');this.meet({e,perfect:!e.duel||p.t<=(e.perfectWin||PERFECT)*stanceMul('perfect')+.05});return}
   if(p.dead||p.safe>0||!hit||this.immune)return
   if(b.grabs){sfx.play('punch',{at:p});p.grabbed={e,t:1.5};p.safe=.2;this.effects.burst(this.chest(p),{count:20,color:'#4d7a66',speed:3});return}
   this.hurt(e,Math.min(e.damage?.(b)??1,b.fair?p.maxHp*.6:Infinity))
@@ -212,7 +214,9 @@ export class Fight{
  dodge(){
   const p=this.player,e=this.alive.find(e=>e.attacking&&!e.foe&&e.left<.38&&e.pos.distanceTo(p.pos)<(e.blow.ranged?9:e.blow.reach*e.span+1.2))||this.shots.find(s=>s.from==='foe'&&s.mesh.position.distanceTo(p.pos)<4)
   if(!e)return
-  p.gain(1);this.slow=Math.max(this.slow,.22);if(has('Second Wind'))p.stamina=Math.min(p.maxStamina,p.stamina+1);this.dodged=3
+  p.gain(1);this.slow=Math.max(this.slow,.22);if(e.duel&&e.blow?.red&&e.left<.3){this.slow=Math.max(this.slow,.4);e.strain?.(.2)}
+  // Slow motion slows them, not your step: keep the dodge's cover until the blow it slowed has landed.
+  for(const o of this.alive)if(o.attacking&&o.blow&&!o.foe&&o.left<.38&&o.pos.distanceTo(p.pos)<(o.blow.leap?20:o.blow.ranged?9:o.blow.reach*o.span+1.2)){const k=.35,s=this.slow,l=Math.max(0,o.left),real=l<=s*k?l/k:s+(l-s*k);p.safe=Math.max(p.safe,real+.08)}if(has('Second Wind'))p.stamina=Math.min(p.maxStamina,p.stamina+1);this.dodged=3
  }
  // Which button answers this one right now. due: pressing it this moment works.
  ask(e){
@@ -220,6 +224,7 @@ export class Fight{
   if(e.dead!==undefined||e.foe||e.fake||this.clash?.e===e)return null
   const p=this.player,b=e.blow,far=e.pos.distanceTo(p.pos)
   if(e.attacking){
+   if(e.duel&&!(this.wail&&e.left>e.window*.55)&&!(e.untold&&e.left>e.window*e.untold)){const a=duelAsks(e,this);if(a!==undefined)return a}
    if(b.summon||(this.wail&&e.left>e.window*.55)||(e.untold&&e.left>e.window*e.untold))return null
    // Red is shown on the ground. Only what you can block gets a mark.
    if(b.red&&!b.parry)return null
@@ -240,16 +245,21 @@ export class Fight{
   const e=this.threat
   if(!e||e.pos.distanceTo(p.pos)>6){if(p.move===moves.block&&p.t<.45||p.move&&!this.near(p.pos,9))return false;for(const o of this.alive){const a=this.ask(o);if(a?.key==='F'&&a.due!==false)this.answered(o,'F')}const n=this.nearest(p.pos);p.parry(n?Math.atan2(n.pos.x-p.pos.x,n.pos.z-p.pos.z):p.yaw);return false}
   // The attacker's swing meets the blade at once, however early the block came.
+  // In a duel only the last moment is a perfect parry. Earlier only turns the blade, and costs breath; with none left the guard breaks.
+  const perfect=!e.duel||e.left<=(e.perfectWin||PERFECT)*stanceMul('perfect')
+  if(!perfect){if(p.stamina<1){this.say?.('Your guard breaks.');p.parry(Math.atan2(e.pos.x-p.pos.x,e.pos.z-p.pos.z));return false}p.stamina=Math.max(0,p.stamina-1)}
   this.answered(e,'F');const T=.075;e.hurry=Math.max(1,e.left/T)
   const d=flat(e.pos.clone().sub(p.pos));p.parry(Math.atan2(d.x,d.z));p.safe=e.rank.boss||e.rank.captain||e.rank.echoes?.2:.75
-  this.clash={e,t:T,from:e.pos.clone(),to:p.pos.clone().addScaledVector(d.normalize(),1.3*e.span).setY(e.pos.y)}
+  this.clash={e,t:T,perfect,from:e.pos.clone(),to:p.pos.clone().addScaledVector(d.normalize(),1.3*e.span).setY(e.pos.y)}
   return true
  }
  meet(c){
   const p=this.player,e=c.e,at=p.pos.clone().lerp(e.pos,.5);at.y=p.pos.y+1.3
+  this.perfect_=c.perfect!==false
+  if(e.duel){if(this.perfect_){this.slow=Math.max(this.slow,.45);e.strain?.(.3)}else e.strain?.(.06)}
   sfx.parry(at)
   this.effects.burst(at,{count:40,color:'#9fe6ff',speed:7,size:.1});this.effects.slash(at,.2,{length:1.8,color:'#bdefff',life:.14});this.effects.slash(at,1.75,{length:1.3,color:'#bdefff',life:.14})
-  this.freeze=.09;this.shake=.1;p.afterBlock=1.6;p.gain(p.hp<=1&&has('Last Stand')?2:1);this.power=Math.min(1,this.power+(swordMagic()?.1:0));this.blocks=(this.blocks||0)+1;this.onBlock?.(e)
+  this.freeze=.09;this.shake=.1;p.afterBlock=1.6;p.gain(p.hp<=1&&has('Last Stand')?2:1);this.power=Math.min(1,this.power+(swordMagic()?.1/stanceMul('meter'):0));this.blocks=(this.blocks||0)+1;this.onBlock?.(e)
   if(blade('Onikiri'))p.perfect=true
   if(has('Unbroken Circle'))for(const o of this.threats)if(o!==e&&o.pos.distanceTo(p.pos)<4.5)o.deflected(p.pos)
   // Everyone else who was about to strike pulls back. Answer each one in time and nobody ever gets through.
@@ -326,8 +336,9 @@ export class Fight{
   // Keep bodies apart.
   const all=[p,...this.alive.filter(e=>!(e.lift>.8)&&!e.unseen_),...this.allies.filter(a=>a.dead===undefined)]
   for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++){
-   const a=all[i],b=all[j],d=flat(b.pos.clone().sub(a.pos)),far=d.length()||.01,min=.95*(a.size+b.size)/2
-   if(far<min&&!(i===0&&(p.move?.heavy||p.move?.pass||p.move===moves.execute))){d.multiplyScalar((min-far)/far*.35);if(b.fixed)a.pos.sub(d);else if(i===0)b.pos.add(d);else{if(!a.fixed)a.pos.sub(d);b.pos.add(d)}}
+   // In open play bodies keep a little more room and the player gives way (a man stands his ground), so nobody is shoved for metres or drawn inside another. Scenes (hold) keep the old spacing.
+   const a=all[i],b=all[j],d=flat(b.pos.clone().sub(a.pos)),far=d.length()||.01,min=(this.hold?.95:1.12)*(a.size+b.size)/2
+   if(far<min&&!(i===0&&(p.move?.pass||p.move===moves.execute))){d.multiplyScalar((min-far)/far*(this.hold?.35:.5));if(b.fixed)a.pos.sub(d);else if(i===0){if(this.hold)b.pos.add(d);else a.pos.sub(d.multiplyScalar(1.8))}else{if(!a.fixed)a.pos.sub(d);b.pos.add(d)}}
   }
   const keep=e=>{if(e.gone<1)return true;e.remove();return false}
   this.enemies=this.enemies.filter(keep);this.allies=this.allies.filter(keep)

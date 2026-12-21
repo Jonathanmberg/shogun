@@ -4,7 +4,8 @@ import * as THREE from 'three'
 import {glyphs} from './ascii.js'
 import {Builder} from './structures.js'
 import {Person,dress} from './people.js'
-import {state,save,note,give,take,count,befriend,has,changed,price,trust,now} from './state.js'
+import {state,save,note,give,take,count,befriend,has,changed,price,trust,now,onChange} from './state.js'
+import {village as plan,houseAt,KEYS,inPoly} from './villages.js'
 import {items} from './data.js'
 import {Fighter} from './fighter.js'
 import {moves} from './player.js'
@@ -12,31 +13,48 @@ import {rand} from './world.js'
 import {lands,landAt,danger,dead} from './territories.js'
 import {sins} from './sins.js'
 import {goals as letterGoals} from './letters.js'
+import {explain,sideGoals,placeLine,begin,tell,via,unlocked,gateGoals} from './missions.js'
 const V=THREE.Vector3
 export class Land{
  constructor(ctx){
   Object.assign(this,ctx);this.defs=[];this.live=new Map();this.uses=[];this.people=[];this.visited=null;this.since=20;this.timers=[];this.systems=[]
   this.lights=[0,1].map(()=>{const l=new THREE.PointLight('#ffcf8a',0,11,1.6);this.scene.add(l);return l})
   this.fight.onKill=e=>this.killed(e);this.fight.onRout=e=>this.beaten(e);this.fight.say=t=>this.hud.toast(t)
+  onChange(()=>this.unstick());this.unstick()
  }
+ // Old saves: houses are closed now (plan/villages.md). A saved position inside a planned house goes to its door; inside a
+ // retaining wall, a lean-to, a pond or a paddy, to the nearest point on a street. Runs on every state change (a load too), before go().
+ unstick(){
+  const s=state.pos;if(!this.map||!Array.isArray(s)||s===this.stuck_)return;this.stuck_=s;const [x,z]=s
+  for(const k of KEYS){const R=plan(k,this.map);if(!R||Math.hypot(R.X-x,R.Z-z)>(R.V.extent||46)+12)continue
+   const H=houseAt(R,x,z);if(H){state.pos=this.stuck_=[...H.door];return}
+   const box=R.colliders.some(b=>{const c=Math.cos(b.a||0),n=Math.sin(b.a||0),dx=x-b.x,dz=z-b.z;return Math.abs(dx*c-dz*n)<b.hx+.3&&Math.abs(dx*n+dz*c)<b.hz+.3})
+   if(!box&&!R.solids.some(q=>inPoly(x,z,q.poly))&&!this.map.stop(x,z))continue
+   let best=null,d0=1e9;for(const st of R.streets)for(let i=1;i<st.pts.length;i++){const a=st.pts[i-1],b=st.pts[i],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1))),q=[a[0]+dx*t,a[1]+dz*t],d=Math.hypot(q[0]-x,q[1]-z);if(d<d0){d0=d;best=q}}
+   if(best){state.pos=this.stuck_=best;return}
+  }
+ }
+ // Sleeping at a door: houses are closed, so the rest is taken on the step (a laid-out house H from villages.js or houses.js).
+ restAt(c,H,label='Sleep here',when){return c.use({x:H.door[0],z:H.door[1],r:1.8,label:()=>label,when,act:()=>this.rest()})}
  add(id,x,z,r,build){this.defs.push({id,x,z,r,build})}
  ctx(def){
   const land=this,b=new Builder(this.world,'place:'+def.id),used=[],X=def.x,Z=def.z
   const c={b,X,Z,land,def,state,people:[],uses:[],foes:[],ticks:[],groups:[],
    at:(dx,dz,a=0,y)=>b.frame(X+dx,Z+dz,a,y),
    // Find clear ground near a wish, away from roads, water and other buildings.
-   spot(w,d,angle,dist,face){
+   // roof: half the diagonal of a house's eaves; two houses keep their eaves at least .6 m apart.
+   spot(w,d,angle,dist,face,roof=0){
     const R=Math.max(w,d)*.62+.4
-    for(let e=0;e<26;e++)for(const s of e?[1,-1]:[1]){
+    for(let e=0;e<40;e++)for(const s of e?[1,-1]:[1]){
      const a=angle+s*(e%7)*.13,r=dist+Math.floor(e/7)*2,x=X+Math.cos(a)*r,z=Z+Math.sin(a)*r,h=land.map.height(x,z)
-     if(h<.6||used.some(u=>Math.hypot(u.x-x,u.z-z)<u.R+R))continue
-     let ok=true;for(let k=0;k<8&&ok;k++){const q=k/8*6.283,px=x+Math.cos(q)*R,pz=z+Math.sin(q)*R;if((land.map.road(px,pz)>.3&&land.map.kind(px,pz)!==1)||Math.abs(land.map.height(px,pz)-h)>1.3)ok=false}
+     if(h<.6||used.some(u=>{const g=Math.hypot(u.x-x,u.z-z);return g<u.R+R||roof&&u.roof&&g<u.roof+roof+.6}))continue
+     let ok=true;for(let k=0;k<8&&ok;k++){const q=k/8*6.283,px=x+Math.cos(q)*R,pz=z+Math.sin(q)*R;if((land.map.road(px,pz)>.3&&land.map.kind(px,pz)!==1)||Math.abs(land.map.height(px,pz)-h)>1.3||land.map.height(px,pz)<.45)ok=false}
      if(!ok)continue
-     used.push({x,z,R});const f=face??Math.atan2(X-x,Z-z);b.frame(x,z,f);return {x,z,a:f,door:[x+Math.sin(f)*(d/2+1.3),z+Math.cos(f)*(d/2+1.3)]}
+     used.push({x,z,R,roof});const f=face??Math.atan2(X-x,Z-z);b.frame(x,z,f);return {x,z,a:f,door:[x+Math.sin(f)*(d/2+1.3),z+Math.cos(f)*(d/2+1.3)]}
     }
     return null
    },
-   house(angle,dist,w,d,o){const s=c.spot(w,d,angle,dist);if(s)b.house({w,d,...o});return s},
+   house(angle,dist,w,d,o){const s=c.spot(w+.9,d+.9,angle,dist,undefined,Math.hypot(w+1.7,d+1.8)/2);if(s)s.door=[s.door[0]-Math.sin(s.a)*.45,s.door[1]-Math.cos(s.a)*.45];if(s)b.house({w,d,...o});return s},
    reserve(x,z,R){used.push({x:X+x,z:Z+z,R})},
    // World position, pushed out of walls.
    free(x,z){const p={x,z};for(let i=0;i<6;i++)land.world.push(p,.45);return p},
@@ -66,17 +84,28 @@ export class Land{
  // Dead, or run off for good: once nobody of a group is left, its place is free.
  beaten(e){const g=e.owner_;if(g&&!g.done&&g.members.every(m=>m.dead!==undefined||m.ally)){state.flags[g.key]=now();g.done=true;g.reward?.();save()}}
  point(why,n=1){state.points+=n;this.hud.toast(why+' '+(n>1?n+' skill points.':n?'One skill point.':''));changed()}
- enter(def){const c=this.ctx(def);this.live.set(def.id,c);def.build(c);this.onEnter?.(c,def);c.b.finish();for(const l of c.b.lamps)l.place=def.id;for(const p of c.people){const q={x:p.pos.x,z:p.pos.z};this.world.push(q,.4);p.pos.x=q.x;p.pos.z=q.z;p.home.copy(p.pos);p.sure=null}}
+ // One place that fails to build is logged and skipped; it must never stop the land from updating.
+ enter(def,c0){const c=c0||this.ctx(def);this.live.set(def.id,c);try{def.build(c);this.onEnter?.(c,def);c.b.finish()}catch(e){console.error('Place '+def.id+' failed to build:',e);(this.broken||=new Set()).add(def.id);try{this.leave(def.id)}catch(e2){this.live.delete(def.id)}return}for(const l of c.b.lamps)l.place=def.id;for(const p of c.people){const q={x:p.pos.x,z:p.pos.z};this.world.push(q,.4);p.pos.x=q.x;p.pos.z=q.z;p.home.copy(p.pos);p.sure=null}}
  leave(id){
   const c=this.live.get(id);if(!c)return;this.live.delete(id);c.b.remove();c.onLeave?.()
   for(const p of c.people)p.remove();this.people=this.people.filter(p=>!c.people.includes(p));this.uses=this.uses.filter(u=>!c.uses.includes(u))
   for(const g of c.groups)for(const e of g.members)if(this.fight.enemies.includes(e)){e.remove();this.fight.enemies.splice(this.fight.enemies.indexOf(e),1)}
  }
- clear(){for(const id of [...this.live.keys()])this.leave(id);this.fight.reset();this.visited=null}
+ clear(){this.unstage();for(const id of [...this.live.keys()])this.leave(id);this.fight.reset();this.visited=null}
  refresh(id){const d=this.defs.find(d=>d.id===id);if(this.live.has(id)){this.leave(id);this.enter(d)}}
  stream(p,force){
-  for(const d of this.defs){const far=Math.hypot(d.x-p.x,d.z-p.z)-d.r,on=this.live.has(d.id);if(!on&&(far<46||d.id===this.pin)&&(!d.when||d.when())){this.enter(d);if(!force)return}else if(on&&far>78&&d.id!==this.pin)this.leave(d.id)}
+  // A planned village (def.stage, places.js) is built a step a frame while you walk up to it: terrain, houses in rows of five, props.
+  const s=this.staging;if(s){const d=s.def;if(Math.hypot(d.x-p.x,d.z-p.z)-d.r>78&&d.id!==this.pin)this.unstage();else{this.stageIn(d,force);if(!force)return}}
+  for(const d of this.defs){if(this.broken?.has(d.id))continue;const far=Math.hypot(d.x-p.x,d.z-p.z)-d.r,on=this.live.has(d.id);if(!on&&(far<46||d.id===this.pin)&&(!d.when||d.when())){if(d.stage&&!force)this.stageIn(d);else this.enter(d);if(!force)return}else if(on&&far>78&&d.id!==this.pin)this.leave(d.id)}
  }
+ // all: finish every step now (a teleport, or the player is already there). Then the place is entered as usual (c.staged_ tells build).
+ stageIn(d,all){
+  let s=this.staging
+  if(!s){const c=this.ctx(d);let steps;try{steps=d.stage(c)}catch(e){console.error('Place '+d.id+' failed to stage:',e);c.b.remove();this.enter(d);return}s=this.staging={def:d,c,steps,i:0}}
+  do{if(s.i<s.steps.length)try{s.steps[s.i++]()}catch(e){console.error('Place '+d.id+' stage failed:',e)}}while(all&&s.i<s.steps.length)
+  if(s.i>=s.steps.length){this.staging=null;s.c.staged_=true;this.enter(d,s.c)}
+ }
+ unstage(){const s=this.staging;if(!s)return;this.staging=null;try{s.c.b.remove()}catch(e){}}
  near(){
   const p=this.player.pos;let best=null,score=1e9
   if(this.busy||this.player.dead)return null
@@ -107,23 +136,27 @@ export class Land{
   state.pos=[p.pos.x,p.pos.z];save();await this.hud.say('',text+' Progress saved.');await this.hud.fade(0)
  }
  // A dry, open place near a landmark.
- landing(s){for(let r=5;r<60;r+=1.5)for(let k=0;k<14;k++){const x=s.x+Math.cos(k*.449+1.9)*r,z=s.y+Math.sin(k*.449+1.9)*r;if(this.map.height(x,z)>.5&&this.map.slope(x,z)<.4&&this.map.open(x,z))return [x,z]}return [s.x,s.y]}
+ // land.landAt[name] = [x,z]: a fixed landing for a place whose middle must stay clear (arenas/index.js).
+ landing(s){const o=this.landAt?.[s.name];if(o)return [...o]
+  // A port with a planned pier lands the ferry on its deck (villages.js anchors.arrive).
+  {const R=s?.name&&plan(s.name,this.map);if(R?.anchors.arrive)return [...R.anchors.arrive]}
+  for(let r=5;r<60;r+=1.5)for(let k=0;k<14;k++){const x=s.x+Math.cos(k*.449+1.9)*r,z=s.y+Math.sin(k*.449+1.9)*r;if(this.map.height(x,z)>.5&&this.map.slope(x,z)<.4&&this.map.open(x,z))return [x,z]}return [s.x,s.y]}
  // Just outside a duel, so the next try is a short walk away.
  beside(p){for(let r=24;r<40;r+=3)for(let k=0;k<16;k++){const x=p.x+Math.cos(k*.393+1.57)*r,z=p.z+Math.sin(k*.393+1.57)*r;if(this.map.height(x,z)>.5&&this.map.slope(x,z)<.4&&this.map.open(x,z)&&!this.map.where(x,z)?.hold)return [x,z]}return null}
  // ---- where the story goes next ----
  // Everything worth walking toward. The map lets the player pick one.
  goals(){
   const f=state.flags,S=n=>{const s=this.map.site(n);return [s.x,s.y]},out=[],hunt=(a,list)=>{if(f['lead:'+a]&&!state.armors.includes(a)){const [,text,at]=list.find(l=>l[0]);out.push({id:'armor:'+a,text,at:S(at),color:'#e9e6da',name:a+' armor'})}}
-  for(const l of lands)if(l.sin&&!dead(l)){const s=sins.find(s=>s.sin===l.sin);out.push({id:l.sin,text:'Kill '+l.who+' · '+l.name,at:s.at,color:l.color,name:l.who})}
+  for(const l of lands)if(l.sin&&!dead(l)){if(!unlocked(l.sin)){const g=gateGoals(this,l);if(g)out.push(g);continue}const s=sins.find(s=>s.sin===l.sin);out.push({id:l.sin,text:'Kill '+l.who+' · '+l.name,at:s.at,color:'#ff5f4d',name:l.who})}
   hunt('Shinku',[[f.shinku2,'Follow the red cords north of Kiyomi','Red Thread Falls'],[f.shinku1,'Ask the net mender in Kiyomi Harbor','Kiyomi Harbor'],[1,'Ask the dyer in Yuzen about the sash','Yuzen Village']])
   hunt('Tsukikage',[[f.tsuki2,'Sail to the split rock south of Tsukimi','Moonwell Grotto'],[f.tsuki1,'Find the blue prayer on Tsukimi Islands','Tsukimi Islands'],[1,'Ask about blue glass in Sazanami Harbor','Sazanami Harbor']])
   hunt('Shisha',[[f.shisha2,'Row to the island of empty graves','Empty Graves'],[f.shisha1,'Find the grave without a name on Enoshima','Enoshima Island'],[1,'Ask the bell keeper in Kurohama','Kurohama Village']])
   hunt('Onikiri',[[f.oni3,'Open the vault in the Black Bell Forge','Black Bell Forge'],[f.oni2,'Climb the north vent in Tensui Cave and strike the silent iron','Tensui Cave'],[f.oni1,'Find the bell mold in Tensui Cave','Tensui Cave'],[1,'Ask Tetsu in Aoba about the broken mold','Aoba Village']])
   if((f.cursed1||state.sins>6)&&!f.rift)out.push({id:'woods',text:'Go into the wild woods after dark',at:WOODS,color:'#bfe6f2',name:'The wild woods'})
   if(f.cursedAt&&f.rift&&!f.cursed2)out.push({id:'curse',text:'Go back to where he beat you',at:f.cursedAt,color:'#e4dfce',name:'Him'})
-  out.push(...letterGoals(this))
+  out.push(...letterGoals(this),...sideGoals(this))
   if(state.sins>6&&!f.shogun)out.unshift({id:'shogun',text:f.rift?'Climb the temple steps':'Climb the temple steps. Learn to cut the air first',at:S('Shogun’s Temple'),color:'#ffffff',name:'The Shogun'})
-  return out
+  return explain(out,this)
  }
  goalStep(){
   if(!state.flags.prologue)return ['',null]
@@ -131,12 +164,14 @@ export class Land{
  }
  goalText(){return this.goalStep()[0]}
  goalPlace(){return this.goalStep()[1]}
- goalNow(){const t=this.goalText();if(!this.quiet&&t!==this.lastGoal){this.lastGoal=t;if(t)this.hud.task(t)}}
+ goalNow(){if(this.way&&!this.way.want)this.way.want=()=>{const [t,at,g]=this.goalStep();return t&&at?(via(this,g)?.at||at):null};const [t,,g]=this.goalStep();if(!this.quiet&&t!==this.lastGoal){this.lastGoal=t;if(t)this.hud.task(t,g?.where&&g.sin?g.where:g?.why,g?.color);else this.hud.task('');tell(this,g)}}
+ // The one call that starts the story once the opening hands over (missions.js).
+ beginStory(){return begin(this)}
  // ---- items ----
  use(n){
-  const p=this.player,f=this.fight,danger=f.near(p.pos,9),k=items[n]?.use;if(!k||!count(n)||p.dead)return false
-  if(k==='heal'){if(p.hp>=p.maxHp||p.healing>0)return false;p.healing=2;p.onHealed=()=>this.hud.float('One health');if(!p.move&&!danger)p.play(moves.use)}
-  else if(k==='rice'){if(danger||p.hp>=p.maxHp)return false;p.hp=Math.min(p.maxHp,p.hp+1)}
+  const p=this.player,f=this.fight,danger=f.near(p.pos,9),k=items[n]?.use,no=t=>{this.hud.toast(t);return false};if(!k||p.dead)return false;if(!count(n))return no('No '+n+' left.')
+  if(k==='heal'){if(p.hp>=p.maxHp)return no('You are not hurt.');if(p.healing>0)return false;p.healing=2;let healed=false;p.onHealed=()=>{healed=true;this.hud.float('One health')};const watch=setInterval(()=>{if(p.healing>0)return;clearInterval(watch);if(!healed&&!p.dead)this.hud.toast(has('Field Dressing')?'The bandage tore. A hit stops it.':'The bandage came loose. Stand still while it binds.')},100);if(!p.move&&!danger)p.play(moves.use)}
+  else if(k==='rice'){if(p.hp>=p.maxHp)return no('You are not hurt.');if(danger)return no('Not with them this close.');p.hp=Math.min(p.maxHp,p.hp+1)}
   else if(k==='root'){p.stamina=p.maxStamina;p.bitter=10}
   else if(k==='ash')f.ash()
   else if(k==='tag'){f.tags=3;this.hud.toast('Your next three cuts can hurt the dead.')}
@@ -150,12 +185,24 @@ export class Land{
  update(dt,time){
   const p=this.player;this.stream(p.pos)
   if(!this.frozenClock)state.clock+=dt/1500;if(state.clock>=1){state.clock-=1;state.days++}this.world.day=state.clock
-  for(const q of this.people){const far=q.pos.distanceTo(p.pos),on=far<30;if(q.shown!==on){q.shown=on;for(const m of [q.root,...q.props,...q.cloths.map(c=>c.mesh)])m.visible=on;if(on)for(const c of q.cloths)c.first=true}if(on||q.follow_||q.always)q.update(dt,p,time,this.world.wind,this.fight)}
-  for(const c of this.live.values()){for(const f of c.ticks)f(dt,time);for(const h of c.b.houses)if(h.mesh){const inside=h.has(p.pos);h.mesh.visible=!inside;if(inside)this.indoors=true}}
+  for(const q of this.people){const far=q.pos.distanceTo(p.pos),on=far<(this.peopleFar||30)&&!q.inside;if(q.shown!==on){q.shown=on;for(const m of [q.root,...q.props,...q.cloths.map(c=>c.mesh)])m.visible=on;if(on)for(const c of q.cloths)c.first=true}if(on||q.follow_||q.always)q.update(dt,p,time,this.world.wind,this.fight)}
+  // Water: splashes at your feet while you wade (you are slower there, player.js), and a word when it gets too deep to cross.
+  if(!p.boat&&!p.dead&&!this.staged){const was=this.wasAt_||p.pos.clone(),moved=Math.hypot(p.pos.x-was.x,p.pos.z-was.z)/Math.max(dt,1e-3);this.wasAt_=p.pos.clone();this.wadeT=(this.wadeT||0)-dt;this.deepT=(this.deepT||0)-dt
+   const ford=this.map.ford?.(p.pos.x,p.pos.z)||0
+   if(p.intent>0&&(p.pos.y<0||ford)&&this.wadeT<=0&&moved>.4){this.wadeT=.14;this.effects.burst(new THREE.Vector3(p.pos.x-(ford&&p.dir?p.dir.x*.3:0),ford||.05,p.pos.z-(ford&&p.dir?p.dir.z*.3:0)),ford?{count:10,color:'#f4fbff',speed:2,up:3.4,life:.55,size:.14,spread:.45}:{count:5,color:'#cfe0e6',speed:1.6,up:2.2,life:.45,size:.07})}
+   // Stuck = pushing but staying within 0.25 m for 0.4 s (frame speed alone misreads at uneven frame rates).
+   if(!this.anchor_||Math.hypot(p.pos.x-this.anchor_.x,p.pos.z-this.anchor_.z)>.25){this.anchor_=p.pos.clone();this.anchorT_=0}else if(p.intent>0)this.anchorT_+=dt
+   if(p.intent>0&&this.anchorT_>.4&&this.deepT<=0&&p.dir){const M=this.map,ax=p.pos.x+p.dir.x*.9,az=p.pos.z+p.dir.z*.9,here=M.creekAt?.(p.pos.x,p.pos.z),there=M.creekAt?.(p.pos.x+p.dir.x*2.5,p.pos.z+p.dir.z*2.5)
+    // Stopped on a creek bank facing the water (the bank slope can hold you a metre or two short of the no-entry band) counts too.
+    const bank=!ford&&here&&there&&here[0]<5&&there[0]<here[0]-.5&&!M.stop(p.pos.x,p.pos.z)
+    if((M.height(ax,az)<=-.45||bank||[.9,1.6,2.5].some(d=>M.stop(p.pos.x+p.dir.x*d,p.pos.z+p.dir.z*d))&&!M.stop(p.pos.x,p.pos.z))&&!this.world.deckAt?.(ax,az)){this.deepT=9;this.hud.toast('Too deep to wade. Find a ford or a bridge.')}}}
+  // Nobody walks through the villagers: fighters are eased out of them (not during scenes, which place people by hand).
+  if(!this.busy&&!this.staged){const bodies=[...(p.boat?[]:[p]),...this.fight.alive.filter(e=>!(e.lift>.8)&&!e.unseen_)];for(const q of this.people){if(!q.shown||q.dead!==undefined||q.inside)continue;for(const b of bodies){const dx=b.pos.x-q.pos.x,dz=b.pos.z-q.pos.z,d=Math.hypot(dx,dz)||.01,min=.5*(b.size||1)+.55;if(d<min){const k=(min-d)/d*.5;b.pos.x+=dx*k;b.pos.z+=dz*k}}}}
+  for(const [id,c] of this.live){try{for(const f of c.ticks)f(dt,time)}catch(e){if(!c.failed_){c.failed_=true;console.error('Place '+id+' tick failed:',e)}}for(const h of c.b.houses)if(h.mesh){const inside=h.has(p.pos);if(inside!==!!h.in_){h.in_=inside;h.mesh.visible=!inside}if(inside)this.indoors=true}}
   // The two nearest lanterns light the ground.
   const lamps=[...this.live.values()].flatMap(c=>c.b.lamps).map(l=>[l,l.p.distanceTo(p.pos)]).filter(l=>l[1]<26).sort((a,b)=>a[1]-b[1])
   this.lights.forEach((l,i)=>{const s=lamps[i];if(s){l.position.copy(s[0].p);l.color.set(s[0].color)}l.intensity+=((s?9+14*(this.world.night||0):0)-l.intensity)*Math.min(1,dt*3)})
-  const at=this.map.where(p.pos.x,p.pos.z),name=at?.name;this.border(dt);if(name&&name!==this.visited&&!this.quiet&&!(this.crossed>0)){this.visited=name;if(!state.found.includes(name)){state.found.push(name);changed()}this.hud.place(name,['village','port'].includes(at.icon)||name==='Hinata'?trust(name):'')}
+  const at=this.map.where(p.pos.x,p.pos.z),name=at?.name;this.border(dt);if(name&&name!==this.visited&&!this.quiet&&!(this.crossed>0)&&!this.hud.titleBusy?.()){this.visited=name;if(!state.found.includes(name)){state.found.push(name);changed()}this.hud.place(name,placeLine(at,name)||(['village','port'].includes(at.icon)||name==='Hinata'?trust(name):''))}
   else if(!at)this.visited=null
   this.forage(dt);this.patrols(dt);for(const f of this.systems)f(dt,time)
   // Grass parts above men who have not seen you.
@@ -164,8 +211,10 @@ export class Land{
  // Crossing from one land into another shows its name once.
  border(dt){
   this.crossed=(this.crossed||0)-dt;this.borderT=(this.borderT||0)-dt;if(this.quiet||this.borderT>0)return;this.borderT=.5
-  const p=this.player.pos,l=landAt(p.x,p.z);if(l&&!state.flags['seen:'+l.id]&&!this.quiet){state.flags['seen:'+l.id]=true;changed()}if(l===this.in_){this.next_=null;return}if(this.in_&&this.next_!==l){this.next_=l;return}
-  if(this.hud.foe||this.busy||this.fight.near(p,12))return;this.in_=l;this.next_=null;this.crossed=4.6;this.visited=null;this.hud.land(l.name,l.sin?(dead(l)?l.who+' is dead':l.who):'',l.color)
+  const p=this.player.pos,l=landAt(p.x,p.z);if(l&&!state.flags['seen:'+l.id]&&!this.quiet){state.flags['seen:'+l.id]=true;changed()}// Where you wake (a new game or Continue) needs no banner: the first land is taken silently, and so is the place you stand in.
+  if(!this.in_&&l){this.in_=l;this.next_=null;this.visited=this.map.where(p.x,p.z)?.name||null;return}
+  if(l===this.in_){this.next_=null;return}if(this.in_&&this.next_!==l){this.next_=l;return}
+  if(this.hud.foe||this.busy||this.fight.near(p,12))return;this.in_=l;this.next_=null;this.crossed=4.6;this.visited=null;this.hud.land(l.name,l.sin?(dead(l)?l.who+' is dead':state.track===l.sin?l.who:''):'',l.color)
  }
  // Bitter root grows away from the roads. The same patch comes back two days after it is picked.
  forage(dt){

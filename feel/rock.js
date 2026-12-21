@@ -8,7 +8,7 @@ import {blows,ranks,kind} from './enemy.js'
 import {sets} from './sins.js'
 import {magics,swords,offerings} from './data.js'
 import {atlas,ROWS} from './ascii.js'
-import {state,note,changed,save,give,take,count,FIRST} from './state.js'
+import {state,note,changed,save,give,take,count,FIRST,deepNight} from './state.js'
 import * as sfx from './sfx.js'
 import {held as keyHeld,is as keyIs} from './keys.js'
 const V=THREE.Vector3,PI=Math.PI
@@ -35,7 +35,7 @@ export function rock(land){
  let T=0,touched=-99;const hurt=fight.hurt.bind(fight);fight.hurt=(...a)=>{touched=T;return hurt(...a)}
  land.systems.push(dt=>{T+=dt;for(const e of fight.enemies)if(e.aware&&e.dead===undefined)e.met??=T;const g=P.grabbed?.e;if(g)g.held_=true})
  const earned={
-  Blood:e=>e.rank.captain&&!e.rank.ghost&&e.met<T-1.5&&touched<e.met,Death:e=>e.rank.name==='Hollow Captain'&&!e.fake&&world.night>.55,Darkness:e=>e.rank.echoes&&!(e.met<T-.2),
+  Blood:e=>e.rank.captain&&!e.rank.ghost&&e.met<T-1.5&&touched<e.met,Death:e=>e.rank.name==='Hollow Captain'&&!e.fake&&deepNight(),Darkness:e=>e.rank.echoes&&!(e.met<T-.2),
   Fear:e=>e.rank.wails&&!(e.met<T-8),Curse:e=>e.rank.jerks&&e.broken,Torment:e=>e.rank.wet&&e.held_,Possession:e=>e.rank.name.startsWith('Hatamoto')&&P.move===land.moves.execute&&fight.doomed===e}
  const killed=fight.onKill;fight.onKill=e=>{killed(e);if(land.staged||e.fake)return;for(const m of state.magics)if(earned[m](e)&&!(count(offerings[m].item)>2)&&give(offerings[m].item)){const at=fight.chest(e);hud.float(offerings[m].item);fx.burst(at,{count:50,color:magics[m].color,speed:1.6,up:2.2,fall:-.8,life:1.4,size:.12});fx.ring(e.pos.clone().setY(e.pos.y+.1),magics[m].color,3,.9);if(!state.flags['gift:'+m]){state.flags['gift:'+m]=true;hud.sub('',offerings[m].item+'. The rock will want it.',3.4)}save()}}
  land.add(NAME,...ROCK,13,c=>{

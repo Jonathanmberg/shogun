@@ -1,8 +1,12 @@
 // The baked ground. One unit is one meter, x east and z south, exactly as in the atlas.
 export const KIND={dirt:0,paved:1,planks:2,trail:3,earth:4} // earth: trodden village ground, no slabs
+// The laid-out villages reshape the ground on top of the bake: terraces, retaining-wall blocks, stairs, streets (villages.js).
+import {reshape} from './villages.js'
 export async function loadMap(){
  const [info,buffer]=await Promise.all([fetch('./map.json').then(r=>r.json()),fetch('./map.bin').then(r=>r.arrayBuffer())])
  const {w,h,step,types}=info,n=w*h,H=new Int16Array(buffer,0,n),T=new Uint8Array(buffer,2*n,n),R=new Uint8Array(buffer,3*n,n),K=new Uint8Array(buffer,4*n,n)
+ // Optional sixth layer: ground you must not walk into, because nothing leads back out (see tools/bake-map.mjs).
+ const X=buffer.byteLength>=6*n?new Uint8Array(buffer,5*n,n):null
  const clamp=(v,m)=>v<0?0:v>m?m:v
  const cell=(x,z)=>clamp(Math.round(z/step),h-1)*w+clamp(Math.round(x/step),w-1)
  const blend=(A,x,z)=>{
@@ -14,9 +18,19 @@ export async function loadMap(){
   height:(x,z)=>blend(H,x,z)/100,
   road:(x,z)=>blend(R,x,z)/255,
   kind:(x,z)=>K[cell(x,z)],
+  stop:(x,z)=>X?X[cell(x,z)]===1:false,
+  // A way cut out of a hollow: no trees or rocks on it.
+  bare:(x,z)=>X?X[cell(x,z)]===2:false,
   type:(x,z)=>types[T[cell(x,z)]],
   slope(x,z){const a=1.2;return Math.hypot(map.height(x+a,z)-map.height(x-a,z),map.height(x,z+a)-map.height(x,z-a))/(2*a)},
   site:name=>info.sites.find(s=>s.name===name),
+  // Streams above sea level, each with its own water surface (bake-map.mjs).
+  creeks:info.creeks||[],
+  // Distance to the nearest creek's centre line and its water level there: [d, level], or null when no creek is within 12 m.
+  creekAt(x,z){let best=null;for(const c of map.creeks){const p=c.points;for(let i=1;i<p.length;i++){const [ax,az,al]=p[i-1],[bx,bz,bl]=p[i];if(Math.min(ax,bx)-12>x||Math.max(ax,bx)+12<x||Math.min(az,bz)-12>z||Math.max(az,bz)+12<z)continue
+   const dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1))),d=Math.hypot(ax+dx*t-x,az+dz*t-z);if(d<12&&(!best||d<best[0]))best=[d,al+(bl-al)*t]}}return best},
+  // Water level if (x,z) is wet ground on one of a creek's fords (you wade there), else 0.
+  ford(x,z){for(const c of map.creeks)for(const [fx,fz,lv] of c.fords||[])if(Math.hypot(fx-x,fz-z)<5.5&&map.height(x,z)<lv-.03)return lv;return 0},
   // Nearest named place, if the point is inside its area.
   where:(x,z)=>info.sites.filter(s=>Math.hypot(s.x-x,s.y-z)<s.r*1.5+6).sort((a,b)=>Math.hypot(a.x-x,a.y-z)-Math.hypot(b.x-x,b.y-z))[0],
   // A drawn map for the menu: ink lines, terrain marks and hill shading.
@@ -28,5 +42,6 @@ export async function loadMap(){
   // Can someone stand here? Roads and trails cross anything. Steep rock and deep water stop you.
   open:(x,z)=>x>4&&z>4&&x<w*step-4&&z<h*step-4&&(map.road(x,z)>.35||(map.height(x,z)>-.45&&map.slope(x,z)<.66))
  }
- return map
+ // Every height, road, kind and stop query below this line sees the village overlay (map.baked keeps the bare bake).
+ return reshape(map)
 }

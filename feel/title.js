@@ -283,7 +283,8 @@ function build(){
    // The camera breathes a little.
    camera.position.set(Math.sin(t*.13)*.015,1+Math.sin(t*.21)*.008,0);look.set(Math.sin(t*.09)*.03,1.35,-5);camera.lookAt(look)
    renderer.setRenderTarget(target);renderer.render(scene,camera);renderer.setRenderTarget(null);renderer.render(postScene,postCam)},
-  dispose(){removeEventListener('resize',size);scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose?.()});target.dispose();renderer.dispose();renderer.forceContextLoss?.();renderer.domElement.remove()},
+  // The canvas goes at once and its buffers are freed under the fade. No forced context loss: it took ~240 ms in one frame (Continue hitch, QA r2b); the context goes with the canvas.
+  dispose(){removeEventListener('resize',size);renderer.domElement.remove();setTimeout(()=>{scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose?.()});target.dispose();renderer.dispose()},1500)},
   renderer,scene,camera,sword,post
  }
 }
@@ -325,7 +326,7 @@ function note(t){let n=el.querySelector('.tnote');if(!n){n=document.createElemen
 function act(){rows[at]?.go?.()}
 // Leave the title: fade to black, then let game.js start the journey.
 function begin(kind){if(busy||!ready())return;busy=true;tick('ui_close',.6);leaving=performance.now()
- setTimeout(()=>{const f=window.feel;if(kind==='continue'){f?.hud?.dark?.(1);$('#continue').click();setTimeout(()=>f?.hud?.slow?.(0,1.4),60)}else $('#new').click()},620)}
+ setTimeout(()=>{const f=window.feel;if(kind==='continue'){f?.hud?.dark?.(1);$('#continue').click();setTimeout(()=>f?.hud?.slow?.(0,1.4),60)}else $('#new').click()},kind==='continue'?620:40)}
 addEventListener('keydown',e=>{
  if(!title.on||!shown||busy)return
  if(opts&&page==='options'){if(opts.key(e))e.preventDefault();return}
@@ -347,7 +348,7 @@ function frame(t){
  if(!title.on){view?.dispose();view=null;shell.remove();return}
  const dt=Math.min(.1,(t-last)/1000);last=t;clock+=dt
  if(!started&&revealed())started=t
- const fade=leaving?Math.max(0,1-(t-leaving)/560):started?Math.min(1,(t-started)/1900):0
+ const fade=leaving?0:started?Math.min(1,(t-started)/1900):0
  if(started)music.update(dt,{})
  view.render(clock,fade*fade*(3-2*fade))
  if(!shown&&started&&ready()&&t-started>(pending?200:900)){shown=true;if(pending)begin(pending==='new'?'new':'continue');else{main();el.classList.add('ready')}}

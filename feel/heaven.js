@@ -81,8 +81,9 @@ export function heaven(e,fight){
  const slide=(d,n)=>{const h=e.home,q=e.pos.clone().addScaledVector(d,n);if(h&&q.distanceTo(h)>11.5&&q.distanceTo(h)>e.pos.distanceTo(h))return;e.pos.copy(q)}
  const start=b=>{
   unmark();now=b;left_=false;from.copy(e.pos);to.copy(P.pos)
-  if(b?.leap)mark=new Mark(scene,b.reach,RED,b.kills);else if(b?.spin)mark=new Mark(scene,b.reach,BLUE)
-  else if(b?.quake)mark=new Mark(scene,b.reach,RED)
+  // drawn as large as what they hit: reach times his span
+  if(b?.leap)mark=new Mark(scene,b.reach*e.span,RED,b.kills);else if(b?.spin)mark=new Mark(scene,b.reach*e.span,BLUE)
+  else if(b?.quake)mark=new Mark(scene,b.reach*e.span,RED)
   else if(b?.run){mark=new Lane(scene,b.run,b.wide,b.parry?BLUE:RED);gone=0;run=0;passed=false;tell();fx.ring(e.pos.clone().setY(e.pos.y+.1),ink,2.2,.45)}
   fight.sky=b?.kills?1.45:b?.run||b?.special==='wave'?1.25:0
  }
@@ -170,12 +171,13 @@ export function heaven(e,fight){
   }
   quakes=quakes.filter(q=>{if(q.r<q.far)return true;q.mark.remove();return false})
   // ---- swords out of the sky, one after another, each where you stand ----
+  // 1.1 m and 1.15 s: a fighter who keeps walking (combat pace, ~1 m/s) is out of each circle before its sword lands.
   for(const s of rain){
    s.wait-=dt;if(s.wait>0)continue
-   if(!s.m){s.x=P.pos.x;s.z=P.pos.z;s.y=H(s.x,s.z);s.mark=new Mark(scene,1.35,RED);s.m=new THREE.Mesh(new THREE.BoxGeometry(.07,1.7,.025),steel);s.m.rotation.set(rnd(-.15,.15),rnd(0,3),rnd(-.15,.15));scene.add(s.m)}
-   s.t+=dt;const T=.95,d=T-s.t;s.m.position.set(s.x,s.y+.65+Math.max(0,d)*26,s.z);s.m.visible=d<.5
+   if(!s.m){s.x=P.pos.x;s.z=P.pos.z;s.y=H(s.x,s.z);s.mark=new Mark(scene,1.1,RED);s.m=new THREE.Mesh(new THREE.BoxGeometry(.07,1.7,.025),steel);s.m.rotation.set(rnd(-.15,.15),rnd(0,3),rnd(-.15,.15));scene.add(s.m)}
+   s.t+=dt;const T=1.15,d=T-s.t;s.m.position.set(s.x,s.y+.65+Math.max(0,d)*26,s.z);s.m.visible=d<.5
    if(d>0)s.mark.at(s.x,s.y,s.z,s.t/T,d<.2)
-   else if(!s.hit){s.hit=true;s.mark.remove();fx.burst(new V(s.x,s.y+.2,s.z),{count:26,color:'#ffffff',speed:4.5,up:2,life:.5});fx.ring(new V(s.x,s.y+.1,s.z),'#ffffff',1.6,.3);if(!P.dead&&!(P.safe>0)&&Math.hypot(P.pos.x-s.x,P.pos.z-s.z)<1.35)wound({},.8)}
+   else if(!s.hit){s.hit=true;s.mark.remove();fx.burst(new V(s.x,s.y+.2,s.z),{count:26,color:'#ffffff',speed:4.5,up:2,life:.5});fx.ring(new V(s.x,s.y+.1,s.z),'#ffffff',1.6,.3);if(!P.dead&&!(P.safe>0)&&Math.hypot(P.pos.x-s.x,P.pos.z-s.z)<1.1)wound({},.8)}
    else if(s.t>T+.7){scene.remove(s.m);s.m.geometry.dispose();s.gone=true}
   }
   rain=rain.filter(s=>!s.gone)

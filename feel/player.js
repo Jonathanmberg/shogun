@@ -3,6 +3,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {glyphs} from './ascii.js'
 import {Fighter,move,follow,wrap} from './fighter.js'
 import {has,state,blade} from './state.js'
+import {pose as stancePose,meterGain} from './stances.js'
 const V=THREE.Vector3
 
 // Measured from the reference clips. Distances in meters, times in seconds.
@@ -53,7 +54,9 @@ export class Player extends Fighter{
  get maxHp(){return tune.health+(has('Hard Living')?1:0)+(state.plated?.[state.armor]?1:0)}
  get maxStamina(){return tune.stamina+(has('Deep Breath')?1:0)}
  get dashLength(){return tune.dash+(has('Long Step')?2:0)}
- gain(n){this.resolve=Math.max(0,Math.min(5,this.resolve+n));this.resolveAge=0}
+ gain(n){if(n>0&&this.resolve<5)n=meterGain(this,n);this.resolve=Math.max(0,Math.min(5,this.resolve+n));this.resolveAge=0}
+ // The guard of the stance he wears, while the sword is drawn and nothing else moves him.
+ form(dt,up,mv){stancePose(this,dt,up,mv)}
  get poiseTime(){return has('High Stance')?.75:1.1}
  get inStance(){return this.poised&&!this.move&&!this.dashing&&!this.dead&&!this.locked&&!this.grabbed}
  get busy(){return !!this.move&&this.move!==moves.block}
@@ -156,11 +159,11 @@ export class Player extends Fighter{
    this.speed=0;this.run*=1-follow(.1,dt);this.vel.set(0,0,0)
    this.look(dt,this.move===moves.aim?.09:.035);this.tick(dt)
   }else{
-   const run=danger?tune.combatPace:this.load||this.hooded?0:this.walking>tune.runAfter?1:0,pace=this.pace
+   const t=this.tilt??1,run=danger?tune.combatPace*Math.min(1,t/.7):this.load||this.hooded||t<.7?0:this.walking>tune.runAfter?1:0,pace=this.pace
    const gait=THREE.MathUtils.lerp(THREE.MathUtils.lerp(pace.walk,pace.run,this.run),pace.sneak,this.sneak)
-   const w=Fighter.world?.map,hard=w&&!has('Mountain Lungs')&&(w.type(this.pos.x,this.pos.z)==='snow'&&w.road(this.pos.x,this.pos.z)<.3||this.pos.y<.1)?.78:this.load?.8:this.spent?.68:1
+   const w=Fighter.world?.map,hard=w&&!has('Mountain Lungs')&&(w.type(this.pos.x,this.pos.z)==='snow'&&w.road(this.pos.x,this.pos.z)<.3||this.pos.y<.1||w.ford?.(this.pos.x,this.pos.z))?.78:this.load?.8:this.spent?.68:1
    const foe=!moving&&danger&&fight.nearest(this.pos)
-   this.locomote(dt,{dir:moving?input.clone().normalize():this.dir,speed:moving?up?1.05:gait*hard:0,run:up?0:run,sneak:sneak?1:up?.35:0},
+   this.locomote(dt,{dir:moving?input.clone().normalize():this.dir,speed:moving?up?1.05:gait*hard*(t<.7?.55+.45*t/.7:1):0,run:up?0:run,sneak:sneak?1:up?.35:0},
     up&&aim.lengthSq()>.05?Math.atan2(aim.x,aim.z):foe?Math.atan2(foe.pos.x-this.pos.x,foe.pos.z-this.pos.z):undefined,this.dashing>0?.02:.12)
   }
   let blink=0

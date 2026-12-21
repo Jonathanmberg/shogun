@@ -4,7 +4,16 @@ import * as THREE from 'three'
 import {blows,ranks,kind} from './enemy.js'
 import {move} from './fighter.js'
 import {special,heaven} from './heaven.js'
-import {state,save,note,changed} from './state.js'
+import {wear} from './regalia.js'
+// The Fourth wears the armor he died in: pale lacquer gone to verdigris, a kabuto and a full iron mask (Jonathan 2026-12-21).
+wear['set:Fourth']=(K,f)=>{const A='#cdeec4',P='#7f9c84',M='#a9c7a3';K.gosoku(P,A,{w:.26,rows:5,len:.38});K.kabuto('#56705c',A,M);K.menpo('#9fbf9a',A,{full:true});K.eyes?.('#e6ffe0',[0,.112,.138],.042,.05)
+ const h=new THREE.Shape();h.absarc(0,0,.1,-PI*.95,-.05*PI,false);h.absarc(0,.03,.085,-.08*PI,-PI*.92,true);K.put(0,new THREE.ShapeGeometry(h,18),K.glow(A,.75),[0,.17,.16],0,f.hat)
+ // Pale green motes peel off him and drift slower than he moves, so a wake hangs behind him when he walks and when he cuts.
+ let d=0,e=0;const last=new V(),vel=new V(),tip=new V(),put=(fx,p,busy,big)=>fx.burst(p,{count:1,color:Math.random()<.65?'#a8f59a':'#e2ffd8',speed:.1,dir:vel.clone().multiplyScalar(7+Math.random()*5),up:.04,fall:-.04,life:busy?1:1.5,size:big?.1:.075})
+ f.haunt=(dt,fx)=>{if(dt>0){vel.copy(f.pos).sub(last).divideScalar(dt);if(vel.length()>12)vel.set(0,0,0)}last.copy(f.pos)
+  const busy=!!f.move,moving=vel.length()>.3,s=f.size||1;d+=dt*(busy?80:moving?55:10);while(d>1){d--;const a=Math.random()*6.283,r=.1+Math.random()*.32;put(fx,new V(f.pos.x+Math.sin(a)*r,f.pos.y+(.15+Math.random()*1.55)*s,f.pos.z+Math.cos(a)*r),busy,false)}
+  if(busy&&f.sword){e+=dt*70;while(e>1){e--;f.sword.getWorldPosition(tip);tip.y+=Math.random()*.2;put(fx,tip.clone(),true,true)}}}}
+import {state,save,note,changed,deepNight} from './state.js'
 const V=THREE.Vector3,PI=Math.PI,rnd=(a,b)=>a+(b-a)*Math.random(),{cutA,cutB,over,thrust}=blows,f=()=>state.flags
 export const WOODS=[1476,824]
 // rend: when he is down, when the blade stops, when he starts to rise.
@@ -95,12 +104,12 @@ export function rift(land){
   tears=tears.filter(t=>{if(t.step(dt))return true;if(t.shut){if(!t.over)return true;t.remove();return false}t.shut=true;if(t.by==='player'){fight.shake=Math.max(fight.shake,.14);for(const e of t.held)if(e.dead===undefined&&fight.enemies.includes(e)){if(!mighty(e))taken(e);else if(e.rank.boss){const d=Math.min(3.5,e.hp-.5);if(d>0){e.hp-=d;e.fx.flash.value=1}e.stun(1.6)}else{e.struck(Math.max(4,e.max*.45),P.pos,{pierce:true});if(e.dead===undefined)e.stun(1.6)}}}return true})
  })
  // ================= the woods =================
- const [X,Z]=WOODS,night=()=>world.night>.72,ghost={...ranks[kind['Hollow Captain']].look,size:1.05,crest:null}
+ const [X,Z]=WOODS,night=deepNight,ghost={...ranks[kind['Hollow Captain']].look,size:1.05,crest:null}
  const rank=(hp,patterns,o={})=>({name:'a dead warrior',hp,rest:[.9,1.5],pace:1.5,ghost:true,skilled:true,captain:true,patterns,look:{...ghost,...o.look},...o,look:{...ghost,...o.look}})
  land.add('Forbidden Forest',X,Z,24,c=>{
   const b=c.b;for(let i=0;i<58;i++){const a=i*2.399,r=5+Math.sqrt(i/58)*22,x=Math.sin(a)*r,z=Math.cos(a)*r;if(Math.hypot(x,z-21)<5||map.road(X+x,Z+z)>.05||[[-9,5],[9,-3],[-5,-13],[3,-20]].some(p=>Math.hypot(x-p[0],z-p[1])<4.2))continue;const h=5+3*Math.abs(Math.sin(i*7));c.at(x,z,i).box(0,0,0,.42,h,.4,'#2d2926',[.05*Math.sin(i),0,.05*Math.cos(i*3)]);b.round(0,0,.34);for(let k=0;k<3;k++)b.box((k%2?.5:-.5),h*(.45+.16*k),0,1.5-.3*k,.1,.1,'#2d2926',[0,k*2,(k%2?1:-1)*.6])}
   c.at(0,19).box(0,0,0,.8,1.5,.4,'#6a675f',[0,0,.06]);b.round(0,0,.5)
-  c.use({dx:0,dz:20.2,r:2,label:()=>night()?'Read the stone':'Sit against the stone',act:async t=>{if(night())return t.say('','Whoever walks will not see them.');if(await t.ask('','Only trees.',['Wait for the dark','Go'])===0){await t.fade(1);if(state.clock>.9)state.days++;state.clock=.93;world.day=.93;world.daylight(1);save();await t.fade(0)}}})
+  c.use({dx:0,dz:20.2,r:2,label:()=>night()?'Read the stone':'Sit against the stone',act:async t=>{if(night())return t.say('','Whoever walks will not see them.');if(await t.ask('','Only trees.',['Wait for the small hours','Go'])===0){await t.fade(1);if(state.clock>.9)state.days++;state.clock=.93;world.day=.93;world.daylight(1);save();await t.fade(0)}}})
   c.use({dx:3,dz:-20,r:2.2,label:()=>'Kneel',when:()=>f().rift&&(f().riftUps||0)<3&&night(),act:async t=>{const n=f().riftUps||0,[what,cost]=[['Make it wider',3],['Raise it faster',4],['Let it take arrows',5]][n];if(await t.ask('',what+'.',[cost+' skill points','Stand up'])===0){if(state.points<cost)return t.say('','Not yet. You have '+state.points+'.');state.points-=cost;f().riftUps=n+1;fx.ring(new V(X+3,P.pos.y+.1,Z-20),'#ffffff',6,.8);changed();save()}}})
   const d_=()=>Math.hypot(P.pos.x-X,P.pos.z-Z);let dead=[],foe=null,still=0,spoke=0
   const gone=e=>{const i=fight.enemies.indexOf(e);if(i>=0){e.remove();fight.enemies.splice(i,1)}}
@@ -120,7 +129,7 @@ export function rift(land){
    const s=e.struck;e.struck=function(...a){const r=s.apply(this,a);if(r!=='passed'&&r!=='blocked')this.weak=-this.weak;return r}
    e.onFall=()=>{f()['woods:'+i]=true;foe=null;save();land.point('',1);if(i===2)hud.sub('','Something else has been watching.',3)}}
   const fourth=()=>{
-   const e=foe=fight.spawn({name:'The Fourth',hp:16,rest:[.7,1.2],pace:2.1,boss:true,skilled:true,armored:true,spirit:true,openRate:.95,patterns:[[cutA(.5,{next:.3}),cutB(.5,{big:true})],[cutB(.5,{next:.75}),cutA(.45,{big:true})]],far:2.9,near:9,look:{...ghost,size:1,robe:'#b6d3b0',trail:'#cdeec4',lite:false}},X+3,Z-20,{aware:false});e.noCounter=true;heaven(e,fight);let n=0
+   const e=foe=fight.spawn({name:'The Fourth',hp:16,span:1.2,rest:[.7,1.2],pace:2.1,boss:true,skilled:true,armored:true,spirit:true,openRate:.95,patterns:[[cutA(.5,{next:.3}),cutB(.5,{big:true})],[cutB(.5,{next:.75}),cutA(.45,{big:true})]],far:2.9,near:9,look:{...ghost,size:1.45,robe:'#b6d3b0',trail:'#cdeec4',lite:false,set:'Fourth'}},X+3,Z-20,{aware:false});e.noCounter=true;heaven(e,fight);let n=0
    e.patrol=function(dt){this.locomote(dt,{dir:this.dir,speed:0,run:0,sneak:0},Math.atan2(P.pos.x-this.pos.x,P.pos.z-this.pos.z),.3)};e.damage=b=>b.big?1.7:1.15
    e.choose=p=>{n++;if(n%3===0){e.play(move([[.7,'Sword_Idle',0,.7],[.5,'Sword_Regular_B',.14,.5]],{stance:.7,fade:.2}));const v=p.vel.clone().multiplyScalar(.5);land.foeTear(p.pos.x+v.x,p.pos.z+v.z,1.05);if(e.hp<8)fight.later(1.1,()=>{if(e.dead===undefined&&!P.dead)land.foeTear(P.pos.x,P.pos.z,.95)});return}e.begin(n%4===1&&e.pos.distanceTo(p.pos)>3.5?special.charge(1.05):undefined)};tempo(e,fight,{haste:1.1,strings:[2,3],tired:1.8})
    e.onFall=()=>{foe=null;hud.boss(null);f().rift=true;save();land.after(1.6,async()=>{fx.ring(P.pos.clone().setY(P.pos.y+.1),'#ffffff',9,1);fx.burst(fight.chest(P),{count:90,color:'#ffffff',speed:3,fall:-1,life:1.4});hud.sin('The Rift','');P.stamina=P.maxStamina;note('The Rift','Hold Shift and right click, then click. Or hold T and let go. It leaves a hole in the air. Nothing that goes in has come out.');land.point('You can cut a Rift.',2);await wait(1)}).then(()=>hud.hint('<b>Hold Shift and right click</b> Raise the Rift'))}

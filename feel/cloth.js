@@ -39,17 +39,20 @@ export class Cloth{
  }
  place(pos,quat){
   const {v,rest,goal,n}=this
+  // A jump no body can make in one frame (a teleport, a cut to a new shot) would fling the cloth: start it hanging instead.
+  if(this.was&&Math.abs(pos.x-this.was.x)+Math.abs(pos.y-this.was.y)+Math.abs(pos.z-this.was.z)>.8)this.first=true;(this.was||=pos.clone()).copy(pos)
   for(let i=0;i<n;i++)v.fromArray(rest,i*3).applyQuaternion(quat).add(pos).toArray(goal,i*3)
-  if(this.first){this.p.set(goal);this.q.set(goal);this.first=false}
+  if(this.first){this.p.set(goal);this.q.set(goal);this.first=false;this.moved=true}
  }
  shift(d,kick){
   for(let i=0;i<this.n*3;i+=3)for(let e=0;e<3;e++){
-   const s=d.getComponent(e);this.p[i+e]+=s;this.q[i+e]+=s-kick.getComponent(e)*(i/3/this.n)
+   this.moved=true;const s=d.getComponent(e);this.p[i+e]+=s;this.q[i+e]+=s-kick.getComponent(e)*(i/3/this.n)
   }
  }
  // capsules: [ax,ay,az,bx,by,bz,radius,sided]. Sided ones keep each column on its own side,
  // so a fast knee cannot pass through and leave the cloth caught behind it.
  step(dt,wind,capsules,time,air){
+  this.moved=true
   const {p,q,goal,n,cols,pinned,links}=this,top=pinned*cols,gravity=-9.8*dt*dt
   for(let i=0;i<n;i++){
    const k=i*3
@@ -98,6 +101,8 @@ export class Cloth{
   }
  }
  update(){
+  // Nothing to redo when the cloth has not stepped since the last frame (PERF: still and far people step every other frame).
+  if(this.moved===false)return;this.moved=false
   const {w,rows,cols,p}=this,out=this.geometry.attributes.position
   for(let j=0;j<rows;j++)for(let i=0;i<w;i++){const a=(j*cols+i%cols)*3;out.setXYZ(j*w+i,p[a],p[a+1],p[a+2])}
   out.needsUpdate=true;this.geometry.computeVertexNormals()

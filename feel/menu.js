@@ -4,16 +4,31 @@ import {skills,branches,items,armors,swords,magics} from './data.js'
 import {picture,frame} from './icons.js'
 import {Chart} from './chart.js'
 import {Stage} from './stage.js'
-import {is as keyIs} from './keys.js'
+import {is as keyIs,onPad,padName as P} from './keys.js'
+import {seven,heading} from './missions.js'
 const $=s=>document.querySelector(s),E=(t,c,x='')=>{const e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e}
 const tabs=['Gear','Map','Skills','Journal'],keys={KeyI:0,KeyM:1}
+document.head.append(Object.assign(document.createElement('style'),{textContent:`
+/* The map is ready before you ask for it: open fast (QA r1 #11). */
+#menu.in{animation-duration:.2s}
+
+#page.map .now b{display:block;font-weight:400;font-size:16px;color:#f4ecd8}#page.map .now span{display:block;margin-top:2px;font-size:13px;color:#b9b09c}
+.about.seven,.about.now{align-self:center;max-height:78vh;overflow:auto;scrollbar-width:none}
+.about h3{margin:18px 0 4px;font-weight:400;font-size:12px;letter-spacing:3px;color:#7d7667;text-transform:uppercase}.about p.also{margin:3px 0;color:#a39b88}.about p.small{font-size:12px;margin-top:16px}
+.about .sin{margin:10px 0 0;padding-left:14px;border-left:2px solid var(--c)}.about .sin b{font:400 17px/1.2 "Spectral SC",Copperplate,serif;letter-spacing:3px;color:var(--c)}
+.about .sin i{display:inline;margin-left:12px;font-style:normal;font-size:12px;color:#8f887a;letter-spacing:.5px}.about .sin p{margin:2px 0 0;font-size:13px;line-height:1.4;color:#b9b09c}
+.about .sin.dead{opacity:.45;border-left-style:dotted}.about .sin.dead b{text-decoration:line-through;text-decoration-thickness:1px}.about .sin.on b::after{content:"  ◆ following";font:400 11px "Game Mono",Menlo,monospace;letter-spacing:1px;color:#e4b65c}
+.paths .gap{margin-bottom:14px}
+`}))
 export class Menu{
- constructor(land,{renderer,kit,lens}){this.land=land;this.tab=0;this.open=false;this.branch=0;this.skill=0;this.entry=0;this.pick=null;this.stage=new Stage(renderer,kit,lens);this.chart=new Chart(land);this.ready()}
+ constructor(land,{renderer,kit,lens}){this.land=land;this.tab=0;this.open=false;this.branch=0;this.skill=0;this.entry=0;this.pick=null;this.stage=new Stage(renderer,kit,lens);this.chart=new Chart(land);this.ready()
+  // Draw the map sheet while the title is up, so M opens it at once.
+  const pre=()=>{if(!this.chart.sheet)this.chart.build()};(window.requestIdleCallback||setTimeout)(pre,{timeout:2500})}
  ready(){
   const nav=$('#menu nav');tabs.forEach((t,i)=>{const b=E('button','',t);b.onclick=()=>this.go(i);nav.append(b)})
   addEventListener('keydown',e=>{if(!this.open)return
    const k=e.code,n=tabs.length;const kk=keyIs(k,'gear')?0:keyIs(k,'map')?1:undefined;if(k==='Tab'||k==='Escape'||keyIs(k,'menu')||kk===this.tab)this.toggle(false);else if(kk!==undefined)this.go(kk);else if(k==='KeyQ')this.go((this.tab+n-1)%n);else if(k==='KeyE')this.go((this.tab+1)%n)
-   else if(this.tab===1){const d={KeyA:[-1,0],ArrowLeft:[-1,0],KeyD:[1,0],ArrowRight:[1,0],KeyW:[0,-1],ArrowUp:[0,-1],KeyS:[0,1],ArrowDown:[0,1]}[k];if(d)this.chart.pan(...d);else if(k==='Equal')this.chart.zoom(1.3);else if(k==='Minus')this.chart.zoom(1/1.3);else if(k==='Backspace'||k==='KeyX')this.land.way.clear();else return}
+   else if(this.tab===1){const d={KeyA:[-1,0],ArrowLeft:[-1,0],KeyD:[1,0],ArrowRight:[1,0],KeyW:[0,-1],ArrowUp:[0,-1],KeyS:[0,1],ArrowDown:[0,1]}[k];if(d)this.chart.pan(...d);else if(k==='Equal')this.chart.zoom(1.3);else if(k==='Minus')this.chart.zoom(1/1.3);else if(k==='Backspace'||k==='KeyX')this.land.way.clear();else if(k==='Enter'||k==='Space'){const c=this.chart;if(c.W)c.click([c.W/2,c.H/2],0)}else return}
    else if(this.tab===2&&/^(Digit|Numpad)[1-3]$/.test(k)){const s=skills.filter(s=>s.branch===branches[this.branch])[this.skill];if(s&&this.tech?.learned().includes(s.name))this.tech.pick(this,s.name,+k.slice(-1)-1)}
    else if(this.tab===2&&['ArrowLeft','KeyA'].includes(k)){this.branch=(this.branch+4)%5;this.skill=0;this.draw()}else if(this.tab===2&&['ArrowRight','KeyD'].includes(k)){this.branch=(this.branch+1)%5;this.skill=0;this.draw()}
    else if(this.tab===0&&/^(Arrow|Key[WASD])/.test(k))this.move({ArrowLeft:-1,KeyA:-1,ArrowRight:1,KeyD:1,ArrowUp:-4,KeyW:-4,ArrowDown:4,KeyS:4}[k]||0)
@@ -21,7 +36,7 @@ export class Menu{
    e.preventDefault();e.stopImmediatePropagation()},true)
   addEventListener('resize',()=>{if(this.open&&this.tab!==1)this.draw()})
  }
- step(d){const n=this.tab===2?skills.filter(s=>s.branch===branches[this.branch]).length:state.journal.length;if(!n)return;const k=this.tab===2?'skill':'entry';this[k]=(this[k]+d+n)%n;this.draw()}
+ step(d){const n=this.tab===2?skills.filter(s=>s.branch===branches[this.branch]).length:this.pages().length;if(!n)return;const k=this.tab===2?'skill':'entry';this[k]=(this[k]+d+n)%n;this.draw()}
  toggle(on=!this.open,tab){
   if(on&&(this.land.busy||this.land.quiet&&this.land.hud.talking))return;this.open=on;const m=$('#menu');if(tab!==undefined)this.tab=tab
   document.body.classList.toggle('menu',on);m.hidden=!on;if(on){m.classList.remove('in');void m.offsetWidth;m.classList.add('in');this.pick=null;this.stage.open();this.draw()}else{this.stage.rehearse(null);save()}
@@ -35,7 +50,7 @@ export class Menu{
  }
  draw(){
   const b=$('#page');b.replaceChildren();b.className=['gear','map','tree','notes'][this.tab];document.querySelectorAll('#menu nav button').forEach((x,i)=>x.classList.toggle('on',i===this.tab));$('#menu').dataset.tab=this.tab
-  $('#menu .points').textContent=this.tab===2?state.points+(state.points===1?' point':' points'):this.tab===0?state.coins+' coins':'';$('#menu footer').textContent=['Click to wear or use   ·   Drag him to turn','Click: set your mark   ·   Right click: take it away   ·   Scroll: closer   ·   Drag: move','A and D change path   ·   Enter: learn   ·   1 2 3: put a technique in a slot',''][this.tab]
+  $('#menu .points').textContent=this.tab===2?state.points+(state.points===1?' point':' points'):this.tab===0?state.coins+' coins':'';$('#menu footer').textContent=onPad()?[P('ok')+' wear or use   ·   '+P('back')+' back   ·   '+P('magic')+' '+P('finish')+' change page',P('move')+' move   ·   '+P('ok')+' set your mark at the cross   ·   '+P('block')+' take it away   ·   '+P('rift')+' '+P('attack')+' zoom','← → change path   ·   '+P('ok')+' learn   ·   '+P('interact')+' '+P('block')+' '+P('attack')+': put a technique in slot 1 2 3',P('magic')+' '+P('finish')+' change page'][this.tab]:['Click to wear or use   ·   Drag him to turn','Click: set your mark   ·   Right click: take it away   ·   Scroll: closer   ·   Drag: move','A and D change path   ·   Enter: learn   ·   1 2 3: put a technique in a slot',''][this.tab]
   ;[this.gear,this.map,this.tree,this.journal][this.tab].call(this,b);for(const e of b.querySelectorAll('.frame'))frame(e,e.classList.contains('slot')?.8:1)
  }
  // ---- gear: you on the left, what you wear in the middle, what you carry on the right ----
@@ -62,7 +77,7 @@ export class Menu{
   state[kind]=n;this.pick=null;changed();land.refreshLook();this.stage.wear(state.armor,state.sword);this.stage.surge=1;if(kind==='sword')this.stage.hand(3);save();this.draw()
  }
  // ---- map ----
- map(b){const s=E('div','sheet');b.append(s);const now=E('p','now'),say=()=>{now.textContent=this.land.goalText()};say();this.chart.onPick=say;b.append(now);this.chart.open(s)}
+ map(b){const s=E('div','sheet');b.append(s);const now=E('p','now'),say=()=>{const [t,,g]=this.land.goalStep();now.replaceChildren(E('b','',t||''));if(g?.why)now.append(E('span','',g.why))};say();this.chart.onPick=say;b.append(now);this.chart.open(s)}
  // ---- skills ----
  tree(b){
   const l=E('div','paths');b.append(l);branches.forEach((n,i)=>{const r=E('button',i===this.branch?'on':'',n);r.onclick=()=>{this.branch=i;this.skill=0;this.draw()};l.append(r)})
@@ -77,10 +92,27 @@ export class Menu{
   p.words(this.stage.camera,innerWidth,innerHeight,over);const s=(w.includes('hp')?'<p>'+fill(P.hp,p.most?.hp||4,'hp')+'</p>':'')+(w.includes('stamina')?'<p>'+fill(P.stamina,p.most?.stamina||3,'st')+'</p>':'')+(w.includes('resolve')?'<p>'+fill(P.resolve,5,'re')+'</p>':'');if(pips.innerHTML!==s)pips.innerHTML=s
   key.hidden=!p.pressed;if(p.pressed)key.textContent=p.pressed.text;bag.hidden=!p.pockets
  }
+ // What you are doing, why, where, and what else waits.
+ nowPage(d){
+  const land=this.land,[t,,g]=land.goalStep(),p=land.player.pos;d.classList.add('now')
+  d.append(E('h2','',t||'Nothing asks for you'));if(g?.why)d.append(E('p','',g.why))
+  if(g?.at){const w=heading(p,g.at),q=E('p','dim',(g.where||g.name||'')+(w==='close'?' · close by':' · '+w+' of here'));d.append(q)}
+  const rest=land.goals().filter(o=>o!==g&&o.id!==g?.id).slice(0,6);if(rest.length){d.append(E('h3','','Also'));for(const o of rest)d.append(E('p','also',o.text))}
+  d.append(E('p','dim small','Pick another on the map to follow it.'))
+ }
+ sevenPage(d){
+  d.classList.add('seven');d.append(E('h2','','The Seven'),E('p','dim','The Shogun’s commanders. Each holds a land. Each has your name.'))
+  for(const s of seven()){const r=E('div','sin'+(s.dead?' dead':'')+(s.tracked?' on':''));r.style.setProperty('--c',s.color);r.append(E('b','',s.name),E('i','',s.title+' · '+s.sin+' · '+s.land),E('p','',s.dead?'Dead. '+s.line:s.line));d.append(r)}
+ }
  // ---- journal ----
+ // Two pages that are always there once the story starts: what you are doing now and why, and the seven. Then what was written down.
+ pages(){return [...(state.flags.prologue?[{title:'Now',now:true},{title:'The Seven',seven:true}]:[]),...state.journal]}
  journal(b){
-  const l=E('div','paths');b.append(l);state.journal.forEach((j,i)=>{const r=E('button',i===this.entry?'on':'',j.title);r.onclick=()=>{this.entry=i;this.draw()};l.append(r)})
-  const j=state.journal[this.entry],d=E('div','about');b.append(d);d.append(E('h2','',j?.title||'Nothing written yet'));if(j)d.append(E('p','',j.text),E('p','dim','Day '+j.day));if(j?.paper&&this.land.readLetter){const r=E('button','act','Read the letter');r.onclick=()=>this.land.readLetter(j.paper);d.append(r)}
+  const all=this.pages();if(this.entry>=all.length)this.entry=0
+  const l=E('div','paths');b.append(l);all.forEach((j,i)=>{const r=E('button',(i===this.entry?'on':'')+(i===1&&j.seven?' gap':''),j.title);r.onclick=()=>{this.entry=i;this.draw()};l.append(r)})
+  const j=all[this.entry],d=E('div','about');b.append(d)
+  if(j?.now)this.nowPage(d);else if(j?.seven)this.sevenPage(d)
+  else{d.append(E('h2','',j?.title||'Nothing written yet'));if(j)d.append(E('p','',j.text),E('p','dim','Day '+j.day));if(j?.paper&&this.land.readLetter){const r=E('button','act','Read the letter');r.onclick=()=>this.land.readLetter(j.paper);d.append(r)}}
   const m=state.rivals||[];if(m.length){const k=E('div','killers');k.append(E('h3','','Men who killed you'));for(const o of [...m].sort((a,b)=>b.wins-a.wins))k.append(E('p','',o.name+' '+o.title+'  '+'/'.repeat(o.wins)));b.append(k)}
  }
 }

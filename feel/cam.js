@@ -1,0 +1,247 @@
+// The free camera: mouse first, like most third-person games. The mouse turns the view around the player at all
+// times while playing (pointer lock); W A S D walk relative to it; when the mouse rests and you walk, it eases back
+// behind you. Scenes can still borrow the camera with land.shot (game.js blends the two).
+import * as THREE from 'three'
+import {follow,wrap,clothEye} from './fighter.js'
+import {cutaway,day,lensRoom,lensTurn,lensSide} from './ascii.js'
+const V=THREE.Vector3,D=Math.PI/180,clamp=THREE.MathUtils.clamp
+
+// fov: degrees, free camera. shotFov: the lens staged shots were framed with. distance: meters from the look point.
+// pitch: degrees above the horizon (low/high: the mouse limits). lift: look point above the feet. ahead: the look
+// point moves this far ahead of the player, so more of the way in front shows. center: the grass field and shadows
+// are centered this far ahead. delay: seconds of a resting mouse before the camera starts following.
+// turn: radians a second the follow swings at most (walking sideways). sens: radians per mouse count at the middle sensitivity.
+// High behind the shoulder, between a shoulder view and a bird's-eye look (fov 50, 12.5 m, 17°); the same height and distance in fights as everywhere else. Never steeper than 40° unless the mouse asks.
+export const CAM={fov:50,shotFov:30,distance:12.5,pitch:17,steep:40,low:2,high:62,lift:1.6,ahead:1.5,center:10,delay:.6,turn:.45,fightTurn:.8,sens:.0024}
+
+// Settings, kept with the other options in localStorage (options.js shows them).
+const num=(k,d)=>{const v=parseFloat(localStorage.getItem(k));return Number.isFinite(v)?v:d}
+const cache={sens:num('mouse.sens',.5),invert:localStorage.getItem('mouse.invert')==='1',follow:localStorage.getItem('cam.follow')!=='0'}
+export const look={
+ get sens(){return cache.sens},set sens(v){cache.sens=v;localStorage.setItem('mouse.sens',v)},
+ get invert(){return cache.invert},set invert(v){cache.invert=!!v;localStorage.setItem('mouse.invert',v?'1':'0')},
+ get follow(){return cache.follow},set follow(v){cache.follow=!!v;localStorage.setItem('cam.follow',v?'1':'0')}
+}
+const css=document.createElement('style');css.textContent='body.looking canvas{cursor:none}';document.head.append(css)
+
+const A=new V(),B=new V(),C=new V(),F=new V(),G=new V(),H=new V(),R1=new V(),R2=new V(),RD=new V(),DOWN=new V(0,-1,0)
+export class Cam{
+ constructor(canvas){
+  this.canvas=canvas;this.yaw=0;this.pitch=CAM.pitch;this.idle=9;this.lift=0;this.war=0;this.inside=0;this.roofT=0;this.roofs=[false,false,false,false,false];this.under=false;this.want=false;this.locked=false;this.lost=0;this.failed=0
+  this.frame=new V();this.rc=new THREE.Raycaster();this.hits=[1,1,1];this.lifts=[0,0,0];this.arm=1;this.ray=0;this.solidsAt=-9;this.meshes=[]
+  addEventListener('mousemove',e=>this.mouse(e))
+  document.addEventListener('pointerlockchange',()=>{const on=document.pointerLockElement===canvas;if(this.locked&&!on&&!this.leaving){this.lost=performance.now();this.onLost?.()}this.locked=on;this.leaving=false;this.asking=false})
+  document.addEventListener('pointerlockerror',()=>{this.failed=performance.now();this.asking=false})
+ }
+ // Without pointer lock (it can fail, or a test window has none) plain mouse movement turns the view too.
+ mouse(e){
+  if(!this.want||(!this.locked&&document.pointerLockElement))return
+  const x=e.movementX||0,y=e.movementY||0;if(!x&&!y)return
+  if(Math.abs(x)>500||Math.abs(y)>500)return
+  this.turn(x,y)
+ }
+ // The right stick: radians this frame (pad.js). The same clamps as the mouse.
+ padTurn(yaw,pitch){this.yaw=wrap(this.yaw-yaw);this.pitch=clamp(this.pitch+pitch/D,CAM.low,CAM.high);this.idle=0}
+ turn(x,y){const k=CAM.sens*2**((look.sens-.5)*3);this.yaw=wrap(this.yaw-x*k);this.pitch=clamp(this.pitch+(look.invert?-y:y)*k/D*.85,CAM.low,CAM.high);this.idle=0}
+ // Lock the pointer while playing, let it go in menus, talks, maps and scenes.
+ sync(want){
+  this.want=want;document.body.classList.toggle('looking',want)
+  if(!want){if(this.locked&&!this.leaving){this.leaving=true;document.exitPointerLock()}return}
+  if(!this.locked&&!this.asking&&!this.pad&&navigator.userActivation?.isActive&&performance.now()-this.failed>1200&&performance.now()-this.lost>700)this.ask()
+ }
+ get trying(){return this.want&&!this.pad&&!this.locked&&performance.now()-this.failed>1200}
+ ask(){
+  if(!this.canvas.requestPointerLock||this.locked)return;this.asking=true
+  try{const r=this.canvas.requestPointerLock();if(r?.then)r.catch(()=>{this.failed=performance.now();this.asking=false});else setTimeout(()=>this.asking=false,400)}catch{this.failed=performance.now();this.asking=false}
+ }
+ // Straight behind someone who faces yaw.
+ behind(yaw){this.yaw=wrap(yaw+Math.PI);this.pitch=CAM.pitch;this.lift=0;this.war=0;this.frame.set(0,0,0);this.hits.fill(1);this.lifts.fill(0);this.arm=1;this.idle=9;this.snap=2;this.solidsAt=-9}
+ // Where the camera looks, flat, as a vector of the given length.
+ forward(n=1){return new V(-Math.sin(this.yaw)*n,0,-Math.cos(this.yaw)*n)}
+ // The grass field, water and shadows sit a little ahead, where the camera looks.
+ center(focus,k=0){return A.copy(focus).addScaledVector(F.set(-Math.sin(this.yaw),0,-Math.cos(this.yaw)),CAM.center*(1-k)).clone()}
+ shade(world,at){const m=world.moon;m.target.position.copy(at);m.position.copy(at).add(B.set(-11,21,8))}
+ update(dt,{player,fight,world,land,focus,away,moving,pitch=CAM.pitch,shot,h}){
+  this.idle+=dt;this.landRef=land;this.playerRef=player?.pos
+  // Daylight for the glyph shader, the same curve as world.daylight.
+  if(world){const t=world.day??.35,up=world.up??clamp(.5-.62*Math.cos(t*6.283)+.12,0,1);day.value+=(clamp(up/.75,0,1)-day.value)*follow(.5,dt)}
+  // Under a roof: a closer, cut-away interior view. One short ray up a frame, over the head and 1.2 m around it;
+  // under a roof means the head and at least three of the four around (an eave over the shoulder is not a room).
+  const snap=this.snap>0&&land;if(snap)this.snap--
+  for(let k=0;k<(snap?5:(this.tick=(this.tick|0)+1)%2);k++){const i=++this.roofT%5,q=i*Math.PI/2,P=player.pos;this.roofs[i]=this.roofed(i?{x:P.x+Math.cos(q)*1.2,y:P.y,z:P.z+Math.sin(q)*1.2}:P,land)}
+  // Or the head is under a roof and the player stands inside a house's walls (a bed against a wall).
+  {let home=false;if(land&&this.roofs[0])for(const l of land.live.values())for(const h of l.b?.houses||[])if(h.has(player.pos)){home=true;break}
+   this.under=this.roofs[0]&&(home||this.roofs.filter(Boolean).length>=4)}
+  this.inside=snap?(this.under?1:0):this.inside+((this.under?1:0)-this.inside)*follow(.3,dt);const P0=player.pos;cutaway.value.set(P0.x,P0.y+2.25,P0.z,this.inside>.3?7.5:0)
+  // When a scene gives the camera back, the free view starts from the side the scene looked from: no swing back.
+  if(shot){this.inShot=true;return}
+  if(this.inShot&&h){this.inShot=false;this.yaw=wrap(h.yaw*D)}
+  // Without the mouse (menus, talks, a loaded game before the first click) the camera still keeps clear of walls; it just doesn't turn by itself.
+  const P=player.pos
+  // In a fight the view drifts toward the people you fight, a little, and keeps them on screen.
+  const near=fight.hostile.filter(e=>e.pos.distanceTo(P)<14);A.set(0,0,0)
+  if(near.length){for(const e of near)A.add(e.pos);A.multiplyScalar(1/near.length).sub(P).setY(0);const l=A.length();if(l>.01)A.multiplyScalar(Math.min(2.2,l*.35)/l)}
+  this.frame.lerp(A,follow(.7,dt));this.war+=((near.length?1:0)-this.war)*follow(.8,dt)
+  if(look.follow&&this.want){
+   const foe=near.length&&fight.nearest(P)
+   if(foe&&this.idle>.6){
+    // Never straight behind you onto him: the camera keeps a little to one side (over the shoulder), so your body never hides the man you fight.
+    const d=wrap(Math.atan2(P.x-foe.pos.x,P.z-foe.pos.z)-this.yaw),side=d<0?-1:1,x=d-side*Math.min(.85,Math.max(.62,Math.abs(d)))
+    this.yaw=wrap(this.yaw+x*follow(CAM.fightTurn*.45,dt))
+   }else if(!foe&&moving&&this.idle>CAM.delay){
+    const d=wrap(player.yaw+Math.PI-this.yaw),w=clamp((Math.PI*.85-Math.abs(d))/(Math.PI*.35),0,1),fast=Math.min(1,(this.idle-CAM.delay)/1.2)
+    this.yaw=wrap(this.yaw+Math.sin(d)*w*fast*CAM.turn*(.75+.25*(player.run||0))*dt)
+    if(this.idle>2.5)this.pitch+=(pitch-this.pitch)*follow(2.5,dt)
+   }
+  }
+  // Rise over hills; come in closer in front of buildings (a spring arm) instead of going through them or over them.
+  this.eye(focus,away,A,B,this.pitch,true);let need=0,arm=0,L=B.distanceTo(P)
+  // Three lines from the player's body, the middle and a little to each side. The arm only shortens for
+  // something that blocks all three (a wall, a roof), not for a post or a lantern: the dither thins those.
+  this.ray=(this.ray+1)%12;const ri=this.ray%4===0?this.ray/4:-1
+  for(let i=0;i<3;i++){
+   const s=[0,-.8,.8][i];C.set(P.x+Math.cos(this.yaw)*s,P.y+.5,P.z-Math.sin(this.yaw)*s)
+   const c=this.clearance(C,B,world,P,land,this.under);need=Math.max(need,c.need)
+   // The buildings themselves, one ray every fourth frame (a ray costs up to a millisecond in a village).
+   if(i===ri||snap){C.y-=.25;const b=this.under?{t:1,lift:0}:this.blocked(C,B,land);this.hits[i]=b.t;this.lifts[i]=b.lift}
+   arm=Math.max(arm,Math.min(c.t,this.hits[i]))
+  }
+  const short=MIN_ARM/Math.max(L,MIN_ARM)
+  // Room around the lens: a wall, a post or a roof just in front of or beside the lens brings the arm in until the camera
+  // stands clear of it, at the same height (third-person games do this). Checked with the building rays, every fourth frame.
+  // The lens-room search stops at 60% of the arm: closer than that at this height the view turns top-down; the glyph shader clears the rest.
+  if(ri>=0||snap){this.room=1;R1.copy(P);R1.y=B.y;const least=Math.max(short,.6);for(let f=1;f>=least-1e-3;f-=.06){R2.copy(R1).lerp(B,f);if(this.roomy(R2,P,land)){this.room=f;break}this.room=Math.max(least,f-.06)}}
+  // Outdoors at this height the arm never comes in past 60%: a closer lens looks straight down. A wall or roof still in the
+  // way is cut out by the glyph shader along the lens-to-player line instead (the bird's-eye cutaway).
+  const floor=this.under?short:Math.max(short,.6),want=clamp(Math.min((arm*L-.7)/Math.max(L,1),this.room??1),floor,1)
+  this.arm=snap?want:this.arm+(want-this.arm)*follow(want<this.arm?.06:.6,dt)
+  // Only when even the shortest arm is inside the wall, rise a little over it.
+  if(arm*L-.7<MIN_ARM)need=Math.max(need,...this.lifts.map((l,i)=>this.hits[i]*L-.7<MIN_ARM?Math.min(l,4):0))
+  // Never steeper than CAM.steep from the look point because of lift; past that the arm comes in instead.
+  {const q=this.pitch*D,d=away*this.arm,cap=Math.max(0,d*Math.cos(q)*Math.tan(Math.max(CAM.steep,this.pitch)*D)-d*Math.sin(q));need=Math.min(need,cap)}
+  // The lens never lifts (QA r4: over the toll booth roof in the Genzō duel, 5.25 -> 7.8 m; Karasawa 9 m). Its height above the
+  // feet is fixed (place()); a roof or wall in the way brings the arm in, and the glyph shader cuts what is still in the way.
+  this.lift=0
+ }
+ // The look point and the camera, for the free view. a, c receive them.
+ eye(focus,away,a,c,p=this.pitch,full=false){
+  p+=(Math.max(p,28)-p)*this.inside;away*=1-.35*this.inside;if(!full)away*=this.arm
+  // On a short arm the look point comes back to the player, so the player stays in the middle of the frame.
+  const arm=full?1:this.arm,s=clamp((arm-.3)/.6,0,1)*(1-this.inside)
+  a.copy(focus).add(this.frame).addScaledVector(F.set(-Math.sin(this.yaw),0,-Math.cos(this.yaw)),CAM.ahead*s);a.y=focus.y+CAM.lift*(.55+.45*s)
+  const q=p*D;c.set(Math.sin(this.yaw)*Math.cos(q),Math.sin(q),Math.cos(this.yaw)*Math.cos(q)).multiplyScalar(away).add(a)
+ }
+ solids(land){if(performance.now()-this.solidsAt>500){this.solidsAt=performance.now();this.meshes=[];this.boxes=[];for(const l of land.live.values())l.b?.group?.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh&&o.visible){this.meshes.push(o);this.boxes.push(new THREE.Box3().setFromObject(o))}})}return this.meshes}
+ // Is there room for the lens at p, looking at the player P? Nothing within 1.5 m around it, and nothing in the lower
+ // foreground or at the frame edges within 3.5-4 m (where a wall or a gate post would fill the frame).
+ roomy(p,P,land){
+  if(!land||!this.solids(land).length)return true
+  // Buildings, plus the props around the player (gates, fences, walls in their own groups), gathered twice a second.
+  if(performance.now()-(this.propsAt||-1e9)>500){this.propsAt=performance.now();this.props=[];const sc=land.scene,bb=new THREE.Box3(),sz=new V()
+   for(const g of sc.children){if(g.isLight||g.isCamera)continue;g.traverse(o=>{if(!o.isMesh||o.isSkinnedMesh||!o.visible||o.frustumCulled===false||this.meshes.includes(o))return
+    // Fences and gates are often instanced: their box covers every copy.
+    if(o.isInstancedMesh){if(!o.boundingBox)o.computeBoundingBox();bb.copy(o.boundingBox).applyMatrix4(o.matrixWorld)}else{if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)}bb.getSize(sz)
+    if(sz.y<1.2||sz.x>40||sz.z>40||bb.distanceToPoint(P)>16)return;if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere();this.props.push([o,bb.clone()])})}}
+  const near=[];for(let i=0;i<this.meshes.length;i++){const m=this.meshes[i];if(!(Array.isArray(m.material)?m.material[0]:m.material)?.userData?.leafy&&this.boxes[i].distanceToPoint(p)<4)near.push(m)}
+  // Props (gates, walls) count only straight ahead; at the frame edges the glyph shader just leaves them out.
+  // A low prop (a fence, a hedge) whose top is a metre or more under the lens doesn't pull the arm in.
+  const ahead=near.slice();for(const [o,bb] of this.props)if(bb.max.y>p.y-1&&bb.distanceToPoint(p)<4)ahead.push(o)
+  if(!ahead.length)return true
+  const r=this.rc,yaw=Math.atan2(P.x-p.x,P.z-p.z);r.near=0
+  for(const [a,dy,far] of [[0,-.25,3.5],[.2,-.2,3.5],[-.2,-.2,3.5],[.45,-.15,2],[-.45,-.15,2],[.75,-.1,1.5],[-.75,-.1,1.5],[1.57,0,1.5],[-1.57,0,1.5],[3.14,0,1.5],[0,1,1.5]]){
+   RD.set(Math.sin(yaw+a),dy,Math.cos(yaw+a)).normalize();r.set(p,RD);r.far=far
+   // Walls, posts and roofs count; the ground well below the lens does not.
+   if(r.intersectObjects(Math.abs(a)<.5?ahead:near,false).some(h=>h.point.y>p.y-2.5||!h.face||Math.abs(H.copy(h.face.normal).transformDirection(h.object.matrixWorld).y)<.7))return false
+  }
+  return true
+ }
+ // Turn, from behind the player, toward a point (a glance at a Sin or a place).
+ face(b,P,dt){const y=Math.atan2(P.x-b.x,P.z-b.z);if(Math.hypot(P.x-b.x,P.z-b.z)>1.5){this.yaw=wrap(this.yaw+wrap(y-this.yaw)*follow(.35,dt));this.idle=0}}
+ // Is a building between the camera and this point? (For the diamonds over heads.)
+ occluded(from,to,land){
+  if(!land||!this.solids(land).length)return false
+  const d=G.copy(to).sub(from),L=d.length();if(L<1)return false
+  const r=this.rc;r.set(from,d.multiplyScalar(1/L));r.near=.5;r.far=L-.6
+  return r.intersectObjects(this.meshes,false).length>0
+ }
+ roofed(P,land){
+  if(!land||!this.solids(land).length)return false
+  const r=this.rc;r.set(H.set(P.x,P.y+1.8,P.z),G.set(0,1,0));r.near=0;r.far=5
+  return r.intersectObjects(this.meshes,false).length>0
+ }
+ blocked(a,c,land){
+  // Nothing to hit: the arm stays out (a bare 0 here made hits[] undefined and the camera NaN).
+  if(!land)return {t:1,lift:0}
+  this.solids(land)
+  if(!this.meshes.length)return {t:1,lift:0}
+  const d=G.copy(c).sub(a),L=d.length(),r=this.rc;r.set(a,d.multiplyScalar(1/L));r.far=L;r.near=.6
+  const hit=r.intersectObjects(this.meshes,false).find(h=>h.object.visible);if(!hit)return {t:1,lift:0}
+  const t=hit.distance/L;if(t<.04)return {t:1,lift:0}
+  r.set(H.set(hit.point.x,hit.point.y+9,hit.point.z),DOWN);r.near=0;r.far=9.5
+  const top=r.intersectObjects(this.meshes,false)[0],y=top?top.point.y:hit.point.y,line=a.y+(c.y-a.y)*t
+  return {t,lift:Math.min(14,Math.max(0,(y+.7-line)/Math.max(t,.12)))}
+ }
+ // Indoors (under) only the ground counts: the roof and walls are cut away instead.
+ clearance(a,c,world,P,land,under){
+  if(!world)return {need:0,t:1};let need=0,tb=1;const n=16,homes=[]
+  // Roofs: the inside of every house nearby, except the one the player stands in.
+  let own=null
+  if(land&&!under)for(const l of land.live.values())for(const h of l.b?.houses||[])if(!h.has(P))homes.push(h);else own=h
+  for(let i=3;i<=n;i++){
+   const t=i/n,x=a.x+(c.x-a.x)*t,z=a.z+(c.z-a.z)*t,y=a.y+(c.y-a.y)*t,g=world.height(x,z);let top=g+.9,wall=0
+   if(!under)for(const s of world.solids.get(Math.floor(x/8)+','+Math.floor(z/8))||[]){
+    if(s.r!==undefined)continue
+    if(in_(s,x,z)&&!in_(s,P.x,P.z)&&!own?.has({x,z})){const h=tall(s);if(h>=3)wall=Math.max(wall,g+h);else top=Math.max(top,g+h)}
+   }
+   if(wall<g+4.8)for(const h of homes)if(h.has({x,z})){wall=g+4.8;break}
+   if(wall>y&&t<tb)tb=(i-1)/n
+   need=Math.max(need,(top-y)/t)
+  }
+  return {need:Math.min(14,need),t:tb}
+ }
+ // Put the camera. h: the borrowed shot ({k, pitch, yaw, distance, ahead}), k 0 free, 1 the shot.
+ place(camera,{focus,h,away,tilt=0,map}){
+  const k=h.k,mix=THREE.MathUtils.lerp
+  const fov=mix(CAM.fov,CAM.shotFov,k);if(Math.abs(camera.fov-fov)>1e-4){camera.fov=fov;camera.updateProjectionMatrix()}
+  this.eye(focus,away,A,C,this.pitch+tilt)
+  // A short arm comes in level: the lens keeps its height above the feet, only the distance changes (not indoors, not the map).
+  // The free view's lens stands at one fixed height above the feet: the full-arm height at this pitch and CAM.distance (5.25 m at the default; indoors too),
+  // whatever the arm, a roof, a slope or water does (the feet sink when wading, the lens goes with them). Not in the map/wide tilt.
+  if(Math.abs(tilt)<1){const keep=this.inside;this.inside=0;this.eye(focus,CAM.distance,G,H,this.pitch,true);this.inside=keep;const feet=this.playerRef?this.playerRef.y:focus.y;C.y=H.y-focus.y+feet}
+  if(k>0){
+   // The shot the way scenes have always framed it: from the look point, 0.8 above the focus.
+   const p=h.pitch*D,y=h.yaw*D;B.copy(focus).add(F.set(...h.ahead));B.y+=.8
+   F.set(Math.sin(y)*Math.cos(p),Math.sin(p),Math.cos(y)*Math.cos(p)).multiplyScalar(h.distance).add(B)
+   if(k>=1){A.copy(B);C.copy(F)}
+   else{
+    // Swing around the look point, not straight through it.
+    const r0=C.clone().sub(A),r1=F.clone().sub(B),y0=Math.atan2(r0.x,r0.z),y1=Math.atan2(r1.x,r1.z),yy=y0+wrap(y1-y0)*k
+    const p0=Math.atan2(r0.y,Math.hypot(r0.x,r0.z)),p1=Math.atan2(r1.y,Math.hypot(r1.x,r1.z)),pp=mix(p0,p1,k),d=mix(r0.length(),r1.length(),k)
+    A.lerp(B,k);C.set(Math.sin(yy)*Math.cos(pp),Math.sin(pp),Math.cos(yy)*Math.cos(pp)).multiplyScalar(d).add(A)
+   }
+  }
+  // Keep the lens off the ground: the ground under it and a step around it, so a slope never cuts the near plane.
+  const floor=(x,z)=>{let g=map.height(x,z)+1.5;for(let i=0;i<6;i++){const q=i*1.047;g=Math.max(g,map.height(x+Math.cos(q)*1.3,z+Math.sin(q)*1.3)+1.1)}return g}
+  // A hillside behind the player: the arm comes in at the same height (never lifts), down to 2 m; the slope between is thinned out by the
+  // ground shader (hill). Comes in at once, goes back out slowly. Only past that does the lens rise off the ground.
+  if(Math.abs(tilt)<1&&k<1){const P=this.playerRef||focus,ox=C.x-P.x,oz=C.z-P.z;let s=1
+   for(let i=0;i<24&&floor(P.x+ox*s,P.z+oz*s)>C.y;i++)s=Math.max(2/Math.max(2,Math.hypot(ox,oz)),s-.04)
+   this.hs=this.hs==null||s<this.hs?s:this.hs+(s-this.hs)*.06;C.x=P.x+ox*this.hs;C.z=P.z+oz*this.hs}
+  const g=floor(C.x,C.z)
+  camera.position.copy(C);camera.position.y=Math.max(C.y,g);camera.lookAt(A);clothEye.copy(camera.position)
+  // The lens inside a house the player is not in, or that house standing between lens and player (the player in its doorway,
+  // the house behind): its walls and roof are not drawn above the feet, so they never fill the frame (Kurohama). A house beyond the player is never cut.
+  lensRoom.value.set(0,0,0,0);lensSide.value.set(0,0,0);const land=this.landRef,P=this.playerRef
+  if(land&&P)for(const l of land.live.values())for(const h of l.b?.houses||[]){const r=h.rect;if(Math.abs(C.x-r.x)>12||Math.abs(C.z-r.z)>12)continue
+   // The player inside it (a doorway, an inn, a temple): only the walls on the lens's side go.
+   if(h.has(P)){const dx=C.x-P.x,dz=C.z-P.z,l=Math.hypot(dx,dz)||1;lensRoom.value.set(r.x,r.z,r.hx+.05,r.hz+.05);lensTurn.value=r.a;lensSide.value.set(dx/l,dz/l,1);break}
+   const R={x:r.x,z:r.z,hx:r.hx+.3,hz:r.hz+.3,a:r.a};let hit=false
+   // the lens inside it, or the house standing between the lens and the player (never one beyond the player)
+   for(let i=0;i<=10&&!hit;i++){const t=i/10*.92;hit=in_(R,C.x+(P.x-C.x)*t,C.z+(P.z-C.z)*t)}
+   if(hit){lensRoom.value.set(r.x,r.z,r.hx+.05,r.hz+.05);lensTurn.value=r.a;break}}
+ }
+}
+const MIN_ARM=3.2
+const in_=(s,x,z)=>{const dx=x-s.x,dz=z-s.z,c=Math.cos(s.a||0),q=Math.sin(s.a||0);return Math.abs(dx*c-dz*q)<s.hx&&Math.abs(dx*q+dz*c)<s.hz}
+// How high a solid footprint stands, roughly: house walls (thin and long) with their eaves, small props, big blocks.
+const tall=s=>{const lo=Math.min(s.hx,s.hz),hi=Math.max(s.hx,s.hz);return lo<.35?hi>1.2?3.6:1.4:hi<1.3?1.5:5}

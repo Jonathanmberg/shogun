@@ -39,9 +39,10 @@ export class Person extends Fighter{
   }else if(this.route&&!this.bound){
    const g=this.route[this.leg%this.route.length],d=new V(g[0],0,g[1]).sub(this.pos).setY(0)
    if(this.pause>0){this.pause-=dt;if(this.move)this.tick(dt);else{this.locomote(dt,{dir:this.dir,speed:0,run:0,sneak:0});if(g[2]&&!this.move)this.play(clip(this.kit,g[2]))}if(this.pause<=0&&this.move)this.stop(.3)}
-   else if(d.length()<.5){this.leg++;this.pause=3+Math.random()*5}else this.locomote(dt,{dir:d.normalize(),speed:this.stride||1.1*this.size,run:0,sneak:0},undefined,.2)
+   else if(d.length()<.5||this.blockedFor>1){this.leg++;this.pause=3+Math.random()*5;this.blockedFor=0}else this.locomote(dt,{dir:d.normalize(),speed:this.stride||1.1*this.size,run:0,sneak:0},undefined,.2)
   }else{
    const d=this.home.clone().sub(this.pos).setY(0)
+   if(this.blockedFor>1){this.home.copy(this.pos);this.blockedFor=0}
    if(d.length()>.6&&!this.bound){if(this.move)this.stop();this.locomote(dt,{dir:d.normalize(),speed:1.2,run:0,sneak:0})}
    else if(this.work!=='Idle_Loop'){if(!this.move)this.play(clip(this.kit,this.work));this.goal=this.face0;this.look(dt,.2);this.tick(dt);this.speed=0}
    else this.locomote(dt,{dir:this.dir,speed:0,run:0,sneak:0},far<4?Math.atan2(to.x,to.z):this.face0,.25)

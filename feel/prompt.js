@@ -1,36 +1,37 @@
-import {keyText} from './keys.js'
+import {keyText,device} from './keys.js'
 // The mark over a head that tells you which button answers what is coming.
-// Drawn once by hand: brushed ring, four thorns, black smoke behind. The key sits in the middle.
+// Drawn once: a thin glowing arc with a glint on its crown, a soft dark breath behind. The key sits under the arc.
 const R=n=>{let s=n;return ()=>(s=(s*16807)%2147483647)/2147483647}
+// A thin bright arc over the key, like a horizon at dawn, with one long glint standing on its crown.
 function star(ring,glow){
- const S=240,c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d'),r=R(77),m=S/2,PI=Math.PI
- g.lineCap='butt'
- // One ring made of many dry strokes.
- for(let i=0;i<130;i++){const a=r()*PI*2,l=.15+r()*.9;g.strokeStyle=ring;g.globalAlpha=.16+.34*r();g.lineWidth=.8+1.9*r();g.beginPath();g.arc(m,m,71+(r()-.5)*7.5,a,a+l);g.stroke()}
- g.globalAlpha=.28;g.lineWidth=1.4;for(let i=0;i<9;i++){const a=r()*PI*2;g.beginPath();g.arc(m,m,57+(r()-.5)*1.5,a,a+.3+r()*.9);g.stroke()}
- g.globalAlpha=1;g.shadowColor=glow;g.shadowBlur=9
- for(let i=0;i<4;i++){
-  g.save();g.translate(m,m);g.rotate(i*PI/2);g.fillStyle=ring
-  g.beginPath();g.moveTo(0,-113);g.quadraticCurveTo(3,-87,9,-80);g.quadraticCurveTo(18,-76,31,-69);g.quadraticCurveTo(13,-74,7,-71);g.quadraticCurveTo(2,-66,0,-51);g.quadraticCurveTo(-2,-66,-7,-71);g.quadraticCurveTo(-13,-74,-31,-69);g.quadraticCurveTo(-18,-76,-9,-80);g.quadraticCurveTo(-3,-87,0,-113);g.fill();g.restore()
- }
- g.shadowBlur=0;g.globalCompositeOperation='source-atop'
- for(let i=0;i<900;i++){const a=r()*PI*2,d=50+r()*62;g.fillStyle=`rgba(4,5,6,${(.1+.35*r()).toFixed(2)})`;g.fillRect(m+Math.cos(a)*d,m+Math.sin(a)*d,1+r()*2.4,1+r()*1.6)}
+ const S=240,c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d'),m=S/2,PI=Math.PI
+ const cy=m+44,r=108,a0=PI+.5,a1=2*PI-.5,top=cy-r
+ g.lineCap='round';g.strokeStyle=ring;g.shadowColor=glow
+ // The arc: thickest at the crown, fading to nothing at both ends.
+ for(let pass=0;pass<2;pass++){g.shadowBlur=pass?6:16;const n=60
+  for(let i=0;i<n;i++){const u=i/n,v=(i+1)/n,k=Math.sin(PI*(u+v)/2);g.globalAlpha=(pass?.95:.5)*k;g.lineWidth=(pass?.8:1.6)+3.4*k*k
+   g.beginPath();g.arc(m,cy,r,a0+(a1-a0)*u,a0+(a1-a0)*v);g.stroke()}}
+ // The glint: a long needle up, a short one down, short arms to the side.
+ g.globalAlpha=1;g.fillStyle=ring;g.shadowBlur=12
+ const spike=(dx,dy,len,w)=>{g.beginPath();g.moveTo(m-w*dy,top-w*dx);g.lineTo(m+dx*len,top+dy*len);g.lineTo(m+w*dy,top+w*dx);g.closePath();g.fill()}
+ spike(0,-1,104,5);spike(0,1,26,5);spike(1,0,24,4);spike(-1,0,24,4)
+ g.beginPath();g.arc(m,top,5.5,0,2*PI);g.fill()
  return 'url('+c.toDataURL()+')'
 }
 function smoke(){
- const S=240,c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d'),r=R(31),m=S/2
- // Smoke in coarse blocks, torn at the edge.
- for(let y=0;y<S;y+=5)for(let x=0;x<S;x+=5){const d=(Math.abs(x+3-m)+Math.abs(y+3-m))/m,a=Math.max(0,Math.min(1,(1-d+(r()-.5)*.14)*2.6));g.fillStyle=`rgba(2,3,4,${(.9*a).toFixed(3)})`;g.fillRect(x,y,5,5)}
+ const S=240,c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d'),m=S/2
+ // A faint dark breath behind the key mark, just enough to read on bright ground (the red crest goes without: style.css).
+ const k=g.createRadialGradient(m,m+10,4,m,m+10,m);k.addColorStop(0,'rgba(2,3,4,.46)');k.addColorStop(.5,'rgba(2,3,4,.16)');k.addColorStop(1,'rgba(2,3,4,0)');g.fillStyle=k;g.fillRect(0,0,S,S)
  return 'url('+c.toDataURL()+')'
 }
 let made=false
-const make=()=>{made=true;const s=document.documentElement.style;s.setProperty('--smoke',smoke());s.setProperty('--star',star('#f1f0ea','#ffffffaa'))}
+const make=()=>{made=true;const s=document.documentElement.style;s.setProperty('--smoke',smoke());s.setProperty('--star',star('#ece0c4','#f3e6c8aa'));s.setProperty('--star-red',star('#ff3a2c','#ff3326cc'))}
 // what: {key, due, hit, left, mark}. Nothing hides it.
 export function mark(b,what){
  if(!made)make()
  b.hidden=!what;if(!what){b.said='';return}
- if(b.said!==what.key){b.said=what.key;b.innerHTML='<i></i><kbd></kbd>';b.lastChild.textContent=keyText('<b>'+what.key+'</b>').slice(3,-4)}
- const c='mark'+(what.hit?' hit':what.due===false?' soon':' due')+(what.mark?' longer':'')+(what.kill?' kill':'')
+ if(b.said!==what.key||b.fam!==device.family){b.said=what.key;b.fam=device.family;b.innerHTML='<i></i><kbd></kbd>';b.lastChild.textContent=keyText('<b>'+what.key+'</b>').slice(3,-4)}
+ const c='mark'+(what.hit?' hit':what.due===false?' soon':' due')+(what.mark?' longer':'')+(what.kill?' kill':'')+(what.red?' red':'')
  if(b.className!==c)b.className=c
  if(what.mark){b.style.setProperty('--p',what.left);b.style.setProperty('--m',what.mark)}
 }

@@ -56,9 +56,10 @@ const turns={
    const m=new THREE.Mesh(new THREE.PlaneGeometry(W-.04,D-.04).rotateX(-PI/2),new THREE.MeshBasicMaterial({color:'#000'}));m.position.set(0,Y+.015,0).add(new V(q.x,0,q.z));b.group.add(m);q.b=b
    fx.burst(new V(q.x,Y+.2,q.z),{count:50,color:'#a97a5c',speed:4,up:4,life:.9,spread:1.2,size:.13});fight.shake=Math.max(fight.shake,.16)}
   const contact=e.onContact;let on=false;e.onContact=m=>{contact(m);if(!on||!(m.slam||m.quake))return
-   const left=cells.filter(q=>q.state===0),n=Math.min(2,left.length-10);left.sort((a,b)=>b.far*3-Math.hypot(b.x-e.pos.x,b.z-e.pos.z)*.35-(a.far*3-Math.hypot(a.x-e.pos.x,a.z-e.pos.z)*.35)).slice(0,Math.max(0,n)).forEach((q,i)=>{q.state=1;q.t=.9+.25*i})}
+   // Never under your feet: the cell you stand on and the ones touching it stay whole for this slam.
+   const left=cells.filter(q=>q.state===0&&Math.hypot(q.x-P.pos.x,q.z-P.pos.z)>3.1),n=Math.min(2,left.length-10);left.sort((a,b)=>b.far*3-Math.hypot(b.x-e.pos.x,b.z-e.pos.z)*.35-(a.far*3-Math.hypot(a.x-e.pos.x,a.z-e.pos.z)*.35)).slice(0,Math.max(0,n)).forEach((q,i)=>{q.state=1;q.t=1.3+.25*i})}
   return {
-   start(){on=true;const l=cells.filter(q=>q.state===0&&q.far>1.3);l.slice(0,4).forEach((q,i)=>{q.state=1;q.t=.9+.2*i})},
+   start(){on=true;e.pits_=cells;const l=cells.filter(q=>q.state===0&&q.far>1.3&&Math.hypot(q.x-P.pos.x,q.z-P.pos.z)>3.1);l.slice(0,4).forEach((q,i)=>{q.state=1;q.t=1.3+.2*i})},
    tick(dt){
     for(const q of cells)if(q.state===1){q.t-=dt;if(Math.random()<dt*40)fx.burst(new V(q.x+rnd(-1.3,1.3),Y+.1,q.z+rnd(-1.3,1.3)),{count:2,color:'#d9b48a',speed:1,up:1.6,fall:2,life:.5});if(Math.floor(q.t*7)!==q.beat){q.beat=Math.floor(q.t*7);fx.ring(new V(q.x,Y+.06,q.z),'#ff3326',1.35,.16)}if(q.t<=0)hole(q)}
     const deep=p=>{if(!inside(p))return null;const q=of(p);return q.state===2&&Math.abs(p.x-q.x)<W/2-.3&&Math.abs(p.z-q.z)<D/2-.3?q:null}

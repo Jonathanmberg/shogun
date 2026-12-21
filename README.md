@@ -22,7 +22,19 @@ Combat is close and deadly: you cut, block, lunge and dash. Soldiers come in ran
 - **Spearmen:** they fight at a distance with thrusts and low sweeps.
 - **Captains:** you know them by the crest on their helmet.
 
-Each commander fights in their own way. As you go you learn new sword techniques and curses, and a power from a forest of the dead that lets you cut a hole in the world itself.
+Each commander waits in an arena of his own: a toll bridge, a graveyard gate, a sea torii, a snowy summit, a moonlit shrine. You can find the arena early, but he isn't there until you've earned the right to face him. Each one blocks, parries and has a signature attack of his own, and the last ones are hard.
+
+As you go you learn new sword techniques and curses, and a power from a forest of the dead that lets you cut a hole in the world itself. You also learn sword stances:
+
+- **Sun:** your cuts do more damage.
+- **Moon:** you get longer to block, and the enemy's attacks come slower.
+- **Ox:** your finishing blow and special ability fill faster.
+
+There is no marker line on the ground. When you have somewhere to go, the wind blows that way through the grass.
+
+## Controls
+
+You can play with a keyboard and mouse, or with a PlayStation or Xbox controller. The game switches its button prompts as soon as you touch either one, and the whole game works from the couch: plug your computer into a TV, turn on **Text size: Large** in the options, and play with the controller.
 
 The story is told mostly without words, through short scenes and painted gold-screen pictures. Scattered letters and clues lead you to what the Shogun is hiding.
 
@@ -32,9 +44,9 @@ The main story takes about 5–7 hours, and about 20 hours if you explore everyt
 
 Get the file for your computer from the [latest release](../../releases/latest).
 
-- **Mac (Apple Silicon):** `Shogun-0.1.0-mac-arm64.dmg`. Open it and drag Shogun into Applications.
-- **Mac (Intel):** `Shogun-0.1.0-mac-x64.dmg`. Open it and drag Shogun into Applications.
-- **Windows:** `Shogun-Setup-0.1.0.exe`. Run it to install.
+- **Mac (Apple Silicon):** `Shogun-0.2.0-mac-arm64.dmg`. Open it and drag Shogun into Applications.
+- **Mac (Intel):** `Shogun-0.2.0-mac-x64.dmg`. Open it and drag Shogun into Applications.
+- **Windows:** `Shogun-Setup-0.2.0.exe`. Run it to install.
 
 The first time you open it, your computer may warn you about it.
 

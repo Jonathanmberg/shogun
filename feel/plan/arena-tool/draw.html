@@ -1,0 +1,41 @@
+<!doctype html><html><body style="margin:0;background:#111"><canvas id=c></canvas><script src="spec.js"></script><script>
+window.render=(key,T)=>{
+ const S=SPEC[key],t=T[key],PX=15,R=34,W=2*R*PX,LEG=430,c=document.getElementById('c');c.width=W+LEG;c.height=W+60;const g=c.getContext('2d')
+ const P=(x,z)=>[(x+R)*PX,(z+R)*PX+60]
+ g.fillStyle='#0d0f10';g.fillRect(0,0,c.width,c.height)
+ // terrain: hillshade + water + roads + no-entry
+ const N=t.H.length,cell=PX/2
+ for(let j=0;j<N;j++)for(let i=0;i<N;i++){const h=t.H[j][i],d=h-t.h0;let col
+  if(h<0){col=`rgb(14,${30+Math.max(-20,h*4)|0},${44+Math.max(-20,h*4)|0})`}else{const s=((t.H[j][i+1]??h)-(t.H[j][i-1]??h)+(t.H[j+1]?.[i]??h)-(t.H[j-1]?.[i]??h))*-1.4,v=Math.max(18,Math.min(90,48+d*3+s*25));col=`rgb(${v*.95|0},${v|0},${v*.9|0})`}
+  if(t.ST[j][i]===1)col='#5a2626';if(t.RD[j][i]>.45&&h>=0)col='#7d735c'
+  g.fillStyle=col;g.fillRect(i*cell,j*cell+60,cell+.5,cell+.5)}
+ // contours every 1 m
+ g.lineWidth=1;for(let j=0;j<N-1;j++)for(let i=0;i<N-1;i++){const a=Math.floor(t.H[j][i]-t.h0),b=Math.floor(t.H[j][i+1]-t.h0),e=Math.floor(t.H[j+1][i]-t.h0);if(a!==b||a!==e){g.fillStyle=(a%5===0)?'rgba(255,255,255,.35)':'rgba(255,255,255,.14)';g.fillRect(i*cell,j*cell+60,1.5,1.5)}}
+ // grid 10 m
+ g.strokeStyle='rgba(255,255,255,.07)';for(let k=-30;k<=30;k+=10){let [x0,y0]=P(k,-R),[x1,y1]=P(k,R);g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke();[x0,y0]=P(-R,k);[x1,y1]=P(R,k);g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke()}
+ const labels=[]
+ for(const s of S.shapes){g.save();g.globalAlpha=s.alpha??.92
+  if(s.k==='R'){const [x,y]=P(s.x,s.z);g.translate(x,y);g.rotate(-(s.a||0));g.fillStyle=s.col;if(s.round){g.beginPath();g.ellipse(0,0,s.w*PX/2,s.d*PX/2,0,0,6.283);g.fill()}else{g.fillRect(-s.w*PX/2,-s.d*PX/2,s.w*PX,s.d*PX);g.strokeStyle='rgba(0,0,0,.6)';g.strokeRect(-s.w*PX/2,-s.d*PX/2,s.w*PX,s.d*PX)}}
+  if(s.k==='C'){const [x,y]=P(s.x,s.z);g.fillStyle=s.col;g.beginPath();g.arc(x,y,s.r*PX,0,6.283);g.fill();if(s.col==='#ffb347'){g.globalAlpha=.25;g.beginPath();g.arc(x,y,s.r*PX*4,0,6.283);g.fill()}}
+  if(s.k==='L'){g.strokeStyle=s.col;g.lineWidth=s.w*PX;g.lineCap='round';g.beginPath();s.pts.forEach((p,i)=>{const [x,y]=P(...p);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke()}
+  g.restore()
+  if(s.label){const p=s.k==='L'?s.pts[Math.floor(s.pts.length/2)]:[s.x,s.z];labels.push({p,text:s.label})}
+  if(s.k==='T'){const [x,y]=P(s.x,s.z);g.font='bold 15px Menlo';g.fillStyle='#ffd27a';g.textAlign='center';g.fillText(s.text,x,y)}}
+ // duel ring + clear zone + standoff
+ const [cx,cy]=P(0,0);g.setLineDash([8,6]);g.strokeStyle='#ff4444';g.lineWidth=2.5;g.beginPath();g.arc(cx,cy,9*PX,0,6.283);g.stroke();g.strokeStyle='rgba(255,90,90,.5)';g.lineWidth=1.2;g.beginPath();g.arc(cx,cy,10.5*PX,0,6.283);g.stroke();g.setLineDash([])
+ const f=S.face,bx=Math.sin(f)*-2.25,bz=-Math.cos(f)*2.25
+ const dot=(x,z,col,t)=>{const [X,Y]=P(x,z);g.fillStyle=col;g.beginPath();g.arc(X,Y,7,0,6.283);g.fill();g.font='bold 13px Menlo';g.fillStyle=col;g.textAlign='left';g.fillText(t,X+9,Y+4)}
+ dot(Math.sin(f)*2.25*(f?1:0)+(f?0:0)+(f===0?0:0)+(f===Math.PI?0:0)+(f===-Math.PI/2?-2.25:0),f===Math.PI?2.25:f===0?-2.25:0,'#ff6b6b','BOSS')
+ dot(f===-Math.PI/2?2.25:0,f===Math.PI?-2.25:f===0?2.25:0,'#7fd4ff','YOU')
+ // camera
+ const cam=f===0?[0,2.25+12.5]:f===Math.PI?[0,-2.25-12.5]:[2.25+12.5,0];{const [X,Y]=P(...cam);g.fillStyle='#7fd4ff';g.font='bold 13px Menlo';g.textAlign='left';g.fillText('◉ camera (12.5 m back, 5.25 up)',X-6,Y+4)}
+ if(S.idle)dot(S.idle[0],S.idle[1],'#ffa0a0','idle')
+ // label numbers
+ g.font='bold 12px Menlo';g.textAlign='center';labels.forEach((l,i)=>{const [X,Y]=P(...l.p);g.fillStyle='rgba(0,0,0,.75)';g.beginPath();g.arc(X,Y,9,0,6.283);g.fill();g.fillStyle='#fff';g.fillText(i+1,X,Y+4)})
+ // legend
+ g.fillStyle='#181b1d';g.fillRect(W,0,LEG,c.height);g.fillStyle='#f3eedb';g.font='bold 17px Menlo';g.textAlign='left';g.fillText(S.title,10,24);g.font='13px Menlo';g.fillStyle='#bbb';g.fillText(`RC = (${t.x}, ${t.z})  ground ${t.h0.toFixed(2)} m  ${t.type}   north up · grid 10 m · contours 1 m (bright = 5 m)`,10,46)
+ g.font='12px Menlo';let y=24;labels.forEach((l,i)=>{const words=(i+1+'. '+l.text).split(' ');let line='';for(const w of words){if(g.measureText(line+w).width>LEG-20){g.fillStyle='#ddd';g.fillText(line,W+10,y);y+=15;line='   '}line+=w+' '}g.fillStyle='#ddd';g.fillText(line,W+10,y);y+=17})
+ y+=10;for(const [col,t] of [['#ff4444','duel ring r 9 (must stay clear)'],['rgba(255,90,90,.6)','clear margin r 10.5'],['#5a2626','map no-entry cells'],['#7d735c','road'],['#1d4252','water']]){g.fillStyle=col;g.fillRect(W+10,y-10,14,12);g.fillStyle='#ccc';g.fillText(t,W+30,y);y+=17}
+ return c.toDataURL('image/png')
+}
+</script></body></html>

@@ -7,7 +7,7 @@ import {moves} from './player.js'
 import {blind} from './enemy.js'
 import {state,has,count,changed,save} from './state.js'
 import {items} from './data.js'
-import {is as keyIs} from './keys.js'
+import {is as keyIs,name as keyName} from './keys.js'
 
 // ---- tuning ----
 export const TECH={
@@ -171,8 +171,8 @@ export class Techniques{
  // ---- the small strip, bottom right ----
  draw(){
   const q=document.querySelector('#quick');if(!q)return;this.box=q;const s=this.slots,any=this.learned().length,E=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}
-  const kids=[];if(any)s.forEach((n,i)=>{const d=E('div','tq'+(n?'':' empty'));d.dataset.name=n||'';d.append(E('b','',String(i+1)),E('span','',n?short[n]:'—'),E('em','',n&&TECH[n].cost?'◆'.repeat(TECH[n].cost):''));kids.push(d)})
-  const it=this.item;if(it){const l=this.pouch(),k=l.indexOf(it),word=n=>n.split(' ').pop(),d=E('div','pouch'+(this.shown>0?' open':''));const sp=E('span');if(l.length>1)sp.append(E('s','',word(l[(k-1+l.length)%l.length])+' ‹ '));sp.append(word(it)+' '+count(it));if(l.length>1)sp.append(E('s','',' › '+word(l[(k+1)%l.length])));d.append(E('b','','X'),sp);kids.push(d)}
+  const kids=[];if(any)s.forEach((n,i)=>{const d=E('div','tq'+(n?'':' empty'));d.dataset.name=n||'';d.append(E('b','',keyName('tech'+(i+1))),E('span','',n?short[n]:'—'),E('em','',n&&TECH[n].cost?'◆'.repeat(TECH[n].cost):''));kids.push(d)})
+  const it=this.item;if(it){const l=this.pouch(),k=l.indexOf(it),word=n=>n.split(' ').pop(),d=E('div','pouch'+(this.shown>0?' open':''));const sp=E('span');if(l.length>1)sp.append(E('s','',word(l[(k-1+l.length)%l.length])+' ‹ '));sp.append(word(it)+' '+count(it));if(l.length>1)sp.append(E('s','',' › '+word(l[(k+1)%l.length])));d.append(E('b','',keyName('item')),sp);kids.push(d)}
   q.replaceChildren(...kids);this.hudFrame()
  }
  hudFrame(){

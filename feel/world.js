@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import {glyphs,hash,hero,pool,atlas,ROWS} from './ascii.js'
-import {models,material} from './nature.js'
+import {glyphs,hash,hero,pool,atlas,ROWS,day} from './ascii.js'
+import {models,material,isKept} from './nature.js'
 const FIELD=46,BLADES=120000,SIZE=32,TEX=256
 const V=THREE.Vector3
 // Ground tint, grass root, grass tip, grass height and tree mix for each region.
@@ -19,7 +19,7 @@ const names=Object.keys(regions)
 export const rand=(x,y,k=0)=>{let n=Math.imul(x|0,374761393)+Math.imul(y|0,668265263)+Math.imul(k,1442695041);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296}
 export class World{
  constructor(scene,map){
-  this.scene=scene;this.map=map;this.chunks=new Map();this.solids=new Map();this.decks=[];this.queue=[];this.clearings=map.sites.filter(s=>s.icon!=='flower'&&s.icon!=='reed');this.clearings.push({x:442,y:295,r:8},{x:976,y:845,r:7.5})
+  this.scene=scene;this.map=map;this.chunks=new Map();this.solids=new Map();this.decks=[];this.queue=[];this.clearings=map.sites.filter(s=>s.icon!=='flower'&&s.icon!=='reed');this.clearings.push({x:442,y:295,r:8},{x:976,y:845,r:7.5});this.marks=[];this.dirty=new Set()
   scene.background=new THREE.Color('#050808');scene.fog=new THREE.Fog('#050808',24,50)
   this.sky=new THREE.HemisphereLight('#a3b7c4','#2b322f',1.75);scene.add(this.sky)
   this.moon=new THREE.DirectionalLight('#dfe9f2',2.5)
@@ -29,24 +29,27 @@ export class World{
   // Height and plants near the player, readable by the grass and water shaders.
   this.data=new Float32Array(TEX*TEX*4);this.near=new THREE.DataTexture(this.data,TEX,TEX,THREE.RGBAFormat,THREE.FloatType)
   this.near.wrapS=this.near.wrapT=THREE.RepeatWrapping
-  this.u={time:{value:0},player:hero,center:{value:new V()},gust:{value:new THREE.Vector2()},near:{value:this.near},
+  this.u={time:{value:0},player:hero,center:{value:new V()},gust:{value:new THREE.Vector2()},lane:{value:new THREE.Vector4()},laneW:{value:new V()},near:{value:this.near},
    unseen:{value:new V()},tide:{value:0},rings:{value:Array.from({length:8},()=>new V(0,0,-99))}}
   this.ringAt=0;this.lastRing=new V()
-  this.groundMaterial=glyphs(new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}),{cell:[.052,.09],gap:.2,land:true,line:0,
+  this.groundMaterial=glyphs(new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}),{cell:[.052,.09],gap:.2,land:true,hill:true,line:0,
    vertexHead:'attribute vec4 cover;varying vec4 vCover;varying float vUp;',vertex:'vCover=cover;vUp=normal.y;vSheet=vec2(position.x,-position.z);',
-   fragmentHead:'varying vec4 vCover;varying float vUp;',
-   // cover: dirt, paving, planks, snow.
+   // vn: soft value noise, so drifts on snow and slopes wander instead of running in regular sine bands.
+   fragmentHead:'varying vec4 vCover;varying float vUp;float vh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(vh(i),vh(i+vec2(1.,0.)),f.x),mix(vh(i+vec2(0.,1.)),vh(i+1.),f.x),f.y);}',
+   // cover: dirt, paving, planks, snow. Mountain trails (kind 3) show as trodden earth like village yards, not slabs.
    fragment:`vec2 w=vec2(sheet.x,-sheet.y);
     float patchy=.72+.5*hash(floor(w/vec2(.6,.45)))*.5+.25*sin(w.x*.7+sin(w.y*.5)*2.);
-    float drift=sin(w.y*2.1+1.6*sin(w.x*.43)+2.2*sin(w.x*.17+w.y*.21))+.5*sin(w.x*1.1-w.y*.6);
-    vec3 base=outgoingLight*patchy*mix(.3,.62*(.4+.6*smoothstep(-1.1,.9,drift))*step(.18*hash(id+71.)+.02,hash(id+73.)),vCover.w);
-    float rock=smoothstep(.86,.72,vUp);base=mix(base,outgoingLight*(.35+.8*step(.3,fract(vWorld.y*1.1+.25*sin(w.x*1.3)+.2*hash(floor(w*1.5))))),rock);
+    float drift=3.*(vn(w*vec2(.23,.31))*.65+vn(w*vec2(.71,.93)+17.)*.35)-1.6;
+    vec3 base=outgoingLight*patchy*mix(.3,.62*(.4+.6*smoothstep(-1.1,.9,drift))*mix(.35,1.,step(.18*hash(id+71.)+.02,hash(id+73.))),vCover.w);
+    // Rock strata only on real rock faces, and broken by noise so a gentle snow slope never shows contour stripes.
+    float rock=smoothstep(.84,.7,vUp)*(1.-.6*vCover.w);base=mix(base,outgoingLight*(.35+.8*step(.3,fract(vWorld.y*1.1+1.2*vn(w*.3)+.45*vn(w*1.4+5.)+.2*hash(floor(w*1.5))))),rock);
     vec2 brick=vec2(1.5,.82);float row=floor(w.y/brick.y);vec2 b=vec2(w.x/brick.x+.5*mod(row,2.)+hash(vec2(row,3.))*.3,w.y/brick.y),bf=fract(b),e=min(bf,1.-bf)*brick;
-    float tone=hash(floor(b)+11.);vec3 paved=outgoingLight*mix(0.,.6+.7*tone,smoothstep(.025,.05,min(e.x,e.y)));
-    float wear=hash(floor(w/vec2(.31,.22))+4.);vec2 slab=vec2(1.25,.74);float sr=floor(w.y/slab.y);vec2 sb=vec2(w.x/slab.x+hash(vec2(sr,9.)),w.y/slab.y),sf=fract(sb),se=min(sf,1.-sf)*slab;float worn=hash(floor(sb)+23.);vec3 dirt=outgoingLight*(.45+.55*worn)*step(.07,worn)*step(.1*wear,hash(id+61.))*mix(.0,1.,smoothstep(.035,.06,min(se.x,se.y)));
-    float pl=fract(w.x/.42+.0*w.y);vec3 earth=outgoingLight*patchy*(.34+.36*hash(floor(w/vec2(.31,.22))+4.))*step(.05,hash(floor(w/vec2(.17,.13))+29.));
+    float tone=hash(floor(b)+11.);vec3 paved=outgoingLight*mix(.2,.6+.7*tone,smoothstep(.025,.05,min(e.x,e.y)));
+    float wear=hash(floor(w/vec2(.31,.22))+4.);vec2 slab=vec2(1.25,.74);float sr=floor(w.y/slab.y);vec2 sb=vec2(w.x/slab.x+hash(vec2(sr,9.)),w.y/slab.y),sf=fract(sb),se=min(sf,1.-sf)*slab;float worn=hash(floor(sb)+23.);vec3 dirt=outgoingLight*(.45+.55*worn)*mix(.42,1.,step(.07,worn))*step(.1*wear,hash(id+61.))*mix(.22,1.,smoothstep(.035,.06,min(se.x,se.y)));
+    float pl=fract(w.x/.42+.0*w.y);vec3 earth=outgoingLight*patchy*(.34+.36*hash(floor(w/vec2(.31,.22))+4.))*mix(.35,1.,step(.05,hash(floor(w/vec2(.17,.13))+29.)));
     vec3 plank=outgoingLight*mix(0.,.75+.5*hash(vec2(floor(w.x/.42),2.)),smoothstep(.03,.1,min(pl,1.-pl)));
     float ragged=(hash(id+2.)-.5)*.35;
+    float level=smoothstep(.8,.9,vUp);dirt=mix(earth,dirt,level);paved=mix(earth,paved,level);
     outgoingLight=mix(base,dirt,smoothstep(.35,.6,vCover.x+ragged));outgoingLight=mix(outgoingLight,earth,smoothstep(.35,.6,-vCover.x+ragged));outgoingLight=mix(outgoingLight,paved,smoothstep(.45,.55,vCover.y+ragged));outgoingLight=mix(outgoingLight,plank,step(.5,vCover.z));`})
   this.makeGrass();this.makeWater();this.makeAir()
   this.wind=new V()
@@ -66,8 +69,9 @@ export class World{
  release(owner){this.decks=this.decks.filter(d=>d.owner!==owner);for(const [k,l] of this.solids){const m=l.filter(s=>s.owner!==owner);if(m.length)this.solids.set(k,m);else this.solids.delete(k)}}
  push(p,r){
   for(const s of this.solids.get(Math.floor(p.x/8)+','+Math.floor(p.z/8))||[]){
-   const dx=p.x-s.x,dz=p.z-s.z
-   if(s.r!==undefined){const d=Math.hypot(dx,dz)||.01,m=s.r+r;if(d<m){p.x+=dx/d*(m-d);p.z+=dz/d*(m-d)}continue}
+   let dx=p.x-s.x,dz=p.z-s.z
+   // Standing exactly on the centre of something round still gets pushed out.
+   if(s.r!==undefined){if(Math.abs(dx)+Math.abs(dz)<1e-4)dx=1e-3;const d=Math.hypot(dx,dz)||.01,m=s.r+r;if(d<m){p.x+=dx/d*(m-d);p.z+=dz/d*(m-d)}continue}
    const c=Math.cos(s.a||0),n=Math.sin(s.a||0),u=dx*c-dz*n,v=dx*n+dz*c,ox=s.hx+r-Math.abs(u),oz=s.hz+r-Math.abs(v)
    if(ox>0&&oz>0){const a=ox<oz?ox*Math.sign(u||1):0,b=ox<oz?0:oz*Math.sign(v||1);p.x+=a*c+b*n;p.z+=-a*n+b*c}
   }
@@ -77,23 +81,61 @@ export class World{
   let x=a.x,z=a.z;const dx=b.x-x,dz=b.z-z,n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.3)),p={x,z},m=this
   for(let i=0;i<n;i++){
    p.x=x+dx/n;p.z=z+dz/n;this.push(p,r)
-   if(!m.open(p.x,p.z)&&m.open(x,z)){if(m.open(p.x,z))p.z=z;else if(m.open(x,p.z))p.x=x;else{p.x=x;p.z=z}}
+   // Blocked by a slope too steep to climb: slide along it (the part of the step that runs across the slope), then
+   // try each axis, so a bank deflects you rather than stopping you dead like an invisible wall.
+   if(!m.can(x,z,p.x,p.z)){const sx=p.x-x,sz=p.z-z,map=m.map,gx=map.height(x+.4,z)-map.height(x-.4,z),gz=map.height(x,z+.4)-map.height(x,z-.4),g=Math.hypot(gx,gz)||1,ux=-gz/g,uz=gx/g,t=sx*ux+sz*uz,cx=x+ux*t,cz=z+uz*t
+    if(Math.abs(t)>.004&&m.can(x,z,cx,cz)){p.x=cx;p.z=cz}else if(m.can(x,z,p.x,z))p.z=z;else if(m.can(x,z,x,p.z))p.x=x;else{p.x=x;p.z=z}}
    x=p.x;z=p.z
   }
   b.x=x;b.z=z
  }
+ // One short step. Open ground always takes you. Steep rock lets you down or across but never up, so no hilltop is a trap
+ // and no cliff can be climbed. Deep water and the map's rim stop you, unless you are already somewhere you shouldn't be.
+ // The bake marks the few drops that lead nowhere (a beach under a sea cliff): you stop at their edge instead.
+ // A way round for someone chasing across ground they cannot climb (enemies, followers): null while the straight line
+ // works; otherwise the next point of a short walk on a 1 m grid, by the same rule as can(), recomputed every 1.5 s.
+ detour(who,to,far){
+  const p=who.pos;if(far<2.5||far>70){who._det=null;return null}
+  let x=p.x,z=p.z,ok=true;const n=Math.ceil(Math.min(far,8)/.6),dx=(to.x-x)/far*.6,dz=(to.z-z)/far*.6
+  for(let i=0;i<n&&ok;i++){if(!this.can(x,z,x+dx,z+dz))ok=false;x+=dx;z+=dz}
+  if(ok){who._det=null;return null}
+  // Only once they stop getting closer: sliding along the bank (sweep) already takes most people round it.
+  const now=performance.now(),d=who._det;who._near??={far,t:now}
+  if(far<who._near.far-.5)who._near={far,t:now};else if(now-who._near.t<900&&!d)return null
+  if(!d||now-d.t>1500||Math.hypot(d.tx-to.x,d.tz-to.z)>4){
+   const x0=Math.floor(Math.min(p.x,to.x)-20),z0=Math.floor(Math.min(p.z,to.z)-20),W=Math.min(110,Math.ceil(Math.abs(p.x-to.x))+41),D=Math.min(110,Math.ceil(Math.abs(p.z-to.z))+41),N=W*D
+   const at=(x,z)=>{const i=Math.floor(x-x0),j=Math.floor(z-z0);return i<0||j<0||i>=W||j>=D?-1:j*W+i},s=at(p.x,p.z),e=at(to.x,to.z),from=new Int32Array(N).fill(-2)
+   let path=null
+   if(s>=0&&e>=0){from[s]=-1;const q=[s];for(let h=0;h<q.length&&from[e]===-2;h++){const k=q[h],i=k%W,j=k/W|0,cx=x0+i+.5,cz=z0+j+.5
+     for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){const ii=i+a,jj=j+b;if(ii<0||jj<0||ii>=W||jj>=D)continue;const m=jj*W+ii;if(from[m]!==-2||!this.can(cx,cz,cx+a,cz+b))continue;from[m]=k;q.push(m)}}
+    if(from[e]!==-2){path=[];for(let k=e;k>=0;k=from[k])path.push({x:x0+k%W+.5,z:z0+(k/W|0)+.5});path.reverse()}}
+   who._det={t:now,tx:to.x,tz:to.z,path,i:0}
+  }
+  const q=who._det.path;if(!q)return null
+  let i=who._det.i;while(i<q.length-1&&Math.hypot(q[i].x-p.x,q[i].z-p.z)<1.6)i++;who._det.i=i
+  const clear=(t)=>{let x=p.x,z=p.z;const L=Math.hypot(t.x-x,t.z-z),n=Math.max(1,Math.ceil(L/.3));for(let k=0;k<n;k++){const nx=x+(t.x-p.x)/n,nz=z+(t.z-p.z)/n;if(!this.can(x,z,nx,nz))return false;x=nx;z=nz}return true}
+  for(let j=Math.min(q.length-1,i+10);j>i;j--)if(clear(q[j]))return q[j]
+  return q[i]
+ }
+ can(x,z,px,pz){
+  if(this.map.stop(px,pz)&&!this.map.stop(x,z)&&!this.deckAt(px,pz))return false
+  if(this.open(px,pz))return true
+  const m=this.map,dry=m.height(px,pz)>-.45&&px>4&&pz>4&&px<m.width-4&&pz<m.depth-4
+  if(!dry)return !this.open(x,z)&&!(m.height(x,z)>-.45)
+  return m.height(px,pz)<=this.height(x,z)+.08*Math.hypot(px-x,pz-z)+.012
+ }
  // ---- ground ----
  build(ci,cj){
-  const m=this.map,n=SIZE+1,x0=ci*SIZE,z0=cj*SIZE,P=new Float32Array(n*n*3),N=new Float32Array(n*n*3),C=new Float32Array(n*n*3),K=new Float32Array(n*n*4),index=[],c=new THREE.Color(),q=new V()
+  const m=this.map,n=SIZE+1,x0=ci*SIZE,z0=cj*SIZE,YD=this.yards(x0,z0),P=new Float32Array(n*n*3),N=new Float32Array(n*n*3),C=new Float32Array(n*n*3),K=new Float32Array(n*n*4),index=[],c=new THREE.Color(),q=new V()
   for(let j=0;j<n;j++)for(let i=0;i<n;i++){
    const k=j*n+i,x=x0+i,z=z0+j,h=m.height(x,z),t=m.type(x,z),road=m.road(x,z),kind=m.kind(x,z)
    P.set([x,h,z],k*3);q.set(m.height(x-1,z)-m.height(x+1,z),2,m.height(x,z-1)-m.height(x,z+1)).normalize().toArray(N,k*3)
    c.set(regions[t][0]);if(road>.1){const u=new THREE.Color(kind===1?'#77787a':kind===2?'#7d7266':t==='snow'?'#94989c':'#706d69');c.lerp(u,Math.min(1,road*1.2))}
    if(h<.35)c.lerp(new THREE.Color('#5a564a'),Math.min(1,(.35-h)*3));if(t!=='snow'&&h>46)c.lerp(new THREE.Color('#aab2b8'),Math.min(1,(h-46)/12))
-   c.toArray(C,k*3);K.set([kind===0||kind===3?road:kind===4?-road:0,kind===1?road:0,kind===2?road:0,t==='snow'?1:0],k*4)
+   const rm=this.room(x,z,true),g=rm<1?this.yard(x,z,rm,c,YD):(this.tuft_=0);c.toArray(C,k*3);K.set([kind===0?(road>.05?road:-g):kind===3||kind===4?-Math.max(road,g):-g,kind===1?road:0,kind===2?road:0,t==='snow'?1:0],k*4)
    if(i<SIZE&&j<SIZE){
     const a=((z%TEX+TEX)%TEX*TEX+(x%TEX+TEX)%TEX)*4
-    const bare=Math.max(0,1-road*3)*(h>.35?1:0)*(q.y>.78?1:0)*this.room(x,z,true)
+    const wet=m.creekAt?.(x,z),bare=(m.stop?.(x,z)||wet&&wet[0]<4.5&&h<wet[1]+.8?0:1)*Math.max(0,1-road*5)*(h>.35?1:0)*(q.y>.84?1:0)*Math.max(rm,this.tuft_)
     this.data.set([h,regions[t][3]*bare*(h>50?.3:1),names.indexOf(t),road],a)
     index.push(k,k+n,k+1,k+1,k+n,k+n+1)
    }
@@ -105,14 +147,17 @@ export class World{
   // Plants are placed by position, so the same tree is always in the same place.
   const found={},M=new THREE.Matrix4(),Q=new THREE.Quaternion(),S=new V(),up=new V(0,1,0)
   for(let j=0;j<SIZE;j+=2)for(let i=0;i<SIZE;i+=2){
-   const x=x0+i+2*rand(x0+i,z0+j,1),z=z0+j+2*rand(x0+i,z0+j,2),h=m.height(x,z);if(h<.6||m.road(x,z)>.02)continue
+   const x=x0+i+2*rand(x0+i,z0+j,1),z=z0+j+2*rand(x0+i,z0+j,2),h=m.height(x,z);if(h<.6||m.road(x,z)>.02||m.bare?.(x,z)||m.stop?.(x,z)||(m.creekAt?.(x,z)?.[0]??99)<3.5||isKept(x,z,1.4))continue
    const slope=m.slope(x,z),room=this.room(x,z);if(room<1&&rand(x*9,z*9,8)>room*.4)continue
    let pick=rand(x0+i,z0+j,3)/4;const mix=regions[m.type(x,z)][4]||[]
    for(const [name,d] of [...mix,['stone',slope>.45?.03:0]]){
     if(pick<d){
      if(slope>.75&&name!=='stone')break
      const s=name==='stone'?.35+1.3*rand(x*7,z*7,4)**2*(slope>.45?1.5:1):.75+.55*rand(x*7,z*7,4)
-     M.compose(new V(x,h-(name==='stone'?.1:0),z),Q.setFromAxisAngle(up,6.28*rand(x*5,z*5,5)),S.set(s,s*(.85+.3*rand(x*3,z*3,6)),s));(found[name]||=[]).push(M.clone())
+     Q.setFromAxisAngle(up,6.28*rand(x*5,z*5,5))
+     // Stones lie along the slope and sit into it, so no edge hangs over the ground below.
+     let y=h;if(name==='stone'){const r=Math.max(1,s),gx=(m.height(x+r,z)-m.height(x-r,z))/(2*r),gz=(m.height(x,z+r)-m.height(x,z-r))/(2*r);const bend=Math.max(...[[1,1],[1,-1],[-1,1],[-1,-1]].map(([u,v])=>Math.abs(m.height(x+u*r*.7,z+v*r*.7)-h-(u*gx+v*gz)*r*.7)));if(bend>.45*s+.2)break;Q.premultiply(new THREE.Quaternion().setFromUnitVectors(up,new V(-gx,1,-gz).normalize()));y=h-.1-s*(.18*Math.min(1,Math.hypot(gx,gz)*2)+.5*Math.min(bend,.6*s)/Math.max(s,.01))}
+     M.compose(new V(x,y,z),Q,S.set(s,s*(.85+.3*rand(x*3,z*3,6)),s));(found[name]||=[]).push(M.clone())
      if(name!=='stone'||s>.5)this.solid({x,z,r:models[name].solid*s},key)
      break
     }
@@ -127,7 +172,8 @@ export class World{
  }
  // 1 in open country, 0 inside a village, shrine or arena.
  // The wild places keep most of their grass.
- room(x,z,grass){let r=1;for(const s of this.clearings){const d=Math.hypot(s.x-x,s.y-z)/s.r;if(d<1.15)r=Math.min(r,Math.max(grass&&s.wild?Math.min(.62,Math.max(0,(d*s.r-5)/6)):0,(d-.85)/.3))}return r}
+  // A clearing's edge wanders and fades over a few metres, so no arena or yard is a stamped oval in the grass.
+ room(x,z,grass){let r=1;for(const s of this.clearings){const q=Math.atan2(z-s.y,x-s.x),d=Math.hypot(s.x-x,s.y-z)/s.r*(1+.14*Math.sin(q*3+s.x)+.08*Math.sin(q*7+s.y)+.07*Math.sin(x*.41+z*.37));if(d<1.35)r=Math.min(r,Math.max(grass&&s.wild&&s.icon!=='village'&&s.kind!=='camp'&&s.kind!=='scene'?Math.min(.62,Math.max(0,(d*s.r-5)/6)):0,(d-.78)/.5))}return r}
  drop(key){
   const c=this.chunks.get(key);this.scene.remove(c.group)
   for(const m of c.group.children)if(m.isInstancedMesh)m.dispose();else m.geometry.dispose()
@@ -141,7 +187,38 @@ export class World{
   }
   want.sort((a,b)=>a[0]-b[0]);for(const [,i,j] of all?want:want.slice(0,1))this.build(i,j)
   for(const [key,c] of this.chunks)if(Math.abs(c.ci-ci)>R+1||Math.abs(c.cj-cj)>R+1)this.drop(key)
+  // Chunks under a place that was just built get their yards (paths, damp, tufts): one rebuild every other frame.
+  if(this.dirty.size&&(this.dirtyT=(this.dirtyT||0)+1)%2===0){const key=this.dirty.values().next().value;this.dirty.delete(key);if(this.chunks.has(key)){const [a,b]=key.split(',').map(Number);this.drop(key);this.build(a,b)}}
  }
+ // ---- yards ----
+ // Houses and wells report themselves (structures.js); the ground under a settlement then shows worn paths
+ // door to well and well to road, a dark damp ring round each well, short tufts along house walls, and a scuffed edge.
+ mark(o){if(this.marks.some(q=>q.kind===o.kind&&Math.abs(q.x-o.x)<.3&&Math.abs(q.z-o.z)<.3))return
+  this.marks.push(o);const r=o.kind==='well'?52:48
+  for(let i=Math.floor((o.x-r)/SIZE);i<=Math.floor((o.x+r)/SIZE);i++)for(let j=Math.floor((o.z-r)/SIZE);j<=Math.floor((o.z+r)/SIZE);j++)if(this.chunks.has(i+','+j))this.dirty.add(i+','+j)}
+ yards(x0,z0){if(this.noYards)return null
+  const near=(o,r)=>o.x>x0-r&&o.x<x0+SIZE+r&&o.z>z0-r&&o.z<z0+SIZE+r,L=this.marks.filter(o=>near(o,56));if(!L.length)return null
+  const wells=L.filter(o=>o.kind==='well'),houses=L.filter(o=>o.kind==='house'),segs=[]
+  const road=(x,z,most)=>{let b=null,bd=most;for(const r of this.map.roads||[])for(const [px,pz] of r.points){const d=Math.hypot(px-x,pz-z);if(d<bd){bd=d;b=[px,pz]}}return b}
+  for(const h of houses){let t=null,bd=45;for(const w of wells){const d=Math.hypot(w.x-h.at[0],w.z-h.at[1]);if(d<bd){bd=d;t=[w.x,w.z]}}t=t||road(h.at[0],h.at[1],35);if(t)segs.push([h.at[0],h.at[1],t[0],t[1]])}
+  for(const w of wells){const t=road(w.x,w.z,50);if(t)segs.push([w.x,w.z,t[0],t[1]])}
+  return {wells:wells.filter(o=>near(o,6)),houses:houses.filter(o=>near(o,4)),segs:segs.filter(([a,b,c,d])=>Math.max(a,c)>x0-3&&Math.min(a,c)<x0+SIZE+3&&Math.max(b,d)>z0-3&&Math.min(b,d)<z0+SIZE+3)}
+ }
+ yard(x,z,rm,c,S){if(this.noYards){this.tuft_=0;return 0}
+  const ss=(a,b,v)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t)},inside=1-rm
+  // Packed and bare ground in loose patches, so a yard is never one flat field.
+  const n=.5+.25*Math.sin(x*.21+1.7*Math.sin(z*.17))*Math.sin(z*.23+.6*Math.sin(x*.11))+.25*Math.sin(x*.53-z*.41+Math.sin(z*.37)),hz=rand(x,z,41)
+  c.multiplyScalar(1+inside*(.5*n-.18));let g=inside*(n>.62?ss(.62,.8,n)*.7:0),tuft=0
+  // Scuffed edge: bare earth breaks into the grass in flecks where the yard ends.
+  if(rm>.08&&rm<.92&&hz>.45)g=Math.max(g,.62)
+  if(S){
+   for(const [ax,az,bx,bz] of S.segs){const dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1))),wob=.45*Math.sin((ax+bz)*.7+t*9.)+.25*Math.sin(x*1.3+z*.9),d=Math.hypot(ax+dx*t-x,az+dz*t-z)+wob*.6
+    const p=ss(1.25,.35,d)*(1-.25*hz);if(p>0){g=Math.max(g,p);c.lerp(this.c_path||=new THREE.Color('#b4a586'),.6*p)}}
+   for(const w of S.wells){const d=Math.hypot(w.x-x,w.z-z)+.7*Math.sin(Math.atan2(z-w.z,x-w.x)*3+w.x)+.35*hz,dm=ss(3.6,1.4,d);if(dm>0){c.multiplyScalar(1-.55*dm);g=Math.max(g,.75*dm)}}
+   for(const h of S.houses){const rx=x-h.x,rz=z-h.z,lx=rx*h.ux[0]+rz*h.ux[1],lz=rx*h.uz[0]+rz*h.uz[1],e=Math.hypot(Math.max(0,Math.abs(lx)-h.w/2),Math.max(0,Math.abs(lz)-h.d/2))
+    if(e>.1&&e<1.15&&!(lz>0&&Math.abs(lx)<h.door/2+.8)&&hz>.3)tuft=Math.max(tuft,.32+.25*rand(x,z,43))}
+  }
+  this.tuft_=tuft*(1-ss(.3,.6,g));return g}
  makeGrass(){
   const blade=new THREE.BufferGeometry()
   blade.setAttribute('position',new THREE.Float32BufferAttribute([-.5,0,0,.5,0,0,-.5,.5,0,.5,.5,0,-.5,.94,0,.5,.94,0,0,.9,0,-1.5,.95,0,1.5,.95,0,0,1,0],3))
@@ -151,9 +228,9 @@ export class World{
   this.u.roots={value:names.map(n=>new THREE.Color(regions[n][1]))};this.u.tips={value:names.map(n=>new THREE.Color(regions[n][2]))}
   const mat=new THREE.MeshLambertMaterial({color:'#ffffff',side:THREE.DoubleSide})
   mat.onBeforeCompile=s=>{
-   Object.assign(s.uniforms,this.u)
+   Object.assign(s.uniforms,this.u,{day})
    s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>
-    attribute vec4 seed;uniform float time;uniform vec3 player,center,unseen;uniform vec2 gust;uniform sampler2D near;uniform vec3 roots[9],tips[9];varying vec3 vTint;${pool}
+    attribute vec4 seed;uniform float time;uniform vec3 player,center,unseen;uniform vec2 gust;uniform vec4 lane;uniform vec3 laneW;uniform sampler2D near;uniform vec3 roots[9],tips[9];varying vec3 vTint;uniform float day;${pool}
     vec4 at(ivec2 p){return texelFetch(near,ivec2(p.x&${TEX-1},p.y&${TEX-1}),0);}`)
     .replace('#include <begin_vertex>',`
      vec2 home=seed.xy*${FIELD}.,base=center.xz+mod(home-center.xz,${FIELD}.)-${FIELD/2}.;
@@ -163,6 +240,8 @@ export class World{
      float h=here.y*(.55+seed.z)*(.6+.7*patchy);
      float a=seed.w*6.283;vec2 side=vec2(cos(a),sin(a));
      vec2 lean=(seed.zw-.5)*.5+gust*(.5+.5*sin(time*1.9-dot(base,vec2(.35,.22))+seed.z*1.5));
+     // A guiding gust (way.js) runs down the path: the grass under its front bends the way it blows.
+     if(laneW.z>.001){vec2 ab=lane.zw-lane.xy;float q=clamp(dot(base-lane.xy,ab)/max(dot(ab,ab),.01),0.,1.);lean+=laneW.xy*laneW.z*smoothstep(3.8,.6,length(base-lane.xy-ab*q))*(.4+.6*q)*(.8+.4*seed.z);}
      vec2 away=base-player.xz;float d=length(away);lean+=away/max(d,.05)*1.5*smoothstep(.75,.1,d);{vec2 w=base-unseen.xz;float r=length(w);lean+=w/max(r,.05)*2.4*unseen.y*smoothstep(1.25,.15,r);}
      float t=position.y;
      vec3 transformed=vec3(base.x,0.,base.y);
@@ -174,7 +253,9 @@ export class World{
   this.grass=new THREE.Mesh(g,mat);this.grass.frustumCulled=false;this.grass.receiveShadow=true;this.scene.add(this.grass)
  }
  makeWater(){
-  const g=new THREE.PlaneGeometry(130,130,65,65).rotateX(-Math.PI/2)
+  this.makeCreeks()
+  // Wide enough to reach the fog from any camera, so the sea runs on past the edge of the world instead of ending in a void.
+  const g=new THREE.PlaneGeometry(190,190,95,95).rotateX(-Math.PI/2)
   const mat=glyphs(new THREE.MeshStandardMaterial({color:'#50707c',roughness:.5,transparent:true,opacity:.9}),{cell:[.07,.11],gap:.3,land:true,uniforms:this.u,
    vertexHead:'uniform float time;uniform vec3 center;varying float vWave;float swell(vec2 p){return sin(p.x*.55+time*1.1)*.5+sin(p.y*.8-time*.9+p.x*.2)*.35+sin((p.x+p.y)*1.7+time*2.)*.15;}',
    vertex:'vec2 wp=position.xz+center.xz;vSheet=vec2(wp.x,-wp.y);vWave=swell(wp);transformed.y+=vWave*.07;',
@@ -186,8 +267,45 @@ export class World{
     float crest=smoothstep(.25,.8,vWave+.25*sin(wp.x*3.+wp.y*2.+time*2.3));
     float foam=lip*step(.35,fract(deep*3.4-time*.35+.2*hash(id)));
     float ring=0.;for(int i=0;i<8;i++){float age=time-rings[i].z,r=distance(wp,rings[i].xy);ring+=smoothstep(.12,0.,abs(r-.25-age*1.1))*max(0.,1.-age/1.8)*step(0.,age);}
-    outgoingLight*=mix(.22,.5,lip)+crest*.75+foam*1.1+ring*2.2;`})
+    // By day water catches the grey sky: a little lighter than the land, never glowing. A thin pale line where it meets the bank.
+    float bank=smoothstep(.16,.03,deep);
+    outgoingLight*=mix(.24+.22*day,.5+.12*day,lip)+crest*(.75+.3*day)+foam*1.1+ring*2.2+bank*(.9+.5*day);
+    outgoingLight+=vec3(.03,.04,.05)*(.3+crest+bank*2.)*(1.-.6*day);`})
   this.water=new THREE.Mesh(g,mat);this.water.receiveShadow=true;this.water.frustumCulled=false;this.scene.add(this.water)
+ }
+ // Creeks above sea level (map.creeks from the bake): a ribbon of the sea's own water, at the creek's level, along its line.
+ // Same glyph material and swell; depth is read against the creek's level instead of the tide, so the banks get the lip.
+ makeCreeks(){
+  for(const c of this.map.creeks||[]){
+   const p=c.points,pos=[],idx=[]
+   const uv=[];let along=0
+   for(let i=0;i<p.length;i++){if(i)along+=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);uv.push(-c.half,along,c.half,along);const a=p[Math.max(0,i-1)],b=p[Math.min(p.length-1,i+1)],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1,nx=-dz/l,nz=dx/l,taper=Math.min(1,i/3+.35)
+    const lv=p[i][2]??c.level;for(const s of [-1,1])pos.push(p[i][0]+nx*s*c.half*taper,lv,p[i][1]+nz*s*c.half*taper);if(i)idx.push(2*i-2,2*i,2*i-1,2*i-1,2*i,2*i+1)}
+   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals()
+   const mat=glyphs(new THREE.MeshStandardMaterial({color:'#50707c',roughness:.5,transparent:true,opacity:.9,side:THREE.DoubleSide}),{cell:[.07,.11],gap:.3,land:true,uniforms:{...this.u,center:{value:new V(0,0,0)},tide:{value:0},posts:{value:[0,1,2,3].map(i=>{const b=(c.bridges||[])[i>>1];return b?new V(b[0],b[1]+(i&1?1.18:-1.18),1):new V(0,0,0)})}},
+    vertexHead:'uniform float time;uniform vec3 center;varying float vWave,vLevel;float swell(vec2 p){return sin(p.x*.55+time*1.1)*.5+sin(p.y*.8-time*.9+p.x*.2)*.35+sin((p.x+p.y)*1.7+time*2.)*.15;}',
+    vertex:'vec2 wp=position.xz;vLevel=position.y;vSheet=vec2(uv.x,-uv.y+time*.9);vWave=swell(wp);transformed.y+=vWave*.03;',
+    fragmentHead:`uniform float time,tide;uniform sampler2D near;uniform vec3 posts[4];varying float vWave,vLevel;
+     float depth(vec2 p){ivec2 c=ivec2(floor(p));vec2 f=fract(p);
+      #define AT(o) texelFetch(near,ivec2((c.x+o.x)&${TEX-1},(c.y+o.y)&${TEX-1}),0).x
+      return -mix(mix(AT(ivec2(0,0)),AT(ivec2(1,0)),f.x),mix(AT(ivec2(0,1)),AT(ivec2(1,1)),f.x),f.y);}`,
+    fragment:`vec2 wp=vWorld.xz;float deep=depth(wp)+vLevel,lip=smoothstep(.5,0.,deep);
+     float crest=smoothstep(.25,.8,vWave+.25*sin(wp.x*3.+wp.y*2.+time*2.3));
+     float foam=lip*step(.35,fract(deep*3.4-time*.35+.2*hash(id)));
+     // A shallow creek catches more sky than the deep sea: a little brighter, and its letters drift downstream (vSheet).
+     // Pale line at the banks, and water breaking white round the bridge trestles, trailing a little downstream (+z here).
+     float bank=smoothstep(.22,.04,deep),wake=0.,riffle=smoothstep(.5,.3,deep)*smoothstep(.02,.15,deep)*step(.62,fract(dot(wp,vec2(.6,.8))*1.7-time*1.1+.4*sin(wp.x*.9+wp.y*1.3)));for(int i=0;i<4;i++){if(posts[i].z<.5)continue;vec2 r=wp-posts[i].xy;float d=length(r*vec2(1.,r.y>0.?.45:1.));wake+=smoothstep(.75,.3,d)*smoothstep(.15,.3,d)*(.6+.4*sin(time*6.+d*9.));}
+     outgoingLight*=mix(.34+.24*day,.58+.14*day,lip)+crest*(.6+.3*day)+foam*1.1+bank*(1.+.5*day)+wake*1.4+riffle*(.7+.4*day);
+     // Moonlight on moving water: just enough to see where the creek runs at night.
+     outgoingLight+=vec3(.03,.04,.05)*(.5+crest+bank*2.+wake+riffle)*(1.-.6*day);`})
+   const m=new THREE.Mesh(g,mat);m.receiveShadow=true;m.renderOrder=1;this.scene.add(m);(this.creekMeshes||=[]).push(m)
+   // Fords: river stones on the gravel bar, a few breaking the surface, so the shallow crossing reads from the bank.
+   const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),S=new V(),up=new V(0,1,0),list=[]
+   for(const [fx,fz,lv] of c.fords||[]){let a=0,b=1e9;p.forEach((q,i)=>{const d=Math.hypot(q[0]-fx,q[1]-fz);if(d<b){b=d;a=i}});const A=p[Math.max(0,a-1)],B=p[Math.min(p.length-1,a+1)],l=Math.hypot(B[0]-A[0],B[1]-A[1])||1,dx=(B[0]-A[0])/l,dz=(B[1]-A[1])/l
+    for(let i=0;i<22;i++){const u=(rand(fx+i,fz,11)-.5)*7,v=(rand(fx,fz+i,12)-.5)*2*(c.half+.6),x=fx+dx*u-dz*v,z=fz+dz*u+dx*v,h=this.map.height(x,z),s=.16+.3*rand(x*3,z*3,13)**1.5*(Math.abs(v)>c.half*.6?1.4:1)
+     if(h>lv+.25)continue;Q.setFromAxisAngle(up,6.28*rand(x,z,14));M.compose(new V(x,h-.25*s,z),Q,S.set(s*1.2,s*(.6+.3*rand(x,z,15)),s));list.push(M.clone())}}
+   if(list.length){const st=new THREE.InstancedMesh(models.stone.geometry,material,list.length),cc=new THREE.Color();list.forEach((a,i)=>{st.setMatrixAt(i,a);const t=.7+.35*rand(i,7,16);st.setColorAt(i,cc.setRGB(t,t,t*1.03))});st.castShadow=st.receiveShadow=true;st.computeBoundingSphere();this.scene.add(st);(this.creekMeshes||=[]).push(st)}
+  }
  }
  // Petals, snow or ash drifting past, depending on where you are.
  makeAir(){
@@ -198,13 +316,15 @@ export class World{
    vertexShader:`uniform float time,amount,fall,size;uniform vec3 center;uniform vec2 wind;varying float vA,vK;
     void main(){vK=floor(position.x*16.);vec3 box=vec3(30.,9.,30.),p=position*box;p.y-=time*fall*(.6+position.x);p.xz+=wind*time*1.4+vec2(sin(time*.9+position.y*40.),cos(time*.7+position.x*40.))*.5;
      p=mod(p-center,box)-vec3(15.,0.,15.);p+=center;vA=step(position.z*position.x*3.,amount)*smoothstep(0.,1.,p.y-center.y+.3);
-     vec4 q=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*q;gl_PointSize=size*(110.+70.*position.y)/-q.z;}`,
+     vec4 q=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*q;vA*=smoothstep(3.,7.,-q.z);gl_PointSize=min(size*(110.+70.*position.y)/-q.z,13.);}`,
    fragmentShader:'uniform vec3 color;uniform sampler2D atlas;varying float vA,vK;void main(){vec2 u=gl_PointCoord;if(vA<.02||texture2D(atlas,vec2((vK+u.x)/16.,(1.-u.y)/'+ROWS.toFixed(1)+')).r<.35)discard;gl_FragColor=vec4(color,.85*vA);\n#include <colorspace_fragment>\n}'})
   this.flakes=new THREE.Points(g,m);this.flakes.frustumCulled=false;this.scene.add(this.flakes)
  }
- // day: 0 midnight, .5 noon. The land is never bright, only less dark.
+ // day: 0 midnight, .5 noon. The land is never bright, only less dark. Grey dawn from about .22 (half light at .3), full
+ // day .42-.58, dusk falling to night by .82. cam.js reads world.up for the glyph shader.
  daylight(dt){
-  const t=this.day??.35,up=Math.max(0,Math.min(1,.5-.62*Math.cos(t*6.283)+.12)),dusk=Math.max(0,1-Math.abs(up-.42)*4),c=this.c_||=[new THREE.Color(),new THREE.Color()]
+  // Always night (Jonathan 2026-12-21): the light never follows the clock. The clock still runs for routines and sleep.
+  const t=.9,ss=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)},up=this.up=ss(.2,.42,t)*(1-ss(.58,.82,t)),dusk=Math.max(0,1-Math.abs(up-.42)*4),c=this.c_||=[new THREE.Color(),new THREE.Color()]
   const f=this.flood_=(this.flood_||1)+((this.flood||1)-(this.flood_||1))*Math.min(1,dt*1.2);this.sky.intensity=(1.4+1.1*up)*f;this.moon.intensity=(1.9+1.7*up)*f
   c[0].set('#a9bfdd').lerp(c[1].set('#fff3dc'),up).lerp(c[1].set('#ffb98a'),dusk*.45);this.moon.color.copy(c[0]);this.night=1-up
  }
@@ -219,6 +339,9 @@ export class World{
   if(player.y<.12+this.u.tide.value&&this.lastRing.distanceTo(player)>.7){this.lastRing.copy(player);this.ripple(player.x,player.z)}
   const t=this.map.type(player.x,player.z),a=this.air,[color,amount,fall,size]=this.rain?['#b4ccd8',3,13,1.7]:{blossom:['#d98cab',1,.55,1.3],snow:['#e8eef2',3,1.1,1],ash:['#8f7a74',1.6,.35,1],bamboo:['#8fa86a',.35,.5,1.2],forest:['#7c8a5e',.12,.4,1.1]}[t]||['#a99a74',.06,.4,1]
   const k=Math.min(1,dt*.7);a.color.value.lerp(new THREE.Color(color),k);a.amount.value+=(amount-a.amount.value)*k;a.fall.value=fall;a.size.value=size
-  const fog=t==='snow'?'#0d1215':t==='ash'?'#0d0707':'#050808';this.scene.fog.color.lerp(new THREE.Color(fog),k);this.scene.background.copy(this.scene.fog.color)
+  // The sky and haze carry the hour: black at night, a cold grey dawn, a dull overcast grey by day, a rust dusk.
+  const up=this.up??0,dusk=Math.max(0,1-Math.abs(up-.3)*3.5)*(this.day>.5?1:.35),sky=this.c_sky||=new THREE.Color(),tint=this.c_tint||=new THREE.Color()
+  sky.set(t==='snow'?'#0d1215':t==='ash'?'#0d0707':'#050808').lerp(tint.set(t==='snow'?'#6c767c':t==='ash'?'#4a3c39':'#566064'),Math.pow(up,.8)).lerp(tint.set('#5a4038'),dusk*.55)
+  this.scene.fog.color.lerp(sky,k);this.scene.background.copy(this.scene.fog.color)
  }
 }

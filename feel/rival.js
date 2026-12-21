@@ -1,7 +1,7 @@
 // Whoever kills you keeps the proof. His flag gets one red stroke for every time, and he comes back for another.
 import {tempo} from './tempo.js'
 import * as THREE from 'three'
-import {state,save,note,changed,now} from './state.js'
+import {state,save,note,changed,now,deepNight} from './state.js'
 import {blows,ranks,kind,bow} from './enemy.js'
 import {special,heaven} from './heaven.js'
 import {move} from './fighter.js'
@@ -44,7 +44,7 @@ export function rivalry(land){
  // Anyone with a sword can become one. Three at most, and only the strongest of them keeps growing.
  land.fallen=e=>{
   if(!e?.rank||e.rank.boss||e.rank.ghost||e.rank.wet||e.rank.jerks||e.rank.echoes||e.cursed_)return
-  const at=map.where(P.pos.x,P.pos.z),d=P.pos.clone().sub(e.pos).setY(0).normalize(),memo={place:at?at.name:landAt(P.pos.x,P.pos.z).name,rain:!!world.rain,night:world.night>.75,ran:(P.run>.5||P.style?.at(-1)==='dash'),back:d.x*Math.sin(P.yaw)+d.z*Math.cos(P.yaw)>.2,many:fight.hostile.length>2?fight.hostile.length:0}
+  const at=map.where(P.pos.x,P.pos.z),d=P.pos.clone().sub(e.pos).setY(0).normalize(),memo={place:at?at.name:landAt(P.pos.x,P.pos.z).name,rain:!!world.rain,night:deepNight(),ran:(P.run>.5||P.style?.at(-1)==='dash'),back:d.x*Math.sin(P.yaw)+d.z*Math.cos(P.yaw)>.2,many:fight.hostile.length>2?fight.hostile.length:0}
   let r=e.rival
   if(r){if(r===strong()||r.wins<2)r.wins++;r.memory=memo;r.scars=r.scars||0}
   else{if(rivals().length>2)return;const free=names.filter(n=>!rivals().some(r=>r.name===n));r={name:pick(free),title:pick(titles),wins:1,kind:kind[e.rank.name]===undefined?'Duelist':e.rank.name,color:e.rank.look?.robe||'#8a6f52',memory:memo,met:now(),scars:0};rivals().push(r)}

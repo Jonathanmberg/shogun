@@ -50,6 +50,8 @@ const levels=['Wary','Known','Welcome','Sheltered']
 export const trust=v=>levels[Math.max(0,Math.min(3,state.trust[v]||0))]
 export function befriend(v,n=1){state.trust[v]=Math.max(0,Math.min(3,(state.trust[v]||0)+n));changed()}
 export const now=()=>state.days+state.clock
+// The small hours: the game is always night, so the clock marks them instead of the light. Same window as the villages sleep (hamlet.js).
+export const deepNight=()=>state.clock>.8||state.clock<.22
 export function price(item,v){
  let p=items[item].price||5;const t=state.trust[v]||0;p*=[1.25,1,.9,.85][Math.min(3,t)];if((state.cheap[v]||0)>now())p*=.75;return Math.max(1,Math.round(p))
 }

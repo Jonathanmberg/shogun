@@ -13,12 +13,20 @@ canvas{display:block}[hidden]{display:none!important}button{font:inherit;color:i
 #pain{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 45%,#a0201a)}
 .tag{position:fixed;left:0;top:0;width:0;pointer-events:none;font-size:11px;color:#df8a72}.tag span{position:absolute;transform:translate(-50%,-100%);letter-spacing:2px;white-space:nowrap}
 .tag u{position:absolute;transform:translate(-50%,-28px);text-decoration:none;white-space:nowrap;color:#e8c878}
-.mark{position:absolute;left:-46px;top:-112px;width:92px;height:92px;display:block;font-weight:400;animation:bounce .46s ease-in-out infinite alternate}
+/* The "that is him" beat (awareness.js): a red ! over the one who has just seen you. */
+.tag u.spot{transform:translate(-50%,-40px);color:#ff5a40;font-size:26px;font-weight:bold;text-shadow:0 0 6px #000,0 0 2px #000}
+.mark{position:absolute;left:-46px;top:-78px;width:92px;height:92px;display:block;font-weight:400;animation:bounce .46s ease-in-out infinite alternate}
 .mark::before{content:"";position:absolute;inset:-19px;background:var(--smoke) center/100% 100%}.mark i{position:absolute;inset:0;background:var(--star) center/100% 100%}
-.tag .mark kbd{animation:none;position:absolute;right:auto;bottom:auto;margin:0;box-sizing:border-box;left:50%;top:50%;transform:translate(-50%,-50%);min-width:29px;height:29px;padding:0 5px;display:grid;place-items:center;font:700 17px/1 Inter,Helvetica,Arial,sans-serif;color:#f6f5ef;background:#050607;border:2px solid #e9e8e2;border-radius:6px}
+.tag .mark kbd{animation:none;position:absolute;right:auto;bottom:auto;margin:0;box-sizing:border-box;left:50%;top:50%;transform:translate(-50%,-50%);min-width:29px;height:29px;padding:0 5px;display:grid;place-items:center;font:700 17px/1 Inter,Helvetica,Arial,sans-serif;color:#efe4cc;background:#050607;border:2px solid #e6d9bc;border-radius:6px;box-shadow:0 0 8px #e6d9bc44}
 
 .mark.soon{opacity:.5;animation-duration:.8s;scale:.82}.mark.due{scale:1}
 .tag .mark.kill kbd{border-color:#e0382c;color:#ff3b2e}
+/* Red: it cannot be blocked. Dash. Blue (the plain mark) brightens only in the perfect-parry moment. */
+.tag .mark.red kbd{display:none}.tag .mark.red i{background-image:var(--star-red)}
+/* The tag point is the real top of the head (marks.js crown). The key box sits just over it; the red crest has no box, so its arc comes down to the head,
+   and it has no dark breath: on bright grass that read as a smudge (QA r4 #2, #3). */
+.tag .mark.red{top:-57px}.tag .mark.red::before{display:none}
+#boss s{display:block;width:62%;height:3px;margin:5px auto 0;background:linear-gradient(90deg,#efe7cf var(--p),#2a2826 var(--p))}
 .mark.hit{animation:taken .24s ease-out forwards}.tag .mark.hit kbd{background:#f6f5ef;color:#050607}
 @keyframes bounce{from{transform:translateY(0)}to{transform:translateY(-6px)}}@keyframes taken{from{transform:scale(1);opacity:1;filter:brightness(2.2)}to{transform:scale(1.45);opacity:0;filter:brightness(2.2)}}
 .mark.longer::after{content:"";position:absolute;inset:14px;border-radius:50%;background:conic-gradient(#fff calc(var(--p)*1turn),transparent 0);-webkit-mask:radial-gradient(transparent 64%,#000 66%)}
@@ -26,15 +34,15 @@ canvas{display:block}[hidden]{display:none!important}button{font:inherit;color:i
 #use,#hint{position:fixed;left:50%;bottom:21%;transform:translateX(-50%);background:#060b0ce0;border:1px dotted var(--line);padding:8px 16px;white-space:nowrap}#use b,#hint b{border:1px solid var(--ink);padding:1px 8px;margin-right:11px;font-weight:400}
 #hint{bottom:27%;font-size:16px}.bites{color:#ff5a42;border-color:#ff5a42!important}#hint b.sheath{display:inline-block;width:90px;height:7px;padding:0;border:0;background:linear-gradient(90deg,#c9c6ba 24%,#c7a15a 24% 28%,#5c2a28 28%);transform:rotate(-14deg)}
 #goal{position:fixed;left:0;top:0;text-align:center;width:0;color:#cfe3d8;text-shadow:0 1px 4px #000}#goal i{position:absolute;transform:translate(-50%,-50%);font-style:normal;font-size:24px}#goal span{position:absolute;transform:translate(-50%,14px);white-space:nowrap;font-size:12px}
-#place{position:fixed;inset:16% 0 auto;text-align:center;opacity:0;pointer-events:none}#place b{display:block;font:400 34px/1.2 "Spectral SC",Copperplate,serif;letter-spacing:7px;text-shadow:0 2px 12px #000}#place span{color:#b9c2bb;text-shadow:0 1px 6px #000}#place.on{animation:place 5s}#place.sin{inset:20% 0 auto}#place.sin b{font-size:20px;letter-spacing:3px}
+#place{position:fixed;inset:16% 0 auto;text-align:center;opacity:0;pointer-events:none}#place b{display:block;font:400 34px/1.2 "Spectral SC",Copperplate,serif;letter-spacing:7px;text-shadow:0 2px 12px #000;color:#ff5f4d}#place span{color:#c9665a!important}#place span{color:#b9c2bb;text-shadow:0 1px 6px #000}#place.on{animation:place 5s}#place.sin{inset:20% 0 auto}#place.sin b{font-size:20px;letter-spacing:3px}
 @keyframes place{0%,100%{opacity:0}12%,75%{opacity:1}}
 #boss{position:fixed;top:30px;left:50%;width:min(520px,60vw);transform:translateX(-50%);text-align:center}#boss b{font-weight:400}#boss i{display:block;height:6px;margin-top:7px;background:linear-gradient(90deg,var(--red) var(--f),#2c1a19 var(--f))}
 #timer{position:fixed;top:92px;left:50%;width:270px;transform:translateX(-50%);text-align:center}#timer i{display:block;height:4px;margin-top:6px;background:linear-gradient(90deg,var(--ink) var(--p),#2a3534 var(--p))}
 #toasts{position:fixed;right:28px;top:54px;width:330px;pointer-events:none}.toast{padding:9px 14px;margin-bottom:8px;background:#060b0cd8;border:1px dotted var(--line);transition:opacity .6s}.off{opacity:0}
 #gains{position:fixed;right:30px;bottom:92px;text-align:right;color:#f0e2b4;pointer-events:none}.gain{animation:gain 2.4s forwards}@keyframes gain{from{opacity:0;transform:translateY(8px)}15%,70%{opacity:1;transform:none}to{opacity:0}}
-#sub{position:fixed;left:50%;bottom:13%;transform:translateX(-50%);max-width:70vw;text-align:center;opacity:0;transition:opacity .3s;text-shadow:0 1px 5px #000,0 0 14px #000;font-size:16px;pointer-events:none}#sub.on{opacity:1}
+#sub{position:fixed;left:50%;bottom:6%;transform:translateX(-50%);max-width:70vw;text-align:center;opacity:0;transition:opacity .3s;text-shadow:0 1px 5px #000,0 0 14px #000;font-size:16px;pointer-events:none}#sub.on{opacity:1}
 /* Subtitles: Name: line. Gold for You, dark red for everyone else. One or two lines. (voice.js) */
-#sub p{margin:5px 0;color:#efe9dc;font:500 21px/1.35 Inter,"Helvetica Neue",Arial,sans-serif;line-height:1.35;letter-spacing:.01em;transition:opacity .3s}#sub p.off{opacity:0}#sub b{font-weight:600}#sub b.you{color:#e4b65c}#sub b.them{color:#b3282c}#talk #who.you{color:#e4b65c}
+#sub p{margin:3px 0;color:#efe9dc;font:500 15px/1.35 Inter,"Helvetica Neue",Arial,sans-serif;line-height:1.35;letter-spacing:.01em;transition:opacity .3s}#sub p.off{opacity:0}#sub b{font-weight:600}#sub b.you{color:#e4b65c}#sub b.them{color:#b3282c}#talk #who.you{color:#e4b65c}
 #talk{position:fixed;left:50%;bottom:7%;transform:translateX(-50%);width:min(720px,86vw);padding:18px 24px;background:#060b0cf0;border:1px dotted #7b8884;font-size:16px}#talk #who{font-weight:400;color:#b3282c}#talk p{margin:4px 0}#more{position:absolute;right:16px;bottom:10px;font-style:normal;color:var(--dim)}
 #talk.letter{bottom:auto;top:24%;padding:38px 46px;background:#d9cfb4;color:#2a241a;border:0}#talk.letter #who{color:#6d5b3a}
 .option{padding:5px 10px;margin-top:3px;cursor:pointer;color:#b4bdb8}.option.on{background:#1b2626;color:#fff}
@@ -59,7 +67,9 @@ canvas{display:block}[hidden]{display:none!important}button{font:inherit;color:i
 .scene #hud,.scene #task,.scene #info,.scene #tags,.scene #boss,.scene #goal,.scene #use,.scene #place{visibility:hidden}
 #name{position:fixed;inset:0 0 42%;display:grid;place-items:center;font-size:min(150px,15vw);letter-spacing:.22em;padding-left:.22em;color:#f4f1e6;text-shadow:0 0 34px #000,0 0 90px #000;pointer-events:none;opacity:0}#name.on{animation:name 7s forwards}@keyframes name{0%{opacity:0;letter-spacing:.34em}14%,70%{opacity:1}100%{opacity:0;letter-spacing:.2em}}
 #place.land{inset:13% 0 auto}#place.land b{font-size:44px;letter-spacing:9px;color:var(--land)}#place.land span{font-size:17px;letter-spacing:3px}
-#inspect{position:fixed;right:5vw;top:50%;transform:translateY(-50%);text-align:center;filter:drop-shadow(0 18px 40px #000)}#inspect canvas{height:min(80vh,900px);width:auto}#inspect p{margin:10px 0 0;font-size:20px;letter-spacing:3px;color:#efc88d;text-shadow:0 1px 6px #000}
+/* Held up to the light: the poster fills the middle of the screen over a dark wash; the world and its marks wait under it (QA r4 #1). */
+#inspect{position:fixed;inset:0;z-index:7;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:radial-gradient(ellipse at center,#020303d8 0,#020303f0 70%)}#inspect[hidden]{display:none}#inspect canvas{height:70vh;width:auto;max-width:90vw;object-fit:contain;filter:drop-shadow(0 18px 40px #000) drop-shadow(0 0 26px #d9c08a33)}
+body.inspecting #marks,body.inspecting #tags,body.inspecting #use,body.inspecting #goal,body.inspecting #hint,body.inspecting #sub{visibility:hidden}#inspect p{margin:10px 0 0;font-size:20px;letter-spacing:3px;color:#efc88d;text-shadow:0 1px 6px #000}
 
 .gold #hint{visibility:hidden}
 

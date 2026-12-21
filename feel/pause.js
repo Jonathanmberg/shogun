@@ -1,7 +1,9 @@
 // Escape: the pause screen. Resume, save, the controls, how to play, and back to the title.
 import {save} from './state.js'
 import {Options} from './options.js'
-import {name as keyName} from './keys.js'
+import {name as keyName,onPad,padWords,padName} from './keys.js'
+import {padRows} from './padrows.js'
+import {page as stancePage} from './stances.js'
 const $=s=>document.querySelector(s)
 const CONTROLS=[
  ['Move','W A S D'],['Cut','Click'],['Lunge','Hold click'],['Block','F, just before the blow'],['Dash','Space'],
@@ -10,12 +12,12 @@ const CONTROLS=[
  ['Techniques','1  2  3'],['Items','Wheel to choose, X to use'],['Sneak','Shift'],['Interact','E'],
  ['Eagle eye','V'],['Hide your face','H'],['Gear','I'],['Map','M'],['Menu','Tab'],['Camera','C'],['Music','N'],['Pause','Esc']]
 // The controls as they are bound now (keys.js), so a changed key shows here too.
-const controls=()=>{const k=keyName,w=k('up')+' '+k('left')+' '+k('down')+' '+k('right');return [
+const controls=()=>{if(onPad())return padRows();const k=keyName,w=k('up')+' '+k('left')+' '+k('down')+' '+k('right');return [
  ['Move',w],['Cut','Click'],['Lunge','Hold click'],['Block',k('block')+', just before the blow'],['Dash',k('dash')],
  ['Stance','Hold right click, then click'],['Dash cut','Shift and click'],['The Rift','Shift and right click, or '+k('rift')],
  ['Finish him',k('finish')],['Sword magic',k('magic')+', when the bar is full'],['Choose sword magic','Shift and '+k('magic')],
  ['Techniques',k('tech1')+'  '+k('tech2')+'  '+k('tech3')],['Items','Wheel to choose, '+k('item')+' to use'],['Sneak',k('sneak')],['Interact',k('interact')],
- ['Eagle eye',k('eagle')],['Hide your face',k('hide')],['Gear',k('gear')],['Map',k('map')],['Menu',k('menu')],['Camera',k('camera')],['Music',k('music')],['Pause','Esc']]}
+ ['Eagle eye',k('eagle')],['Change stance',k('stance')],['Hide your face',k('hide')],['Gear',k('gear')],['Map',k('map')],['Menu',k('menu')],['Camera',k('camera')],['Music',k('music')],['Pause','Esc']]}
 const HOW=[
  ['The land','Eight lands, each held by one of the seven commanders, and the temple at the centre. Go anywhere. The far lands are the hardest.'],
  ['Fighting','Cut, block at the last moment, dash out. A blocked man opens up. Q finishes a man when he is open and you have Resolve.'],
@@ -26,10 +28,10 @@ const HOW=[
  ['Magic','Bring what you find to the Black Rock on the lake and kneel. Each ritual asks for something different.'],
  ['The way','Press M, click a place to mark it, and follow the trail. Press V to see what is hidden.']]
 export class Pause{
- constructor({onExit,toast}){
-  this.open=false;this.onExit=onExit;this.toast=toast
+ constructor({onExit,toast,saving}){
+  this.open=false;this.onExit=onExit;this.toast=toast;this.saving=saving
   const d=document.createElement('div');d.id='pause';d.hidden=true
-  d.innerHTML='<nav><h2>Paused</h2><button data-a="resume">Resume</button><button data-a="save">Save game</button><button data-a="controls">Controls</button><button data-a="how">How to play</button><button data-a="options">Options</button><button data-a="exit">Exit to main menu</button></nav><section></section>'
+  d.innerHTML='<nav><h2>Paused</h2><button data-a="resume">Resume</button><button data-a="save">Save game</button><button data-a="controls">Controls</button><button data-a="stances">Stances</button><button data-a="how">How to play</button><button data-a="options">Options</button><button data-a="exit">Exit to main menu</button></nav><section></section>'
   document.body.append(d);this.el=d;this.page=d.querySelector('section')
   d.addEventListener('click',e=>{const a=e.target.closest('button')?.dataset.a;if(a)this.act(a)})
   d.addEventListener('mouseover',e=>{const b=e.target.closest('button');if(b)this.focus([...this.buttons].indexOf(b))})
@@ -39,15 +41,17 @@ export class Pause{
  focus(i){this.at=(i+this.buttons.length)%this.buttons.length;this.buttons.forEach((b,k)=>b.classList.toggle('on',k===this.at))}
  show(what){
   this.page.className=what||'';this.opts=null;if(!what){this.page.innerHTML='';return}
+  if(what==='stances'){stancePage(this.page,t=>this.toast(t));return}
   if(what==='options'){this.opts=new Options(this.page,{where:'pause',back:()=>this.show(null),toast:t=>this.toast(t)});return}
-  const rows=what==='controls'?controls().map(([a,b])=>`<p><span>${a}</span><kbd>${b}</kbd></p>`):HOW.map(([a,b])=>`<p><b>${a}</b>${b}</p>`)
+  const rows=what==='controls'?controls().map(([a,b])=>`<p><span>${a}</span><kbd>${b}</kbd></p>`):HOW.map(([a,b])=>`<p><b>${a}</b>${onPad()?padWords(b).replace(/\bPress M\b/,'Press '+padName('map')).replace(/\bPress V\b/,'Press '+padName('eagle')).replace(/\bQ finishes\b/,padName('finish')+' finishes').replace(/^Shift to crouch/,padName('sneak')+' to crouch'):b}</p>`)
   this.page.innerHTML=`<h3>${what==='controls'?'Controls':'How to play'}</h3>`+rows.join('')
  }
  act(a){
   if(a==='resume')this.toggle(false)
-  else if(a==='save'){save();this.toast('Saved.')}
-  else if(a==='controls'||a==='how'||a==='options')this.show(this.page.className===a?null:a)
-  else if(a==='exit'){save();this.onExit()}
+  // saving(): null when you may save here (it also notes where you will wake), or the reason you may not.
+  else if(a==='save'){const no=this.saving?.();if(no)return this.toast(no);save();this.toast('Saved. You will wake here.')}
+  else if(a==='controls'||a==='how'||a==='options'||a==='stances')this.show(this.page.className===a?null:a)
+  else if(a==='exit'){if(!this.saving?.())save();this.onExit()}
  }
  key(e){
   // In Options the arrows and W/S move through its rows; Esc closes it.

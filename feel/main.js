@@ -1,5 +1,5 @@
 import {app,BrowserWindow,Menu} from 'electron'
-import {writeFileSync,mkdtempSync} from 'node:fs'
+import {writeFileSync,mkdtempSync,readFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 // The downloaded game has no developer tools and no menu bar on Windows. `npm start` keeps both.
@@ -9,10 +9,23 @@ if(shipped&&process.platform!=='darwin')Menu.setApplicationMenu(null)
 if(process.env.SHOGUN_SMOKE)app.setPath('userData',mkdtempSync(join(tmpdir(),'shogun-smoke-')))
 app.whenReady().then(()=>{
  const smoke=process.env.SHOGUN_SMOKE // Packaging test only: a file path. Unset for players, so this does nothing.
- const win=new BrowserWindow({width:1440,height:900,backgroundColor:'#050808',title:'Shogun',show:!smoke,autoHideMenuBar:shipped,webPreferences:{sandbox:true,devTools:!shipped,spellcheck:false,backgroundThrottling:!smoke}})
+ const win=new BrowserWindow({width:1440,height:900,fullscreen:!smoke&&wasFull(),backgroundColor:'#050808',title:'Shogun',show:!smoke,autoHideMenuBar:shipped,webPreferences:{sandbox:true,devTools:!shipped,spellcheck:false,backgroundThrottling:!smoke}})
  win.loadFile('index.html')
- if(smoke)smokeTest(win,smoke)
+ if(smoke)smokeTest(win,smoke);else fullscreen(win)
 })
+// Fullscreen, for the couch: Options > Display writes localStorage 'fullscreen'; this follows it, remembers it for the next
+// start (the window opens fullscreen), and writes back when the player leaves or enters fullscreen another way.
+const FULL=()=>join(app.getPath('userData'),'window.json')
+function wasFull(){try{return !!JSON.parse(readFileSync(FULL(),'utf8')).fullscreen}catch{return false}}
+function fullscreen(win){
+ const keep=on=>{try{writeFileSync(FULL(),JSON.stringify({fullscreen:on}))}catch{}}
+ let said=null
+ const tell=on=>{said=on?'1':'0';keep(on);win.webContents.executeJavaScript(`localStorage.setItem('fullscreen','${said}')`).catch(()=>{})}
+ win.on('enter-full-screen',()=>tell(true));win.on('leave-full-screen',()=>tell(false))
+ win.webContents.on('did-finish-load',()=>tell(win.isFullScreen()))
+ const t=setInterval(()=>{if(win.isDestroyed())return clearInterval(t)
+  win.webContents.executeJavaScript("localStorage.getItem('fullscreen')").then(v=>{if(v!=='1'&&v!=='0'||v===said)return;said=v;keep(v==='1');if(win.isFullScreen()!==(v==='1'))win.setFullScreen(v==='1')}).catch(()=>{})},400)
+}
 app.on('window-all-closed',()=>app.quit())
 
 // Waits for the title, presses New journey and writes what it saw to the file, then quits.

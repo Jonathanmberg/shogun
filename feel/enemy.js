@@ -3,6 +3,7 @@ import {Fighter,move,follow,wrap} from './fighter.js'
 import {sense} from './stealth.js'
 import {has,armorHas} from './state.js'
 import {ARMY} from './army.js'
+import {perceive,spot,beat,join,gate,calm} from './awareness.js'
 const V=THREE.Vector3
 const common={rim:'#8d8676',steel:'#d7dde0',trail:'#ff8c70',lite:true}
 // One blow: clip segments, when it lands and who it reaches.
@@ -149,6 +150,8 @@ export class Enemy extends Fighter{
   if(this.haunt&&!this.hush_&&this.dead===undefined&&fight){this.haunt(dt,fight.effects,time);for(const [g,v,x] of this.turning)g.rotation[x]+=v*dt}
   const target=this.aimAt||(this.foe&&this.foe.dead===undefined&&!this.foe.remove_?this.foe:player),r=this.rank
   const to=target.pos.clone().sub(this.pos).setY(0),far=to.length();to.normalize()
+  // Round a bank too steep to climb instead of pressing into its foot (world.js detour).
+  {const w=this.dead===undefined&&Fighter.world?.detour?.(this,target.pos,far);if(w)to.set(w.x-this.pos.x,0,w.z-this.pos.z).normalize()}
   const face=Math.atan2(to.x,to.z),turn=r.slowTurn
   this.backward=false;if(this.hopped>0)this.hopped-=dt;if(this.slowed)this.slowed=Math.max(0,this.slowed-dt)
   if(this.dead!==undefined){
@@ -163,6 +166,8 @@ export class Enemy extends Fighter{
    else if(!this.mid){this.mid=true;const a=player.yaw+(this.spot??0)+Math.PI+(Math.random()-.5)*.5;this.pos.set(player.pos.x+Math.sin(a)*2.3,player.pos.y,player.pos.z+Math.cos(a)*2.3);this.yaw=this.headYaw=this.goal=Math.atan2(player.pos.x-this.pos.x,player.pos.z-this.pos.z);this.sure=null;for(const c of this.cloths)c.first=true;fight?.puff(this,10)}
    else{this.fx.gone.value=Math.max(0,1-(p-.35)/.25);if(p>.6){this.mid=false;if(this.pattern)this.swing();else this.mode=r.ghost?'mist':''}}
    this.look(dt,.05)
+  }else if(this.spot_&&beat(this,dt,player,fight,face,time)){
+   // The beat after he sees you (awareness.js): he stands and stares.
   }else if(this.move){
    this.speed=0;this.vel.set(0,0,0)
    const b=this.blow;if(this.move.bow)this.goal=face
@@ -186,7 +191,11 @@ export class Enemy extends Fighter{
    if(this.routed){this.fleeing=1;this.routed+=dt;const left=this.routed>3&&far>22||this.routed>9;this.fx.gone.value=Math.max(this.fx.gone.value,left?1:0);if(left){this.dead=99;this.gone=1;fight.onRout?.(this)}}
    else this.fleeing-=dt;this.locomote(dt,{dir:to.clone().negate(),speed:this.pace.run*.9,run:1,sneak:0},undefined,.16)
   }else if(!this.aware){
-   this.patrol(dt,player,far,fight)
+   if(this.awareSeen_)calm(this);this.time_=time
+   // A fight going near him: he joins at once (awareness.js). Scripted watchers (their own patrol) are left alone.
+   if(!join(this,dt,player,fight,time,this.patrol===Enemy.prototype.patrol))this.patrol(dt,player,far,fight)
+  }else if(gate(this,dt,player,fight,face,target,time)){
+   // Turning to a fight he just joined, or not yet in the frame (awareness.js).
   }else{
    this.wait-=dt*(this.calm>0?0:1);this.calm-=dt
    const dir=new V(),gap=far-this.ring
@@ -207,16 +216,15 @@ export class Enemy extends Fighter{
  }
  // Walk between posts until something is seen or heard.
  patrol(dt,player,far,fight){
-  const sneaking=player.sneak>.5,grass=sneaking&&player.covered,d=player.pos.clone().sub(this.pos).setY(0).normalize()
-  const ahead=d.x*Math.sin(this.headYaw)+d.z*Math.cos(this.headYaw)
-  let see=grass?2.2:sneaking?6:11;if(player.hooded)see*=.35;else if(player.straw)see*=.65;let hear=(sneaking?1.1:player.run>.5?6:3)*(has('Soft Step')?.5:1)*(Fighter.world?.deckAt(player.pos.x,player.pos.z)?has('Rope Walker')?.4:1.5:1)
-  // For a breath after a silent kill nobody understands what they saw. That breath is for the next one.
-  const k=sense(this,player,Fighter.world,see,hear);see=k.see;hear=k.hear
-  const noticed=!player.dead&&!(fight.silentTime>1.9)&&!(player.hidden>0)&&((ahead>.45&&far<see)||far<hear)
-  this.alarm=Math.max(0,Math.min(1,(this.alarm||0)+(noticed?dt*(far<4?3:1.3)*k.rate:-dt*.5*k.decay)))
-  if(this.alarm>=1){fight.alert(this);return}
+  const d=player.pos.clone().sub(this.pos).setY(0).normalize()
+  // Sight cone and range, a clear look, being in the frame, and the stealth modifiers: awareness.js.
+  this.alarm=perceive(this,dt,player,far,fight,this.time_,Fighter.world,sense,has)
+  // Seen: the beat first (awareness.js), then the fight.
+  if(this.alarm>=1){spot(this,fight,player);return}
   const posts=this.posts||[this.home||(this.home=this.pos.clone())];this.post=(this.post||0)%posts.length
   const lure=fight.lure&&fight.lure.pos.distanceTo(this.pos)<14?fight.lure.pos:null,goal=(lure||posts[this.post]).clone().sub(this.pos).setY(0),D=goal.length()
+  // A post he cannot reach (a wall, a cart, a friend in the way): give up on it instead of walking in place.
+  if(this.blockedFor>1&&!lure&&this.alarm<.25){this.blockedFor=0;if(posts.length<2)(this.home=this.pos.clone());else{this.post++;this.rest_=1+Math.random()*2}}
   if(this.alarm>.25||D<.5||this.rest_>0){
    if(D<.5&&!(this.rest_>0)&&this.alarm<.25){this.rest_=2+Math.random()*3;this.post++}
    this.rest_-=dt;this.locomote(dt,{dir:this.dir,speed:0,run:0,sneak:0},this.alarm>.25?Math.atan2(d.x,d.z):this.facing,.25)

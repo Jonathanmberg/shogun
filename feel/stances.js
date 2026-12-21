@@ -1,0 +1,120 @@
+// Stances. You learn them by killing Sins and wear one at a time (Pause > Stances, or the stance key).
+// Every bonus a stance gives is read through stanceMul(): fight.js, duel.js and player.js ask it, nothing else knows the numbers.
+//  Normal: nothing.   Sun: +5% damage.   Moon: the perfect block window is 10% longer and their blows wind up 10% slower.
+//  Ox: Resolve (Finish him, techniques) and the sword magic bar need 10% less to fill.
+// The pose (the guard you stand in with the sword drawn) is in form(): player.js calls it from Fighter.pose (fighter.js).
+import * as THREE from 'three'
+import {state,changed,note,save} from './state.js'
+import {name as keyName} from './keys.js'
+const V=THREE.Vector3,Q=THREE.Quaternion,UP=new V(0,1,0)
+export const STANCES=[
+ {id:'normal',name:'Normal',sign:'',need:0,text:'No bonus.'},
+ {id:'sun',name:'Sun',sign:'日',need:1,text:'Your cuts do 5% more damage.',how:'Kill the first Sin.'},
+ {id:'moon',name:'Moon',sign:'月',need:3,text:'The perfect block lasts 10% longer, and their blows come 10% slower.',how:'Kill three Sins.'},
+ {id:'ox',name:'Ox',sign:'牛',need:5,text:'Resolve and sword magic fill with 10% less.',how:'Kill five Sins.'}]
+const byId=Object.fromEntries(STANCES.map(s=>[s.id,s]))
+// damage: times what a cut does. perfect: times the perfect-block window (and the guard-up window). windup: times how long their blows take. meter: times what a full meter needs.
+export const MUL={normal:{},sun:{damage:1.05},moon:{perfect:1.1,windup:1.1},ox:{meter:.9}}
+export const unlocked=id=>{const s=byId[id];return !!s&&(s.need===0||!!state.flags['stance:'+id]||(state.sins||0)>=s.need)}
+export const current=()=>{const id=state.flags?.stance;return id&&byId[id]&&unlocked(id)?id:'normal'}
+export const stanceMul=kind=>MUL[current()][kind]??1
+export const owned=()=>STANCES.filter(s=>unlocked(s.id))
+export function equip(id){if(!unlocked(id))return false;state.flags.stance=id;changed();show();return true}
+// The stance key: the next one you know. Not while a cut, a dash or a block is under way.
+export function cycle(player){
+ const list=owned();if(list.length<2)return 'You know no other stance yet.'
+ if(player&&(player.move||player.dashing>0||player.dead))return null
+ const i=list.findIndex(s=>s.id===current()),next=list[(i+1)%list.length];equip(next.id);return next
+}
+// Ox: every point of a meter is worth 1/0.9 of one. Whole Resolve points stay whole: the extra collects and pays out one point at a time.
+export function meterGain(p,n){
+ const k=1/stanceMul('meter');if(n<=0||k===1)return n
+ p.meterCarry_=(p.meterCarry_||0)+n*(k-1);const extra=Math.floor(p.meterCarry_+1e-9);p.meterCarry_-=extra;return n+extra
+}
+// Moon: blows wind up slower. Every blow starts in Enemy.swing, so its rate is set there; this runs after it.
+export function slowWindups(Enemy){
+ const swing=Enemy.prototype.swing;if(swing.stanced_)return
+ Enemy.prototype.swing=function(...a){const r=swing.apply(this,a);if(this.blow&&!this.foe&&!this.fake)this.rate/=stanceMul('windup');return r}
+ Enemy.prototype.swing.stanced_=true
+}
+// ---- unlocks ----
+let seen=null,pending=[],since=0
+// Called every game step. A Sin that dies while you play unlocks its stance; the card waits for his death card to pass.
+export function tick(dt,hud){
+ const n=state.sins||0
+ if(seen===null||n<seen){seen=n;for(const s of STANCES)if(s.need&&n>=s.need&&!state.flags['stance:'+s.id])state.flags['stance:'+s.id]=true;return}
+ if(n>seen){for(const s of STANCES)if(s.need>seen&&s.need<=n&&!state.flags['stance:'+s.id]){state.flags['stance:'+s.id]=true;pending.push({s,at:performance.now()})}seen=n;if(pending.length){changed();save();show()}}
+ if(!pending.length||!hud)return
+ since+=dt;const p=pending[0],t=performance.now()
+ // After the "is dead" card, or 40 s at most. Never over dialogue.
+ const after=hud.sinShown>p.at&&t-hud.sinShown>5600
+ if(hud.talking||!(after||t-p.at>40000||hud.fast))return
+ pending.shift();announce(p.s,hud)
+}
+export function announce(s,hud){
+ const k=keyName('stance')
+ hud.sin(s.name+' Stance',s.text+'  ·  '+k+' or Pause > Stances')
+ note(s.name+' Stance',s.text+' Press '+k+' to change stance, or choose one under Pause > Stances.')
+}
+// ---- the small label beside the stamina ----
+document.head.append(Object.assign(document.createElement('style'),{textContent:`
+#stance{margin-top:7px;font:400 11px/1 "Game Mono",Menlo,monospace;letter-spacing:2px;color:#9c9a8e;text-transform:uppercase;display:flex;align-items:center;gap:7px}
+#stance b{font:400 15px/1 "Noto Serif JP","Hiragino Mincho ProN",serif;color:#e9e4d2;letter-spacing:0}
+#stance.swap{animation:stanceSwap .5s ease-out}@keyframes stanceSwap{from{color:#f6efd8;transform:translateX(4px)}to{transform:none}}
+#pause section.stances p{display:flex;align-items:center;gap:14px;margin:12px 0}
+#pause section.stances p i{font:400 24px/1 "Noto Serif JP","Hiragino Mincho ProN",serif;font-style:normal;width:28px;text-align:center;color:#e9e4d2}
+#pause section.stances p span{flex:1;display:block}#pause section.stances p span b{display:block;font-weight:400;color:#f2eee2}#pause section.stances p span small{display:block;color:#a39b88;font-size:12px;margin-top:2px}
+#pause section.stances p.locked{opacity:.45}#pause section.stances p button{min-width:86px}#pause section.stances p.on button{border-color:#e4b65c;color:#e4b65c}
+`}))
+export function show(swapped){
+ let el=document.querySelector('#stance')
+ if(!el){const s=document.querySelector('#stamina');if(!s)return;el=document.createElement('div');el.id='stance';s.after(el)}
+ const s=byId[current()],any=owned().length>1;el.hidden=!any;el.innerHTML=(s.sign?'<b>'+s.sign+'</b>':'')+s.name
+ if(swapped){el.classList.remove('swap');void el.offsetWidth;el.classList.add('swap')}
+}
+// Pause > Stances.
+export function page(box,toast){
+ const draw=()=>{
+  box.innerHTML='<h3>Stances</h3>'+STANCES.map(s=>{const ok=unlocked(s.id),on=current()===s.id
+   return `<p class="${ok?'':'locked'} ${on?'on':''}"><i>${s.sign||'·'}</i><span><b>${s.name}</b><small>${ok?s.text:'Locked. '+s.how}</small></span>${ok?`<button data-st="${s.id}">${on?'Worn':'Take it'}</button>`:''}</p>`}).join('')+`<p><span><small>${keyName('stance')} changes stance in play.</small></span></p>`
+ }
+ box.onclick=e=>{const b=e.target.closest('button[data-st]');if(!b)return;e.stopPropagation();if(equip(b.dataset.st)){save();toast?.(byId[b.dataset.st].name+' stance.');draw()}}
+ draw()
+}
+// ---- the pose ----
+// Each guard, relative to his feet and facing (x: his left, y: up, d: forward), in meters for a man of size 1.
+//  drop: how far the hips sink. feet: where the feet go. knee: where each knee points. lean: forward bend. turn: shoulders side-on.
+//  hand: the right hand, from the head. dir: where the blade points. roll: the edge.
+const POSE={
+ // Sun: upright, the sword straight up over the head in both hands. Hands up beside the brim on his right, so neither the handle nor the guard goes through it.
+// The hat is 0.31 m across the brim (rim at head + .13) and peaks at head + .29: regress/stances.js checks the sword clears it in every stance.
+ sun:{drop:.05,feet:[[.16,.3],[-.17,-.28]],knee:[[.3,0,1],[-.45,0,1]],lean:-.02,turn:-.2,hand:[-.45,.22,.2],dir:[0,1,-.08],roll:-1.4},
+ // Moon: very wide and very low, the blade level across at head height, the point forward.
+ moon:{drop:.34,feet:[[.5,.5],[-.5,-.5]],knee:[[1,0,.5],[-1,0,.4]],lean:.04,turn:-.75,hand:[-.24,-.05,.06],dir:[.5,.02,1],roll:-1.3},
+ // Ox: crouched, the sword raised high and drawn back over the head; hands up and out to the right, clear of the hat.
+ ox:{drop:.22,feet:[[.24,.4],[-.26,-.36]],knee:[[.5,0,1],[-.6,0,1]],lean:.22,turn:-.45,hand:[-.26,.4,-.1],dir:[.1,.55,-1],roll:-1.25}}
+// w: how far into the stance pose (arms and body). legs: the same for the legs and hips (none while walking).
+export function form(f,w,legs,spec){
+ const B=f.bone,z=f.size,turn=new Q().setFromAxisAngle(UP,f.yaw),at=(x,y,d)=>new V(x,y,d).applyQuaternion(turn)
+ if(legs>.01){
+  const ys=['L','R'].map(s=>B['foot'+s].getWorldPosition(new V()).y)
+  f.root.position.y-=spec.drop*z*legs;f.root.updateMatrixWorld(true)
+  ;['L','R'].forEach((s,i)=>{const foot=B['foot'+s].getWorldPosition(new V()),[x,d]=spec.feet[i];foot.lerp(f.pos.clone().add(at(x,0,d).multiplyScalar(z)),legs);foot.y=ys[i];f.leg(s,foot,at(...spec.knee[i]))})
+ }
+ f.rise('spine001',.7*w);f.rise('spine003',.75*w);if(spec.lean)f.tip('spine001',spec.lean*w);f.twist('spine003',spec.turn*w);f.rise('head',.9*w);f.twist('head',-spec.turn*.85*w)
+ const T=B.head.getWorldPosition(new V()).add(at(...spec.hand).multiplyScalar(z));T.lerpVectors(B.handR.getWorldPosition(new V()),T,w)
+ f.arm('R',T,at(-.6,-.3,.5))
+ const dir=new V(...spec.dir).normalize(),q=turn.clone().multiply(new Q().setFromUnitVectors(new V(0,0,1),dir)).multiply(new Q().setFromAxisAngle(new V(0,0,1),spec.roll)).multiply(f.restQ.handR)
+ const now=B.handR.getWorldQuaternion(new Q()).slerp(q,w);B.handR.quaternion.copy(B.handR.parent.getWorldQuaternion(new Q()).invert().multiply(now));B.handR.updateMatrixWorld(true)
+}
+// Blend the stances you are leaving and entering: each has a weight that follows where it should be.
+export function pose(f,dt,up,mv){
+ const want=current(),ok=f.drawn&&!f.move&&!f.dead&&!(f.dashing>0)&&!f.boat,k=dt?1-Math.exp(-dt/.12):0,W=f.forms_||(f.forms_={sun:0,moon:0,ox:0})
+ let sum=0;for(const id in W){W[id]+=((ok&&id===want?1:0)-W[id])*k;if(W[id]<1e-3)W[id]=0;sum+=W[id]}
+ if(!ok||sum<.01)return
+ const spec={},keys=['drop','lean','turn','roll'],vecs=['feet','knee','hand','dir']
+ for(const n of keys)spec[n]=0;spec.feet=[[0,0],[0,0]];spec.knee=[[0,0,0],[0,0,0]];spec.hand=[0,0,0];spec.dir=[0,0,0]
+ for(const id in W){const s=POSE[id],a=W[id]/sum;if(!a)continue;for(const n of keys)spec[n]+=s[n]*a;for(const n of vecs){const add=(o,v)=>v.forEach((x,i)=>Array.isArray(x)?add(o[i],x):o[i]+=x*a);add(spec[n],s[n])}}
+ const w=Math.min(1,sum)*(1-up)*f.guard*(1-(f.sneak||0))
+ if(w>.01)form(f,w,w*(1-mv),spec)
+}

@@ -1,13 +1,62 @@
 // Side stories, armor hunts, magic trials and duels. Each is a short script.
 import {half} from './halves.js'
 import * as THREE from 'three'
+import {glyphs} from './ascii.js'
+import {glowMat} from './arenas/props.js'
+import {solidMaterial} from './structures.js'
 import {dress} from './people.js'
+import {seat} from './routines.js'
 import {move} from './fighter.js'
 import {state,save,note,give,take,count,befriend,has,changed,now,tier,learn,armorTier} from './state.js'
 import {magics,skills,offerings} from './data.js'
 import {sins,rankOf,rouse} from './sins.js'
+import {unlocked,LOCKED,GATES} from './missions.js'
 import {kind,ranks,blows,bow} from './enemy.js'
+import {ARENAS,standoff,idleAt,dress as arenaDress,arenas} from './arenas/index.js'
 const V=THREE.Vector3,PI=Math.PI
+const lying=move([[900,'Death01',2.38,2.39]],{stay:true,grip:0,fade:0})
+// Genzō's toll: a creek across the road, a plank bridge, his booth and coin table, the man who could not pay, and the ones still waiting.
+function tollBridge(c){
+ const b=c.b,W=b.world,live=!state.flags['sin:Greed']
+ c.at(-5,5).banner('#b08a30',4)
+ // The creek is cut into the land (map.creeks[0]); stones lie on its banks, above the water line.
+ const creek=(W.map.creeks||[]).find(k=>/Toll Bridge/.test(k.name))||(W.map.creeks||[])[0],P=creek?.points||[]
+ for(let i=1;i<P.length;i+=2){const a=P[i-1],q=P[i];if(Math.hypot(q[0]-c.X,q[1]-c.Z)>20)continue;const dx=q[0]-a[0],dz=q[1]-a[1],l=Math.hypot(dx,dz)||1,side=i%4<2?1:-1,o=(creek.half||1.7)+1+.4*Math.sin(i*2.7),x=q[0]-dz/l*o*side,z=q[1]+dx/l*o*side
+  if(Math.hypot(x-c.X-7,z-c.Z-1)<4.8)continue;c.at(x-c.X,z-c.Z,i).add(new THREE.DodecahedronGeometry(.22+.12*(i%3)),'#5b5d5c',0,.04,0,[i,i*2,0],.4)}
+ // The bridge lies along the road where it crosses the creek, each end on its own bank top, a low arch between.
+ const at=creek?.bridges?.[0]||[884,550],road=[[882.3,551.3],[889.8,550.4]],ang=Math.atan2(-(road[1][1]-road[0][1]),road[1][0]-road[0][0])
+ const zr=road[0][1]+(road[1][1]-road[0][1])*(at[0]-road[0][0])/(road[1][0]-road[0][0]),bx=at[0],bz=(zr+at[1])/2+.5
+ const half=4.15,wide=1.6,frame=(y)=>b.frame(bx,bz,ang,y)
+ frame();const y0=b.origin.y,G=x=>W.height(b.to(x,0).x,b.to(x,0).z)-y0,end=[G(-half),G(half)],yAt=x=>{const t=(x+half)/(2*half);return end[0]+(end[1]-end[0])*t+.32*Math.sin(Math.PI*t)};frame(y0)
+ const n=17;for(let i=0;i<n;i++){const x=-half+.25+i*(2*half-.5)/(n-1);b.box(x,yAt(x),0,.47,.08,wide*2+.1,i%2?'#6d553f':'#61492f',[0,0,(i%3-1)*.02])}
+ for(const z of [-1,1]){for(let i=0;i<8;i++){const x0=-half+i*2*half/8,x1=x0+2*half/8,a0=yAt(x0),a1=yAt(x1);b.box((x0+x1)/2,(a0+a1)/2-.12,z*(wide-.3),Math.hypot(x1-x0,a1-a0),.12,.18,'#4b3a2b',[0,0,Math.atan2(a1-a0,x1-x0)])}
+  for(const x of [-half+.15,0,half-.15])b.post(x,z*(wide+.05),1.2,.07,'#4b3a2b',yAt(x)+.05)
+  for(let i=0;i<6;i++){const x0=-half+.15+i*(2*half-.3)/6,x1=x0+(2*half-.3)/6,a0=yAt(x0)+1.25,a1=yAt(x1)+1.25;b.box((x0+x1)/2,(a0+a1)/2-.035,z*(wide+.05),Math.hypot(x1-x0,a1-a0),.07,.07,'#5a4632',[0,0,Math.atan2(a1-a0,x1-x0)])}
+  for(const x of [-1.1,1.1]){const bed=G(x);b.post(x,z*(wide-.3),yAt(x)-.12-bed+.2,.1,'#3f3126',bed-.2)}}
+ for(let i=0;i<8;i++){const x0=-half+i*2*half/8;b.deck(x0+half/8,0,half/8+.02,wide-.05,yAt(x0+half/8)+.08)}
+ for(const z of [-1,1])b.wall(0,z*(wide+.15),half,.08)
+ // At the west head of the bridge: the booth beside the road and a gate bar across it. Down while he lives; lifted after.
+ const ca=Math.cos(ang),sa=Math.sin(ang),W_=(x,z)=>[bx+ca*x+sa*z-c.X,bz-sa*x+ca*z-c.Z]
+ // (The old booth, the rope on stakes and the coin table are gone: arenas/greed.js builds the booth, table and hat.)
+ for(const z of [-2.25,2.25])c.at(...W_(-5.3,z),ang).post(0,0,1.25,.1,'#4b3a2b')
+ // Both bars are built; which one shows, and whether the closed one blocks, follows the flag every frame, so it is up from the moment he dies.
+ {const down=[],up=[],g=W_(-5.3,0);c.at(...g,ang).box(0,1.02,0,.12,.12,4.7,'#b5322e',undefined,down);c.at(...W_(-5.3,-2.25),ang).box(0,1.25,1.9,.12,.12,3.9,'#b5322e',[-1.2,0,0],up)
+  const mesh=l=>{const m=new THREE.Mesh(l[0],solidMaterial);m.castShadow=m.receiveShadow=true;b.group.add(m);return m},shut=mesh(down),lifted=mesh(up)
+  let bar=null;if(live){bar={x:c.X+g[0],z:c.Z+g[1],hx:.12,hz:2.3,a:ang};W.solid(bar,b.owner)}
+  const gate=()=>{const open=!!state.flags['sin:Greed'];shut.visible=!open;lifted.visible=open;if(open&&bar){for(const l of W.solids.values()){const i=l.indexOf(bar);if(i>=0)l.splice(i,1)}bar=null}}
+  gate();c.tick(gate)}
+ // The man who could not pay.
+ const dead=c.person({name:'',look:dress('man',5,{robe:'#5b564c'}),dx:-.2,dz:1.5,yaw:PI/2,brave:true});dead.bound=true;dead.dead=9;dead.play(lying)
+ c.at(-.2,1.5);for(let i=0;i<5;i++)c.b.add(new THREE.CylinderGeometry(.06,.06,.02,10),'#a8873a',-.15+i*.08,.24+.02*(i%2),.05*(i%2),[.1*i,0,.15],.2)
+ if(!live||!unlocked('Greed'))return // closed: no queue, no toll men (plan/arenas.md §1)
+ // The queue on the far side of the bridge, each one with the toll in his hands.
+ const fear=['He told us the toll doubles for anyone who runs.','My brother paid in rice. Now he wants sons.','Do not look at him. He likes it when you look.','I have counted it four times. It is still short.']
+ for(let i=0;i<4;i++){const q=c.person({name:['a farmer','a woman','an old man','a boy'][i],look:dress(['man','woman','old','man'][i],i+2),...(([x,z])=>({dx:x,dz:z}))(W_(half+1.4+i*1.25,.35*(i%2)-.15)),yaw:-PI/2-ang,work:['Idle_No_Loop','Idle_FoldArms_Loop','Idle_FoldArms_Loop','Idle_No_Loop'][i],brave:true,talk:async(t,p)=>t.say(p.name,fear[i])});q.bound=true}
+ // His men hold the bridge.
+ // They stand their posts and let you walk up to him: only a cut at one of them (or his duel going badly) starts a fight with both.
+ const tm=c.group('toll men',[['Spearman',...W_(half+.7,-2.1)],['Recruit',...W_(-4.6,2.7)]],{again:99})
+ if(tm){let angry=false;for(const e of tm.members){e.patrol=function(dt){this.locomote(dt,{dir:this.dir,speed:0,run:0,sneak:0},this.facing,.2);if(angry&&!this.aware){this.aware=true;this.wait=.4}};const was=e.struck;e.struck=function(...a){angry=true;return was.apply(this,a)}}}
+}
 const sitting=move([[900,'Sitting_Idle_Loop',0,900]],{loop:true,grip:0,stay:true,fade:.4}),eating=move([[900,'Consume',0,900]],{loop:true,grip:0,stay:true,fade:.4}),counting=move([[900,'PickUp_Table',0,900]],{loop:true,grip:0,stay:true,fade:.4}),brushing=move([[900,'Farm_Watering',0,900]],{loop:true,grip:0,stay:true,fade:.4}),waiting=move([[900,'Idle_Loop',0,900]],{loop:true,grip:0,stay:true,fade:.4}),folded=move([[900,'Idle_FoldArms_Loop',0,900]],{loop:true,grip:0,stay:true,fade:.4})
 export function stories(land){
  const {fight,hud,player:P,map,effects:fx}=land,site=n=>map.site(n)
@@ -43,8 +92,20 @@ export function stories(land){
  })
  const rename=(name,extra)=>({name,...extra})
  const s1=site('Red Thread Falls'),s2=site('Moonwell Grotto'),s3=site('Empty Graves')
- guardian('Red Thread Falls',s1.x,s1.y,11,'shinku2','Shinku',[0,-5],[['Captain',1,-1,{onFall:()=>hud.toast('The Bounty Captain is dead. Cut down the crate.')}],['Spearman',-3,2]],c=>{for(let i=0;i<3;i++)c.at(6-i*3,7).post(0,0,3,.1,'#4a3a31');for(let i=0;i<9;i++)c.at(-4+i,-6).box(0,0,0,1.02,5.5+.5*Math.sin(i*2),.5,i%2?'#8fb0ba':'#a9c6cd');for(let i=0;i<6;i++)c.at(-5+i*2,-4.6).cloth(['#a3202a'],1.2,2.4);c.at(0,-5).box(0,.5,0,1,.7,.7,'#7b2029')},'Shinku. Crimson bands over black. Someone has sewn a red sash inside the collar.')
- guardian('Moonwell Grotto',s2.x,s2.y,11,'tsuki2','Tsukikage',[0,-3],[['Captain',0,1,{onFall:()=>hud.toast('The Tide Keeper is dead. Turn the winch.')}]],c=>{for(const x of [-3.4,3.4]){c.at(x,-3).box(0,0,0,2.6,4,3,'#5b6064',[0,.3,x>0?.16:-.16]);c.b.round(0,0,1.6)}c.at(0,-3).well();c.at(6,6,.4).boat();c.use({dx:6,dz:6,r:2.6,label:()=>'Sail back to Tsukimi',act:async()=>{const s=land.landing(site('Tsukimi Islands'));await land.sail('Tsukimi Islands',...s)}})},'Tsukikage. Black plates, a silver moon, still dripping. The winch rope was cut and mended many times.')
+ guardian('Red Thread Falls',s1.x,s1.y,11,'shinku2','Shinku',[0,-5],[['Captain',1,-1,{onFall:()=>hud.toast('The Bounty Captain is dead. Cut down the crate.')}],['Spearman',-3,2]],c=>{for(let i=0;i<3;i++)c.at(6-i*3,7).post(0,0,3,.1,'#4a3a31');{// The falls: a rock face, a ribbon of letters pouring down it, a dark pool and mist where it lands.
+   const b=c.b;c.at(0,-7.4);b.settle(5,1.2,.6);const y0=b.origin.y
+   for(let i=0;i<7;i++){const x=-6+i*2,h=6.4+.9*Math.sin(i*1.9);b.add(new THREE.DodecahedronGeometry(1.5,1).scale(1,h/3,.9),['#4a4d50','#545759','#3f4245'][i%3],x+(i===3?0:0),h/2-.3,-.6-.3*Math.sin(i*2.3),[0,i*.7,0],.35)}
+   b.wall(0,-.6,6.5,1)
+   const flow={value:0},water=(w,h,cell)=>glyphs(new THREE.MeshBasicMaterial({color:'#b9d6de',transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide}),{cell,gap:.3,vertexHead:'uniform float flow;',vertex:'vSheet=vec2(position.x,position.y+flow);',uniforms:{flow}})
+   const fall=new THREE.Mesh(new THREE.PlaneGeometry(2.6,6.2,1,8),water(2.6,6.2,[.06,.1]));fall.position.set(c.X,y0+3.05,c.Z-7.4+.55);b.group.add(fall)
+   const pool=new THREE.Mesh(new THREE.CircleGeometry(2.6,24).rotateX(-Math.PI/2),glowMat);{const g=pool.geometry,n=g.attributes.position.count,C=new Float32Array(n*3),c0=new THREE.Color('#7fb0c0');for(let i=0;i<n;i++){const k=i===0?.9:0;C[i*3]=c0.r*k;C[i*3+1]=c0.g*k;C[i*3+2]=c0.b*k}g.setAttribute('color',new THREE.BufferAttribute(C,3))}pool.renderOrder=3;pool.position.set(c.X,y0+.05,c.Z-7.4+2.4);b.group.add(pool)
+   b.add(new THREE.CircleGeometry(2.7,24).rotateX(-Math.PI/2),'#111a1d',0,.03,2.4)
+   for(let i=0;i<9;i++){const q=i/9*6.283;b.add(new THREE.DodecahedronGeometry(.3+.12*(i%3)),'#55585a',Math.cos(q)*2.8,.08,2.4+Math.sin(q)*2.4,[i,i*2,0],.4)}
+   let mist=0;c.tick(dt=>{flow.value-=dt*2.6;if(Math.hypot(P.pos.x-c.X,P.pos.z-c.Z)>40)return;mist-=dt;if(mist<0){mist=.12;fx.burst(new V(c.X+(Math.random()-.5)*2.4,y0+.3,c.Z-7.4+1.4),{count:1,color:'#c7d6da',speed:.5,up:.8,size:.16,life:1.8,fall:-.3,spread:.6})}})}for(let i=0;i<6;i++)c.at(-5+i*2,-4.6).cloth(['#a3202a'],1.2,2.4);c.at(2.8,-4.6).post(0,0,2.6,.08,'#4a3a31');c.b.box(-.7,2.45,0,1.6,.06,.06,'#4a3a31');c.b.box(-1.4,1.3,0,.02,1.15,.02,'#6b5a45');c.b.box(-1.4,.6,0,.9,.7,.7,'#7b2029')},'Shinku. Crimson bands over black. Someone has sewn a red sash inside the collar.')
+ guardian('Moonwell Grotto',s2.x,s2.y,11,'tsuki2','Tsukikage',[0,-3],[['Captain',0,1,{onFall:()=>hud.toast('The Tide Keeper is dead. Turn the winch.')}]],c=>{// The split rock: two broken halves of one boulder leaning apart, the well in the cleft between them.
+  const crag=(r,k)=>{const g=new THREE.DodecahedronGeometry(r,1),q=g.attributes.position;for(let i=0;i<q.count;i++){const x=q.getX(i),y=q.getY(i),z=q.getZ(i),j=1+.16*Math.sin(x*3.1+k)+.12*Math.sin(y*4.3+k*2)+.1*Math.sin(z*5.7+k*3);q.setXYZ(i,x*j,y*j*1.15,z*j)}g.computeVertexNormals();return g}
+  for(const x of [-1,1]){c.at(x*3.1,-3);c.b.settle(1.4,1.6,.8);for(let i=0;i<6;i++){const k=i+(x>0?7:0),r=[1.7,1.4,1.2,1,.8,.7][i];c.b.add(crag(r,k),['#565a5d','#4d5154','#5f6366'][i%3],x*(.35+.5*Math.sin(k*1.7)),[.9,2.2,3.3,1,2.6,.6][i],[0,.3,-.4,1.3,1,-1.3][i]+.5*Math.sin(k),[k*.3,k*.7,x*.18],.35)}
+   c.b.round(0,0,1.7)}c.at(0,-3).well();c.at(6,6,.4).boat();c.use({dx:6,dz:6,r:2.6,label:()=>'Sail back to Tsukimi',act:async()=>{const s=land.landing(site('Tsukimi Islands'));await land.sail('Tsukimi Islands',...s)}})},'Tsukikage. Black plates, a silver moon, still dripping. The winch rope was cut and mended many times.')
  guardian('Empty Graves',s3.x,s3.y,12,'shisha2','Shisha',[0,-4],[['Duelist',-2,0],['Knife Thrower',5,-3]],c=>{for(let i=0;i<7;i++){c.at(-6+i*2,-4).box(0,0,0,.9,.45,1.9,i===3?'#5d4a70':'#5f5c55');c.b.round(0,0,.5)}for(let i=0;i<5;i++)c.at(-8+i*4,4).banner('#6b4a92',2.6);c.at(7,7).boat();c.use({dx:7,dz:7,r:2.6,label:()=>'Row back to Enoshima',act:async()=>{const s=land.landing(site('Enoshima Island'));await land.sail('Enoshima Island',...s)}})},'Shisha. A black hood and violet edging, folded inside a burial cloth that was never needed.')
  land.add('Enoshima cemetery',849,1206,9,c=>{for(let i=0;i<12;i++)c.at(-5+(i%4)*3.2,-4+Math.floor(i/4)*3).grave(.7+.3*(i%3),i===6?'#b4b1a6':undefined,.05*(i%3-1));c.use({dx:1.4,dz:-1,r:1.5,label:()=>'Lift the loose tile',when:()=>state.flags.shisha1&&!state.flags.shisha2,act:async t=>{await t.letter('A child’s drawing','The little island east of here has no road. Father left the oars under the boat.');state.flags.shisha2=state.flags.skiff=true;note('The missing name','A row of empty graves on a small island east of Enoshima. The oars are under the violet skiff.');land.refresh('Enoshima cemetery')}});if(state.flags.skiff){c.at(8,0,.3).boat(4,'#5d4a70');c.use({dx:8,dz:0,r:2.6,label:()=>'Row the violet skiff',act:async()=>land.sail('Isle of Empty Graves',...land.landing(s3))})}})
  // The fourth set. A smith's letter, a mold in a cave and a forge nobody heard.
@@ -57,24 +118,29 @@ export function stories(land){
   c.use({dx:0,dz:8,r:2.4,label:()=>'Climb back down the vent',when:()=>state.flags.oni2,act:async()=>land.sail('Tensui Cave',...land.landing(site('Tensui Cave')))})},'Onikiri. Plates beaten from a bell that was meant to start a massacre. Tap it anywhere and it makes no sound.')
  // ================= duels =================
  const opens={Greed:'Shinku',Envy:'Tsukikage',Sloth:'Shisha',Lust:'Onikiri'}
+ // Where each duel is fought, from his place: the centre of a 9 m ring of open, dry, flat ground with nothing standing in it.
+ // He stands 2.25 m north of it and you 2.25 m south, facing him. Genzō steps out of his booth onto the field north of the road.
+ // The ring centres, faces and idle spots live in arenas/index.js (plan/arenas.md), with the places built around them.
+ const ARENA=Object.fromEntries(Object.entries(ARENAS).map(([k,a])=>[k,[a.dx,a.dz]]));arenas(land)
+ for(const s of sins){const A=ARENAS[s.sin];land.world?.clearings?.push({x:s.at[0]+A.dx,y:s.at[1]+A.dz,r:A.clear||9.5})}
  sins.forEach(s=>{
-  const extra={Greed:c=>{c.at(-6,-5,.5).palisade(-3,0,3,0);c.at(5,-5).banner('#b08a30',4);c.at(4,-2).box(0,0,0,1,.8,.7,'#6b4e22');c.b.round(0,0,.6);c.at(-4,6).banner('#b08a30',4)},Lust:c=>{for(let k=0;k<7;k++){const a=k/7*6.283;c.at(Math.cos(a)*10,Math.sin(a)*10).stoneLamp(true)}},
-   Gluttony:c=>{c.at(0,0).platform(17,14,.7,'#7a4e3d');for(const x of [-7.5,7.5])for(const z of [-6,6])c.at(x,z).post(0,0,5,.16,'#7d2f2a');c.at(3,-4).jars(6)},Sloth:c=>{c.at(-6,-4).cairn();c.at(7,4).stoneLamp(false);for(let k=0;k<6;k++)c.at(-9+k*3.4,8).post(0,0,1.2+.4*(k%3),.07,'#4d4a40')},Envy:c=>{for(let k=0;k<9;k++){const a=k/9*6.283;c.at(Math.cos(a)*13.5,Math.sin(a)*13.5).post(0,0,7,.45,'#4a342b');c.b.round(0,0,.55)}c.at(0,-5).post(0,0,.8,.7,'#6a4a3a')},
+  const extra={Greed:tollBridge,Lust:c=>{const R=10;for(let k=0;k<7;k++){let a=k/7*6.283;for(let t=0;t<6&&land.map.road(c.X+Math.cos(a)*R,c.Z+Math.sin(a)*R)>.4;t++)a+=.12*(t%2?-t:t);if(land.map.road(c.X+Math.cos(a)*R,c.Z+Math.sin(a)*R)>.4)continue;c.at(Math.cos(a)*R,Math.sin(a)*R).stoneLamp(true)}},
+   Gluttony:c=>{c.at(0,0).platform(17,14,.7,'#7a4e3d');for(const x of [-7.5,7.5])for(const z of [-6,6])c.at(x,z).post(0,0,5,.16,'#7d2f2a');c.at(10,-3).jars(6)},Sloth:c=>{seat(c.b,c.X,c.Z-1,0,2);c.at(-9,-6).cairn();c.at(8,6).stoneLamp(false);for(let k=0;k<6;k++)c.at(-9+k*3.4,8).post(0,0,1.2+.4*(k%3),.07,'#4d4a40')},Envy:c=>{const R=13.5;for(let k=0;k<9;k++){const a=k/9*6.283;if(land.map.road(c.X+Math.cos(a)*R,c.Z+Math.sin(a)*R)>.4)continue;c.at(Math.cos(a)*13.5,Math.sin(a)*13.5).post(0,0,7,.45,'#4a342b');c.b.round(0,0,.55)}c.at(0,-10.5).post(0,0,.8,.7,'#6a4a3a');c.b.round(0,0,.72)},
    // A field hospital with nobody left in it. Its gate was broken outward.
-   Wrath:c=>{c.at(0,-9).palisade(-13,0,-2.4,0);c.b.palisade(2.4,0,13,0);for(const x of [-2.4,2.4])c.b.post(x,0,4.2,.2,'#4a3a2f');{const d=c.at(-4.6,-7.2);d.add(new THREE.CylinderGeometry(.62,.62,.8,18).rotateX(PI/2),'#6e2a22',0,1.15,0);d.add(new THREE.CircleGeometry(.58,18),'#d8ccb0',0,1.15,.41);for(const x of [-.5,.5])d.box(x,0,0,.12,1.2,.7,'#4a3a2f');d.round(0,0,.7);c.at(0,-9)}c.b.box(-.8,0,1.6,3.4,.16,1.5,'#5c4735',[0,.5,.06]);c.b.box(2.9,.5,1,2.6,.14,1.4,'#5c4735',[.2,-.4,.9]);c.b.box(0,4.1,0,5.6,.22,.3,'#4a3a2f',[0,0,.09])
-    for(let k=0;k<31;k++){const side=k%2?1:-1,row=k>>1;c.at(side*(6+1.7*(row%3)),-6.6+Math.floor(row/3)*2.4).grave(.5+.12*(k%3),'#7c6a52',.05*(k%3-1))}
-    c.at(-6.6,10,.2).shed(4,2.6,2);c.at(6.5,10).jars(4,'#8a8474');c.at(3.6,11,.4).cart();c.at(3.2,-6.5).post(0,0,1.5,.07,'#8a7a5c');c.b.box(0,1.05,.05,.5,.34,.05,'#b9ad8c')},
+   Wrath:c=>{c.at(0,-9).palisade(-13,0,-2.4,0);c.b.palisade(2.4,0,13,0);for(const x of [-2.4,2.4])c.b.post(x,0,4.2,.2,'#4a3a2f');{const d=c.at(-5.4,-8);d.add(new THREE.CylinderGeometry(.62,.62,.8,18).rotateX(PI/2),'#6e2a22',0,1.15,0);d.add(new THREE.CircleGeometry(.58,18),'#d8ccb0',0,1.15,.41);for(const x of [-.5,.5])d.box(x,0,0,.12,1.2,.7,'#4a3a2f');d.round(0,0,.7);c.at(0,-9)}c.b.box(-.8,0,1.6,3.4,.16,1.5,'#5c4735',[0,.5,.06]);c.b.box(2.9,.5,1,2.6,.14,1.4,'#5c4735',[.2,-.4,.9]);c.b.box(0,4.1,0,5.6,.22,.3,'#4a3a2f',[0,0,.09])
+    for(let k=0;k<31;k++){const side=k%2?1:-1,row=k>>1;c.at(side*(9.6+1.6*(row%3)),-6.6+Math.floor(row/3)*2.4).grave(.5+.12*(k%3),'#7c6a52',.05*(k%3-1))}
+    c.at(-7.4,11,.2).shed(4,2.6,2);c.at(7.5,11).jars(4,'#8a8474');c.at(4.4,12,.4).cart();c.at(4.6,-8.2).post(0,0,1.5,.07,'#8a7a5c');c.b.box(0,1.05,.05,.5,.34,.05,'#b9ad8c')},
    // The last island. Sand, two lamps and a gate with nothing behind it but the sea.
    Pride:c=>{c.at(0,-13).torii(5,4.6,'#3a2c2a');for(const x of [-9,9])c.at(x,-9).stoneLamp(true);for(let k=0;k<5;k++)c.at(-12.5,-5+k*2.6).grave(.5+.1*(k%3),'#6a675f',.04*(k%3-1))}}[s.sin]
   land.add('sin:'+s.sin,s.at[0],s.at[1],15,c=>{
-   extra(c);const key='sin:'+s.sin
+   arenaDress(c,s.sin,extra);const key='sin:'+s.sin
    if(state.flags[key]&&!state.swords.includes(s.sword))return drop(c,0,0)
    function drop(c,dx,dz){c.use({dx,dz,r:2,label:()=>'Take '+s.sword,when:()=>!state.swords.includes(s.sword),act:async t=>{state.swords.push(s.sword);const k=await t.ask(s.sword,'It is lighter than the last one who held it.',['Wear it','Carry it']);if(k===0)state.sword=s.sword;note(s.name+', '+s.title,s.lead);const l=opens[s.sin];if(l&&!state.armors.includes(l)){state.flags['lead:'+l]=true;state.track='armor:'+l}await t.say('',s.lead);land.refreshLook()}})}
    if(state.flags[key])return
    let seen=false,begun=false,e=null
-   const bring=(x,z)=>{
-   e=fight.spawn(rankOf(s),x,z,{aware:false,yaw:s.sin==='Lust'?PI:0,fixed:!s.walks});e.word=l=>{const [who,...r]=l.split(': ');hud.sub(who,r.join(': '),3.6)};e.patrol=function(dt){if(!this.move)this.play({Greed:counting,Gluttony:eating,Sloth:sitting,Lust:brushing,Envy:folded,Pride:waiting}[s.sin]);this.tick(dt)}
-   rouse(e,s,fight);half(land,c,e,s);e.struckWas=e.struck;e.struck=function(...a){return this.aware?this.struckWas(...a):'blocked'};c.boss=e;e.onFall=fell}
+   const bring=(x,z,yaw)=>{
+   e=fight.spawn(rankOf(s),x,z,{aware:false,yaw:yaw??(s.sin==='Lust'?PI:0),fixed:!s.walks});e.word=l=>{const [who,...r]=l.split(': ');hud.sub(who,r.join(': '),3.6)};e.patrol=function(dt){if(!this.move)this.play({Greed:counting,Gluttony:eating,Sloth:sitting,Lust:brushing,Envy:folded,Pride:waiting}[s.sin]);this.tick(dt)}
+   rouse(e,s,fight);half(land,c,e,s);e.struckWas=e.struck;e.struck=function(...a){if(this.aware)return this.struckWas(...a);if(!unlocked(s.sin)){if(!land.busy&&!P.dead)land.run(locked);return 'blocked'}if(!begun&&!P.dead&&!land.busy){if(s.walks)begin();else land.run(start)}return 'blocked'};c.boss=e;e.onFall=fell}
    const gone=()=>{if(e&&fight.enemies.includes(e)){e.remove();fight.enemies.splice(fight.enemies.indexOf(e),1)}hud.boss(null)}
    c.onLeave=()=>{land.world.hush=false;gone()}
    // False when the player would rather leave.
@@ -82,9 +148,15 @@ export function stories(land){
     if(armorTier()<s.tier){const want=['Akatsuki','Shinku','Tsukikage','Shisha','Onikiri'][s.tier-1],k=await t.ask(s.sin+' · '+want+' recommended','Wearing '+state.armor+'. A heavy blow can kill you in one hit.',[...(state.armors.includes(want)?['Equip '+want]:['Fight anyway']),...(state.armors.includes(want)?['Fight anyway']:[]),'Leave']),o=state.armors.includes(want)?k:k+1;if(o===2)return false;if(o===0){state.armor=want;land.refreshLook()}}
     return true
    }
-   const begin=()=>{begun=true;e.stop(.3);e.aware=true;e.fixed=false;e.wait=.8;hud.boss(e,s);land.trail_=P.pos.clone()}
+   // Locked (missions.js GATES): he will not fight you until his order has been found in his village.
+   const locked=async t=>{const l=LOCKED[s.sin]||'',i=l.indexOf(': ');await t.say(i>0?l.slice(0,i):'',i>0?l.slice(i+2):l);hud.toast('Free '+GATES[s.sin].replace(/ (Village|Harbor)$/,'')+' first. His orders are there.')}
+   const A=ARENA[s.sin],AX=c.X+A[0],AZ=c.Z+A[1],SO=standoff(s.sin,c.X,c.Z),IDLE=idleAt(s.sin,c.X,c.Z)
+   const begin=()=>{begun=true;e.stop(.3);e.aware=true;e.fixed=false;e.wait=.8;e.arena={x:AX,z:AZ,r:9};hud.boss(e,s);land.trail_=P.pos.clone()}
+   // The standoff, under a short fade: both on open ground, 4.5 m apart, facing each other.
+   const stage=async t=>{await t.fade(1);e.stop?.(.1);e.at(SO.boss.x,SO.boss.z,SO.boss.yaw);land.go?land.go(SO.you.x,SO.you.z,SO.you.yaw):P.at(SO.you.x,SO.you.z,SO.you.yaw);land.trail_=P.pos.clone();await t.fade(0)}
    const start=async t=>{
     if(!await dressed(t))return
+    await stage(t)
     for(const l of s.lines){const [who,...r]=l.split(': ');await t.say(who,r.join(': '))}
     if(s.sin==='Pride'){
      e.stop(.2);e.play(bow(2.2));const k=await t.ask('','He bows. He did not, the last time.',['Bow','Draw'])
@@ -94,25 +166,27 @@ export function stories(land){
    }
    if(s.walks){
     // Nobody waits here. Read the names and he comes up the road.
-    c.use({dx:3.2,dz:-5.9,r:2.2,label:()=>'Read the names',when:()=>!e,act:async t=>{
+    c.use({dx:4.6,dz:-7.6,...(ARENAS[s.sin].board&&{x:AX+ARENAS[s.sin].board[0],z:AZ+ARENAS[s.sin].board[1]}),r:2.2,label:()=>'Read the names',when:()=>!e,act:async t=>{
      if(!state.flags.isamu2){await t.letter('The board','Goro, left leg. Shiro, fever. Little Matsu, who sang. Kenta. Both Saburos. Thirty-one names in the same patient hand. At the bottom there is room for one more.');state.flags.isamu2=true;note('Thirty-one names','Isamu was told to hold this gate. Nobody came to help. He buried thirty-one of his own and wrote down every name.')}
+     if(!unlocked(s.sin))return locked(t)
      if(!await dressed(t))return
      await t.say('','You read all of them. It takes a while. When you look up, someone is on the road.')
      bring(c.X+1,c.Z-32);let said=0;seen=true;hud.sin(s.name+', '+s.title,s.habit);land.glance(e.pos,5)
      e.patrol=function(dt){
       const to=P.pos.clone().sub(this.pos).setY(0),D=to.length(),outside=this.pos.z<c.Z-8.2&&P.pos.z>c.Z-9,g=outside?new V(c.X-this.pos.x,0,c.Z-7.5-this.pos.z):to
       this.locomote(dt,{dir:g.normalize(),speed:1.7,run:0,sneak:0},undefined,.2);for(const [k,at] of [25,18,11].entries())if(said===k&&D<at){said++;this.word(s.lines[k])}
-      if(D<5.5)begin()
+      if(D<5.5&&!land.busy&&!begun){begun=true;land.run(async t=>{await stage(t);begin()})}
      }
     }})
-   }else{bring(c.X,c.Z-1);c.use({dx:0,dz:-1,r:3.4,label:()=>'Face '+s.name,when:()=>!begun&&e.dead===undefined,act:start})}
+   // Until his order is read he is somewhere else: his ground stands empty and you cannot stumble on him. Read it, and he is here.
+   }else{if(unlocked(s.sin))bring(IDLE.x,IDLE.z,IDLE.yaw);c.use({x:IDLE.x,z:IDLE.z,r:3.4,label:()=>'Face '+s.name,when:()=>!!e&&!begun&&e.dead===undefined,act:t=>start(t)})}
    c.tick(dt=>{
-    const d=far(c);land.world.hush=d<26&&!!e&&e.dead===undefined;if(!e)return
+    const d=far(c);if(!e&&!s.walks&&d>22&&unlocked(s.sin))bring(IDLE.x,IDLE.z,IDLE.yaw);land.world.hush=d<26&&!!e&&e.dead===undefined;if(!e)return
     if(!seen&&d<19){seen=true;hud.sin(s.name+', '+s.title,s.habit);land.glance(e.pos,3.2);if(s.sin==='Pride')e.play(bow(2.4))}
     if(s.walks&&e.dead===undefined&&(P.dead||d>38)){begun=false;gone();e=null;return}
-    if(begun&&e.dead===undefined&&(P.dead||d>30)){begun=false;e.hp=e.max;e.low=false;e.pattern=null;e.stop(.2);e.aware=false;e.fixed=true;e.pos.set(c.X,e.pos.y,c.Z-1);e.sure=null;for(const k of e.cloths)k.first=true;hud.boss(null)}
+    if(begun&&e.dead===undefined&&(P.dead||d>30)){begun=false;e.hp=e.max;e.low=false;e.pattern=null;e.stop(.2);e.aware=false;e.fixed=true;e.pos.set(IDLE.x,e.pos.y,IDLE.z);e.sure=null;for(const k of e.cloths)k.first=true;hud.boss(null)}
    })
-   function fell(){land.world.hush=false;e.keep=60;hud.boss(null);state.flags[key]=true;state.sins=sins.filter(o=>state.flags['sin:'+o.sin]).length;if(state.track===s.sin||state.sins>6)state.track=null;drop(c,e.pos.x-c.X+1,e.pos.z-c.Z+.6);save();land.after(1.5,async t=>{for(const l of s.end){const [who,...r]=l.split(': ');await hud.say(who,r.join(': '))}hud.sin(s.name+' is dead',state.sins<7?'Far away, one color goes out.':'Far away, the last color goes out.');land.point(s.name+' is dead.',2);if(state.sins===7)land.after(5,async t=>{await t.say('','Seven commanders. Seven swords. The temple steps are open.')})})}
+   function fell(){land.world.hush=false;e.keep=60;hud.boss(null);state.flags[key]=true;state.sins=sins.filter(o=>state.flags['sin:'+o.sin]).length;if(state.track===s.sin||state.sins>6){state.track=null;if(state.sins<7){const p=land.player.pos,n=land.goals().filter(g=>g.at&&g.id!==s.sin).map(g=>[Math.hypot(g.at[0]-p.x,g.at[1]-p.z),g]).sort((a,b)=>a[0]-b[0])[0];if(n&&n[0]<300)state.track=n[1].id}}drop(c,e.pos.x-c.X+1,e.pos.z-c.Z+.6);save();land.after(1.5,async t=>{for(const l of s.end){const [who,...r]=l.split(': ');await hud.say(who,r.join(': '))}hud.sin(s.name+' is dead',state.sins<7?'Far away, one color goes out.':'Far away, the last color goes out.');land.point(s.name+' is dead.',2);if(state.sins===7)land.after(5,async t=>{await t.say('','Seven commanders. Seven swords. The temple steps are open.')})})}
   })
  })
  // ================= magic trials =================
@@ -139,7 +213,7 @@ export function stories(land){
  })}
  const isle=(name,m,build)=>{const s=site(name);land.add(name,s.x,s.y,14,c=>{c.village=name;c.at(-7,6,.5).boat();c.use({dx:-7,dz:6,r:2.6,label:()=>'Take the boat',when:()=>!c.running,act:async t=>{const home={'Blind Reef':'Sazanami Harbor','Red Basin':'Tsukimi Islands','White Bell':'Kiyomi Harbor','Split Lantern':'Kiyomi Harbor','Briar Isle':'Kiyomi Harbor','Puppet Isle':'Kiyomi Harbor'}[name];await land.sail(home,...land.landing(site(home)))}});build(c)})}
  isle('Blind Reef','Darkness',c=>{
-  c.at(0,-9).lighthouse(6);const hulls=[[-4,4],[3,1],[-5,-2],[4,-5],[0,6]];hulls.forEach(([x,z],i)=>{c.at(x,z,i*1.1).boat(3.6,'#2e2926');c.b.box(0,.4,0,2.6,1.5,.3,'#2e2926')})
+  c.at(0,-9).lighthouse(6);const hulls=[[-4,4],[3,1],[-5,-2],[4,-5],[0,6]];hulls.forEach(([x,z],i)=>{c.at(x,z,i*1.1).boat(3.6,'#5b4636');c.b.box(0,.4,0,2.6,1.5,.3,'#6a5642')})
   const beams=[0,1,2].map(()=>{const g=new THREE.CircleGeometry(18,14,-.13,.26).rotateX(-PI/2),m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:'#e8e3b8',transparent:true,opacity:.22,depthWrite:false,blending:THREE.AdditiveBlending}));m.visible=false;c.b.group.add(m);return m})
   rite(c,'Darkness',{dx:-5,dz:8,label:'Wait for the light to pass'},async(c,t,hard)=>{
    await t.say('','A lighthouse with no flame. Something inside it still turns. Keep the wrecks between you and the light.')
@@ -149,7 +223,7 @@ export function stories(land){
    c.down=()=>beams.forEach(b=>b.visible=false)})
   c.tick(()=>{if(!c.running)beams.forEach(b=>b.visible=false)})
  })
- isle('Red Basin','Blood',c=>{c.at(0,-2).well();c.b.add(new THREE.CircleGeometry(3.4,22).rotateX(-PI/2),'#5d1614',0,.04,0);for(let i=0;i<6;i++)c.at(Math.cos(i)*7,Math.sin(i)*7-2).cairn(.8)
+ isle('Red Basin','Blood',c=>{c.at(0,-2).well();{const g=new THREE.CircleGeometry(3.4,40),q=g.attributes.position;for(let i=1;i<q.count;i++){const a=Math.atan2(q.getY(i),q.getX(i)),k=.72+.18*Math.sin(a*3+1)+.12*Math.sin(a*7+2)+.08*Math.sin(a*13);q.setXY(i,q.getX(i)*k,q.getY(i)*k)}c.b.add(g.rotateX(-PI/2),'#5d1614',0,.04,0);for(let i=0;i<7;i++){const a=i*.9+.3,r=3.2+i%3*.5;c.b.add(new THREE.CircleGeometry(.2+.15*(i%3),7).rotateX(-PI/2),'#5a1513',Math.cos(a)*r,.04,Math.sin(a)*r)}}for(let i=0;i<6;i++)c.at(Math.cos(i)*7,Math.sin(i)*7-2).cairn(.8)
   rite(c,'Blood',{dx:0,dz:0,label:'Put your hand in the dry spring'},async(c,t,hard)=>{await t.say('','The stone opens your palm. Three shapes get up out of the stain.');P.hp=1;for(let i=0;i<3;i++)actor(c,'Hollow Guard',Math.cos(i*2.1)*5,Math.sin(i*2.1)*5-1).emerge();c.every=()=>{if(gone(c)){c.every=null;c.win()}}})})
  isle('White Bell','Fear',c=>{c.at(0,-3).bell(4,'#d9d7cd')
   rite(c,'Fear',{dx:0,dz:-2,label:'Stand under the white bell'},async(c,t,hard)=>{await t.say('','A line of masks walks out of the snow. They are all the same height. Do not step back.');const here=P.pos.clone(),want=fight.blocks||0,n=hard?7:3;const cap=actor(c,'Captain',0,7);cap.rank={...cap.rank,calls:false,captain:false};cap.hp=cap.max=99;cap.noCounter=true;for(let i=0;i<4;i++){const m=actor(c,'Masked',-5+i*3.4,9);m.wait=999}
@@ -163,7 +237,7 @@ export function stories(land){
   rite(c,'Torment',{dx:0,dz:0,label:'Touch the gate of thorns'},async(c,t,hard)=>{await t.say('','Three posts, three locks. He is too strong to fight. Stand where you want him to hit.');const e=actor(c,'Heavy',0,-5),big=blows.over(hard?.75:1,{red:true,slam:true,reach:2.4});e.name='the Gatekeeper';e.rank={...e.rank,patterns:[[big]],rest:[.8,1.4],boss:true};e.hp=e.max=99;e.noCounter=true;const left=new Set([0,1,2]),was=e.onContact
    e.onContact=m=>{was(m);const x=e.pos.x+Math.sin(e.goal)*1.6,z=e.pos.z+Math.cos(e.goal)*1.6;posts.forEach(([px,pz],i)=>{if(left.has(i)&&Math.hypot(c.X+px-x,c.Z+pz-z)<2.1){left.delete(i);fx.burst(new V(c.X+px,e.pos.y+1,c.Z+pz),{count:60,color:'#8f9a4a',speed:6});e.stun(1.6);hud.toast(left.size?left.size+' locks left.':'The gate opens.')}});if(!left.size){e.rank={...e.rank,boss:false};e.hp=1;e.die();c.every=null;c.win()}}
    c.every=()=>hud.timer('Locks broken '+(3-left.size)+' of 3',(3-left.size)/3)})})
- isle('Puppet Isle','Possession',c=>{c.at(0,0).post(0,0,6,.2,'#4c3a2a');c.b.box(0,4.6,0,4,.12,.12);for(let i=0;i<7;i++)c.b.box(-1.8+i*.6,3.7,0,.3,.42,.08,i%2?'#d9c29a':'#f5f2e6');c.at(0,0).palisade(-5,-9,5,-9,3)
+ isle('Puppet Isle','Possession',c=>{c.at(0,0).post(0,0,6,.2,'#4c3a2a');c.b.round(0,0,.24);c.b.box(0,4.6,0,4,.12,.12);for(let i=0;i<7;i++)c.b.box(-1.8+i*.6,3.7,0,.3,.42,.08,i%2?'#d9c29a':'#f5f2e6');c.at(0,0).palisade(-5,-9,5,-9,3)
   rite(c,'Possession',{dx:0,dz:1.5,label:'Take down a mask'},async(c,t,hard)=>{await t.say('','It is warm on the inside. Wound the gatekeeper, then put it on.');const e=actor(c,'Captain',2,-5);e.rank={...e.rank,calls:false};e.name='the Gatekeeper';e.hp=e.max=hard?10:6;for(let i=0;i<(hard?3:1);i++)actor(c,'Puppet',-4+i*3,-5)
    const was=e.struck;e.struck=function(d,f,o){const r=was.call(this,Math.min(d,Math.max(0,this.hp-1)),f,{...o,lethal:false});return r}
    c.use({dx:0,dz:1.5,r:99,label:()=>'Wear the mask',urgent:true,when:()=>c.running&&e.hp<=2&&!c.worn,act:async t=>{c.worn=true;hud.vista(1);fight.turn(e,30);await t.say('','You see yourself from across the yard. You look tired. His hand pulls the lever.');fx.ring(e.pos.clone(),'#59a89a',9);for(const a of c.actors)if(a!==e&&a.dead===undefined)a.die();hud.vista(0);c.win();c.worn=false}})
@@ -242,12 +316,12 @@ export function stories(land){
  })
  const verses=Object.fromEntries(['Coin, coin, count it slow. Two hands take and one lets go.','Lantern lady, do not run. Step aside and you have won.','Two big spoons and then the pot. Jump the pot and eat the lot.','Grandpa sleeps until you shout. Wait for him to put it out.','Mirror boy does what you do. Do it once and then do two.','Angry man is coming near. Three and jump, then mind your rear.','Teacher bows and so do you. Cut him then and he cuts you.'].map((v,i)=>[['Greed','Lust','Gluttony','Sloth','Envy','Wrath','Pride'][i],v]))
  // The song is always about the next one.
- land.song=async(t,q)=>{const left=sins.filter(o=>!state.flags['sin:'+o.sin]),v=verses[(left[0]||sins[6]).sin];await t.say(q.name,'We have a song. You have to clap.');await t.say(q.name,v);note('Counting Song',v);if(left.length<2&&!over('song'))finish('song','You know the whole song now.')}
+ land.song=async(t,q)=>{const left=sins.filter(o=>!state.flags['sin:'+o.sin]),v=verses[(left[0]||sins[6]).sin];if(q.said===v){const o=['That is all of it, for now. The rest is not true yet.','You heard it already. You did not clap.'],s=o[q.said2===o[0]?1:0];q.said2=s;return t.say(q.name,s)}await t.say(q.name,'We have a song. You have to clap.');await t.say(q.name,v);q.said=v;q.said2=null;note('Counting Song',v);if(left.length<2&&!over('song'))finish('song','You know the whole song now.')}
  land.stories.inn=(c,s)=>{if(!s||over('inn'))return;const ask=(who,line)=>async(t,q)=>{state.flags.inn=(state.flags.inn||0)+1;await t.say(who,line)}
   c.person({name:'the innkeeper',look:dress('woman',4),x:s.door[0]+2,z:s.door[1]+.5,yaw:s.a,brave:true,talk:async(t,q)=>{await t.say(q.name,'Three guests. One of them paid with a poster folded inside the coins. Yours.');const i=await t.ask(q.name,'I do not know which one. I would like to know before you sleep here.',['The monk','The salt seller','The man with the cough','Keep asking around']);if(i===3)return;if(i===1){await t.say('the salt seller','My hands are clean because I wash them.');await t.say('','Salt sellers have cracked hands.');const e=fight.spawn('Duelist',c.X,c.Z+6,{aware:true});e.name='the bounty hunter';for(const p of c.people)if(p.name==='a salt seller')land.kill_(p);e.onFall=()=>finish('inn','The inn is quiet. Really quiet.',2)}else{await t.say('','You were wrong. Behind you, somebody stands up.');const e=fight.spawn('Duelist',P.pos.x-Math.sin(P.yaw)*2,P.pos.z-Math.cos(P.yaw)*2,{aware:true});e.name='the bounty hunter';e.wait=.1;for(const p of c.people)if(p.name==='a salt seller')land.kill_(p);e.onFall=()=>finish('inn','The innkeeper starts on the floor with a cloth.')}}})
-  c.person({name:'a monk',look:dress('old',1,{robe:'#b08a3e'}),dx:-4,dz:3,yaw:1,work:'Sitting_Idle_Loop',brave:true,talk:ask('a monk','I am walking to Mizu Shrine. I have been walking there for a month. I may not want to arrive.')})
+  c.person({name:'a monk',look:dress('old',1,{robe:'#b08a3e'}),...(q=>({dx:q.x-c.X,dz:q.z-c.Z}))(c.free(c.X-4,c.Z+3)),yaw:1,work:'Sitting_Idle_Loop',brave:true,talk:ask('a monk','I am walking to Mizu Shrine. I have been walking there for a month. I may not want to arrive.')})
   c.person({name:'a salt seller',look:dress('hat',3),dx:5,dz:1,yaw:-1,work:'Idle_FoldArms_Loop',brave:true,talk:ask('a salt seller','Salt, from Kiyomi. Long road. My hands? Soft. My mother says so too.')})
-  c.person({name:'a man with a cough',look:dress('man',3),dx:-2,dz:6,work:'Sitting_Talking_Loop',brave:true,talk:ask('a man with a cough','I left the army. Can you tell? Everybody can tell.')})}
+  c.person({name:'a man with a cough',look:dress('man',3),...(q=>({dx:q.x-c.X,dz:q.z-c.Z}))(c.free(c.X-2,c.Z+6)),work:'Sitting_Talking_Loop',brave:true,talk:ask('a man with a cough','I left the army. Can you tell? Everybody can tell.')})}
  land.stories.snow=c=>{if(over('snow'))return;c.person({name:'a man in the snow',look:dress('hat',1,{robe:'#8d949a'}),dx:3,dz:4,yaw:PI,brave:true,work:'Idle_Talking_Loop',talk:async(t,q)=>{await t.say(q.name,'She is just ahead. She walks fast. See? Her feet.');await t.say('','There are prints in the snow. They start beside him and go north. There are none coming back.');state.quests.snow=1;note('Snow Wife','Footprints lead north from Snowfield Pass.');hud.toast('Follow the footprints north.');land.refresh('frozen camp')}})}
  land.add('frozen camp',680,70,8,c=>{if(state.quests.snow!==1)return;c.at(0,0).shed(3,2.4,1.8,'#8d9296');c.at(-2,2).crates(2);for(let i=0;i<14;i++)c.at(26-i*1.9,13-i*.9+(i%2)*.4).box(0,-.04,0,.2,.07,.34,'#59636b');c.use({dx:0,dz:0,r:2.6,label:()=>'Look under the blanket',act:async t=>{await t.say('','She has been here since the first snow of a year long past. She is holding a Binding Cord and half of a comb. He has the other half. You saw it in his hat.');give('Binding Cord');state.quests.snow=2;await t.say('','When you look back toward the pass, nobody is standing there.');finish('snow','The footprints are gone.',2)}})})
  land.kill_=p=>{p.remove();land.people=land.people.filter(q=>q!==p);for(const c of land.live.values())c.people=c.people.filter(q=>q!==p)}

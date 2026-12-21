@@ -19,29 +19,57 @@ export const hash=`float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q
 export const hero={value:new THREE.Vector3(0,-99,0)}
 // Seen through a tear, nothing is written: the same surfaces, solid and lit. 1 while that view is drawn.
 export const bare={value:0}
-export const pool=`float lamp(vec2 p,vec2 h){return .34+.86*smoothstep(13.,1.5,distance(p,h));}`
+// Indoors the roof and the tops of the walls around the player are cut away (x, y: cut height, z, w: radius; w 0 off). cam.js sets it.
+export const cutaway={value:new THREE.Vector4(0,0,0,0)}
+// The house the lens stands in while the player is outside it (cam.js): x, z, half width, half depth (eaves included), and its turn. Its walls and roof are not drawn.
+export const lensRoom={value:new THREE.Vector4(0,0,0,0)},lensTurn={value:0}
+// lensSide: x, z the flat direction from the player to the lens; w 1 = the player is inside lensRoom: only its camera side goes (the far walls stay, it still reads as a room).
+export const lensSide={value:new THREE.Vector3(0,0,0)}
+// How much daylight there is, 0 at night to 1 at noon (cam.js sets it from the clock). By night the light pool around the
+// player is the mood: the land drops to a third beyond 13 m. By day it stays readable to the horizon, with a gentle falloff.
+export const day={value:0}
+// Shade on the land is dark grey, never black paper: by day a shadowed wall still carries faint letters (the max() after lamp()).
+export const pool=`float lamp(vec2 p,vec2 h){float r=mix(13.,46.,day);return mix(.34,.66,day)+mix(.86,.5,day)*smoothstep(r,1.5,distance(p,h));}`
+// leafy: foliage. Its cone around the camera-to-player line is wider and it thins out up to 9 m from the lens,
+// so a canopy or bush beside the camera never fills the screen with leaf letters.
 // cell: letter width and height in meters. space: 'uv' (meters) or 'rest' (undeformed position).
 // land: ground, plants and buildings. They stay gray and quiet so that people stand out.
 // line: how strongly the outline is drawn. gap: above .5 the surface itself glows behind its letters.
-export function glyphs(material,{cell,space='uv',gap=.22,clear=false,land=false,line=land?.5:1,exact=false,vertexHead='',vertex='',fragmentHead='',fragment='',uniforms={}}){
+export function glyphs(material,{cell,space='uv',gap=.22,clear=false,leafy=false,hill=false,land=false,line=land?.5:1,exact=false,vertexHead='',vertex='',fragmentHead='',fragment='',uniforms={}}){
  // A letter has to be large enough to read from the game camera.
  const wide=exact?cell[0]:land?cell[0]*1.12:Math.max(cell[0]*1.25,.037),size=exact||gap>=1?cell:[wide,wide*(land?1.5:1.72)],paper=gap>=.5?gap*.7:.025
+ // The camera's lens-room check skips foliage: it thins out in front of the lens anyway.
+ if(clear)material.userData.leafy=leafy
  material.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,{atlas:{value:atlas},cell:{value:new THREE.Vector2(...size)},gone:{value:0},veil:{value:0},flash:{value:0},hero,bare,cut:{value:new THREE.Vector4(0,0,0,-1)},wcut:{value:new THREE.Vector4(0,0,0,-1)}},uniforms)
+  Object.assign(s.uniforms,{atlas:{value:atlas},cell:{value:new THREE.Vector2(...size)},gone:{value:0},veil:{value:0},flash:{value:0},hero,bare,cutaway,lensRoom,lensTurn,lensSide,day,cut:{value:new THREE.Vector4(0,0,0,-1)},wcut:{value:new THREE.Vector4(0,0,0,-1)}},uniforms)
   s.vertexShader=s.vertexShader
    .replace('#include <common>','#include <common>\nuniform vec4 cut,wcut;varying float vCut;varying vec3 vRest,vRestN,vWorld;varying vec2 vSheet;\n'+vertexHead)
    .replace('#include <begin_vertex>','#include <begin_vertex>\nvRest=position;vRestN=normal;vSheet='+(space==='uv'?'uv':'vec2(0.)')+';\n'+vertex+'\n{vec4 q=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nq=instanceMatrix*q;\n#endif\nvWorld=(modelMatrix*q).xyz;}\n#ifdef USE_SKINNING\nvCut=dot(position,cut.xyz)-cut.w;\n#else\nvCut=dot(vWorld,wcut.xyz)-wcut.w;\n#endif')
   s.fragmentShader=s.fragmentShader
-   .replace('#include <common>','#include <common>\nuniform sampler2D atlas;uniform vec2 cell;uniform float gone,veil,flash,bare;uniform vec3 hero;varying float vCut;varying vec3 vRest,vRestN,vWorld;varying vec2 vSheet;\n'+hash+pool+fragmentHead)
+   .replace('#include <common>','#include <common>\nuniform sampler2D atlas;uniform vec2 cell;uniform float gone,veil,flash,bare;uniform vec3 hero;uniform vec4 cutaway,lensRoom;uniform vec3 lensSide;uniform float day,lensTurn;varying float vCut;varying vec3 vRest,vRestN,vWorld;varying vec2 vSheet;\n'+hash+pool+fragmentHead)
    .replace('#include <opaque_fragment>',`
     vec2 sheet=${space==='uv'?'vSheet':'abs(vRestN.y)>.75?vRest.xz:abs(vRestN.x)>abs(vRestN.z)?vec2(-vRest.z*sign(vRestN.x),vRest.y):vec2(vRest.x*sign(vRestN.z+.0001),vRest.y)'};
     vec2 g=sheet/cell,id=floor(g),f=fract(g),gx=dFdx(g),gy=dFdy(g);
     float pick=hash(id);
     if(hash(id+19.)<gone||vCut<0.)discard;
-    ${clear?`{vec3 a=cameraPosition,ab=hero+vec3(0.,1.,0.)-a;float t=dot(vWorld-a,ab)/dot(ab,ab);
-     float near=length(vWorld-a-ab*t);if(t<.965&&t>0.&&near<2.1&&hash(id+31.)>smoothstep(.9,2.1,near)*.9+.06)discard;}`:''}
+    ${clear?`// Nothing stands between the camera and the player, and nothing is drawn right in front of the lens:
+     // a fine screen dither thins it out (never whole letters, which grow huge up close).
+     {vec3 a=cameraPosition,ab=hero+vec3(0.,1.,0.)-a;float t=dot(vWorld-a,ab)/dot(ab,ab);
+      float near=length(vWorld-a-ab*t),r=mix(${leafy?'5.':'3.'},${leafy?'1.8':'1.5'},clamp(t,0.,1.))*smoothstep(1.,.9,t),d=length(vWorld-a);
+      float dith=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+      float gone_=max(t>0.?1.-smoothstep(r*.5,r,near):0.,smoothstep(${leafy?'9.,3.':'5.5,2.5'},d));
+      // Leaves thin out (dither). Walls, posts and roofs are either there or gone: no half-see-through slab in front of the lens (detail QA).
+     // Posts and walls at the frame edges, in the first stretch from the lens and not between lens and player, are simply not drawn (the ground stays).
+     // At the side edges (more than ~30° off the line to the player) that holds up to the player's own depth: a house wall 6-7 m out at the left edge (Red Orchard) is cut too.
+      if(${leafy?'dith<gone_':'(t>0.&&near<r*.6)||d<2.5||((t<.6||near>t*length(ab)*.6)&&d<8.5&&vWorld.y>hero.y+.15)'})discard;
+      if(cutaway.w>0.&&vWorld.y>cutaway.y&&distance(vWorld.xz,cutaway.xz)<cutaway.w)discard;
+      if(lensRoom.z>0.&&vWorld.y>hero.y+.15){vec2 q=vWorld.xz-lensRoom.xy;float c_=cos(lensTurn),s_=sin(lensTurn);if(abs(q.x*c_-q.y*s_)<lensRoom.z&&abs(q.x*s_+q.y*c_)<lensRoom.w&&(lensSide.z<.5||dot(vWorld.xz-hero.xz,lensSide.xy)>-.5))discard;}}`:''}
+    ${hill?`{vec3 a=cameraPosition,ab=hero+vec3(0.,1.,0.)-a;float t=dot(vWorld-a,ab)/dot(ab,ab),near=length(vWorld-a-ab*t);
+     float dith=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+     // A hillside between the lens and the player: thinned out around the line, above the feet, so the player always shows.
+     if(t>0.&&t<.92&&vWorld.y>hero.y+.3&&near<mix(2.4,1.2,t)*(.75+.4*dith))discard;}`:''}
     ${fragment}
-    ${land?'outgoingLight=mix(vec3(dot(outgoingLight,vec3(.3,.59,.11))),outgoingLight,.62)*lamp(vWorld.xz,hero.xz);':''}
+    ${land?'outgoingLight=mix(vec3(dot(outgoingLight,vec3(.3,.59,.11))),outgoingLight,.62)*lamp(vWorld.xz,hero.xz);outgoingLight=max(outgoingLight,vec3(.03+.06*day));':''}
     vec3 solid=outgoingLight;
     float top=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b)),seen=pow(max(top,0.),.45);
     // Judge the light at the middle of the letter, so one letter is never cut in two.
@@ -60,6 +88,6 @@ export function glyphs(material,{cell,space='uv',gap=.22,clear=false,land=false,
     #include <opaque_fragment>
     ${material.transparent?'':`gl_FragColor.a=${line.toFixed(2)};`}`)
  }
- material.customProgramCacheKey=()=>[space,gap,clear,land,line,vertex,fragment,material.transparent].join('|')
+ material.customProgramCacheKey=()=>[space,gap,clear,hill,land,line,vertex,fragment,material.transparent].join('|')
  return material
 }

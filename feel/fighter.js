@@ -5,6 +5,8 @@ import {glyphs as surface} from './ascii.js'
 import {Cloth} from './cloth.js'
 import {Trail} from './effects.js'
 const V=THREE.Vector3,Q=THREE.Quaternion,UP=new V(0,1,0)
+// Where the game camera is (cam.js keeps it). Cloth far from it is simulated more coarsely: nobody sees a robe's fold at 30 m.
+export const clothEye=new V(0,-999,0)
 export const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
 export const follow=(tau,dt)=>1-Math.exp(-dt/tau)
 export const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)}
@@ -110,7 +112,7 @@ export class Fighter{
  }
  // want: {dir, speed, run, sneak}. face: optional yaw.
  locomote(dt,want,face,turn=.12){
-  const moving=want.speed>0
+  const moving=want.speed>0;this.intent=want.speed
   this.run+=(want.run-this.run)*follow(want.run>this.run?.28:.12,dt)
   this.sneak+=(want.sneak-this.sneak)*follow(.1,dt)
   this.speed+=(want.speed-this.speed)*follow(moving?.11:.09,dt)
@@ -144,7 +146,7 @@ export class Fighter{
    const cycle=k=>c[k].speed*c[k].length*this.size
    const stride=THREE.MathUtils.lerp(THREE.MathUtils.lerp(cycle('Walk_Loop'),cycle('Jog_Fwd_Loop'),r),cycle('Crouch_Fwd_Loop'),s)
    if(mv<.01)this.phase=.12
-   else this.phase=(this.phase+this.speed/stride*dt*(this.backward?-1:1)+1)%1
+   else this.phase=(this.phase+this.speed/(stride*Math.max(.45,mv))*dt*(this.backward?-1:1)+1)%1
    this.standing+=dt
    const at=k=>((this.phase+c[k].offset)%1)*c[k].length
    set('Idle_Loop',(1-mv)*(1-s)*(1-g),this.standing,1);set('Crouch_Idle_Loop',(1-mv)*s,this.standing,1-g)
@@ -169,6 +171,7 @@ export class Fighter{
   if(!this.move){this.twist('spine003',lead*.35);this.twist('head',lead*.65)}
   const m=this.move,up=m?m.stance?smooth(this.t/.4)*(1-smooth((this.t-m.stance+.06)/.14)):0:this.raised||0
   if(up>.01&&this.drawn)this.raise(up)
+  this.form?.(dt,up,mv) // the stance the player wears (stances.js)
   const wantGrip=this.move?this.move.grip:Math.max(up,g*(1-this.run*.6))
   this.hold+=(wantGrip-this.hold)*follow(.05,dt)
   if(this.drawn&&this.hold>.02&&!this.second)this.grip(this.hold)
@@ -197,8 +200,22 @@ export class Fighter{
   if(this.away)return
   const w=Fighter.world;if(!w)return
   if(this.sure)w.sweep(this.sure,this.pos,.32*this.size)
+  if(this.sure&&dt>0)this.jam(w,dt)
   const y=w.height(this.pos.x,this.pos.z);this.pos.y=this.sure?this.pos.y+(y-this.pos.y)*follow(.04,dt):y
   this.sure=(this.sure||new V()).copy(this.pos);for(const c of this.cloths)c.floor=y+.03
+ }
+ // Nobody walks in place. When a wall, a prop or a person holds someone back, the legs stop with the body,
+ // and blockedFor tells whoever steers him to pick another way (village life, patrols).
+ jam(w,dt){
+  if(this.move||this.constructor.name==='Player'){this.blockedFor=0;return}
+  const got=Math.hypot(this.pos.x-this.sure.x,this.pos.z-this.sure.z)/dt,want=this.intent||0
+  if(want>.3&&got<Math.min(.35,want*.3))this.blockedFor=(this.blockedFor||0)+dt;else if(got>.3||want<.1)this.blockedFor=0
+  if(this.blockedFor>.15){
+   // Free again if a small step the way he wants to go would get through.
+   const t={x:this.pos.x+this.dir.x*.2,z:this.pos.z+this.dir.z*.2};w.sweep(this.pos,t,.32*this.size)
+   if(Math.hypot(t.x-this.pos.x,t.z-this.pos.z)>.15){this.blockedFor=0;return}
+   this.speed=Math.min(this.speed,got)
+  }
  }
  animate(dt,wind,time){this.settle(dt);this.fx.uFloor.value=this.pos.y;this.fx.uTime.value=time;this.pose(dt);this.sweep(dt);this.drape(dt,wind,time);this.trail.update(dt)}
  // Change clothes without losing position or animation.
@@ -392,6 +409,16 @@ export class Fighter{
   for(const s of this.sleeves)s.place(B(s.bone),this.frame(s.bone,q))
   this.scarf.place(B('neck'),this.frame('neck',q));this.cape?.place(B('neck'),this.frame('neck',q))
   for(const h of this.hangs||[])h.place(B(h.bone),this.frame(h.bone,q))
+  // A light scarf would whip over the hat as the body straightens after a dash.
+  this.scarf.calm=Math.max(0,(this.scarf.calm||0)-dt);this.scarf.drag=this.scarf.calm?.8:.985
+  const far=clothEye.y<-900?0:clothEye.distanceTo(this.pos)
+  // Beyond 40 m: one step every third frame; beyond 22 m every other frame; beyond 16 m one a frame. Close: two (smooth at 120 Hz).
+  this.tick_=((this.tick_|0)+1)%6
+  // Someone standing or kneeling still (no move or a held pose, hardly moving): one step every other frame, the cloth only sways (PERF: the opening square).
+  // Not the player: his robe is always in front of the camera.
+  const calm=(!this.move||this.move.stay)&&this.speed<.3&&this.vel.lengthSq()<.09&&this.constructor.name!=='Player'
+  if(far>40?this.tick_%3!==0:(far>22||calm)&&this.tick_%2!==0){this.lag_=(this.lag_||0)+dt;return}
+  // The body as capsules, only when the cloth steps.
   const cap=(a,b,r,sided)=>[...a,...b,r*this.size,sided],legs=[],arms=[]
   for(const s of 'LR'){
    const hip=B('thigh'+s),knee=B('shin'+s),foot=B('foot'+s),toe=B('toe'+s)
@@ -399,9 +426,12 @@ export class Fighter{
    arms.push([cap(B('upper_arm'+s),B('forearm'+s),.062),cap(B('forearm'+s),B('hand'+s),.05)])
   }
   const torso=cap(B('hips'),B('spine003'),.15),chest=cap(B('spine003'),B('neck'),.145)
-  // A light scarf would whip over the hat as the body straightens after a dash.
-  this.scarf.calm=Math.max(0,(this.scarf.calm||0)-dt);this.scarf.drag=this.scarf.calm?.8:.985
-  const n=Math.max(1,Math.round(dt*(this.lite?90:120))),h=dt/n,air=this.vel.clone().multiplyScalar(.7)
+  dt+=this.lag_||0;this.lag_=0
+  // Others beyond 8 m: one step a frame (the 16-22 m rule brought closer; the player keeps two).
+  const n=far>16||calm||far>8&&this.constructor.name!=='Player'?1:Math.max(1,Math.round(dt*(this.lite?90:120))),h=dt/n,air=this.vel.clone().multiplyScalar(.7)
+  // When the step size changes, rescale the carried motion so the cloth keeps its speed instead of jumping.
+  if(this.h_&&Math.abs(this.h_-h)>1e-6){const k=h/this.h_;for(const c of this.cloths)if(c.p&&c.q){const {p,q}=c;for(let i=0;i<p.length;i++)q[i]=p[i]-(p[i]-q[i])*k}}
+  this.h_=h;this.n_=n
   // Metal hardly feels the wind and heavy cloth feels a little of it.
   const soft=wind.clone().multiplyScalar(.06),light=wind.clone().multiplyScalar(.22)
   const body=this.hangs?.length?[torso,chest,...legs.map(l=>l.slice(0,7))].map(c=>[...c.slice(0,6),c[6]*1.5]):null

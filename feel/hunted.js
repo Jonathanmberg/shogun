@@ -6,6 +6,7 @@ import {state,save,changed,now} from './state.js'
 import {glyphs} from './ascii.js'
 import {landAt,danger,dead} from './territories.js'
 import {poster,bounty} from './poster.js'
+import {village as plan} from './villages.js'
 const V=THREE.Vector3,f=()=>state.flags,pick=a=>a[Math.floor(Math.random()*a.length)],PI=Math.PI
 // What you did, weighed. Nobody on screen explains this number.
 export const fame=()=>{let n=state.sins*6+Math.min(10,Math.floor(state.kills/25));for(const k in f())if(f()[k]){if(k.startsWith('free:'))n+=2;else if(k.startsWith('avenged:'))n+=2;else if(k.startsWith('shrine:'))n++}return n+(f().hunters||0)}
@@ -27,17 +28,26 @@ export function hunted(land){
  // ---------------- what stands in every village ----------------
  land.onEnter=(c,def)=>{
   const s=map.site(def.id);if(!village(s))return
-  const n=def.id,a=2.1+(s.x%7)*.4;if(level()>=2){
-   // Pasted on a house wall beside the door, small. Read it with E to see it whole (Jonathan 2026-12-21).
-   const homes=(c.homes||[]).filter(h=>!h.o.ruin&&!h.o.store),h=homes[(s.x|0)%Math.max(1,homes.length)]
-   const b=h?(()=>{c.b.frame(h.x,h.z,h.a);const px=-((h.o.door||1.5)/2+.55),w_=c.b.to(px,h.d/2+.035),u=c.b.to(px,h.d/2+1.1);return {x:w_.x,z:w_.z,y:world.height(h.x,h.z),a:h.a,door:[u.x,u.z]}})():c.spot(1,1,a,8.5,.25)
-   if(b){const m=new THREE.Mesh(new THREE.PlaneGeometry(.4,.54),new THREE.MeshBasicMaterial({map:texture()}));m.position.set(0,1.45,h?0:.05);const g=new THREE.Group();g.position.set(b.x,h?b.y:world.height(b.x,b.z),b.z);g.rotation.y=b.a;g.add(m);if(!h){c.b.post(0,0,1.9,.06,'#4a3a30')}c.b.group.add(g);c.paper=m;m.visible=!f()['torn:'+n]
-    c.use({x:b.door[0],z:b.door[1],r:1.8,label:()=>'Read the poster',when:()=>!f()['torn:'+n],act:async t=>{await t.inspect(poster(),bounty(fame())+' ryō');if(await t.ask('','',['Leave it','Tear it down'])===1){f()['torn:'+n]=true;m.visible=false;fx.burst(new V(b.x,world.height(b.x,b.z)+1.4,b.z),{count:14,color:'#d9c08a',speed:2,life:.8})}}})}
+  const n=def.id,a=2.1+(s.x%7)*.4,R=plan(n,map);if(!f().shogun){
+   // A wanted sheet nailed to a wooden post: small, a faint warm glow, too small to read from the road. E shows it whole (Jonathan 2026-12-21).
+   // A planned village has its post at anchors.poster, the sheet turned to the nearest street; the others find clear ground.
+   const b=R?R.anchors.poster&&facing(c,R,...R.anchors.poster):c.spot(1,1,a,8.5,undefined)
+   if(b){const h=world.height(b.x,b.z),g=new THREE.Group();g.position.set(b.x,h,b.z);g.rotation.y=b.a
+    c.b.post(0,0,2.3,.09,'#4a3a30');c.b.round(0,0,.13)
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(.26,.36),new THREE.MeshBasicMaterial({map:texture(),color:new THREE.Color(1.18,1.1,.92),toneMapped:false}));m.position.set(0,1.5,.095)
+    const glow=new THREE.Mesh(new THREE.PlaneGeometry(.44,.56),new THREE.MeshBasicMaterial({color:'#e8cf98',transparent:true,opacity:.16,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));glow.position.set(0,1.5,.092)
+    for(const [nx,ny] of [[-.11,.16],[.11,.16],[-.11,-.16],[.11,-.16]]){const nail=new THREE.Mesh(new THREE.SphereGeometry(.012,5,4),new THREE.MeshBasicMaterial({color:'#1a1714'}));nail.position.set(nx,1.5+ny,.1);g.add(nail)}
+    g.add(glow,m);c.b.group.add(g);c.paper=m;const show=()=>{const on=!f()['torn:'+n];m.visible=glow.visible=on};show()
+    c.use({x:b.door[0],z:b.door[1],r:1.8,label:()=>'Read the poster',when:()=>!f()['torn:'+n],act:async t=>{await t.inspect(poster(),bounty(fame())+' ryō');if(await t.ask('','',['Leave it','Tear it down'])===1){f()['torn:'+n]=true;show();fx.burst(new V(b.x,h+1.5,b.z),{count:14,color:'#d9c08a',speed:2,life:.8})}}})}
   }
   if(level()<2||!held(n))return
   // The bell, and whoever has been told to ring it.
-  const q=c.spot(3.4,2.4,a+2.6,12.5);if(!q)return;c.b.bell(3);c.bell=new V(q.door[0],0,q.door[1])
-  const w=c.person({name:'the bell runner',look:dress('man',(s.x|0)%5),dx:(c.X-q.door[0])*.6,dz:(c.Z-q.door[1])*.6,brave:true,work:'Idle_FoldArms_Loop',verb:'Talk to',talk:async(t,p)=>t.say(p.name,P.hooded?'Cold road.':'…'),when:()=>!c.running})
+  // A planned village: the bell at anchors.bell, rung from bell.door, the runner waiting at anchors.runner (Kurohama's bell is built by places.js).
+  let q,run
+  if(R){const B=R.anchors.bell;if(!B)return;if(!c.bellBuilt){c.b.frame(B.at[0],B.at[1],B.a).bell(3)}q={door:B.door};run=R.anchors.runner||[(c.X+B.door[0])/2,(c.Z+B.door[1])/2]}
+  else{q=c.spot(3.4,2.4,a+2.6,12.5);if(!q)return;c.b.bell(3);run=[c.X+(c.X-q.door[0])*.6,c.Z+(c.Z-q.door[1])*.6]}
+  c.bell=new V(q.door[0],0,q.door[1])
+  const w=c.person({name:'the bell runner',look:dress('man',(s.x|0)%5),x:run[0],z:run[1],brave:true,work:'Idle_FoldArms_Loop',verb:'Talk to',talk:async(t,p)=>t.say(p.name,P.hooded?'Cold road.':'…'),when:()=>!c.running})
   c.watcher=w;c.stare=0
   c.grab=c.use({r:2.6,urgent:true,label:()=>'Stop the runner',when:()=>c.running&&w.dead===undefined,act:async t=>{
    w.follow_=null;w.talking=true;const pay=10+5*level(),k=await t.ask('the bell runner','They burn us if I do not.',['Let go of him','Pay '+pay+' coins','Show him the sword']);w.talking=false
@@ -63,9 +73,12 @@ export function hunted(land){
   })
   const leave=c.onLeave;c.onLeave=()=>{leave?.();if(c.running)done()}
  }
+ // The poster post at a planned spot: its sheet faces the nearest street, read from 1.1 m in front of it.
+ const facing=(c,R,x,z)=>{let best=null,d0=1e9;for(const st of R.streets)for(let i=1;i<st.pts.length;i++){const p=st.pts[i-1],e=st.pts[i],dx=e[0]-p[0],dz=e[1]-p[1],t=Math.max(0,Math.min(1,((x-p[0])*dx+(z-p[1])*dz)/(dx*dx+dz*dz||1))),q=[p[0]+dx*t,p[1]+dz*t],d=Math.hypot(q[0]-x,q[1]-z);if(d<d0){d0=d;best=q}}
+  const to=best&&d0>.3?best:R.anchors.well||[c.X,c.Z],a=Math.atan2(to[0]-x,to[1]-z);c.b.frame(x,z,a);return {x,z,a,door:[x+Math.sin(a)*1.1,z+Math.cos(a)*1.1]}}
  let sheet=null;const texture=()=>sheet||(sheet=Object.assign(new THREE.CanvasTexture(poster(.5)),{colorSpace:THREE.SRGBColorSpace}))
  // ---------------- talk ----------------
- const talk=land.townsfolk;land.townsfolk=(id,name)=>{const say=talk(id,name);return async(t,q)=>level()&&!held(name)&&Math.random()<.35?t.say(q.name,pick(rumor)):say(t,q)}
+ const talk=land.townsfolk;land.townsfolk=(id,name)=>{const say=talk(id,name);return async(t,q)=>{if(level()&&!held(name)&&Math.random()<.35){let s=pick(rumor);for(let i=0;i<6&&s===q.said;i++)s=pick(rumor);if(s!==q.said){q.said=s;return t.say(q.name,s)}}return say(t,q)}}
  // ---------------- soldiers who run ----------------
  land.onAlert=e=>{if(level()<4||e.rank.boss||e.rank.ghost||e.rival)return;for(const o of fight.alive)if(o.group===e.group&&['Recruit','Spearman','Knife Thrower'].includes(o.rank.name)&&!o.brave_){o.brave_=true;if(Math.random()<.45){o.fleeing=30;if(!land.ranT||now()-land.ranT>.004){land.ranT=now();hud.sub('A soldier','It is him.',2.4)}}}}
  // ---------------- hunters ----------------

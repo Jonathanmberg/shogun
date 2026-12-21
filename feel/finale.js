@@ -1,5 +1,6 @@
 // The last fight. The Shogun is an old man with no strings on him that anyone can see. Whoever moves him has done it for three hundred years.
 import {tempo} from './tempo.js'
+import {duel} from './duel.js'
 import * as THREE from 'three'
 import {blows,bow} from './enemy.js'
 import {wear} from './regalia.js'
@@ -10,8 +11,10 @@ import {dress} from './people.js'
 import {state,save,note,changed,armorTier,FIRST} from './state.js'
 import {poses} from './film.js'
 import {move} from './fighter.js'
+import {seat} from './routines.js'
 import {magics} from './data.js'
 import {glyphs} from './ascii.js'
+import {courtDress} from './arenas/court.js'
 import {lands,dead as fallen} from './territories.js'
 import * as sfx from './sfx.js'
 import {endCard} from './endcard.js'
@@ -47,7 +50,7 @@ wear.gild=(K,f)=>{
 }
 Object.assign(sets,{[FIRST]:{robe:CLOTH,accent:LACE,hat:PLATE,rim:LACE,body:'#cfd5d9',cape:CLOTH,set:FIRST}})
 const suit={...sets[FIRST],lite:false,steel:LACE,trail:LACE,first:true}
-const rank=()=>({name:'The First Shogun',hp:54,rest:[.65,1.15],pace:2.3,boss:true,skilled:true,armored:true,spirit:true,sin:'First',openRate:1.15,patterns:[[cutA(.46)]],look:{...suit,set:null,sin:'First',ghost:true},far:2.9,near:10})
+const rank=()=>({name:'The First Shogun',hp:40,span:1.2,rest:[.65,1.15],pace:2.3,boss:true,skilled:true,armored:true,spirit:true,sin:'First',openRate:1.15,patterns:[[cutA(.46)]],look:{...suit,set:null,sin:'First',ghost:true,size:1.55},far:2.9,near:10})
 // His own sword first. Then each magic in turn, in its own color.
 const own={pair:()=>[cutA(.46,{next:.3}),cutB(.46,{big:true})],wait:()=>[cutA(.5,{next:.8}),cutB(.44,{next:.3}),thrust(.78,{reach:4.6,big:true,stick:1})],fall:()=>[over(.85,{big:true,next:.35}),cutB(.46,{stick:.9})]}
 const magic={
@@ -76,9 +79,10 @@ function rouse(e,fight,raise,crack){
   e.begin(special[key]?special[key]():(own[key]||magic[key])(p))
  }
  tempo(e,fight,{haste:1.12,strings:[2,3],tired:1.75})
+ duel(e,fight);e.perfectWin=.17;e.redLead=.4;e.guardRate=.45
  // A wound from him costs whatever that magic costs.
  e.landed=()=>{if(now==='Blood'){e.hp=Math.min(e.max,e.hp+1);fight.effects.burst(fight.chest(e),{count:30,color:magics.Blood.color,speed:2,fall:-1})}if(now==='Curse')fight.power=0;if(now==='Torment'){P.resolve=0;P.stamina=0}}
- e.damage=b=>{const gap=5-armorTier();return b.kills?Infinity:gap<=0?(b.big?1.5:.9):gap===1?(b.big?4.4:3.4):(b.big?6:4.4)}
+ e.damage=b=>{const gap=5-armorTier();return b.kills?Infinity:gap<=0?(b.big?1:.6):gap===1?(b.big?4.4:3.4):(b.big?6:4.4)}
 }
 // Painted gold, like the beginning. Three hundred years in four pictures.
 const box=(w,h,d=1)=>new THREE.BoxGeometry(w,h,d),ghostly={...suit,set:null,sin:'First',lite:true},plain={robe:'#555',body:'#333',accent:'#777',hat:'#555',rim:'#999',steel:'#ddd',trail:'#fff'}
@@ -109,15 +113,21 @@ export function finale(land){
   const H=1.4,b=c.b;c.at(0,0);b.box(0,0,0,30,H-.05,32,'#5f5c57');for(let i=0;i<14;i++)for(let j=0;j<16;j++)b.box(-13+i*2,H-.06,-15+j*2,1.9,.06,1.9,['#77746d','#6c6963','#827e76'][(i*5+j*3)%3]);b.deck(0,0,15,16,H)
   for(let i=0;i<7;i++){const h=H*(7-i)/8;b.box(0,0,16.6+i*1.2,8.6,h,1.2,i%2?'#6f6b64':'#7b776f');b.deck(0,16.6+i*1.2,4.3,.6,h)}
   for(const x of [-1,1]){b.box(x*4.9,0,20.2,1.1,2.2,8.6,'#5a5751');b.box(x*4.9,2.2,20.2,1.4,.2,8.8,'#2c2a28');b.wall(x*4.9,20.2,.6,4.4)}
+  // Plain stone: the seals show as pale grey letters, with no colour of their own.
+  const STONE_='#9a968e'
   const lights=lands.filter(l=>l.sin).map((l,i)=>({l,i})).filter(o=>!fallen(o.l)),flow={value:0}
-  for(const {l,i} of lights){const g=new THREE.PlaneGeometry(8.6,1.5),m=new THREE.Mesh(g,glyphs(new THREE.MeshBasicMaterial({color:l.color,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide}),{cell:[.17,.28],gap:.3,vertexHead:'uniform float flow;',vertex:'vSheet=vec2(position.x,position.y-flow);',uniforms:{flow}}));m.position.set(c.X,b.origin.y+H*(7-i)/8+.78,c.Z+17.2+i*1.2);m.renderOrder=3;b.group.add(m)}
-  if(lights.length){const front=17.2+Math.max(...lights.map(o=>o.i))*1.2;b.wall(0,front-1.2,4.6,1.3);c.use({dx:0,dz:front+1.2,r:2.6,label:()=>'Touch the light',act:async t=>{const o=lights.at(-1);fx.ring(new V(c.X,b.origin.y+.2,c.Z+front),o.l.color,7,.6);hud.pain();await t.say('',lights.length>1?'It pushes back. '+lights.length+' of them are still alive.':'It pushes back. One of them is still alive.')}});c.tick(dt=>{flow.value+=dt*.7;if(Math.random()<dt*14){const o=lights[Math.floor(Math.random()*lights.length)];fx.burst(new V(c.X+rnd(-4,4),b.origin.y+rnd(.3,2),c.Z+17.2+o.i*1.2),{count:1,color:o.l.color,speed:.3,up:.8,fall:-.5,life:1.2,size:.08})}})}
+  for(const {l,i} of lights){
+   // A thin curtain of small letters standing on the step: drawn once from each side so it never reads mirrored, and no wider than the step.
+   const g=new THREE.PlaneGeometry(8.2,.16),mat=glyphs(new THREE.MeshBasicMaterial({color:new THREE.Color(STONE_).multiplyScalar(.2),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.FrontSide}),{cell:[.07,.11],gap:.3,vertexHead:'uniform float flow;',vertex:'vSheet=vec2(position.x,position.y-flow);',uniforms:{flow}})
+   for(const turn of [0,Math.PI]){const m=new THREE.Mesh(g,mat);m.rotation.y=turn;m.position.set(c.X,b.origin.y+H*(7-i)/8+.1,c.Z+16.75+i*1.2);m.renderOrder=3;b.group.add(m)}}
+  if(lights.length){const front=17.2+Math.max(...lights.map(o=>o.i))*1.2;b.wall(0,front-1.2,4.6,1.3);c.use({dx:0,dz:front+1.2,r:2.6,label:()=>'Touch the light',act:async t=>{const o=lights.at(-1);fx.ring(new V(c.X,b.origin.y+.2,c.Z+front),o.l.color,7,.6);hud.pain();await t.say('',lights.length>1?'It pushes back. '+lights.length+' of them are still alive.':'It pushes back. One of them is still alive.')}});c.tick(dt=>{flow.value+=dt*.7;if(Math.random()<dt*14){const o=lights[Math.floor(Math.random()*lights.length)];fx.burst(new V(c.X+rnd(-4,4),b.origin.y+rnd(.3,2),c.Z+17.2+o.i*1.2),{count:1,color:STONE_,speed:.3,up:.8,fall:-.5,life:1.2,size:.08})}})}
   c.at(0,0);b.rampart(-14,15,-2.5,15,2.8);b.rampart(2.5,15,14,15,2.8);b.rampart(-14,15,-14,-16,2.8);b.rampart(14,15,14,-16,2.8)
   for(const x of [-2.5,2.5])b.post(x,15,4.4,.26,'#3a302a');b.box(0,4.3,15,7,.3,.5,'#3a302a');b.box(0,4.7,15,7.8,.18,.9,'#2c2521')
   if(f().templeOpen)for(const x of [-1,1]){b.box(x*2.35,0,13.8,.14,3.4,2.2,'#4b3a30')}
   else{for(const x of [-1.2,1.2])b.box(x,0,15,2.35,3.5,.18,'#4b3a30');b.wall(0,15,2.5,.3)}
   c.at(0,-12).platform(10,4.4,.5,'#4a3c33');for(const x of [-9.4,9.4])c.at(x,-14).cloth(['#eceae2','#18181b'],6,2.8);c.at(0,-15).cloth(['#eceae2','#18181b'],10.5,3)
-  for(const x of [-10.5,10.5])for(const z of [-8,0,8])c.at(x,z).stoneLamp()
+  for(const [x,z] of [[-11.5,-12],[11.5,-12],[-11.5,12],[11.5,12],[-11.5,0],[11.5,-3],[11.5,3]])c.at(x,z).stoneLamp() // outside the ring's clear margin (r 10.5), between the armour stands in arenas/court.js
+  courtDress(c)
   if(!f().templeOpen)return
   let e=null,o=null,corpse=null,phase='',dead=[],court=null,R=99,torn=0
   const pull=q=>{const i=fight.enemies.indexOf(q);if(i>=0){q.remove();fight.enemies.splice(i,1)}}
@@ -150,7 +160,7 @@ export function finale(land){
   // ---- the one who wore him ----
   const raise=()=>{dead=dead.filter(q=>q.dead===undefined&&fight.enemies.includes(q));for(let i=dead.length;i<2;i++){const p=c.free(c.X+(i?7:-7),c.Z+rnd(-5,5)),q=fight.spawn('Hollow Guard',p.x,p.z,{aware:true});q.emerge();fx.burst(q.pos.clone(),{count:40,color:magics.Death.color,speed:3,fall:-1});dead.push(q)}}
   const first=p=>{
-   phase='first';e=c.boss=fight.spawn(rank(),p?p.x:c.X,p?p.z-1:c.Z-6,{aware:false});e.home=new V(c.X,e.pos.y,c.Z);still(e);e.fadeIn=1;e.fx.gone.value=1;e.word=()=>{};rouse(e,fight,raise,()=>court||=crack())
+   phase='first';e=c.boss=fight.spawn(rank(),p?p.x:c.X,p?p.z-1:c.Z-6,{aware:false});e.home=new V(c.X,e.pos.y,c.Z);e.arena={x:c.X,z:c.Z,r:9};still(e);e.fadeIn=1;e.fx.gone.value=1;e.word=()=>{};rouse(e,fight,raise,()=>court||=crack())
    fx.ring(at(e.pos),LACE,11,1.2);fx.burst(fight.chest(e),{count:120,color:LACE,speed:4,fall:-1,life:1.4});fight.shake=.15;hud.sin('The First Shogun','');land.glance(e.pos,2.6);P.hp=P.maxHp
    const me=e;land.timers.push({t:2.8,r:()=>{if(e!==me||P.dead)return;e.aware=true;e.wait=.9;hud.boss(e)}})
    // He does not fall to a wound. What ends him comes after.
@@ -212,7 +222,7 @@ export function finale(land){
   const folk=[];if(!f().shogun&&!lights.length){
    const n=Math.min(16,2*Object.keys(f()).filter(k=>k.startsWith('free:')&&f()[k]).length)
    for(let i=0;i<n;i++){const x=(i%4-1.5)*1.9+(i%3-1)*.3,z=47+Math.floor(i/4)*2,p=c.person({name:'',look:dress(i%5===4?'old':i%2?'woman':'man',i,{weapon:i%3?'spear':'none',unarmed:i%3===0}),dx:x,dz:z,yaw:PI,brave:true});p.line=[c.X+(i-(n-1)/2)*1.15,c.Z+28.6+(i%2)*.9];folk.push(p)}
-   const r=land.rival?.strong?.();if(r&&!(r.rests>1e8)){const w=land.rival.spawn(r,c.X,c.Z+26.6,{group:'rival',yaw:0});w.fixed=true;let up=false;const knee=move([[900,'Sitting_Idle_Loop',0,900]],{loop:true,stay:true,grip:0,fade:.2});w.patrol=function(dt){if(!up&&!this.move)this.play(knee);else if(up)this.locomote(dt,{dir:this.dir,speed:0,run:0,sneak:0},Math.atan2(P.pos.x-this.pos.x,P.pos.z-this.pos.z),.3)};c.tick(()=>{if(up||w.dead!==undefined||P.pos.distanceTo(w.pos)>6.5||fight.hostile.length)return;up=true;w.stop(.4);w.fixed=false;w.home=w.pos.clone();hud.sub(w.name,w.greet,3.5);land.timers.push({t:1.8,r:()=>{if(w.dead===undefined){w.aware=true;w.wait=.5}}})})}
+   const r=land.rival?.strong?.();if(r&&!(r.rests>1e8)){seat(c.b,c.X,c.Z+26.6,0,2);const w=land.rival.spawn(r,c.X,c.Z+26.6,{group:'rival',yaw:0});w.fixed=true;let up=false;const knee=move([[900,'Sitting_Idle_Loop',0,900]],{loop:true,stay:true,grip:0,fade:.2});w.patrol=function(dt){if(!up&&!this.move)this.play(knee);else if(up)this.locomote(dt,{dir:this.dir,speed:0,run:0,sneak:0},Math.atan2(P.pos.x-this.pos.x,P.pos.z-this.pos.z),.3)};c.tick(()=>{if(up||w.dead!==undefined||P.pos.distanceTo(w.pos)>6.5||fight.hostile.length)return;up=true;w.stop(.4);w.fixed=false;w.home=w.pos.clone();hud.sub(w.name,w.greet,3.5);land.timers.push({t:1.8,r:()=>{if(w.dead===undefined){w.aware=true;w.wait=.5}}})})}
   }
   let told=false,turned=false
   c.tick(dt=>{

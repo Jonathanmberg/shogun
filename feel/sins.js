@@ -7,6 +7,7 @@ import {forge,wear} from './regalia.js'
 import {swords} from './data.js'
 import {special,heaven} from './heaven.js'
 import {tempo} from './tempo.js'
+import {duel} from './duel.js'
 const {cutA,cutB,over,thrust}=blows
 const base={lite:false,trail:'#ff8c70',rim:'#222222'}
 // Window times follow the README: 600, 540, 500, 460 and 430 ms for the first five.
@@ -28,7 +29,7 @@ export const sins=[
   lines:['Genzō: Everyone pays to cross.','Genzō: You are worth more than the bridge.'],
   end:['Genzō: Count them for me. I always… lose the last one.'],lead:'The name of a dyer in Yuzen Village is scratched into the toll box. Under it, one word. Sash.',
   look:{...base,robe:'#3a2420',body:'#141210',accent:'#7b1f28',hat:'#1b1815'},
-  patterns:{single:[cutA(.6)],pair:[cutA(.6,{next:.3}),cutB(.6)],slow:[cutA(.6,{next:.62}),cutB(.6,{big:true})]},
+  patterns:{single:[cutA(.72)],pair:[cutA(.72,{next:.3}),cutB(.7)],slow:[cutA(.72,{next:.62}),cutB(.78,{big:true})]},
   choose(e,low,n){return n===0?'single':low?'slow':n%3===2?'single':'pair'}},
  {sin:'Wrath',name:'Isamu',title:'the Broken Gate',tier:2,hp:24,sword:'Raimei',at:[1225,935],place:'Broken Gate',pace:3,open:.95,walks:true,near:7.5,
   habit:'He is already walking toward you.',
@@ -74,7 +75,7 @@ export const sins=[
   choose(e,low,n){return n%4===3?'lane':low&&n%2?'feint':'dance'}},
  {sin:'Pride',name:'Masanori',title:'the First Sword',tier:5,hp:48,sword:'Onikiri',at:[148,792],place:'Tsukimi Islands',pace:2.2,open:.95,
   habit:'He bows first.',
-  lines:['Masanori: I cut that off once.'],
+  lines:['Masanori: I let you go once.'],
   half:'Masanori: You have seen this one.',
   end:['Masanori: …You blocked it.','Masanori: Do not bow to him. Not once.'],lead:'His orders are folded in his sleeve. One line. Nobody in Hinata lives.',
   look:{...base,robe:'#1d1c22',body:'#111116',accent:'#8f1f27',hat:'#ece8dc',cape:'#8f1f27'},
@@ -82,40 +83,62 @@ export const sins=[
    pair:[cutB(.42,{next:.85}),cutA(.4,{next:.28}),cutB(.4,{next:.28}),cutA(.42,{big:true})],
    lesson:[cutA(.42,{next:.3}),cutA(.42,{next:.2}),bow(1.5,cutB(.44,{big:true})),thrust(.75,{next:.35,reach:4.6}),cutB(.46,{big:true,stick:1.3})]},
   // Whose move it is, so its color can give it away.
-  borrowed:{greed:['Shinku','Genzō’s. He always reached.'],lust:['Tsukikage','Ayame’s. Do not chase.'],ox:['Kurogane','Daigo’s. Mind the floor.'],pair:['Shisha','Sōen’s, and then Ren’s.'],lesson:['Onikiri','This is how you died.']},
+  borrowed:{greed:['Shinku','Genzō’s. He always reached.'],lust:['Tsukikage','Ayame’s. Do not chase.'],ox:['Kurogane','Daigo’s. Mind the floor.'],pair:['Shisha','Sōen’s, and then Ren’s.'],lesson:['Onikiri','This is what I held back.']},
   choose(e,low,n){const q=e.hp/e.max;if(q<=.3){e.rank.openRate=1.15/1.3;return 'lesson'}return q<=.65?(n%3===2?'ox':'pair'):['greed','lust','ox'][n%3]}}
 ]
 Fighter.prototype.extra=function(prop,glyphs,std,look){if(look.set)wear['set:'+look.set](forge(this,prop,glyphs,std),this);if(look.first)wear.gild(forge(this,prop,glyphs,std),this);if(look.sin){this.regal=true;wear[look.sin](forge(this,prop,glyphs,std),this,look.steel);if(this.blade)this.sword.scale.set(...this.blade)}trim.call(this,prop,glyphs,std,look)}
-// Their special attacks. Each later one starts sooner and knows more. [first half, second half, how many strings between]
+// Their special attacks. Each later one starts sooner and knows more. [first third, second third, how many strings between, last third]
 const plans={
- Greed:[[()=>special.charge(1.4)],[()=>special.charge(1.3),()=>special.ring(1.2,3.2)],3],
- Lust:[[()=>special.wave(1.15),()=>special.charge(1.3)],[()=>special.waves(1.1,.8),()=>special.charge(1.2)],3],
- Gluttony:[[()=>special.quake(1.35),()=>special.leap({low:.7,air:.85,up:3,reach:3.1,stick:1.6})],[()=>special.leap({low:.65,air:.8,up:3,reach:3.1,stick:1.5}),()=>special.quake(1.25),()=>special.charge(1.25,{wide:1.2,run:7})],3],
- Sloth:[[()=>special.charge(1.5,{run:10}),()=>special.rain(3,1.1)],[()=>special.rain(5,1.1),()=>special.charge(1.1,{run:10}),()=>special.charge(1.7,{run:10})],3],
- Envy:[[()=>special.charge(1.1),()=>special.wave(1)],[()=>special.charges(1.1,.85),()=>special.waves(.95,.7),()=>special.leap({low:.55,air:.75,up:4,reach:2.6})],3],
- Wrath:[[()=>special.charge(1),()=>special.ring(1.05)],[()=>special.charges(1.05,.8),()=>special.quake(1.1),()=>special.leap({low:.5,air:.75,up:4,reach:2.7})],2],
- Pride:[[()=>special.charge(.95),()=>special.wave(.95),()=>special.ring(1)],[()=>special.charge(1.2,{run:9,parry:true}),()=>special.charges(1,.75,.75),()=>special.leap({low:.5,air:.75,up:4,reach:2.7}),()=>special.waves(.9,.65),()=>special.rain(5,1)],2]
+ Greed:[[()=>special.charge(1.6)],[()=>special.charge(1.5),()=>special.ring(1.4,3.2)],3,[()=>special.charges(1.4,1.15),()=>special.ring(1.25,3.6)]],
+ Lust:[[()=>special.wave(1.15),()=>special.charge(1.3)],[()=>special.waves(1.1,.8),()=>special.charge(1.2)],3,[()=>special.waves(.95,.65),()=>special.charges(1.05,.85)]],
+ Gluttony:[[()=>special.quake(1.35),()=>special.leap({low:.7,air:.85,up:3,reach:3.1,stick:1.6})],[()=>special.leap({low:.65,air:.8,up:3,reach:3.1,stick:1.5}),()=>special.quake(1.25),()=>special.charge(1.25,{wide:1.2,run:7})],3,[()=>special.leaps(),()=>special.quake(1.15),()=>special.charges(1.2,.9)]],
+ Sloth:[[()=>special.charge(1.5,{run:10}),()=>special.rain(3,1.1)],[()=>special.rain(5,1.1),()=>special.charge(1.1,{run:10}),()=>special.charge(1.7,{run:10})],3,[()=>special.rain(7,1),()=>special.charges(1.6,1)]],
+ Envy:[[()=>special.charge(1.1),()=>special.wave(1)],[()=>special.charges(1.1,.85),()=>special.waves(.95,.7),()=>special.leap({low:.55,air:.75,up:4,reach:2.6})],3,[()=>special.charges(1,.8),()=>special.waves(.85,.6)]],
+ Wrath:[[()=>special.charge(1),()=>special.ring(1.05)],[()=>special.charges(1.05,.8),()=>special.quake(1.1),()=>special.leap({low:.5,air:.75,up:4,reach:2.7})],2,[()=>special.charges(1,.75,.75),()=>special.quake(1),()=>special.ring(.95,3.4)]],
+ Pride:[[()=>special.charge(.95),()=>special.wave(.95),()=>special.ring(1)],[()=>special.charge(1.2,{run:9,parry:true}),()=>special.charges(1,.75,.75),()=>special.leap({low:.5,air:.75,up:4,reach:2.7}),()=>special.waves(.9,.65),()=>special.rain(5,1)],2,[()=>special.charge(1.15,{run:9,parry:true}),()=>special.charges(.95,.7,.7),()=>special.leaps()]]
 }
+// What each says when he steps back to gather himself (two thirds, one third). Text only.
+const gather={Greed:['Genzō: The toll just went up.','Genzō: Everything costs. Even this.'],Wrath:[null,'Isamu: Hold the gate. Hold it.'],Envy:['Ren: Now I have your left side too.','Ren: I am better at you than you are.'],Gluttony:['Daigo: More.','Daigo: Still hungry.'],Sloth:['Sōen: Fine. I will stand.','Sōen: This is the most I have moved in years.'],Lust:['Ayame: Closer.','Ayame: Do not look away now.'],Pride:[null,'Masanori: This one I never showed anyone.']}
 // Ren answers with whatever you did last.
 const copied={stance:()=>special.charges(1.05,.85),low:()=>special.charge(.95,{run:9})}
 // A Sin fights with the sword you will take, so both read the same color.
-for(const s of sins){s.look.sin=s.sin;s.look.steel=s.look.trail=swords[s.sword].color}
+// Sins stand a head taller than any soldier (Heavy is 1.2), so a boss reads at a glance (Jonathan 2026-12-21).
+for(const s of sins){s.look.size=1.45;s.look.sin=s.sin;s.look.steel=s.look.trail=swords[s.sword].color}
 // Turn a Sin into something the fight can run.
-export function rankOf(s){return {name:s.name,hp:s.hp,rest:[.7,1.25],pace:s.pace,boss:true,skilled:true,armored:true,sin:s.sin,openRate:1.15/s.open,patterns:[Object.values(s.patterns)[0]||[cutA(.43)]],look:s.look,far:s.waits?2.1:2.9,near:s.near||5.2}}
+// span: how far his blows reach, times a man's. He stands 1.45 tall; his reach grows less, so the red circles stay fair.
+export function rankOf(s){return {name:s.name,hp:tuning(s).hp||s.hp,span:1.2,rest:[.7,1.25],pace:s.pace,boss:true,skilled:true,armored:true,sin:s.sin,openRate:1.15/s.open,patterns:[Object.values(s.patterns)[0]||[cutA(.43)]],look:s.look,far:s.waits?2.1:2.9,near:s.near||5.2}}
+// How hard each Sin is, in the order you meet them. Change the order here and every number follows.
+// haste: how fast his tells run (higher = shorter tells). strings: blows per string. chain: from phase 2, every n-th string is a red-red-blue chain (0: phase 3 only).
+// guard: while he is open, the share of your cuts he still turns aside (and answers). hp: his health (this wins over the hp in his entry). p3: extra haste in his last third. dmg: what a hit costs, times the base (later Sins guard more and fight longer, so each cut costs a little less; their big blows still cost 1.5 × this). perfect: the perfect-parry window (s). red: how early the red mark shows (s).
+export const ORDER=['Greed','Wrath','Envy','Gluttony','Sloth','Lust','Pride']
+export const TUNING=[
+ {guard:0.35,hp:26,haste:1.05,strings:[1,2],chain:0,p3:.04,dmg:.8,perfect:.22,red:.5},
+ {guard:0.4,hp:28,haste:1.12,strings:[1,2],chain:5,p3:.05,dmg:.9,perfect:.21,red:.48},
+ {guard:0.45,hp:29,haste:1.16,strings:[2,2],chain:5,p3:.05,dmg:.85,perfect:.2,red:.46},
+ {guard:0.5,hp:30,haste:1.17,strings:[2,3],chain:4,p3:.06,dmg:.58,perfect:.19,red:.45},
+ {guard:0.52,hp:31,haste:1.23,strings:[2,3],chain:4,p3:.06,dmg:.75,perfect:.18,red:.44},
+ {guard:0.56,hp:30,haste:1.25,strings:[2,3],chain:4,p3:.07,dmg:.65,perfect:.18,red:.42},
+ {guard:0.6,hp:33,haste:1.26,strings:[2,3],chain:4,p3:.08,dmg:.6,perfect:.17,red:.4}
+]
+export const tuning=s=>TUNING[Math.max(0,ORDER.indexOf(s.sin))]||TUNING[3]
 export function rouse(e,s,fight){
- let n=0,since=1,turn=0;e.noCounter=true;heaven(e,fight);const [early,late,gap]=plans[s.sin]
+ const T=tuning(s);e.perfectWin=T.perfect;e.redLead=T.red;e.guardRate=T.guard
+ let n=0,since=1,turn=0;e.noCounter=true;heaven(e,fight);const [early,late,gap0,last]=plans[s.sin]
  e.choose=p=>{
-  const low=e.hp<=s.hp/2
-  if(low&&!e.low){e.low=true;fight.effects.ring(e.pos.clone().setY(e.pos.y+.1),s.look.trail,7,.8);if(s.half)e.word?.(s.half)
+  // Three parts: the first third, the second (new moves), the last (all of them, more often, and red chains).
+  const ph=e.phase_||1,low=ph>=2,gap=ph===3?Math.max(1,gap0-1):gap0
+  if(low&&!e.low){e.low=true
    // Masanori opens his second half with the cut from the beginning of the game. This time it can be blocked.
    if(s.sin==='Pride'){turn=0;since=gap}}
   // He never opens with one, and never uses two in a row.
   const away=e.pos.distanceTo(p.pos)>5
   if(++since>gap||away){
-   since=0;const last=p.style?.at(-1),own=s.sin==='Envy'&&copied[last];let list=low?late:early
+   since=0;const was=p.style?.at(-1),own=s.sin==='Envy'&&copied[was];let list=ph===3?[...last,...late]:low?late:early
    if(away){list=list.filter(f=>{const b=f()[0];return b.run||b.leap||b.special==='wave'});if(!list.length)list=[()=>special.charge(1.2)]}
    e.trail.mesh.material.color.set(s.look.trail);e.begin((own||list[turn++%list.length])());return
   }
+  // From the second part on, now and then a chain you cannot block all of: red, red, then blue (or blue between two reds at the end).
+  if(!s.build&&(T.chain?low&&n%T.chain===T.chain-1:ph===3&&n%5===4)){n++;const w=.64-.02*s.tier;e.begin(ph===3&&n%8===0?[cutB(w,{red:true,next:.2}),cutA(w,{next:.2}),cutB(w+.06,{red:true,big:true})]:[cutA(w,{red:true,next:.22}),cutB(w,{red:true,next:.22}),cutA(w)]);return}
   const key=s.build?'':s.choose(e,low,n,e.pos.distanceTo(p.pos)),list=s.build?s.build(p,low):s.patterns[key];n++
   if(key==='knock')for(const t of [0,.16])fight.later(t,()=>{if(e.dead===undefined)fight.effects.burst(fight.chest(e),{count:24,color:s.look.trail,speed:4,life:.3})})
   const b=s.borrowed?.[key];if(b){const c=swords[b[0]].color;e.trail.mesh.material.color.set(c);fight.effects.ring(e.pos.clone().setY(e.pos.y+.1),c,2.6,.5);if(!(e.told||=new Set()).has(key)){e.told.add(key);e.word?.(s.name+': '+b[1])}}
@@ -124,6 +147,7 @@ export function rouse(e,s,fight){
   e.begin(list)
  }
  // Armor decides how much a mistake costs.
- tempo(e,fight,{haste:s.tier>4?1.14:1.22,strings:s.sin==='Wrath'||s.sin==='Envy'?[1,2]:s.sin==='Sloth'?[2,2]:s.tier>3?[1,3]:[2,3],tired:1.35+.5*s.open})
- e.damage=b=>{const gap=s.tier-armorTier();return gap<=0?(b.big?1.5:.9):gap===1?(b.big?4.4:3.4):(b.big?6:4.4)}
+ tempo(e,fight,{haste:T.haste,strings:T.strings,tired:1.35+.5*s.open})
+ duel(e,fight,{lines:[s.half||gather[s.sin][0],gather[s.sin][1]],onPhase:ph=>{if(ph===3)e.haste+=T.p3}})
+ e.damage=b=>{const gap=s.tier-armorTier();return gap<=0?(b.big?1.5:.9)*T.dmg:gap===1?(b.big?4.4:3.4):(b.big?6:4.4)}
 }

@@ -5,10 +5,10 @@ import {follow} from './fighter.js'
 // ---- tuning ----
 export const STEALTH={
  tall:.4,       // grass height (world.data channel 1) that hides a crouched player: plains .5, fields .8, forest .42
- stumble:1.5,   // meters: the only way to find a crouched player in tall grass is to come this close
- slow:.35,      // ...and then the alarm rises this much slower
- forget:2.2,    // alarm drains this many times faster while you are hidden in the grass (normally .5 a second)
- stand:.75,     // standing in tall grass: sight range times this (a small bonus)
+ stumble:1.2,   // meters [1.5]: the only way to find a crouched player in tall grass is to come this close
+ slow:.25,      // [.35] ...and then the alarm rises this much slower
+ forget:2.6,    // [2.2] alarm drains this many times faster while you are hidden in the grass (normally .5 a second)
+ stand:.6,      // [.75] standing in tall grass: sight range times this (a small bonus)
  road:.25,      // road strength (world.data channel 3) at which a walker counts as on the road
  look:.1,       // how much of the player's letters drop out while hidden (fx.gone), kept small
  veil:.55,      // how much of the dim fill between strokes goes see-through while hidden (fx.veil); outlines stay

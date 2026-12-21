@@ -28,22 +28,27 @@ export const settings={model:'eleven_v3',fallback:'eleven_multilingual_v2',forma
 const L=(id,role,who,en,ja,note,more)=>({id,role,who,en,ja,note,...more})
 
 // ---- The gold screens. Jonathan's words, final. pic: which picture, start: seconds into it.
-// Each picture holds `holds` seconds; the subtitle is up from 0.9 s until 0.9 s before the end (picture 4 goes black 1.6 s early).
-// The narrator starts at 1.3 s so the voice lands with the words, and must end before `by`.
-const N=(n,en,ja,holds,by,note)=>L('intro_'+String(n).padStart(2,'0'),'narrator','',en,ja,note,{film:true,at:{pic:n,start:1.3,holds,by}})
+// Hard cuts (Jonathan, 2026-12-21): each picture holds `holds` seconds, its words are up the whole time,
+// the narrator starts at 0.2 s and the next picture follows about 0.9 s after the line ends. Picture 4 goes black 0.5 s early.
+const N=(n,en,ja,holds,by,note)=>L('intro_'+String(n).padStart(2,'0'),'narrator','',en,ja,note,{film:true,at:{pic:n,start:.2,holds,by}})
 export const lines=[
- N(1,'The Shogun came with ten thousand swords.','将軍は、一万の刃を率いて来た。',8,7.1,'Low and slow. A banner line of soldiers marching. Let 一万 weigh.'),
- N(2,'Those who stood against him met death.','刃向かった者は……皆、死んだ。',8,7.1,'Swords stand in a field of bodies. Pause before 皆. Flat on 死んだ.'),
- N(3,'He took their lands.','その土地を、奪った。',7.5,6.6,'Farmers marched off their land, fire behind. Short. Let silence follow.'),
- N(4,'He killed their strongest sons.','最も強き息子たちを……殺した。',8.5,6.4,'Kneeling sons, swords raised. Must end by 6.4 s: the swords fall at 6.5 and the picture goes black. Cold, no pity.'),
- N(5,'So that no one could stand against him for a thousand years.','千年の間、誰ひとり、逆らえぬように。',9.5,8.6,'Rows of graves to the horizon. The longest line; slow but even.'),
- N(6,'The ones left alive learned to kneel.','生き残った者は、跪くことを覚えた。',8.5,7.6,'People bowing at the steps of the lord. Quiet contempt.'),
- N(7,'Seven commanders carry out his will.','七人の将が、その意を果たす。',9.5,8.6,'The seven stand in a row. Name each beat: 七人の、将が.'),
- N(8,'Every year they come back for the strongest boys.','毎年、奴らは来る。最も強い少年を、奪いに。',9,8.1,'A boy led away from kneeling parents. Two breaths.'),
- N(9,'A village that hides its sons is burned.','息子を隠した村は……焼かれる。',8.5,7.6,'Burning houses, villagers on their knees, soldiers with raised swords. Flat, final.'),
- N(10,'He rules them all with an iron fist.','鉄の拳で、すべてを支配する。',8.5,7.6,'The lord, enormous, over tiny houses. The coldest line.'),
- N(11,'And no one has dared to stand against him since.','以来、逆らう者は……一人もいない。',9,8.1,'A long row kneeling while a commander walks past above them.'),
- N(12,'Tonight, his soldiers march on Hinata.','今宵……将軍の兵が、ひなたへ向かう。',8.5,7.6,'The column at night, one pale soldier among them. Quietest line; almost a whisper at ひなた.'),
+ N(1,'The Shogun came with ten thousand swords.','将軍は、一万の刃を率いて来た。',4.3,3.4,'Low and slow. A banner line of soldiers marching. Let 一万 weigh.'),
+ N(2,'Those who stood against him met death.','刃向かった者は……皆、死んだ。',4.9,4,'Swords stand in a field of bodies. Pause before 皆. Flat on 死んだ.'),
+ N(3,'He took their lands.','その土地を、奪った。',3.1,2.2,'Farmers marched off their land, fire behind. Short. Let silence follow.'),
+ N(4,'He killed their strongest sons.','最も強き息子たちを……殺した。',4.35,3.5,'Kneeling sons, swords raised. Must end by 3.5 s: the swords fall at 3.55 and the picture goes black at 3.85. Cold, no pity.'),
+ N(5,'So that no one could stand against him for a thousand years.','千年の間、誰ひとり、逆らえぬように。',5.1,4.2,'Rows of graves to the horizon. The longest line; slow but even.'),
+ N(6,'The ones left alive learned to kneel.','生き残った者は、跪くことを覚えた。',5.2,4.3,'People bowing at the steps of the lord. Quiet contempt.'),
+ N(7,'Seven commanders carry out his will.','七人の将が、その意を果たす。',4.4,3.5,'The seven stand in a row. Name each beat: 七人の、将が.'),
+ N(8,'Every year they come back for the strongest boys.','毎年、奴らは来る。最も強い少年を、奪いに。',6.4,5.5,'A boy led away from kneeling parents. Two breaths.'),
+ N(9,'A village that hides its sons is burned.','息子を隠した村は……焼かれる。',4.7,3.8,'Burning houses, villagers on their knees, soldiers with raised swords. Flat, final.'),
+ N(10,'He rules them all with an iron fist.','鉄の拳で、すべてを支配する。',4.5,3.6,'The lord, enormous, over tiny houses. The coldest line.'),
+ N(11,'And no one has dared to stand against him since.','以来、逆らう者は……一人もいない。',4.8,3.9,'A long row kneeling while a commander walks past above them.'),
+ N(12,'Tonight, his soldiers march on Hinata.','今宵……将軍の兵が、ひなたへ向かう。',5.2,4.3,'The column at night, one pale soldier among them. Quietest line; almost a whisper at ひなた.'),
+ // After the escape: what the Shogun did that night (Jonathan, 2026-12-21). Four more gold screens, same narrator.
+ N(13,'That night, Masanori knelt before the Shogun.','その夜、まさのりは将軍の前にひざまずいた。',0,0,'Masanori on his knees before the throne.'),
+ N(14,'He had let a Sanada walk away.','真田の者を、逃がしたのだ。',0,0,'The Shogun standing over him.'),
+ N(15,'The Shogun called his seven commanders to the hall.','将軍は、七人の将を広間に呼んだ。',0,0,'The seven in a row before him.'),
+ N(16,'From that night, every one of them hunts the last Sanada.','その夜から、七人すべてが……最後の真田を追っている。',0,0,'Riders going out, posters, the hunt.'),
  // The temple's gold screens. Claude's English, still waiting for Jonathan.
  L('years_1','narrator','','Three hundred years ago, one man ended the war.','三百年前、ひとりの男が、戦を終わらせた。','Like the opening: low, slow, cold.',{film:true,at:{pic:1,start:1.3,holds:7.5,by:6.6}}),
  L('years_2','narrator','','He was afraid it would start again.','男は、戦がまた始まることを恐れた。','',{film:true,at:{pic:2,start:1.3}}),
@@ -55,6 +60,15 @@ export const lines=[
  L('kuroda_2','elite','Commander Kuroda','Did you not hear me?','聞こえなかったのか。','Low, dangerous. Only if the player waits 11 s.'),
  L('kuroda_3','elite','Commander Kuroda','Him first, then.','ならば、まず奴からだ。','Cold, almost pleased. 0.8 s after the sword comes out.'),
  L('masanori_0','masanori','Masanori','You disobeyed.','命に、背いたな。','He has walked up the road alone; the soldiers bow away. Quiet, no anger shown. Must end within 2.2 s: then he draws.',{at:{scene:'Masanori',start:'1 s after he stops',by:2.2}}),
+ // ---- The new opening (Jonathan, 2026-12-21). Voiced on his yes.
+ L('open_boys','masanori','Masanori','The boys.','小僧どもだ。','Flat. He does not look at them.'),
+ L('open_heads','masanori','Masanori','Take their heads.','首を、刎ねろ。','To Yukimura, who has just been handed the sword.'),
+ L('open_now','masanori','Masanori','Now.','やれ。','Only if the player waits 12 s.',{strict:true}),
+ L('open_walk','masanori','Masanori','Walk.','歩け。','On the road, if the player stands still. He turns back to look at him.',{strict:true}),
+ L('open_go','masanori','Masanori','Only because you are a Sanada… I let you go.','真田の者でなければ……斬っていた。行かせてやる。','He has beaten him to his knees. Quiet. Not mercy, respect for the house.'),
+ L('open_run','masanori','Masanori','Run.','走れ。','Very quiet.',{strict:true}),
+ L('open_villager','elder','a villager','Soldiers. On the road.','兵だ。道に、兵が来る。','Running past with a bundle. Out of breath.',{strict:true}),
+ L('open_spot','soldier','Soldier','There. The Sanada.','いたぞ。真田だ。','One of the three who hunt him on the road, calling the others.',{strict:true}),
  L('robber_1','elder','Grave robber','That one was dead.','そいつは……死んでたはずだ。','Night, rain, a dug-up grave. Shaken, backing away.'),
  L('robber_2','elder','Grave robber','Then kill it again.','なら、もう一度殺せ。','To his men. Fear turned into spite.'),
 
@@ -293,6 +307,8 @@ export const lines=[
 // kinds: enemy ranks that may say it. label: the name in the subtitle. role: the enemy's voice.
 const X=(id,kinds,label,role,...parts)=>({id,kinds,label,role,parts:parts.map(([w,en,ja,note],i)=>({id:id+'_'+'abcd'[i],w,en,ja,note:note||''}))})
 const MEN=['Recruit','Duelist','Spearman','Heavy','Captain','Hunter','Hunter Knives','Knife Thrower','Hatamoto','Hatamoto Spear']
+// Retired 2026-12-21: these assume the old opening (Kuroda killed, a grave, Masanori finishing him). The audio stays on disk; the game no longer plays them.
+const retired=new Set(['x_samurai_1','x_samurai_3','x_samurai_5','x_soldier_5','x_captain_3','x_captain_4'])
 export const exchanges=[
  X('x_samurai_1',['Duelist'],'Samurai','soldier',['e','I heard you were dead.','死んだと、聞いたが。'],['p','So did I.','俺もだ。'],['e','Better keep it that way.','ならば……そのままでいろ。']),
  X('x_samurai_2',['Duelist'],'Samurai','soldier',['e','Draw.','抜け。'],['p','It is drawn.','もう、抜いている。']),
@@ -330,7 +346,7 @@ export const exchanges=[
  X('x_any_3',MEN,null,null,['e','You’re alone?','一人か？'],['p','So are you. Now.','お前もな。今からは。']),
  X('x_any_4',MEN,null,null,['e','I’ve heard of you.','噂は、聞いている。'],['p','Then you know how this ends.','ならば、結末も知っているな。']),
  X('x_any_5',MEN,null,null,['e','Wait— I—','待て、俺は——','[panicked]'],['p','No.','待たん。'])
-]
+].filter(x=>!retired.has(x.id))
 // Labels and voices for the shared exchanges.
 export const kinds={Recruit:['Soldier','soldier'],Duelist:['Samurai','soldier'],Spearman:['Spearman','soldier'],Heavy:['Brute','soldier'],Captain:['Captain','elite'],Hunter:['Bounty hunter','elite'],'Hunter Knives':['Bounty hunter','elite'],'Knife Thrower':['Knife thrower','soldier'],Hatamoto:['Hatamoto','elite'],'Hatamoto Spear':['Hatamoto','elite']}
 // A shared exchange is recorded once per voice that can speak it: <id>_<letter>.<role>.mp3 for the enemy part.

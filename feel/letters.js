@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import {state,note,changed,save,count} from './state.js'
 import * as sfx from './sfx.js'
 import {magics,offerings} from './data.js'
-import {dress} from './people.js'
+import {dress,Person} from './people.js'
 import {move} from './fighter.js'
 import {ROCK} from './rock.js'
 import {glyphs} from './ascii.js'
@@ -40,21 +40,24 @@ export const LETTERS={
   sign:'Your master, who did not come back',find:'the black rock',line:'Search the lake island for the black rock'}
 }
 // Where the ones a ritual wants are found. The region is drawn around this, never on the enemy.
-const HUNT={Blood:[1320,830,'the war camps','Captains, at the war camps east of Mizu'],Death:[570,750,'the ruined castle','A Hollow Captain, at night, in the ruined castle'],Darkness:[709,83,'Snowfield Pass','A masked one, at Snowfield Pass'],Fear:[709,83,'Snowfield Pass','A mourner, at Snowfield Pass'],
+const HUNT={Blood:[1320,830,'the war camps','Captains, at the war camps east of Mizu'],Death:[570,750,'the ruined castle','A Hollow Captain, in the small hours, in the ruined castle'],Darkness:[709,83,'Snowfield Pass','A masked one, at Snowfield Pass'],Fear:[709,83,'Snowfield Pass','A mourner, at Snowfield Pass'],
  Curse:[1275,175,'Kanzan Range','A puppet, on Kanzan Range'],Torment:[826,343,'the still water','A drowned one, in the Kirisawa Marshes'],Possession:[1628,357,'the fortress','A Hatamoto, at Higashi Fortress']}
 const riteText={Death:'It wants a jaw that still tries to say its name.',Darkness:'It wants a wick that burns dark.',Blood:'It wants a heart that has not stopped.',Fear:'It wants a tongue that moves when somebody lies.',Curse:'It wants the doll that lives inside a puppet.',Torment:'It wants a rope that never dries.',Possession:'It wants a face. Not yours. Not yet.'}
 const bound=m=>Object.values(state.onSword).includes(m)||Object.values(state.onArmor).includes(m)
+// Written orders the Sins send to their officers (missions.js fills this): taking one unlocks that Sin.
+export const ORDERS={}
 export function letter(id){
- if(LETTERS[id])return LETTERS[id];const m=id.slice(5),o=offerings[m],h=HUNT[m]
+ if(LETTERS[id])return LETTERS[id];if(ORDERS[id])return ORDERS[id];const m=id.slice(5),o=offerings[m],h=HUNT[m]
  return {rite:m,title:'The ritual of '+m,to:'What the rock wants',text:riteText[m]+' '+o.item+'.\n\n'+o.how+' '+o.where+'\n\nLay it on the black rock in the lake, with a sword or armor beside it. Then pay what it asks. It always asks.',sign:'[copied from the stones of '+magics[m].site+']'}
 }
-const ROCKC='#a89fb5',color=id=>{const L=letter(id);return L.rock?ROCKC:magics[L.rite||L.magic].color}
+const ROCKC='#a89fb5',color=id=>{const L=letter(id);return L.order?'#ff5f4d':L.rock?ROCKC:magics[L.rite||L.magic].color}
 const hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return ()=>{h=Math.imul(h^h>>>15,2246822507);h=Math.imul(h^h>>>13,3266489909);return ((h^=h>>>16)>>>0)/4294967296}}
 const seenRock=()=>!!f().rockSeen||state.found.includes('Mizu Shrine')
 // What the button does now. {find, line, key, target:[x,z]} needs a sketch placed (key) and then tracks its square;
 // {find, line, at} tracks an exact place; {done} is finished.
 function step(id){
- const L=letter(id),rockStep=line=>seenRock()?{find:'the Black Rock',line,at:[...ROCK]}:{find:'the Black Rock',line,key:'rock',target:[...ROCK]}
+ const L=letter(id);if(L.order)return state.flags['sin:'+L.order]?{done:'Dead'}:{find:L.find,line:L.line,at:L.at}
+ const rockStep=line=>seenRock()?{find:'the Black Rock',line,at:[...ROCK]}:{find:'the Black Rock',line,key:'rock',target:[...ROCK]}
  if(L.rite){const m=L.rite,o=offerings[m];if(bound(m)||f()['final:'+m])return {done:'Done'};if(!count(o.item)){const h=HUNT[m];return {find:h[2],line:'Take a '+o.item+'. '+h[3],key:'hunt:'+m,target:[h[0],h[1]]}}
   return rockStep('Bring the '+o.item+' to the Black Rock')}
  if(L.rock)return seenRock()?{done:'Found'}:rockStep(L.line)
@@ -132,7 +135,7 @@ export function read(id){
  return new Promise(r=>{closing=v=>{document.body.classList.remove('reading');if(landRef)landRef.reading=false;r(v)}}).then(v=>{if(v==='track')seek(id);else if(v==='find')startPlacing(id);return v})
 }
 // One lead at a time: tracking another letter replaces the last.
-export function seek(id){const s=step(id);f().seek=id;state.track='letter:'+id;if(landRef){trail(id);landRef.lastGoal=null;landRef.hud.toast('Tracking: '+s.find+'.')}changed();save()}
+export function seek(id){if(letter(id).order){state.track=letter(id).order;f().seek=null;if(landRef)landRef.lastGoal=null;changed();save();return}const s=step(id);f().seek=id;state.track='letter:'+id;if(landRef){trail(id);landRef.lastGoal=null;landRef.hud.toast('Tracking: '+s.find+'.')}changed();save()}
 // The gold trail: to the edge of a laid sketch, or to an exact place.
 function trail(id){const L=landRef,w=L.way,g=goals(L).find(g=>g.id==='letter:'+id);if(!w)return;if(!g)return w.clear();const P=L.player.pos,pt=g.edge?g.edge(P):g.at;if(w.set(pt[0],pt[1]))w.plan(P)}
 // ---------------- laying a sketch on the map ----------------
@@ -189,14 +192,19 @@ function bird(land,from,to){
 }
 // ---------------- getting a letter ----------------
 // Soldiers who carry a letter: when one of them dies, the letter stays on him (and on the ground after he is gone) until taken.
+// carry(): an officer whose letter is left on his body (missions.js uses it for the Sins' orders).
+export function carry(id,how){if(!CARRIERS.some(c=>c.id===id))CARRIERS.push({id,how,group:'(order) '+id})}
 const CARRIERS=[{id:'lantern',group:'camp Granary Camp',how:'A lacquered tube inside his armor. The seal is Daigo’s.'},{id:'basin',group:'camp Shore Camp',how:'Folded inside his armor. Not his. He took it from somebody.'}]
 export function letters(land){
  landRef=land;land.letters=hooks;const {hud,fight,effects:fx}=land
  // Hands the letter over and opens it at once. Kept in the journal, where it can be read again.
  land.paper=async(id,how)=>{
-  const L=letter(id),first=!f()['paper:'+id];f()['paper:'+id]=state.days+1
+  if(String(id).startsWith('order:'))land.orderRead_=Date.now()
+  const L=letter(id),first=!f()['paper:'+id];if(!id.startsWith('rite:'))f()['unread:'+id]=true;f()['paper:'+id]=state.days+1
   if(first){if(!L.rite)note(L.title,L.to+' '+L.text.replace(/\n+/g,' ')+' '+(L.sign.startsWith('[')?L.sign:'— '+L.sign));const j=state.journal.find(j=>j.title===L.title);if(j)j.paper=id;hud.float(L.title);changed();save()}
-  if(how)await hud.say('',how);hud.close();await read(id)
+  // Until it has been opened, it is unread: quitting on its line shows it again next time (QA r1 #17).
+  if(!id.startsWith('rite:')){f()['unread:'+id]=true;save()}
+  if(how)await hud.say('',how);hud.close();await read(id);delete f()['unread:'+id];save()
  }
  land.readLetter=id=>read(id)
  // Called when a ritual is learned for the first time (stories.js learned): its name, then its page.
@@ -224,13 +232,18 @@ export function letters(land){
   if(f()['paper:briar'])return t.say(q.name,'He is still out there. I hear them on the water at night.')
   await t.say(q.name,'You cut the officer down. Then you are the kind who goes where people do not come back from.');await t.say(q.name,'My son wrote this. I cannot read it any more. Take it.');await land.paper('briar')}})})}
  // A carrier's death leaves the letter where he fell. It is kept in the save, so walking away never loses it.
- const killed=fight.onKill;fight.onKill=e=>{killed?.(e);if(land.staged||e.fake)return;const c=CARRIERS.find(c=>e.owner_?.id===c.group&&e.rank.captain&&!f()['paper:'+c.id]);if(c){f()['drop:'+c.id]=[e.pos.x,e.pos.z];drops.get(c.id)?.remove();drops.delete(c.id);save()}}
- const drops=new Map()
+ const killed=fight.onKill;fight.onKill=e=>{killed?.(e);if(land.staged||e.fake)return;const c=CARRIERS.find(c=>e.owner_?.id===c.group&&e.rank.captain&&!f()['paper:'+c.id]);if(c){f()['drop:'+c.id]=[e.pos.x,e.pos.z];e.keep=1e9;corpse_[c.id]=e;drops.get(c.id)?.remove();drops.delete(c.id);save()}}
+ const drops=new Map(),corpse_={},LYING=move([[900,'Death01',2.38,2.39]],{stay:true,grip:0,fade:0})
  const dropTick=dt=>{const F=f(),P=land.player.pos
   for(const c of CARRIERS){const at=F['drop:'+c.id],taken=F['paper:'+c.id],have=drops.get(c.id);if(!at||taken||!near(at[0],at[1],60)){if(have){have.remove();drops.delete(c.id)}continue}
-   if(!have){const q=glow(at[0],at[1],c.id),u={x:at[0],z:at[1],r:2.3,label:()=>'Take the letter from the body',when:()=>!f()['paper:'+c.id]&&calm(at[0],at[1],12),act:()=>land.paper(c.id,c.how)};land.uses.push(u);drops.set(c.id,{tick:q.tick,remove(){q.remove();land.uses=land.uses.filter(x=>x!==u)}})}
+   if(!have){
+    // The letter lies on the body: his own corpse while it is still here, else (you came back later) a body in its place.
+    const e=corpse_[c.id];let stand=null
+    if(!e||!fight.enemies.includes(e)){stand=new Person(land.scene,land.kit,{name:'',look:dress('man',7,{size:1.05}),x:at[0],z:at[1],yaw:at[0]*.37,brave:true});stand.bound=true;stand.dead=9;stand.play(LYING);land.people.push(stand)}
+    const q=glow(at[0]+.55,at[1]+.35,c.id),u={x:at[0],z:at[1],r:2.3,label:()=>'Take the letter from the body',when:()=>!f()['paper:'+c.id]&&calm(at[0],at[1],12),urgent:true,act:()=>{const e=corpse_[c.id];if(e&&e.dead!==undefined)e.keep=e.dead+40;return land.paper(c.id,c.how)}};land.uses.push(u);drops.set(c.id,{tick:q.tick,remove(){q.remove();land.uses=land.uses.filter(x=>x!==u);if(stand){land.people=land.people.filter(x=>x!==stand);stand.remove?.()}}})}
    drops.get(c.id).tick(dt)}}
  const carried={};let wait=0,flight=20
+
  land.systems.push(dt=>{
   dropTick(dt)
   if(land.quiet||!f().prologue)return;flight-=dt;wait-=dt;if(wait>0)return;wait=.5;const F=f(),P=land.player.pos
@@ -244,8 +257,10 @@ export function letters(land){
   // The golden bird: toward a letter lying near, or the place a tracked sketch points at.
   if(flight<=0){flight=18+Math.random()*20;const s=F.seek&&step(F.seek),aims=[...lying_.filter(([id])=>!F['paper:'+id]).map(l=>[l[1],l[2]]),...CARRIERS.filter(c=>F['drop:'+c.id]&&!F['paper:'+c.id]).map(c=>F['drop:'+c.id]),...(s&&s.key&&placed(s.key)?[s.target]:[])].filter(a=>{const d=Math.hypot(a[0]-P.x,a[1]-P.z);return d<150&&d>14})
    if(aims.length&&!land.player.boat)bird(land,P.clone(),aims[Math.floor(Math.random()*aims.length)])}
+  // A letter taken but never opened (the game was closed on its line) opens again, once.
+  if(!land.unreadShown){const u=Object.keys(F).find(k=>k.startsWith('unread:'));if(u&&!land.staged&&!hud.foe){land.unreadShown=true;land.after(2,()=>land.staged||hud.foe?(land.unreadShown=false):land.paper(u.slice(7)))}}
   // Story: the first commander you kill, or the first officer, carried orders for a castle.
-  if(!F['paper:castle']&&!F.castleAsked&&state.sins<7&&!land.staged&&!hud.foe&&(state.sins>0||Object.keys(F).some(k=>k.startsWith('free:')))){F.castleAsked=true;land.after(3,()=>land.staged||hud.foe?(F.castleAsked=false):land.paper('castle',state.sins>0?'Inside his coat, a letter. Folded, sealed, never sent.':'The officer carried a letter. Folded, sealed, never sent.'))}
+  if(!F['paper:castle']&&!F.castleAsked&&state.sins<7&&Date.now()-(land.orderRead_||0)>120000&&!land.staged&&!hud.foe&&(state.sins>0||Object.keys(F).filter(k=>k.startsWith('free:')).length>1)&&!Object.keys(F).some(k=>k.startsWith('unread:')||k.startsWith('drop:order:')&&!F['paper:'+k.slice(5)])){F.castleAsked=true;land.after(3,()=>land.staged||hud.foe?(F.castleAsked=false):land.paper('castle',state.sins>0?'Inside his coat, a letter. Folded, sealed, never sent.':'The officer carried a letter. Folded, sealed, never sent.'))}
  })
  land.bird=(x,z)=>bird(land,land.player.pos.clone(),[x,z])
 }
