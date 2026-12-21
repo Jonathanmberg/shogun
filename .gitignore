@@ -1,0 +1,20 @@
+# Only the game, the README and the licence are published. Everything else here stays local.
+/*
+!/README.md
+!/LICENSE
+!/.gitignore
+!/feel/
+
+# Never publish secrets.
+.env
+.env.*
+*.pem
+*.key
+
+# Built or installed, not source.
+node_modules/
+/feel/dist/
+/feel/shots/
+/feel/preview.png
+/feel/speak.txt
+.DS_Store

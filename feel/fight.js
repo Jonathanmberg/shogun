@@ -1,0 +1,337 @@
+import * as THREE from 'three'
+import {Ground} from './heaven.js'
+import {glyphs} from './ascii.js'
+import {Enemy,ranks,kind,pinned,blind,blows} from './enemy.js'
+import {moves,tune,executions} from './player.js'
+import {Gore} from './gore.js'
+import {has,tier,state,swordMagic,armorHas,blade,pair,armorTier,changed,FIRST} from './state.js'
+import {swords,magics} from './data.js'
+import * as sfx from './sfx.js'
+export const BOSS_CUT=.18
+const V=THREE.Vector3,flat=v=>v.clone().setY(0)
+export class Fight{
+ constructor(scene,kit,player,effects){
+  this.bossCut=BOSS_CUT;this.tells=new Ground(this);this.gore=new Gore(this)
+  Object.assign(this,{scene,kit,player,effects,enemies:[],allies:[],shots:[],freeze:0,shake:0,pain:0,clash:null,cooldown:0,slow:0,zoom:0,power:0,blood:0,tags:0,edge:0,silents:0,silentTime:0,clear:0,lure:null})
+  player.onContact=m=>this.land(m);player.onBeat=m=>this.beat(m);player.onDash=()=>this.dodge()
+ }
+ spawn(rank,x,z,{...o}={}){
+  const at=kind[rank]??rank,base=typeof at==='number'?ranks[at]:at,g=base.boss?null:this.ground?.(x,z);let hard=o.danger??g?.danger??0,e
+  if(hard>.1&&typeof at==='number'){
+   // Nothing on screen says so: the same soldier hits harder, sooner and lasts longer far from the middle.
+   const hp=Math.max(1,Math.round(base.hp*(1+hard))),man=!base.ghost&&!base.wet&&!base.jerks&&!base.echoes&&!base.wails,tint=man&&!base.elite&&!base.look.set&&g?{accent:'#'+new THREE.Color(base.look.accent).lerp(new THREE.Color(g.land.color),.55).getHexString()}:{}
+   const two=base.name==='Recruit'&&hard>.45?[[blows.chopSlow(.76)],[blows.cutA(.64,{next:.4}),blows.cutB(.56)]]:base.name==='Duelist'&&hard>.45?[[blows.cutA(.5,{next:.3}),blows.cutB(.5)],[blows.cutA(.5)]]:base.patterns
+   e=new Enemy(this.scene,this.kit,{kind:at,over:{hp,rest:base.rest.map(t=>t*(1-.3*hard)),patterns:two,skilled:base.skilled||(man&&hard>.6),look:{...base.look,...tint}}});e.level=at;e.haste=1+.16*hard;e.damage=()=>1+.8*hard
+  }else e=new Enemy(this.scene,this.kit,at)
+  delete o.danger
+  e.at(x,z,o.yaw??Math.atan2(this.player.pos.x-x,this.player.pos.z-z));e.home=e.pos.clone();Object.assign(e,o)
+  e.onContact=m=>this.strike(e,m);e.onDeath=()=>this.died(e);this.enemies.push(e);return e
+ }
+ reset(){this.tells?.clear();this.gore?.clear();for(const e of [...this.enemies,...this.allies])e.remove();for(const s of this.shots)this.scene.remove(s.mesh);this.enemies=[];this.allies=[];this.shots=[];this.clash=null;this.cooldown=1;this.clear=0;this.slow=this.zoom=0;this.lure=null}
+ // Do something a little later, in game time.
+ later(t,f){(this.soon||=[]).push({t,f})}
+ get alive(){return this.enemies.filter(e=>e.dead===undefined&&!e.fake)}
+ get hostile(){return this.alive.filter(e=>e.aware&&!(e.fleeing>0)&&!e.unseen_)}
+ near(p,r){return this.hostile.some(e=>e.pos.distanceTo(p)<r)}
+ nearest(p){return this.hostile.sort((a,b)=>a.pos.distanceTo(p)-b.pos.distanceTo(p))[0]}
+ // One person sees you and the rest of the group follows.
+ alert(e){for(const o of this.alive)if(!o.aware&&o.pos.distanceTo(e.pos)<(o===e?1:14)&&(o.group===e.group||o===e)){o.aware=true;o.wait=.5+Math.random()*1.2;o.alarm=1}this.cooldown=Math.max(this.cooldown,.5);this.onAlert?.(e)}
+ aim(player,toward,range){
+  const dir=flat(toward);if(dir.lengthSq()<.01)dir.set(Math.sin(player.yaw),0,Math.cos(player.yaw));dir.normalize()
+  let target,best=1e9
+  for(const e of this.enemies){
+   if(e.dead!==undefined||e.unseen_)continue
+   const d=flat(e.pos.clone().sub(player.pos)),far=d.length(),off=d.normalize().angleTo(dir)
+   if(far<range&&off<(far<2.2?2.2:1)){const score=far+off*1.6+(e.solid?0:1.5);if(score<best){best=score;target=e}}
+  }
+  if(target)dir.copy(flat(target.pos.clone().sub(player.pos))).normalize()
+  return {dir,target}
+ }
+ chest(e){return e.pos.clone().add(new V(0,1.15*e.size,0))}
+ get damage(){let d=swords[state.sword].damage*(1+.12*(state.temper?.[state.sword]||0));if(this.edge>0)d*=1.5;if(this.blood>0)d*=2;return d}
+ // ---- the player's blows ----
+ land(m){
+  const p=this.player,dir=new V(Math.sin(p.goal),0,Math.cos(p.goal));let hit=0
+  if(m===moves.execute)return this.finishExecution()
+  if(m.tear)return this.onTear?.()
+  if(m.act)return m.act(this)
+  const third=m===moves.cuts[2],wide=third&&has('Flowing Cut')
+  for(const e of this.enemies.filter(e=>e.dead===undefined)){
+   const d=flat(e.pos.clone().sub(p.pos)),far=d.length();let reached
+   if((m.heavy||m.pass)&&!m.fall){const s=p.slide,q=flat(e.pos.clone().sub(p.pos)),along=q.dot(s.dir)+p.travel;reached=along>-.4&&along<s.distance+.7&&q.addScaledVector(s.dir,p.travel-along).length()<1.15}
+   else if(m.fall)reached=far<(p.full&&has('Falling Sky')?3.4:2.5)*Math.max(1,e.size*.95)&&(d.normalize().angleTo(dir)<(p.full&&has('Falling Sky')?1.5:.8)||far<1)
+   else reached=far<(wide?2.6:2.05)*Math.max(1,e.size*.95)&&(wide||d.normalize().angleTo(dir)<1.15)
+   if(m.lethal)reached=e===this.doomed||(m===moves.counter&&this.spread?.includes(e))
+   if(reached&&this.wound(e,m,{third})!=='passed')hit++
+  }
+  if(hit){this.freeze=Math.max(this.freeze,m.heavy||m.lethal?.14:.1);this.shake=m.heavy?.16:.07;if(this.edge>0)this.edge--;if(this.tags>0)this.tags--}
+  if(m.fall&&p.full){const at=p.pos.clone().addScaledVector(dir,1.4).setY(p.pos.y+.1);this.effects.ring(at,this.player.trail.mesh.material.color.getStyle(),has('Falling Sky')?4:2.4,.4);this.shake=Math.max(this.shake,.18);if(has('Falling Sky'))for(const e of this.hostile)if(!e.rank.boss&&e.pos.distanceTo(p.pos)<4.2&&e.solid)e.stun()}
+  if(m.silent)this.after(m)
+  this.spread=null
+ }
+ wound(e,m,{third,amount}={}){
+  const p=this.player,at=this.chest(e),dir=flat(e.pos.clone().sub(p.pos)).normalize(),fx=this.effects
+  let d=amount??(m.fall?p.force:m.pass?has('Reed Cutter')?1.6:1.2:m.heavy?2:1)*this.damage;const s=state.sword
+  if(!amount){
+   if(p.afterBlock>0){if(has('Return Cut'))d+=1;if(blade('Shinku'))d*=1.5;p.afterBlock=0}
+   if(blade('Shisha')&&p.stillFor_>1){d*=2;p.stillFor_=0}
+   if(!e.aware)d*=2
+  }
+  // Possession takes a man alive, however hard the cut.
+  const take=this.possess>0&&!e.rank.boss&&e.solid;if(take)d=Math.min(d,e.hp-.1)
+  const r=e.struck(d,p.pos,{...m,heavy:m.heavy||m.pass,lethal:m.lethal&&!take,third:third&&blade('Kurogane'),holy:this.tags>0||m.holy,pierce:m.pierce||p.pierced||(e.cursed>0)})
+  sfx.wound(e,m,r)
+  if(r==='passed'){fx.burst(at,{count:14,color:'#9fc4d0',speed:1.6,fall:-1,life:.7,spread:.5});return r}
+  if(r==='blocked'){fx.burst(at,{count:18,color:'#bfe9ff',speed:5});this.shake=.05;p.streak=0;return r}
+  if(m!==moves.counter||true){p.gain(this.marked_?0:1);this.marked_=true}
+  p.streak++;this.power=Math.min(1,this.power+(swordMagic()?.07:0));if(this.blood>0)p.hp=Math.min(p.maxHp,p.hp+.5);e.mark=has('Marked Target')
+  if(this.torment){e.torment=this.torment;this.torment=0}
+  if(this.possess>0&&r!=='killed'&&!e.rank.boss)this.turn(e,15)
+  const ghost=e.rank.ghost||e.rank.spirit,c=ghost?'#bfe6f2':e.rank.wet?'#4d7a66':e.rank.jerks?'#c59a62':'#ff6a50',big=r==='killed'
+  fx.slash(at,(m.angle||0)+(Math.random()-.5)*.3,{length:big?5:3,width:big?.2:.12,life:big?.3:.18})
+  fx.burst(at,{count:big?46:20,color:c,speed:big?6:4.5,dir});fx.burst(at,{count:10,color:'#fff1d8',speed:7,dir,size:.08,life:.25})
+  return r
+ }
+ puff(e,n=70){this.effects.burst(this.chest(e),{count:n,color:'#cfe9f0',speed:1.8,fall:-2.2,life:1.1,spread:.8,size:.13,up:1})}
+ died(e){
+  const r=e.rank;if(this.clash?.e===e)this.clash=null
+  if(r.ghost||r.spirit)this.puff(e,90);else if(!r.jerks&&!r.wet){const d=new V(-Math.sin(e.goal),0,-Math.cos(e.goal));setTimeout(()=>{if(e.dead!==undefined&&!e.swallowed)this.effects.pool(e.pos.x+d.x*.4,e.pos.y,e.pos.z+d.z*.4,.8*e.size)},450)}
+  else this.effects.burst(this.chest(e),{count:60,color:r.wet?'#4d7a66':'#b98a55',speed:4,life:.8,spread:.6})
+  if(r.splits)for(const o of this.enemies)if(o.fake)o.die()
+  state.kills++;this.onKill?.(e)
+ }
+ // ---- silent kills ----
+ silent(p,aim){
+  const reach=this.silents?6.5:3.2,{target:e}=this.aim(p,aim,reach)
+  if(!e||e.aware||e.rank.boss||e.rank.ghost)return false
+  const most=tier('Stealth');if(!most||this.silents>=most)return false
+  if(p.move&&p.t<(p.move.chain||9))return false
+  this.silents++;this.silentTime=3;this.doomed=e;p.ready();p.play(moves.silent);p.safe=.5;p.pressed=p.queued=null
+  const d=flat(e.pos.clone().sub(p.pos)),far=d.length();d.normalize();p.goal=Math.atan2(d.x,d.z);if(far>3)p.freeze(d.clone().multiplyScalar(far-1),5)
+  p.reach(Math.max(0,far-.9),d,0,.11);return true
+ }
+ after(){if(has('No Shadow'))this.player.hidden=4;if(has('Drag')&&this.doomed)this.doomed.keep=.4;for(const o of this.alive)if(!o.aware&&o.pos.distanceTo(this.player.pos)<6&&!has('No Shadow'))o.alarm=Math.max(o.alarm||0,.45)}
+ // ---- executions ----
+ get cost(){return 5-(has('Decapitation')?1:0)}
+ canExecute(){
+  const p=this.player;if(p.dead||p.move===moves.execute||p.grabbed)return null
+  const near=this.alive.filter(e=>e.aware&&e.solid&&flat(e.pos.clone().sub(p.pos)).length()<4.2).sort((a,b)=>(b.opened-a.opened)*9+a.pos.distanceTo(p.pos)-b.pos.distanceTo(p.pos)),e=near[0]
+  if(!e)return null
+  if(has('Ground Execution')&&e.opened&&p.resolve>=3)return {e,cost:has('Decapitation')?2:3}
+  if(has('Combat Execution')&&p.resolve>=this.cost)return {e,cost:this.cost}
+  return null
+ }
+ execute(){
+  const c=this.canExecute(),p=this.player;if(!c)return false
+  const {e,cost}=c;p.resolve-=cost;if(has('No Witnesses'))p.resolve=Math.max(2,p.resolve)
+  Object.assign(moves.execute,executions[e.rank.boss||!this.gore.can(e)?0:Math.floor(Math.random()*executions.length)])
+  this.clash=null;this.doomed=e;p.ready();p.play(moves.execute);p.safe=1.5;p.pressed=p.queued=null
+  const d=flat(e.pos.clone().sub(p.pos)),far=d.length();d.normalize();p.goal=Math.atan2(d.x,d.z);p.freeze(d.clone().multiplyScalar(Math.max(.5,far-.8)),5)
+  p.reach(far-.95*e.size,d,0,.19);e.pattern=null;e.mode='';e.play(pinned);e.goal=Math.atan2(-d.x,-d.z)
+  for(const o of this.hostile)if(o!==e&&(o.attacking||o.wait<1.5)){if(o.attacking)o.stop(.3);o.pattern=null;o.wait=1.4+Math.random()}
+  this.cooldown=1.6;this.zoom=1;return true
+ }
+ beat(){sfx.play('stab_in',{at:this.doomed});this.freeze=.12;this.shake=.1;this.slow=.5;const e=this.doomed;this.effects.burst(this.chest(e),{count:26,color:e.rank.ghost||e.rank.spirit?'#bfe6f2':'#e0382c',speed:3.5,dir:new V(Math.sin(this.player.goal),0,Math.cos(this.player.goal))})}
+ finishExecution(){
+  const p=this.player,e=this.doomed,at=this.chest(e);this.zoom=0;this.freeze=.16;this.shake=.18
+  // A boss loses less than a fifth of his life to it, and only dies to it once he has no more than that left.
+  if(e.rank.boss){const cut=e.max*BOSS_CUT;e.fx.flash.value=1;if(e.hp<=cut+1e-6){e.hp=0;e.die()}else{e.hp-=cut;e.stun(1.6)}}else{e.die(flat(e.pos.clone().sub(p.pos)).normalize(),false);if(moves.execute.kind==='head')this.gore.behead(e,p.pos);else this.gore.split(e)}
+  sfx.execute(e,e.rank.boss?'boss':moves.execute.kind)
+  this.effects.slash(at,.25,{length:5,width:.062,life:.4});this.effects.burst(at,{count:80,color:e.rank.ghost||e.rank.spirit?'#bfe6f2':'#ff4a38',speed:7})
+  const around=this.alive.filter(o=>o!==e&&o.pos.distanceTo(p.pos)<6).sort((a,b)=>a.pos.distanceTo(p.pos)-b.pos.distanceTo(p.pos))
+  if(has('Clean Hands'))p.hp=Math.min(p.maxHp,p.hp+1)
+  if(has('Brutal Execution'))for(const o of around)if(o.pos.distanceTo(p.pos)<4&&!o.rank.boss)o.stun()
+  // The weak break and run when they see it. Cold Stare breaks the trained ones too.
+  const weak=has('Cold Stare')?['Recruit','Duelist','Spearman','Knife Thrower']:['Recruit']
+  if(!e.rank.boss)for(const o of this.alive)if(o!==e&&weak.includes(o.rank.name)&&o.aware&&o.pos.distanceTo(p.pos)<10){o.stop(.1);o.pattern=null;o.fleeing=1;o.routed=.01;o.draw?.(false)}
+  const more=has('Five Graves')?2:has('Chain Execution')?1:0
+  for(const o of around.filter(o=>!o.rank.boss).slice(0,more)){this.effects.slash(this.chest(o),Math.random()*3,{length:4.5,width:.062,life:.35});o.die()}
+  if(has('Borrowed Blade')){const o=around[more];if(o)this.shoot(at,o,{from:'player'})}
+ }
+ // ---- thrown things ----
+ shoot(at,target,{from='foe',by}={}){
+  const mesh=new THREE.Mesh(new THREE.ConeGeometry(.05,.42,5).rotateX(Math.PI/2),glyphs(new THREE.MeshBasicMaterial({color:from==='foe'?'#ffd2bd':'#d8f4ff'}),{cell:[.04,.06],space:'rest',gap:.6}));this.scene.add(mesh);mesh.position.copy(at)
+  sfx.play('knife',{at})
+  const d=this.chest(target).sub(at),s={mesh,v:d.normalize().multiplyScalar(17),life:1.6,from,by};mesh.lookAt(at.clone().add(s.v));this.shots.push(s)
+ }
+ moveShots(dt){
+  for(const s of this.shots){
+   s.life-=dt;s.mesh.position.addScaledVector(s.v,dt);const p=this.player,at=s.mesh.position
+   if(s.from==='foe'&&flat(at.clone().sub(p.pos)).length()<.75&&Math.abs(at.y-p.pos.y-1.1)<1.4){
+    if(p.move===moves.block&&p.t<.42){
+     sfx.play('deflect',{at});this.effects.burst(at,{count:22,color:'#9fe6ff',speed:6});p.gain(1);this.freeze=.05
+     if(has('Return the Knife')&&s.by?.dead===undefined&&s.by){s.from='player';s.v.copy(this.chest(s.by).sub(at)).normalize().multiplyScalar(22);s.life=1.5;s.mesh.lookAt(at.clone().add(s.v));continue}
+     s.life=0
+    }else if(p.safe>0)continue
+    else{this.hurt(s.by||{pos:at.clone(),rank:{}},.75);s.life=0}
+   }else if(s.from==='player'){const e=this.alive.find(e=>flat(at.clone().sub(e.pos)).length()<.8);if(e){this.wound(e,{angle:0,holy:true},{amount:2});s.life=0}}
+  }
+  this.shots=this.shots.filter(s=>{if(s.life>0)return true;this.scene.remove(s.mesh);s.mesh.geometry.dispose();return false})
+ }
+ // ---- being attacked ----
+ strike(e,b){
+  const p=this.player
+  if(e.fake){this.puff(e,20);e.die();return}
+  if(e.foe){if(e.foe.dead===undefined&&e.pos.distanceTo(e.foe.pos)<b.reach*e.span+.4){const r=e.foe.struck(1.5,e.pos,{heavy:false,pierce:true});this.effects.burst(this.chest(e.foe),{count:14,color:'#ff6a50',speed:4});e.foe.foe||=r!=='killed'&&Math.random()<.6?e:undefined}return}
+  if(this.clash?.e===e)return
+  if(b.special){e.special(b);return}
+  if(b.quake)e.quake(b)
+  if(b.ranged){this.shoot(this.chest(e).add(new V(0,.2,0)),p,{by:e});return}
+  if(b.summon){this.onSummon?.(e,b);return}
+  const d=flat(p.pos.clone().sub(e.pos)),gap=d.length();let hit=gap<=b.reach*e.span
+  if(b.lane){const f=new V(Math.sin(e.goal),0,Math.cos(e.goal)),along=d.dot(f);hit=along>-.3&&along<b.reach*e.span&&d.addScaledVector(f,-along).length()<b.lane;this.effects.burst(e.pos.clone().addScaledVector(f,2.4).setY(e.pos.y+1.1),{count:10,color:'#ffd2bd',speed:4,dir:f})}
+  if(b.slam)sfx.play('slam',{at:e})
+  if(b.slam){this.effects.ring(e.pos.clone().addScaledVector(new V(Math.sin(e.goal),0,Math.cos(e.goal)),1.4).setY(e.pos.y+.1),'#d9b48a',b.reach);this.shake=.22}
+  if(b.stick)e.stun(b.stick)
+  // Low enough and the turning blade goes over you.
+  if(b.spin&&hit&&p.crouch&&!p.move&&!p.dead){this.effects.slash(p.pos.clone().setY(p.pos.y+1.5),0,{length:5,width:.07,color:'#e9f4f8',life:.22});p.gain(1);this.freeze=.06;e.stun(1.7);return}
+  // The guard was already up when it came.
+  if(hit&&!p.dead&&!this.clash&&!b.red&&!b.grabs&&p.move===moves.block&&p.t<.3){this.answered(e,'F');this.meet({e});return}
+  if(p.dead||p.safe>0||!hit||this.immune)return
+  if(b.grabs){sfx.play('punch',{at:p});p.grabbed={e,t:1.5};p.safe=.2;this.effects.burst(this.chest(p),{count:20,color:'#4d7a66',speed:3});return}
+  this.hurt(e,Math.min(e.damage?.(b)??1,b.fair?p.maxHp*.6:Infinity))
+ }
+ hurt(e,amount){
+  const p=this.player,sure=amount===Infinity;amount*=1-.08*(e.rank?.boss?0:armorTier()-1)
+  const fatal=p.hp-amount<.06
+  if(armorHas('Torment')&&e.struck&&!e.rank.boss){e.hp-=1;if(e.hp<=0&&e.dead===undefined)e.die()}
+  if(this.charm){if(this.charm()){p.safe=1.5;return}}
+  if(fatal&&this.onFatal?.(e))return
+  if(fatal&&!sure&&armorHas('Curse')&&!state.flags.curseSpent){state.flags.curseSpent=true;amount=0;p.hp=1;p.safe=1.4;this.effects.ring(p.pos.clone().setY(p.pos.y+.1),magics.Curse.color,6);this.effects.burst(this.chest(p),{count:60,color:magics.Curse.color,speed:5});if(pair('Curse'))this.blood=15;this.say?.('The curse takes the blow.');return}
+  if(fatal&&!sure&&has('The Debt')&&!state.flags.debtSpent&&!this.noDebt){state.flags.debtSpent=true;p.hp=2;p.safe=2;p.play(moves.hurt);this.effects.ring(p.pos.clone().setY(p.pos.y+.1),'#ffffff',6);this.say?.('You still owe something.');return}
+  sfx.hurt(e,amount,p)
+  p.hurt(e.pos,amount);this.freeze=.1;this.shake=.2;this.pain=1
+  this.effects.burst(this.chest(p),{count:26,color:'#ff3b2e',speed:5});this.effects.slash(this.chest(p),.7,{length:2.6,color:'#ff7a66'});this.onHurt?.(e);e.landed?.()
+  if(!p.dead&&p.hp<=1.01){
+   if(armorHas('Death')&&!this.risen){this.risen=true;this.raise(2,pair('Death')?25:15)}
+   if(armorHas('Blood')&&!state.flags.bloodSpent){state.flags.bloodSpent=true;for(const o of this.alive.filter(o=>!o.rank.boss&&o.pos.distanceTo(p.pos)<7).slice(0,3)){this.effects.burst(this.chest(o),{count:40,color:'#c23b3b',speed:5});o.die();p.hp=p.maxHp}}
+  }
+ }
+ get threats(){return this.alive.filter(e=>e.attacking&&!e.foe&&!e.blow.red&&!e.blow.ranged&&!e.blow.summon&&e!==this.clash?.e).sort((a,b)=>a.left-b.left)}
+ get threat(){return this.threats[0]}
+ dodge(){
+  const p=this.player,e=this.alive.find(e=>e.attacking&&!e.foe&&e.left<.38&&e.pos.distanceTo(p.pos)<(e.blow.ranged?9:e.blow.reach*e.span+1.2))||this.shots.find(s=>s.from==='foe'&&s.mesh.position.distanceTo(p.pos)<4)
+  if(!e)return
+  p.gain(1);this.slow=Math.max(this.slow,.22);if(has('Second Wind'))p.stamina=Math.min(p.maxStamina,p.stamina+1);this.dodged=3
+ }
+ // Which button answers this one right now. due: pressing it this moment works.
+ ask(e){
+  if(e.answer&&performance.now()-e.answer.at<240&&!(e.attacking&&e.blow!==e.answer.blow))return {...e.answer,hit:true}
+  if(e.dead!==undefined||e.foe||e.fake||this.clash?.e===e)return null
+  const p=this.player,b=e.blow,far=e.pos.distanceTo(p.pos)
+  if(e.attacking){
+   if(b.summon||(this.wail&&e.left>e.window*.55)||(e.untold&&e.left>e.window*e.untold))return null
+   // Red is shown on the ground. Only what you can block gets a mark.
+   if(b.red&&!b.parry)return null
+   if(b.spin)return far<b.reach*e.span+.5?{key:'F',due:e.left<.42}:null
+   if(b.parry)return {key:'F',due:e.left<.42}
+   if(b.ranged)return {key:'F',due:e.left+far/(b.special?13:17)<.36}
+   return {key:'F'}
+  }
+  // Thrown things ask for a block while they fly.
+  const s=this.shots.find(s=>s.from==='foe'&&s.by===e);if(s)return {key:'F',due:s.mesh.position.distanceTo(p.pos)/17<.36}
+  const w=e.flying?.().find(w=>!w.done);if(w)return {key:'F',due:w.m.position.distanceTo(p.pos)/13<.42}
+  return null
+ }
+ answered(e,key){e.answer={at:performance.now(),key,blow:e.blow}}
+ block(){
+  const p=this.player;if(p.dead||(p.move===moves.hurt&&p.t<.16)||p.move===moves.execute||p.move===moves.silent||(p.move?.tear&&p.t<p.move.contact)||this.clash||p.grabbed)return false
+  // A block cuts short whatever you were doing.
+  const e=this.threat
+  if(!e||e.pos.distanceTo(p.pos)>6){if(p.move===moves.block&&p.t<.45||p.move&&!this.near(p.pos,9))return false;for(const o of this.alive){const a=this.ask(o);if(a?.key==='F'&&a.due!==false)this.answered(o,'F')}const n=this.nearest(p.pos);p.parry(n?Math.atan2(n.pos.x-p.pos.x,n.pos.z-p.pos.z):p.yaw);return false}
+  // The attacker's swing meets the blade at once, however early the block came.
+  this.answered(e,'F');const T=.075;e.hurry=Math.max(1,e.left/T)
+  const d=flat(e.pos.clone().sub(p.pos));p.parry(Math.atan2(d.x,d.z));p.safe=e.rank.boss||e.rank.captain||e.rank.echoes?.2:.75
+  this.clash={e,t:T,from:e.pos.clone(),to:p.pos.clone().addScaledVector(d.normalize(),1.3*e.span).setY(e.pos.y)}
+  return true
+ }
+ meet(c){
+  const p=this.player,e=c.e,at=p.pos.clone().lerp(e.pos,.5);at.y=p.pos.y+1.3
+  sfx.parry(at)
+  this.effects.burst(at,{count:40,color:'#9fe6ff',speed:7,size:.1});this.effects.slash(at,.2,{length:1.8,color:'#bdefff',life:.14});this.effects.slash(at,1.75,{length:1.3,color:'#bdefff',life:.14})
+  this.freeze=.09;this.shake=.1;p.afterBlock=1.6;p.gain(p.hp<=1&&has('Last Stand')?2:1);this.power=Math.min(1,this.power+(swordMagic()?.1:0));this.blocks=(this.blocks||0)+1;this.onBlock?.(e)
+  if(blade('Onikiri'))p.perfect=true
+  if(has('Unbroken Circle'))for(const o of this.threats)if(o!==e&&o.pos.distanceTo(p.pos)<4.5)o.deflected(p.pos)
+  // Everyone else who was about to strike pulls back. Answer each one in time and nobody ever gets through.
+  for(const o of this.hostile)if(o!==e&&!o.rank.boss&&o.pos.distanceTo(p.pos)<6.5&&(o.attacking||o.pattern&&!o.move)&&!o.foe){if(o.attacking){const d=flat(o.pos.clone().sub(p.pos)).normalize();this.effects.burst(this.chest(o),{count:8,color:'#9fe6ff',speed:2.5,dir:d});o.stop(.22);o.hurry=0}o.pattern=null;if(o.mode==='blink'){o.mode='';o.fx.gone.value=0}o.wait=.35+Math.random()*.6}
+  this.shots=this.shots.filter(s=>{if(s.from!=='foe'||s.mesh.position.distanceTo(p.pos)>3.5)return true;this.effects.burst(s.mesh.position,{count:10,color:'#9fe6ff',speed:4});this.scene.remove(s.mesh);s.mesh.geometry.dispose();return false})
+  if(e.rank.skilled||e.rank.ghost||e.rank.echoes||e.rank.wet||e.noCounter){if(e.deflected(p.pos)&&blade('Raimei')&&this.blocks%3===0)for(const o of this.hostile)if(o!==e&&o.pos.distanceTo(p.pos)<4)o.stun();return}
+  this.doomed=e;e.hurry=0;e.deflected(p.pos);e.slide=null;p.combo=0
+  if(has('Still Point')){const o=this.hostile.filter(o=>o!==e&&!o.rank.boss&&o.pos.distanceTo(p.pos)<3).sort((a,b)=>a.pos.distanceTo(p.pos)-b.pos.distanceTo(p.pos))[0];this.spread=o?[o]:null}
+  p.play(moves.counter);p.reach(.1,new V(Math.sin(p.goal),0,Math.cos(p.goal)))
+ }
+ // ---- magic ----
+ unleash(){
+  const p=this.player,m=swordMagic();if(!m||this.power<1||p.dead)return false
+  this.power=pair_()?.2:0;const c=magics[m].color,at=p.pos.clone().setY(p.pos.y+.1),foes=this.hostile.filter(e=>e.pos.distanceTo(p.pos)<11).sort((a,b)=>a.pos.distanceTo(p.pos)-b.pos.distanceTo(p.pos)),kill=e=>{this.effects.slash(this.chest(e),Math.random()*3,{length:7,width:.2,color:c,life:.45});if(e.rank.boss){e.stun(2)}else e.die()}
+  sfx.power(m)
+  p.ready();this.effects.ring(at,c,9,.8);this.effects.burst(this.chest(p),{count:70,color:c,speed:5,fall:-1,life:1});this.shake=.15;this.freeze=.14
+  if(m==='Death')foes.slice(0,5).forEach(kill)
+  if(m==='Darkness'&&foes[0]){const e=foes.sort((a,b)=>b.hp-a.hp)[0],d=flat(e.pos.clone().sub(p.pos));p.freeze(d);p.pos.copy(e.pos).addScaledVector(d.normalize(),1.3);p.goal=p.yaw=Math.atan2(-d.x,-d.z);for(const k of p.cloths)k.first=true;kill(e);if(pair('Fear'))for(const o of foes)if(o!==e&&!o.rank.boss)o.fleeing=6}
+  const long=state.sword===FIRST||state.flags['final:'+m]?25:15
+  if(m==='Blood')this.blood=long
+  if(m==='Fear')for(const e of foes)if(!e.rank.boss){e.stop(.1);e.pattern=null;e.fleeing=8}
+  if(m==='Curse'&&foes[0])foes[0].cursed=15
+  if(m==='Torment')this.torment=long
+  if(m==='Possession')this.possess=15
+  changed();return true
+ }
+ turn(e,seconds){if(e.turned||e.dead!==undefined)return;e.turned=seconds;e.pattern=null;e.stop(.1);e.fx.flash.value=1;this.enemies=this.enemies.filter(o=>o!==e);this.allies.push(e);e.ally=true;for(const o of this.enemies)if(o.foe===e)o.foe=null}
+ raise(n,seconds){const p=this.player;for(let i=0;i<n;i++){const a=p.yaw+1.5+i*3.1,e=this.spawn('Hollow Guard',p.pos.x+Math.sin(a)*2,p.pos.z+Math.cos(a)*2);e.emerge();this.turn(e,seconds);this.effects.burst(e.pos.clone(),{count:30,color:magics.Death.color,speed:3,fall:-1})}}
+ ash(){const p=this.player;this.effects.burst(p.pos.clone().setY(p.pos.y+.8),{count:120,color:'#9a958a',speed:6,fall:1,life:1.4,size:.16});for(const e of this.alive)if(e.pos.distanceTo(p.pos)<5&&!e.rank.boss){e.pattern=null;e.mode='';e.rate=1;e.play(blind)}}
+ update(dt){
+  const c=this.clash,p=this.player;this.marked_=false
+  if(this.soon?.length){const now=this.soon.filter(s=>(s.t-=dt)<=0);this.soon=this.soon.filter(s=>s.t>0);for(const s of now)s.f()}
+  this.blood-=dt;if(this.possess>0)this.possess-=dt;p.afterBlock-=dt;p.stillFor_=Math.max(p.stillFor||0,(p.stillFor_||0)-dt*.5)
+  this.dodged=(this.dodged||0)-dt;this.silentTime-=dt;if(this.silentTime<=0)this.silents=0
+  if(this.hostile.length===0){this.risen=false}
+  p.hidden=armorHas('Darkness')&&p.stillFor>.6&&!this.near(p.pos,3)?Math.max(p.hidden,.1):p.hidden
+  if(p.grabbed){const g=p.grabbed;g.t-=dt;p.speed=0;if(g.e.dead!==undefined)p.grabbed=null;else if(g.t<=0){p.grabbed=null;this.hurt(g.e,1.25)}}
+  if(c){
+   const left=c.t;c.t-=dt;c.e.pos.lerp(c.to,Math.min(1,dt/Math.max(dt,left)))
+   if(c.t<=0){this.clash=null;this.meet(c)}
+  }
+  for(const e of this.enemies){
+   if(e.cursed>0)e.cursed-=dt
+   if(e.torment>0&&e.dead===undefined){e.torment-=dt;e.hp-=dt*(e.rank.boss?.12:.4);if(pair('Blood'))p.hp=Math.min(p.maxHp,p.hp+dt*.1);if(Math.random()<dt*6)this.effects.burst(this.chest(e),{count:3,color:magics.Torment.color,speed:1.5});if(e.hp<=0)e.die()}
+   if(armorHas('Possession')&&e.hp<1&&e.max>1&&e.dead===undefined&&!e.rank.boss&&e.aware&&!this.turnedOnce?.includes(e)&&this.alive.length>1)this.turn(e,15)
+   if(e.foe&&(e.foe.dead!==undefined||!this.allies.includes(e.foe)))e.foe=null
+  }
+  // One attacker at a time, two in larger groups. Their hits never land together.
+  for(const e of this.enemies)if(e.pattern&&!e.move&&e.mode!=='blink')e.pattern=null
+  const alive=this.hostile,onMe=alive.filter(e=>!e.foe),busy=onMe.filter(e=>e.attacking||e.mode==='blink'||(e.pattern&&e.beat<e.pattern.length-1));this.cooldown-=dt
+  const wail=onMe.some(e=>e.rank.wails&&e.pos.distanceTo(p.pos)<14);this.wail=wail
+  if(!p.dead&&!c&&!(p.hidden>0)&&!this.hold&&!p.grabbed&&this.cooldown<=0&&busy.length<(onMe.length>3?2:1)&&!busy.some(e=>e.mode==='blink'||(e.attacking&&e.left>.35)||e.pattern?.length>1)){
+   const ok=e=>!e.move&&e.mode!=='blink'&&e.wait<=0&&e.rank.patterns.length&&e.pos.distanceTo(p.pos)<(e.rank.near||4.4)*(e.rank.ghost?1.6:1)
+   const e=onMe.filter(ok).sort((a,b)=>a.wait-b.wait)[0]
+   if(e){
+    e.choose?e.choose(p,this):e.begin();const [a,b]=e.rank.rest;e.wait=a+Math.random()*(b-a);this.cooldown=onMe.length>3?.35:.15
+    // Masks repeat each other half a beat later.
+    if(e.rank.echoes)onMe.filter(o=>o!==e&&o.rank.echoes&&!o.move&&o.pos.distanceTo(p.pos)<6).slice(0,2).forEach((o,i)=>{o.delay=.5*(i+1);o.wait=2.5+Math.random()})
+    if(e.rank.splits)for(const s of [-2,2]){const f=this.spawn(e.level_??kind['Hollow Captain'],e.pos.x,e.pos.z);f.fake=true;f.hp=.1;f.spot=s;f.mode='blink';f.blinkT=0;f.mid=false;f.pattern=e.pattern;f.beat=0;f.rank={...f.rank,splits:false}}
+   }
+  }
+  for(const e of onMe){
+   if(e.delay>0){e.delay-=dt;if(e.delay<=0&&!e.move&&!p.dead)e.begin()}
+   if(e.rank.calls&&!e.called&&e.hp<=e.max/2&&!e.move){e.called=true;this.say?.(e.name+' calls for men.');for(let i=0;i<2;i++){const a=Math.random()*6.28,o=this.spawn('Recruit',p.pos.x+Math.cos(a)*11,p.pos.z+Math.sin(a)*11);o.fadeIn=1;o.group=e.group}}
+   if(e.rank.wails){e.wailT=(e.wailT||0)-dt;if(e.wailT<=0){e.wailT=1.6;this.effects.ring(e.pos.clone().setY(e.pos.y+.1),'#e9e7e0',7,1.4)}}
+  }
+  for(const a of this.allies){
+   if(a.turned){a.turned-=dt;if(a.turned<=0&&a.dead===undefined){if(a.rank.ghost)this.puff(a);a.die();a.dead=3}}
+   if(a.dead!==undefined)continue
+   if(!a.foe||a.foe.dead!==undefined)a.foe=this.hostile.sort((x,y)=>x.pos.distanceTo(a.pos)-y.pos.distanceTo(a.pos))[0]
+   if(a.foe&&!a.move&&a.wait<=0&&a.foe.pos.distanceTo(a.pos)<3.6){a.pattern=[a.rank.patterns[0]?.[0]||blows.cutA(.6)];a.beat=0;a.swing();a.wait=.7+Math.random()}
+  }
+  this.moveShots(dt);this.tells.step();this.gore.step(dt,this.time||0)
+  // Keep bodies apart.
+  const all=[p,...this.alive.filter(e=>!(e.lift>.8)&&!e.unseen_),...this.allies.filter(a=>a.dead===undefined)]
+  for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++){
+   const a=all[i],b=all[j],d=flat(b.pos.clone().sub(a.pos)),far=d.length()||.01,min=.95*(a.size+b.size)/2
+   if(far<min&&!(i===0&&(p.move?.heavy||p.move?.pass||p.move===moves.execute))){d.multiplyScalar((min-far)/far*.35);if(b.fixed)a.pos.sub(d);else if(i===0)b.pos.add(d);else{if(!a.fixed)a.pos.sub(d);b.pos.add(d)}}
+  }
+  const keep=e=>{if(e.gone<1)return true;e.remove();return false}
+  this.enemies=this.enemies.filter(keep);this.allies=this.allies.filter(keep)
+  this.clear=alive.length?0:this.clear+dt
+ }
+}
+const pair_=()=>armorHas(swordMagic())

@@ -1,0 +1,227 @@
+import * as THREE from 'three'
+import {Fighter,move,follow,wrap} from './fighter.js'
+import {sense} from './stealth.js'
+import {has,armorHas} from './state.js'
+import {ARMY} from './army.js'
+const V=THREE.Vector3
+const common={rim:'#8d8676',steel:'#d7dde0',trail:'#ff8c70',lite:true}
+// One blow: clip segments, when it lands and who it reaches.
+// red: cannot be blocked. reach: meters. lane: half width of a straight thrust. next: when the following blow may start.
+export const blow=(segments,window,o={})=>{const last=segments[segments.length-1];if(o.next)segments=[...segments,[o.next,last[1],last[3],last[3]]];return ({...move(segments,{contact:window,sweep:[window-.15,window+.12],fade:.12,attack:true}),window,reach:2.2,...o})}
+const chopSlow=(w,o)=>{const k=w/.82;return blow([[.36*k,'Sword_Attack',.05,.278],[.29*k,'Sword_Attack',.278,.3],[.17*k,'Sword_Attack',.3,.47],[.16,'Sword_Attack',.47,.62],[.6,'Sword_Attack',.7,1.45]],w,o)}
+const cutA=(w,o)=>blow([[w*.69,'Sword_Regular_A',0,.13],[w*.31,'Sword_Regular_A',.13,.25],[.14,'Sword_Regular_A',.25,.433],[.65,'Sword_Regular_A_Rec',.1,.95]],w,o)
+const cutB=(w,o)=>blow([[w*.69,'Sword_Regular_B',0,.14],[w*.31,'Sword_Regular_B',.14,.29],[.16,'Sword_Regular_B',.29,.5],[.65,'Sword_Regular_B_Rec',.2,.98]],w,o)
+const over=(w,o)=>blow([[w*.5,'Sword_Regular_C',.25,.545],[w*.28,'Sword_Regular_C',.545,.56],[w*.22,'Sword_Regular_C',.56,.7],[.3,'Sword_Regular_C',.7,1.0],[.8,'Sword_Regular_C',1.1,1.95]],w,o)
+const thrust=(w,o)=>blow([[w*.35,'Sword_Dash_RM',0,.142],[w*.5,'Sword_Dash_RM',.142,.15],[w*.15,'Sword_Dash_RM',.15,.4],[.25,'Sword_Dash_RM',.4,.6],[.55,'Sword_Dash_RM',.9,1.53]],w,{grip:.6,red:true,reach:4,lane:.75,sweep:null,...o})
+const throwKnife=w=>blow([[w*.6,'OverhandThrow',0,.2],[w*.4,'OverhandThrow',.2,.34],[.2,'OverhandThrow',.34,.6],[.45,'OverhandThrow',.9,1.33]],w,{grip:0,ranged:true,reach:13,sweep:null})
+const grab=w=>blow([[w*.55,'Zombie_Scratch',.1,.5],[w*.2,'Zombie_Scratch',.5,.54],[w*.25,'Zombie_Scratch',.54,.75],[.3,'Zombie_Scratch',.75,1.05],[.7,'Zombie_Scratch',1.05,1.79]],w,{grip:0,red:true,grabs:true,reach:1.9,sweep:null})
+// Spear work. poke: a short straight jab that can be blocked. sweep: the shaft swung wide and low, red, dash out of the circle.
+const poke=(w,o)=>blow([[w*.4,'Sword_Dash_RM',0,.142],[w*.45,'Sword_Dash_RM',.142,.15],[w*.15,'Sword_Dash_RM',.15,.4],[.18,'Sword_Dash_RM',.4,.6],[.4,'Sword_Dash_RM',.9,1.3]],w,{grip:.6,reach:3.3,lane:.6,sweep:null,rush:3.5,spear:'poke',...o})
+const sweep=(w,o)=>blow([[w*.72,'Sword_Regular_B',0,.14],[w*.28,'Sword_Regular_B',.14,.29],[.18,'Sword_Regular_B',.29,.5],[.7,'Sword_Regular_B_Rec',.2,.98]],w,{grip:.6,red:true,still:true,reach:2.7,spear:'sweep',...o})
+// A guarded hop back to keep the point between you and him.
+const hop=move([[.1,'Sword_Block',0,.112],[.28,'Sword_Block',.112,.5],[.12,'Sword_Block',.65,.8]],{grip:.6,fade:.06,hop:true})
+export const blows={chopSlow,cutA,cutB,over,thrust,throwKnife,grab,poke,sweep}
+// Which spear move fits the distance. long: from reach. double: two pokes. sweep: when you are too close. hop: step back, then thrust.
+const spearman={long:[thrust(.95,{spear:'long'})],double:[poke(.7,{next:.24}),poke(.52)],sweep:[sweep(1)],after:[thrust(.85,{spear:'long'})]}
+const guardSpear={long:[thrust(.78,{spear:'long'})],double:[poke(.56,{next:.18}),poke(.42)],sweep:[sweep(.82)],after:[thrust(.72,{spear:'long'})],more:[[poke(.55,{next:.2}),sweep(.8)],[thrust(.82,{next:.35,spear:'long'}),thrust(.62,{spear:'long'})]]}
+const dark={...common,rim:'#59605c',hat:'#3a3a36'}
+// Every soldier of the Shogun wears the same colors (army.js). How much armor shows his rank.
+const army={...common,robe:ARMY.robe,body:ARMY.body,accent:ARMY.accent,hat:ARMY.hat,rim:ARMY.rim,steel:ARMY.steel,trail:ARMY.trail,set:'Army'}
+// Spirits are a sick pale green, never white.
+const wraith={robe:'#8fb08f',body:'#5f7c62',accent:'#b3cfa9',hat:'#82a385',rim:'#c2dcb8',steel:'#cfeec6',trail:'#a9e0a0'}
+// A pattern is a list of blows. Deflecting one leads into the next. Deflecting the last leaves them open.
+export const ranks=[
+ {name:'Recruit',hp:2,rest:[1.1,2.2],pace:1.9,patterns:[[chopSlow(.82)]],look:{...army,robe:'#3d3f46',army:'recruit'}},
+ {name:'Duelist',hp:3,rest:[.9,1.7],pace:2.3,skilled:true,patterns:[[cutA(.55)]],look:{...army,army:'light'}},
+ {name:'Heavy',hp:5,rest:[1.3,2.2],pace:1.6,skilled:true,armored:true,patterns:[[over(.69)]],look:{...army,army:'heavy',size:1.2}},
+ {name:'Spearman',hp:3,rest:[1.2,2.3],pace:2,far:3.4,near:4.6,spear:spearman,patterns:[spearman.long,spearman.double,spearman.sweep],look:{...army,army:'light',weapon:'spear'}},
+ {name:'Knife Thrower',hp:1,rest:[1.4,2.6],pace:2.4,far:7.5,near:12,shy:true,patterns:[[throwKnife(.6)]],look:{...army,army:'light',weapon:'knives',size:.96}},
+ {name:'Captain',hp:6,rest:[1.1,1.9],pace:2.3,skilled:true,armored:true,captain:true,calls:true,patterns:[[cutA(.6),cutB(.52)],[over(.72)],[cutB(.6),over(.7)]],look:{...army,army:'captain',size:1.15}},
+ {name:'Hollow Guard',hp:2,rest:[1.2,2.2],pace:1.5,ghost:true,blinks:true,patterns:[[cutA(.7)]],look:{...common,...wraith,helmet:true,ghost:true}},
+ {name:'Hollow Captain',hp:7,rest:[1.4,2.1],pace:1.6,ghost:true,blinks:true,splits:true,captain:true,skilled:true,patterns:[[cutA(.66)],[cutB(.62),cutA(.5)]],look:{...common,...wraith,robe:'#a1c19e',accent:'#c6e0ba',rim:'#d2ecc6',steel:'#dcf6d2',trail:'#bdeeb2',helmet:true,ghost:true,size:1.28,crest:'#c9e8b9'}},
+ {name:'Drowned',hp:3,rest:[.8,1.8],pace:1.1,creeps:true,wet:true,patterns:[[grab(.85)]],look:{...common,robe:'#2c3f3d',body:'#1a2624',accent:'#45604a',hat:'#22302c',rim:'#3d574f',weapon:'none',bare:true,drips:true}},
+ {name:'Masked',hp:2,rest:[1.6,2.4],pace:1.9,echoes:true,patterns:[[cutA(.78)]],look:{...common,robe:'#7f9a80',body:'#3e4a3f',accent:'#8a2f2a',hat:'#3e4a3f',rim:'#9fbb9a',steel:'#c4dcbc',mask:'#b9d2ae',bare:true}},
+ {name:'Puppet',hp:4,rest:[.9,1.6],pace:1.7,jerks:true,armored:true,skilled:true,slowTurn:.7,patterns:[[cutA(.9)],[over(.95)]],look:{...common,robe:'#5f5a3a',body:'#77744a',accent:'#b5322e',hat:'#4a4630',rim:'#b5322e',mask:'#b4bd90',bare:true,cords:true}},
+ {name:'Mourner',hp:1,rest:[9,9],pace:1.2,far:9,shy:true,wails:true,patterns:[],look:{...common,robe:'#a3c09f',body:'#62785f',accent:'#9fbb98',hat:'#9fbb98',rim:'#bcd6b4',weapon:'none',veil:'#b2cea9'}},
+ {name:'Hatamoto',hp:5,rest:[.8,1.5],pace:2.5,skilled:true,armored:true,elite:true,patterns:[[cutA(.52,{next:.3}),cutB(.48)],[cutB(.5,{next:.28}),cutA(.46,{next:.5}),over(.62)],[thrust(.78,{next:.3}),cutB(.5)]],look:{...army,army:'elite',size:1.05}},
+ {name:'Hunter',hp:4,rest:[.9,1.6],pace:2.6,skilled:true,elite:true,patterns:[[cutA(.54,{next:.3}),cutB(.5)],[cutB(.54)],[thrust(.85)]],look:{...common,robe:'#4f4740',body:'#211d1a',accent:'#8a6a3c',hat:'#2c2824',rim:'#5a4630',trail:'#ffb27a',set:'Hunter'}},
+ {name:'Hunter Knives',hp:3,rest:[1.3,2.2],pace:2.6,far:6.5,near:12,shy:true,elite:true,patterns:[[throwKnife(.55)]],look:{...common,robe:'#4f4740',body:'#211d1a',accent:'#8a6a3c',hat:'#2c2824',rim:'#5a4630',weapon:'knives',set:'Hunter'}},
+ {name:'Hatamoto Spear',hp:4,rest:[.9,1.7],pace:2.3,skilled:true,elite:true,far:3.4,near:4.8,spear:guardSpear,patterns:[guardSpear.long,guardSpear.double,guardSpear.sweep,...guardSpear.more],look:{...army,army:'elite',weapon:'spear',size:1.05}}
+]
+export const kind=Object.fromEntries(ranks.map((r,i)=>[r.name,i]))
+const hurt=move([[.4,'Hit_Chest',0,.33]],{grip:.3,fade:.03})
+export const bow=(t=1.5,answer)=>({...move([[t,'Idle_Loop',0,t]],{grip:0,fade:.2}),bow:true,answer})
+const guard=move([[.06,'Sword_Block',0,.112],[.22,'Sword_Block',.112,.5],[.25,'Sword_Block',.65,1.1]],{fade:.04})
+export const parried=move([[.16,'Hit_Chest',0,.2]],{grip:.5,fade:.03})
+const open=move([[.3,'Hit_Chest',0,.33],[.85,'Crouch_Idle_Loop',0,.85]],{grip:.4,fade:.04,open:true})
+const longOpen=move([[.3,'Hit_Chest',0,.33],[1.35,'Crouch_Idle_Loop',0,1.35]],{grip:.4,fade:.04,open:true})
+export const blind=move([[.3,'Hit_Head',0,.3],[1.7,'Idle_No_Loop',0,1.7]],{grip:0,fade:.06,open:true})
+const fall=move([[1.35,'Death01',.15,2.39]],{stay:true,grip:0,fade:.08})
+const thrown=move([[.7,'Hit_Knockback',.03,.83]],{stay:true,grip:0,fade:.05})
+export const pinned=move([[9,'Hit_Chest',.2,.24]],{stay:true,grip:0,fade:.05})
+const rise=move([[1.5,'LayToIdle',0,1.53]],{grip:0,fade:.01})
+
+// Pieces that make a fighter recognizable from far away.
+export function trim(prop,glyphs,std,look){
+ const mat=(c,cell=[.03,.05],gap=.4)=>glyphs(std(c),{cell,gap,space:'rest'}),mesh=(g,m)=>new THREE.Mesh(g,m)
+ if(look.crest){
+  const s=new THREE.Shape();s.moveTo(0,-.02);s.quadraticCurveTo(.26,.06,.3,.34);s.quadraticCurveTo(.16,.12,0,.1);s.quadraticCurveTo(-.16,.12,-.3,.34);s.quadraticCurveTo(-.26,.06,0,-.02)
+  const c=mesh(new THREE.ShapeGeometry(s),glyphs(new THREE.MeshBasicMaterial({color:look.crest,side:THREE.DoubleSide}),{cell:[.03,.05],gap:.55,space:'rest'}));c.position.set(0,.06,.13);this.hat.add(c)
+ }
+ if(look.mask){
+  const g=new THREE.SphereGeometry(.125,14,10,0,Math.PI*2,0,Math.PI*.52).rotateX(Math.PI/2);const m=prop('head',mesh(g,glyphs(new THREE.MeshBasicMaterial({color:look.mask,side:THREE.DoubleSide}),{cell:[.03,.04],gap:.7,space:'rest'})),[0,.08,.06])
+  for(const x of [-.045,.045]){const e=mesh(new THREE.BoxGeometry(.045,.012,.02),new THREE.MeshBasicMaterial({color:'#080808'}));e.position.set(x,.03,.115);m.add(e)}
+  const hair=prop('head',mesh(new THREE.SphereGeometry(.135,14,10),mat('#1b1a19')),[0,.1,-.02]);hair.scale.y=1.05
+ }else if(look.bare){const h=prop('head',mesh(new THREE.SphereGeometry(.13,14,10),mat(look.hair||'#201d1b')),[0,.11,-.015]);const k=mesh(new THREE.SphereGeometry(.05,8,6),h.material);k.position.set(0,.13,-.06);h.add(k)}
+ if(look.veil)for(let i=0;i<10;i++){const a=i/10*6.283,m=mesh(new THREE.PlaneGeometry(.17,.42),mat(look.veil===true?'#f0eee6':look.veil,[.02,.034],.2));m.material.side=THREE.DoubleSide;m.position.set(Math.sin(a)*.28,-.2,Math.cos(a)*.28);m.rotation.y=a;this.hat.add(m)}
+ if(look.drips)for(let i=0;i<9;i++){const m=mesh(new THREE.ConeGeometry(.03,.5+.3*Math.random(),4),mat(i%2?'#42614a':'#1a2a28'));m.rotation.x=Math.PI;prop(i<5?'spine003':'head',m,[(Math.random()-.5)*.35,i<5?-.1:-.05,(Math.random()-.5)*.3])}
+ if(look.cords)for(const b of ['handL','handR','head','footL','footR']){const m=mesh(new THREE.CylinderGeometry(.008,.008,5,4),new THREE.MeshBasicMaterial({color:'#c8352f'}));m.position.y=2.5;const p=prop(b,m,[0,0,0]);m.parent.upright=true}
+}
+Fighter.prototype.extra=trim
+
+export class Enemy extends Fighter{
+ constructor(scene,kit,rank){
+  const r=typeof rank==='number'?ranks[rank]:rank.look?rank:{...ranks[rank.kind],...rank.over}
+  super(scene,kit,r.look)
+  this.rank=r;this.hp=this.max=r.hp;this.level=r.level??rank;this.name=r.name;this.side_='foe'
+  this.draw(true);this.guard=r.creeps||r.wails?0:1;this.wait=.6+Math.random();this.side=Math.random()<.5?-1:1;this.ring=(r.far||2.7)+Math.random()*1.1;this.gone=0;this.fadeIn=0
+  this.aware=true;this.rate=1;this.calm=0;this.mode=r.ghost?'mist':''
+ }
+ // How far blows carry. A Sin looks larger than it reaches.
+ get span(){return this.rank.span||this.size}
+ get blow(){return this.move?.attack?this.move:null}
+ get attacking(){return !!this.blow&&this.t<this.blow.contact&&!this.fake}
+ // Seconds until the blow lands.
+ get left(){return (this.blow.contact-this.t)/this.rate}
+ get window(){return this.blow.window/this.rate}
+ get opened(){return !!this.move?.open}
+ get solid(){return !(this.lift>.8)&&(!this.rank.ghost||this.mode!=='mist'||this.opened||!!this.blow||this.move===hurt)}
+ begin(pattern){
+  const list=this.rank.patterns;this.pattern=pattern||list[Math.floor(Math.random()*list.length)];this.beat=0
+  if(this.rank.blinks&&!this.fake&&!this.mid){this.mode='blink';this.blinkT=0;return}
+  this.swing()
+ }
+ swing(){
+  const b=this.pattern[this.beat]
+  // A bow in the middle of a string is not a blow. Cutting into it is answered.
+  if(b.bow){this.rate=1;this.mode='';this.play(b,()=>this.follow());return}
+  this.play(b);this.hurry=0;this.struckYet=false;this.mode=''
+  // Skills and Fear give the player more time to read the blow.
+  let k=1;if(has('Patient Eye'))k*=1.12;if(has('Still Point'))k*=1.15;if(this.beat&&has('Between Blows'))k*=1.15;if(armorHas('Fear'))k*=1.15;if(this.slowed)k*=1.2
+  this.rate=(this.haste||1)/k
+ }
+ // A string goes on whether its last blow was blocked or missed.
+ // Spear men choose by distance and step back when you are inside the point.
+ choose(p){
+  const S=this.rank.spear;if(!S||this.fake)return this.begin()
+  const d=this.pos.distanceTo(p.pos),pick=a=>a[Math.floor(Math.random()*a.length)]
+  if(d<2.3&&!(this.hopped>0)&&Math.random()<.6){const away=this.pos.clone().sub(p.pos).setY(0).normalize();this.hopped=2.5;this.pattern=null;this.rate=1;this.mode='';this.play(hop,()=>{if(this.dead===undefined&&!this.move)this.begin(S.after)});this.reach(1.7,away,0,.34);return}
+  this.begin(d<2.9?pick([S.sweep,S.sweep,S.double]):pick([S.long,S.double,...(S.more||[])]))
+ }
+ follow(){if(this.pattern&&++this.beat<this.pattern.length&&this.dead===undefined){this.swing();return true}this.pattern=null;return false}
+ struck(damage,from,{lethal,heavy,pierce,holy,third}={}){
+  const away=this.pos.clone().sub(from).setY(0).normalize(),r=this.rank
+  if(!this.solid&&(!holy||this.lift>.8))return 'passed'
+  if(this.move?.bow&&this.move.answer&&this.aware&&!lethal){this.pattern=[this.move.answer];this.beat=0;this.swing();this.scorned?.();return 'blocked'}
+  const behind=away.x*Math.sin(this.yaw)+away.z*Math.cos(this.yaw)>.35
+  if(r.jerks&&behind)lethal=true
+  const opened=this.opened||this.move===hurt||(!!this.blow&&!r.boss)
+  if(r.boss&&lethal){lethal=false;damage=Math.max(damage,2)}
+  if(r.skilled&&!lethal&&!pierce&&!opened&&!this.slowed&&(!heavy||r.boss)&&(!r.armored||r.boss)&&this.aware){
+   if(!this.blow&&!(this.eager&&this.move===guard)){this.rate=1;this.play(guard)}this.reach?.(.25,away,0,.15);this.wait=Math.min(this.wait,this.eager?0:.35);return 'blocked'}
+  if(r.armored&&!r.boss&&!opened&&!pierce&&!lethal&&!heavy&&!third)damage*=.5
+  this.hp=lethal?0:this.hp-damage;this.fx.flash.value=.9;this.aware=true
+  if(this.hp<=0.01){this.die(away,heavy);return 'killed'}
+  if((!r.armored||this.move?.open)&&!r.boss){if(!this.move?.open){this.play(hurt);this.pattern=null;this.wait=Math.max(this.wait,.5)}if(!this.slide||this.move===hurt)this.reach(.35,away,this.t,this.t+.15)}
+  return 'hit'
+ }
+ die(away=new V(Math.sin(this.yaw),0,Math.cos(this.yaw)).negate(),heavy){
+  this.hp=0;this.dead=0;this.broken=!!heavy;this.pattern=null;this.rate=1;this.mode='';this.play(heavy?thrown:fall);this.goal=Math.atan2(-away.x,-away.z);this.reach(heavy?1.6:.5,away,0,.35);this.onDeath?.(this)
+ }
+ stun(seconds=1.15){this.pattern=null;this.rate=1.15/seconds;this.mode='';this.play(has('Iron Wrist')?longOpen:open)}
+ deflected(from){
+  const away=this.pos.clone().sub(from).setY(0).normalize()
+  if(this.pattern&&this.beat<this.pattern.length-1){this.play(parried,()=>this.follow()||0);this.reach(.3,away,0,.12);return false}
+  this.pattern=null;this.rate=this.rank.openRate||1;this.play(has('Iron Wrist')?longOpen:open);this.reach(.6,away,0,.2);this.wait=.4;return true
+ }
+ update(dt,player,time,wind,fight){
+  this.fx.flash.value*=1-follow(.05,dt)
+  if(this.haunt&&!this.hush_&&this.dead===undefined&&fight){this.haunt(dt,fight.effects,time);for(const [g,v,x] of this.turning)g.rotation[x]+=v*dt}
+  const target=this.aimAt||(this.foe&&this.foe.dead===undefined&&!this.foe.remove_?this.foe:player),r=this.rank
+  const to=target.pos.clone().sub(this.pos).setY(0),far=to.length();to.normalize()
+  const face=Math.atan2(to.x,to.z),turn=r.slowTurn
+  this.backward=false;if(this.hopped>0)this.hopped-=dt;if(this.slowed)this.slowed=Math.max(0,this.slowed-dt)
+  if(this.dead!==undefined){
+   this.dead+=dt;this.tick(dt);this.look(dt,.1)
+   // Ghosts burst at once. Water takes the drowned. People stay a while.
+   const [a,b]=r.ghost?[.02,.35]:r.wet?[.5,.8]:[this.keep||4,1.2]
+   this.gone=Math.max(0,(this.dead-a)/b);this.fx.gone.value=Math.max(this.gone,r.ghost?.2:0)
+  }else if(this.mode==='blink'){
+   // Vanish, then return behind the player.
+   this.blinkT+=dt;const p=this.blinkT;this.speed=0
+   if(p<.35)this.fx.gone.value=p/.35
+   else if(!this.mid){this.mid=true;const a=player.yaw+(this.spot??0)+Math.PI+(Math.random()-.5)*.5;this.pos.set(player.pos.x+Math.sin(a)*2.3,player.pos.y,player.pos.z+Math.cos(a)*2.3);this.yaw=this.headYaw=this.goal=Math.atan2(player.pos.x-this.pos.x,player.pos.z-this.pos.z);this.sure=null;for(const c of this.cloths)c.first=true;fight?.puff(this,10)}
+   else{this.fx.gone.value=Math.max(0,1-(p-.35)/.25);if(p>.6){this.mid=false;if(this.pattern)this.swing();else this.mode=r.ghost?'mist':''}}
+   this.look(dt,.05)
+  }else if(this.move){
+   this.speed=0;this.vel.set(0,0,0)
+   const b=this.blow;if(this.move.bow)this.goal=face
+   if(b&&this.t<b.contact){
+    const left=this.left
+    if(left>(b.red?.2:.14))this.goal=face
+    const want=far-(b.ranged?0:b.lane?2.4:1.45)*this.span
+    if(!b.ranged&&!b.still&&left>.03&&want>0){const s=Math.min(want,(b.rush||(left<.25?6.5:this.eager?4:2.6))*dt);this.pos.addScaledVector(b.lane&&left<.2?new V(Math.sin(this.goal),0,Math.cos(this.goal)):to,s);this.vel.copy(to).multiplyScalar(s/dt)}
+   }
+   this.look(dt,turn||.08)
+   let k=(this.hurry||1)*this.rate
+   // Puppets freeze partway through, then drop the rest of the swing at once.
+   if(r.jerks&&b&&this.t<b.contact&&!this.hurry){const q=this.t/b.contact;k*=q>.3&&q<.5?.35:1.15}
+   const was=this.move;this.tick(dt*k)
+   if(b&&this.move===b&&this.t>b.contact+(b.next??.28)&&this.pattern&&this.beat<this.pattern.length-1)this.follow()
+   else if(!this.move&&was===b){this.pattern=null;if(r.ghost)this.mode='mist'}
+   if(!this.attacking&&!this.hurry_)this.hurry=0
+   if(!this.move&&r.ghost)this.mode='mist'
+  }else if(this.fleeing>0){
+   // Broken by an execution: he keeps running and is never seen again. For the camp he counts as beaten.
+   if(this.routed){this.fleeing=1;this.routed+=dt;const left=this.routed>3&&far>22||this.routed>9;this.fx.gone.value=Math.max(this.fx.gone.value,left?1:0);if(left){this.dead=99;this.gone=1;fight.onRout?.(this)}}
+   else this.fleeing-=dt;this.locomote(dt,{dir:to.clone().negate(),speed:this.pace.run*.9,run:1,sneak:0},undefined,.16)
+  }else if(!this.aware){
+   this.patrol(dt,player,far,fight)
+  }else{
+   this.wait-=dt*(this.calm>0?0:1);this.calm-=dt
+   const dir=new V(),gap=far-this.ring
+   if(gap>.35)dir.copy(to)
+   else{dir.set(to.z*this.side,0,-to.x*this.side).addScaledVector(to,gap*1.2);if(gap<-.5)this.backward=true}
+   dir.normalize()
+   const gone=player.dead||player.hidden>0
+   const stalk=r.boss&&r.sin&&r.sin!=='Wrath'
+   const speed=gone||this.still_?0:stalk||this.eager?(gap>.35?(this.eager&&this.wait<.35?this.pace.run*.85:r.pace*(gap>4?1.5:1)):.55):r.shy&&gap<-2?this.pace.run*.55:gap>.35?(gap>4&&!r.creeps?this.pace.run*.8:r.pace):.55
+   this.locomote(dt,{dir,speed,run:stalk&&!(this.eager&&this.wait<.35)?0:speed>1.5?Math.min(1,(speed-1.2)/3):0,sneak:r.creeps?.6:0},face,turn||.16)
+   if(r.ghost)this.mode='mist'
+  }
+  if(r.ghost&&this.dead===undefined&&this.mode!=='blink'){const want=this.solid?0:.42;this.fx.gone.value+=(want-this.fx.gone.value)*follow(.08,dt)}
+  else if(!r.ghost&&this.dead===undefined&&this.fadeIn>0){this.fadeIn-=dt;this.fx.gone.value=Math.max(0,this.fadeIn)}
+  // Two steps of animation per shown pose make wood look like wood.
+  if(r.jerks&&this.dead===undefined){this.acc=(this.acc||0)+dt;if(this.acc<.085&&!this.blow){this.settle(dt);return}const d=this.blow?dt:this.acc;this.acc=0;this.animate(Math.min(d,.1),wind,time)}
+  else this.animate(dt,wind,time)
+ }
+ // Walk between posts until something is seen or heard.
+ patrol(dt,player,far,fight){
+  const sneaking=player.sneak>.5,grass=sneaking&&player.covered,d=player.pos.clone().sub(this.pos).setY(0).normalize()
+  const ahead=d.x*Math.sin(this.headYaw)+d.z*Math.cos(this.headYaw)
+  let see=grass?2.2:sneaking?6:11;if(player.hooded)see*=.35;else if(player.straw)see*=.65;let hear=(sneaking?1.1:player.run>.5?6:3)*(has('Soft Step')?.5:1)*(Fighter.world?.deckAt(player.pos.x,player.pos.z)?has('Rope Walker')?.4:1.5:1)
+  // For a breath after a silent kill nobody understands what they saw. That breath is for the next one.
+  const k=sense(this,player,Fighter.world,see,hear);see=k.see;hear=k.hear
+  const noticed=!player.dead&&!(fight.silentTime>1.9)&&!(player.hidden>0)&&((ahead>.45&&far<see)||far<hear)
+  this.alarm=Math.max(0,Math.min(1,(this.alarm||0)+(noticed?dt*(far<4?3:1.3)*k.rate:-dt*.5*k.decay)))
+  if(this.alarm>=1){fight.alert(this);return}
+  const posts=this.posts||[this.home||(this.home=this.pos.clone())];this.post=(this.post||0)%posts.length
+  const lure=fight.lure&&fight.lure.pos.distanceTo(this.pos)<14?fight.lure.pos:null,goal=(lure||posts[this.post]).clone().sub(this.pos).setY(0),D=goal.length()
+  if(this.alarm>.25||D<.5||this.rest_>0){
+   if(D<.5&&!(this.rest_>0)&&this.alarm<.25){this.rest_=2+Math.random()*3;this.post++}
+   this.rest_-=dt;this.locomote(dt,{dir:this.dir,speed:0,run:0,sneak:0},this.alarm>.25?Math.atan2(d.x,d.z):this.facing,.25)
+  }else this.locomote(dt,{dir:goal.normalize(),speed:1.25,run:0,sneak:0},undefined,.25)
+ }
+ // Rise out of the ground or water.
+ emerge(){this.play(rise);this.fadeIn=1;this.fx.gone.value=1}
+}

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' blob: data:">
+<title>Shogun</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<body>
+<div id="hud">
+ <div id="bars"><div id="health"></div><div id="stamina"></div><div id="resolve"><i></i><i></i><i></i><i></i><i></i><span></span></div><div id="power" hidden><i></i><span></span><b hidden>R</b></div></div>
+ <div id="quick"></div>
+</div>
+<div id="task"></div><div id="info"></div>
+<div id="tags"></div><div id="pain"></div>
+<div id="use" hidden><b>E</b><span></span></div>
+<div id="hint" hidden></div>
+<div id="goal" hidden><i>◇</i><span></span></div>
+<div id="place"><b></b><span></span></div>
+<div id="boss" hidden><b></b><i></i></div>
+<div id="timer" hidden><span></span><i></i></div>
+<div id="toasts"></div><div id="gains"></div><div id="sub"></div>
+<div id="strike" hidden><i></i><u></u></div>
+<div id="talk" hidden><b id="who"></b><p id="words"></p><div id="options"></div><em id="more"></em></div>
+<div id="inspect" hidden></div>
+<div id="say"></div><div id="fade"></div><div id="film" hidden></div><div id="skip" hidden>Any key: next picture · Esc: skip all</div><div id="name" hidden></div>
+<div id="menu" hidden><header><nav></nav><span class="points"></span></header><main id="page"></main><footer></footer></div>
+<div id="splash"><i>将軍</i><b>SHOGUN</b></div>
+<div id="title"><div class="legacy"><button id="continue" hidden>Continue</button><button id="new">New journey</button></div></div>
+<div id="error"></div>
+<script type="module" src="game.js"></script>
+</body></html>

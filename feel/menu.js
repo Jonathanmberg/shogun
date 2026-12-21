@@ -1,0 +1,86 @@
+// The menu: gear, map, skills and journal. Black, quiet, and only what is needed.
+import {state,has,blocked,learn,changed,FIRST,swordMagic,armorMagic,save} from './state.js'
+import {skills,branches,items,armors,swords,magics} from './data.js'
+import {picture,frame} from './icons.js'
+import {Chart} from './chart.js'
+import {Stage} from './stage.js'
+import {is as keyIs} from './keys.js'
+const $=s=>document.querySelector(s),E=(t,c,x='')=>{const e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e}
+const tabs=['Gear','Map','Skills','Journal'],keys={KeyI:0,KeyM:1}
+export class Menu{
+ constructor(land,{renderer,kit,lens}){this.land=land;this.tab=0;this.open=false;this.branch=0;this.skill=0;this.entry=0;this.pick=null;this.stage=new Stage(renderer,kit,lens);this.chart=new Chart(land);this.ready()}
+ ready(){
+  const nav=$('#menu nav');tabs.forEach((t,i)=>{const b=E('button','',t);b.onclick=()=>this.go(i);nav.append(b)})
+  addEventListener('keydown',e=>{if(!this.open)return
+   const k=e.code,n=tabs.length;const kk=keyIs(k,'gear')?0:keyIs(k,'map')?1:undefined;if(k==='Tab'||k==='Escape'||keyIs(k,'menu')||kk===this.tab)this.toggle(false);else if(kk!==undefined)this.go(kk);else if(k==='KeyQ')this.go((this.tab+n-1)%n);else if(k==='KeyE')this.go((this.tab+1)%n)
+   else if(this.tab===1){const d={KeyA:[-1,0],ArrowLeft:[-1,0],KeyD:[1,0],ArrowRight:[1,0],KeyW:[0,-1],ArrowUp:[0,-1],KeyS:[0,1],ArrowDown:[0,1]}[k];if(d)this.chart.pan(...d);else if(k==='Equal')this.chart.zoom(1.3);else if(k==='Minus')this.chart.zoom(1/1.3);else if(k==='Backspace'||k==='KeyX')this.land.way.clear();else return}
+   else if(this.tab===2&&/^(Digit|Numpad)[1-3]$/.test(k)){const s=skills.filter(s=>s.branch===branches[this.branch])[this.skill];if(s&&this.tech?.learned().includes(s.name))this.tech.pick(this,s.name,+k.slice(-1)-1)}
+   else if(this.tab===2&&['ArrowLeft','KeyA'].includes(k)){this.branch=(this.branch+4)%5;this.skill=0;this.draw()}else if(this.tab===2&&['ArrowRight','KeyD'].includes(k)){this.branch=(this.branch+1)%5;this.skill=0;this.draw()}
+   else if(this.tab===0&&/^(Arrow|Key[WASD])/.test(k))this.move({ArrowLeft:-1,KeyA:-1,ArrowRight:1,KeyD:1,ArrowUp:-4,KeyW:-4,ArrowDown:4,KeyS:4}[k]||0)
+   else if(['ArrowUp','KeyW'].includes(k))this.step(-1);else if(['ArrowDown','KeyS'].includes(k))this.step(1);else if(k==='Enter'||k==='Space')this.tab===0?this.act():$('#menu .act')?.click();else return
+   e.preventDefault();e.stopImmediatePropagation()},true)
+  addEventListener('resize',()=>{if(this.open&&this.tab!==1)this.draw()})
+ }
+ step(d){const n=this.tab===2?skills.filter(s=>s.branch===branches[this.branch]).length:state.journal.length;if(!n)return;const k=this.tab===2?'skill':'entry';this[k]=(this[k]+d+n)%n;this.draw()}
+ toggle(on=!this.open,tab){
+  if(on&&(this.land.busy||this.land.quiet&&this.land.hud.talking))return;this.open=on;const m=$('#menu');if(tab!==undefined)this.tab=tab
+  document.body.classList.toggle('menu',on);m.hidden=!on;if(on){m.classList.remove('in');void m.offsetWidth;m.classList.add('in');this.pick=null;this.stage.open();this.draw()}else{this.stage.rehearse(null);save()}
+ }
+ both(){this.toggle(true,0)}
+ go(i){if(i===this.tab)return;this.tab=i;this.pick=null;if(i===0)this.stage.open();this.draw()}
+ // Called every frame while the menu is open.
+ frame(dt){
+  dt=Math.min(.05,dt);this.stage.step(dt,this.tab);const f=$('#menu .figure')||$('#menu .scene');let at=null;if(f){const r=f.getBoundingClientRect();at={x:r.left+r.width/2,y:r.top+r.height*.5,h:r.height}}
+  f?.style.setProperty('--aura','#'+this.stage.air.color.value.getHexString());this.stage.draw(at,dt);if(this.tab===2&&this.stage.play?.on)this.hints();if(this.tab===1)this.chart.draw(dt)
+ }
+ draw(){
+  const b=$('#page');b.replaceChildren();b.className=['gear','map','tree','notes'][this.tab];document.querySelectorAll('#menu nav button').forEach((x,i)=>x.classList.toggle('on',i===this.tab));$('#menu').dataset.tab=this.tab
+  $('#menu .points').textContent=this.tab===2?state.points+(state.points===1?' point':' points'):this.tab===0?state.coins+' coins':'';$('#menu footer').textContent=['Click to wear or use   ·   Drag him to turn','Click: set your mark   ·   Right click: take it away   ·   Scroll: closer   ·   Drag: move','A and D change path   ·   Enter: learn   ·   1 2 3: put a technique in a slot',''][this.tab]
+  ;[this.gear,this.map,this.tree,this.journal][this.tab].call(this,b);for(const e of b.querySelectorAll('.frame'))frame(e,e.classList.contains('slot')?.8:1)
+ }
+ // ---- gear: you on the left, what you wear in the middle, what you carry on the right ----
+ get things(){return [...state.armors.filter(n=>n!==state.armor).map(n=>['armor',n]),...state.swords.filter((n,i,a)=>n!==state.sword&&a.indexOf(n)===i).map(n=>['sword',n]),...Object.keys(state.bag).map(n=>['thing',n])].filter(([k,n],i,a)=>a.findIndex(o=>o[0]===k&&o[1]===n)===i)}
+ slot(kind,name){const s=E('button','slot frame');if(name){s.append(picture(kind,name));s.dataset.kind=kind;s.dataset.name=name;const m=kind==='armor'?state.onArmor[name]:kind==='sword'?state.onSword[name]:null;if(m){s.classList.add('bound');s.style.setProperty('--c',magics[m].color)}if(kind==='thing'&&state.bag[name]>1)s.append(E('i','',state.bag[name]))}return s}
+ gear(b){
+  const f=E('div','figure frame');b.append(f);f.onpointerdown=e=>{this.stage.grab=true;f.setPointerCapture(e.pointerId);let x=e.clientX;f.onpointermove=q=>{this.stage.turn+=(q.clientX-x)*.011;this.stage.spin=(q.clientX-x)*.4;x=q.clientX}};f.onpointerup=()=>{this.stage.grab=false;f.onpointermove=null}
+  const w=E('div','worn');b.append(w);for(const [label,kind,name] of [['Armor','armor',state.armor],['Sword','sword',state.sword]]){const s=this.slot(kind,name);w.append(E('h2','',label),s);s.onpointerenter=()=>{this.tell(kind,name);if(kind==='sword')this.stage.hand(2.5)};s.onpointerleave=()=>this.tell()}
+  const g=E('div','carried frame'),grid=E('div','grid'),list=this.things,n=Math.max(16,Math.ceil(list.length/4)*4);g.append(E('h2','','Inventory'),grid);b.append(g)
+  for(let i=0;i<n;i++){const t=list[i],s=this.slot(...(t||[]));grid.append(s);if(!t){s.disabled=true;continue}s.onpointerenter=()=>{this.pick=i;this.mark()};s.onpointerleave=()=>{this.pick=null;this.mark()};s.onclick=()=>{this.pick=i;this.act()}}
+  b.append(this.line=E('div','line'));this.mark()
+ }
+ mark(){const t=this.things[this.pick];document.querySelectorAll('#menu .grid .slot').forEach((s,i)=>s.classList.toggle('on',i===this.pick));this.tell(...(t||[]));clearTimeout(this.try_);this.try_=setTimeout(()=>{if(!this.open||this.tab)return;const t=this.things[this.pick];this.stage.wear(t?.[0]==='armor'?t[1]:state.armor,t?.[0]==='sword'?t[1]:state.sword)},t?110:260)}
+ move(d){const n=this.things.length;if(!n||!d)return;this.pick=this.pick===null?0:Math.max(0,Math.min(n-1,this.pick+d));this.mark();document.querySelectorAll('#menu .grid .slot')[this.pick]?.scrollIntoView({block:'nearest'})}
+ tell(kind,name){
+  const l=this.line;if(!l)return;l.replaceChildren();if(!kind)return l.classList.remove('on')
+  const m=kind==='armor'?(name===FIRST?null:state.onArmor[name]):kind==='sword'?(name===FIRST?null:state.onSword[name]):null
+  l.append(E('b','',name+(kind==='thing'?'':kind==='armor'?' armor':' sword')),E('p','',(kind==='armor'?armors:kind==='sword'?swords:items)[name].text));if(m){const p=E('p','',m+'. '+magics[m][kind]);p.style.color=magics[m].color;l.append(p)}l.classList.add('on')
+ }
+ act(){
+  const t=this.things[this.pick];if(!t)return;const [kind,n]=t,land=this.land
+  if(kind==='thing'){if(items[n].use&&land.use(n))this.toggle(false);return}
+  if(land.fight.near(land.player.pos,12)){this.line.replaceChildren(E('b','','Not while they are watching you.'));this.line.classList.add('on');return}
+  state[kind]=n;this.pick=null;changed();land.refreshLook();this.stage.wear(state.armor,state.sword);this.stage.surge=1;if(kind==='sword')this.stage.hand(3);save();this.draw()
+ }
+ // ---- map ----
+ map(b){const s=E('div','sheet');b.append(s);const now=E('p','now'),say=()=>{now.textContent=this.land.goalText()};say();this.chart.onPick=say;b.append(now);this.chart.open(s)}
+ // ---- skills ----
+ tree(b){
+  const l=E('div','paths');b.append(l);branches.forEach((n,i)=>{const r=E('button',i===this.branch?'on':'',n);r.onclick=()=>{this.branch=i;this.skill=0;this.draw()};l.append(r)})
+  const list=skills.filter(s=>s.branch===branches[this.branch]),t=E('div','web');b.append(t)
+  list.forEach((s,i)=>{const why=blocked(s.name),e=E('button','node '+s.kind+(has(s.name)?' own':why?' shut':' can')+(i===this.skill?' on':'')),mates=list.filter(o=>o.kind==='side'&&o.tier===s.tier),all=list.filter(o=>o.kind==='side'),n=all.indexOf(s);e.style.gridRow=s.tier;e.style.gridColumn=s.kind==='side'?(mates.indexOf(s)?mates.indexOf(s)===1?(all.indexOf(mates[0])%2?1:3):n%2?3:1:n%2?3:1):2;e.append(E('b'),E('span','',s.name));e.onclick=()=>{this.skill=i;this.draw()};t.append(e)})
+  const s=list[this.skill],d=E('div','about'),why=blocked(s.name);b.append(d);this.tech?.strip(this,d,s.name);d.append(E('h2','',s.name),E('p','',s.text));if(s.kind==='sealed')d.append(E('p','dim',s.site+'. '+s.rite));if(has(s.name))d.append(E('p','dim','Yours'));else{const u=E('button','act'+(why?' no':''),why||'Learn');u.onclick=()=>{if(learn(s.name)){this.land.hud.toast('Learned '+s.name);this.stage.surge=1; this.draw()}};d.append(u)}
+  const v=E('div','scene');v.innerHTML='<div class="over"></div><div class="pips"></div><kbd hidden></kbd><div class="pockets" hidden></div>';v.querySelector('.pockets').innerHTML='<i></i>'.repeat(28);d.append(v);this.stage.rehearse(s.name)
+ }
+ // What the small scene needs written over it: the key, the marks and the prompts.
+ hints(){
+  const v=$('#menu .scene'),p=this.stage.play;if(!v||!p)return;const [over,pips,key,bag]=v.children,P=p.P,w=p.show||'',fill=(n,max,c)=>Array.from({length:Math.round(max)},(_,i)=>'<i class="'+c+'" style="--f:'+Math.max(0,Math.min(1,n-i)).toFixed(2)+'"></i>').join('')
+  p.words(this.stage.camera,innerWidth,innerHeight,over);const s=(w.includes('hp')?'<p>'+fill(P.hp,p.most?.hp||4,'hp')+'</p>':'')+(w.includes('stamina')?'<p>'+fill(P.stamina,p.most?.stamina||3,'st')+'</p>':'')+(w.includes('resolve')?'<p>'+fill(P.resolve,5,'re')+'</p>':'');if(pips.innerHTML!==s)pips.innerHTML=s
+  key.hidden=!p.pressed;if(p.pressed)key.textContent=p.pressed.text;bag.hidden=!p.pockets
+ }
+ // ---- journal ----
+ journal(b){
+  const l=E('div','paths');b.append(l);state.journal.forEach((j,i)=>{const r=E('button',i===this.entry?'on':'',j.title);r.onclick=()=>{this.entry=i;this.draw()};l.append(r)})
+  const j=state.journal[this.entry],d=E('div','about');b.append(d);d.append(E('h2','',j?.title||'Nothing written yet'));if(j)d.append(E('p','',j.text),E('p','dim','Day '+j.day));if(j?.paper&&this.land.readLetter){const r=E('button','act','Read the letter');r.onclick=()=>this.land.readLetter(j.paper);d.append(r)}
+  const m=state.rivals||[];if(m.length){const k=E('div','killers');k.append(E('h3','','Men who killed you'));for(const o of [...m].sort((a,b)=>b.wins-a.wins))k.append(E('p','',o.name+' '+o.title+'  '+'/'.repeat(o.wins)));b.append(k)}
+ }
+}

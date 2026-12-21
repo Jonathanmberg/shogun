@@ -1,0 +1,42 @@
+<p align="center"><img src="feel/build/icon.png" width="220" alt="Shogun"></p>
+
+<h1 align="center">Shogun</h1>
+
+<p align="center">By Jonathan Berg · <a href="https://x.com/jbtradin">@jbtradin</a></p>
+
+**Shogun** is a dark samurai action game set in feudal Japan, drawn entirely in ASCII letters. You see it in third person from a high camera, in real 3D.
+
+You are Sanada Yukimura, a samurai in the Shogun's army. On the night your unit is sent to wipe out the village of Hinata, you refuse the order and kill your commander. For that, the Shogun's best swordsman, Masanori, cuts off your head and leaves you in a shallow grave. You dig your way out.
+
+The country is split into seven lands, each ruled by one of the Shogun's commanders. It's an open world: you go wherever you like, in any order.
+
+- **The map:** each land starts dark and opens up only once you've walked into it.
+- **Villages:** you can free them from the soldiers holding them, and their people trade with you, talk to you and remember what you did.
+- **The wild:** forests, mountain passes, snowfields, rivers and coastline, with roadside shrines you can break open for their magic.
+- **Being hunted:** the more you kill, the more famous you get. Wanted posters with your face and a growing reward go up on village walls, and hunters start tracking you.
+- **The Lone Pine:** a campfire under a lone tree in the middle of the country, where you can sit, heal and let the night pass.
+
+Combat is close and deadly: you cut, block, lunge and dash. Soldiers come in ranks:
+
+- **Common soldiers:** foot soldiers in plain cloaks.
+- **Spearmen:** they fight at a distance with thrusts and low sweeps.
+- **Captains:** you know them by the crest on their helmet.
+
+Each commander fights in their own way. As you go you learn new sword techniques and curses, and a power from a forest of the dead that lets you cut a hole in the world itself.
+
+The story is told mostly without words, through short scenes and painted gold-screen pictures. Scattered letters and clues lead you to what the Shogun is hiding.
+
+The main story takes about 5–7 hours, and about 20 hours if you explore everything.
+
+## Download
+
+Get the file for your computer from the [latest release](../../releases/latest).
+
+- **Mac (Apple Silicon):** `Shogun-0.1.0-mac-arm64.dmg`. Open it and drag Shogun into Applications.
+- **Mac (Intel):** `Shogun-0.1.0-mac-x64.dmg`. Open it and drag Shogun into Applications.
+- **Windows:** `Shogun-Setup-0.1.0.exe`. Run it to install.
+
+The first time you open it, your computer may warn you about it.
+
+- **Mac:** go to **System Settings → Privacy & Security** and click **Open Anyway**.
+- **Windows:** click **More info → Run anyway**.

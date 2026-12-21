@@ -1,0 +1,150 @@
+// The black rock on the island in the lake. Lay a sword or an armor on it, give what its magic asks for, and take it back changed.
+import * as THREE from 'three'
+import {Fighter,move} from './fighter.js'
+import {look as mine} from './player.js'
+import {dress} from './people.js'
+import {glyphs} from './ascii.js'
+import {blows,ranks,kind} from './enemy.js'
+import {sets} from './sins.js'
+import {magics,swords,offerings} from './data.js'
+import {atlas,ROWS} from './ascii.js'
+import {state,note,changed,save,give,take,count,FIRST} from './state.js'
+import * as sfx from './sfx.js'
+import {held as keyHeld,is as keyIs} from './keys.js'
+const V=THREE.Vector3,PI=Math.PI
+export const ROCK=[976,845],NAME='The Black Rock'
+// Pieces of the dark that come loose from the stone. They hide what is behind them.
+const soot=n=>{
+ const g=new THREE.BufferGeometry(),a=new Float32Array(n*3);for(let i=0;i<a.length;i++)a[i]=Math.random();g.setAttribute('position',new THREE.BufferAttribute(a,3));g.boundingSphere=new THREE.Sphere(new V(),9)
+ const u={time:{value:0},atlas:{value:atlas},scale:{value:1000}},m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:u,
+  vertexShader:`uniform float time,scale;varying float vA,vK;void main(){vK=floor(fract(position.x*7.3)*16.);float t=fract(position.y+time*(.07+.07*position.x)),a=position.z*6.283;
+   vec3 p=vec3((position.x-.5)*2.9+sin(time*.6+a)*.16*t*4.,.85+t*2.3,(fract(position.z*5.)-.5)*1.2+cos(time*.5+a)*.5*t);p.xz*=1.+.35*t;
+   vA=smoothstep(0.,.1,t)*smoothstep(1.,.45,t);vec4 q=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*q;gl_PointSize=scale*(.1+.1*fract(position.x*31.))*(1.-.4*t)/-q.z;}`,
+  fragmentShader:'uniform sampler2D atlas;varying float vA,vK;void main(){vec2 c=gl_PointCoord-.5;float ink=texture2D(atlas,vec2((vK+gl_PointCoord.x)/16.,(1.-gl_PointCoord.y)/'+ROWS.toFixed(1)+')).r,s=smoothstep(.5,.12,length(c));gl_FragColor=vec4(vec3(.17,.15,.2)*ink*.55,max(s*.62,ink)*vA);}'})
+ const p=new THREE.Points(g,m);p.renderOrder=3;return {p,u}
+}
+const asks={Blood:'Your blood. Hold E and let it drink.',Death:'A life. Someone is already kneeling.',Darkness:'The light. Put out every lamp.',Fear:'That you stand still.',Curse:'A village. They will not know why.',Torment:'That you come to it, tied.',Possession:'You. Then take yourself back.'}
+const lying=move([[900,'Death01',2.38,2.39]],{stay:true,grip:0,fade:0}),kneeling=move([[900,'Fixing_Kneeling',.5,.5]],{stay:true,grip:0,fade:.3}),crawl=move([[1.5,'Zombie_Walk_Fwd_Loop',0,1.5]],{loop:true,stay:true,grip:0,fade:.3}),kneel=move([[900,'Crouch_Idle_Loop',.4,.4]],{stay:true,grip:0,fade:.3})
+export function rock(land){
+ const {fight,player:P,effects:fx,hud,world,scene}=land,H=(x,z)=>world.height(x,z),waits=[]
+ const until=f=>new Promise(r=>waits.push({r,f})),wait=t=>new Promise(r=>waits.push({t,r}))
+ land.systems.push(dt=>{for(let i=waits.length;i--;){const w=waits[i];if(w.f?w.f(dt):(w.t-=dt)<=0)waits.splice(i,1)[0].r()}})
+ const keys=new Set();addEventListener('keydown',e=>{keys.add(e.code);if(!e.repeat)land.rockKey?.(e.code)},true);addEventListener('keyup',e=>keys.delete(e.code),true);addEventListener('blur',()=>keys.clear());addEventListener('mousedown',()=>land.rockKey?.('Mouse'),true)
+ land.keys=keys
+ // ---- what the dead leave behind, once you know the ritual ----
+ let T=0,touched=-99;const hurt=fight.hurt.bind(fight);fight.hurt=(...a)=>{touched=T;return hurt(...a)}
+ land.systems.push(dt=>{T+=dt;for(const e of fight.enemies)if(e.aware&&e.dead===undefined)e.met??=T;const g=P.grabbed?.e;if(g)g.held_=true})
+ const earned={
+  Blood:e=>e.rank.captain&&!e.rank.ghost&&e.met<T-1.5&&touched<e.met,Death:e=>e.rank.name==='Hollow Captain'&&!e.fake&&world.night>.55,Darkness:e=>e.rank.echoes&&!(e.met<T-.2),
+  Fear:e=>e.rank.wails&&!(e.met<T-8),Curse:e=>e.rank.jerks&&e.broken,Torment:e=>e.rank.wet&&e.held_,Possession:e=>e.rank.name.startsWith('Hatamoto')&&P.move===land.moves.execute&&fight.doomed===e}
+ const killed=fight.onKill;fight.onKill=e=>{killed(e);if(land.staged||e.fake)return;for(const m of state.magics)if(earned[m](e)&&!(count(offerings[m].item)>2)&&give(offerings[m].item)){const at=fight.chest(e);hud.float(offerings[m].item);fx.burst(at,{count:50,color:magics[m].color,speed:1.6,up:2.2,fall:-.8,life:1.4,size:.12});fx.ring(e.pos.clone().setY(e.pos.y+.1),magics[m].color,3,.9);if(!state.flags['gift:'+m]){state.flags['gift:'+m]=true;hud.sub('',offerings[m].item+'. The rock will want it.',3.4)}save()}}
+ land.add(NAME,...ROCK,13,c=>{
+  const g=c.b,top=H(c.X,c.Z)+.98
+  // One slab on three stones, seven thin stones around it. A stone glows once its magic has been paid for.
+  // A slab split out of a mountain: flat on top, broken everywhere else.
+  const slab=(w,h,d,n)=>{const q=new THREE.BoxGeometry(w,h,d,10,3,6),p=q.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),f=Math.sin(x*5.1+n)*.09+Math.sin(z*7.3+y*4+n*2)*.08+Math.sin(x*11+z*9)*.04,low=(h/2-y)/h,r=1-.16*Math.pow(Math.abs(x)/(w/2),3)*Math.abs(z)/(d/2);p.setXYZ(i,x*(1-.1*low)*r+f*.8,y+(y<h/2-.01?f:f*.12),z*(1-.25*low)*r+f)}q.computeVertexNormals();return q}
+  for(const [x,z] of [[-1,.1],[.95,.2],[.1,-.35]])c.at(x,z).add(slab(.7,.75,.7,x*4),'#5c6064',0,.36,0);c.at(0,0).add(slab(3.1,.36,1.5,2),'#a3a8ab',0,.8,0);c.b.wall(0,0,1.5,.72)
+  for(let i=0;i<9;i++){const a=i*2.4,r=1.9+.6*Math.sin(i*5);c.at(Math.cos(a)*r*1.2,Math.sin(a)*r*.8).add(new THREE.DodecahedronGeometry(.16+.09*(i%3)),'#5c6064',0,.06,0,[i,i,0],.6)}
+  c.b.lamps.push({p:new V(c.X,H(c.X,c.Z)+2.1,c.Z+1),color:'#8fa0b4',place:c.def.id})
+  const names=Object.keys(magics),spot=i=>{const a=PI*(1.16+.114*i*1.18)+.1;return [Math.cos(a)*5.2,Math.sin(a)*5.2]},paid=m=>Object.values(state.onSword).includes(m)||Object.values(state.onArmor).includes(m)
+  names.forEach((m,i)=>{const [x,z]=spot(i),on=paid(m);c.at(x,z,-.3+i*.1).box(0,0,0,.5,1.7+.35*(i%3),.3,'#777c80',[.05*(i%2?1:-1),0,.04*(i-3)]);c.b.round(0,0,.34);c.b.box(0,.75,.17,.14,.62,.05,on?magics[m].color:'#1c1e20',undefined,on?c.b.lit:undefined)})
+  let laid=null,run=null,gift=null;const dust=soot(90);dust.p.position.set(c.X,H(c.X,c.Z),c.Z);scene.add(dust.p)
+  const lay=(sword,name)=>{
+   const l={...mine,...(sword?{}:sets[name]),steel:swords[sword?name:'Akatsuki'].color,trail:'#fff',first:sword&&name===FIRST},q=new Fighter(scene,land.kit,l);q.away=true;q.trail.mesh.visible=false
+   if(sword){const s=q.sword.parent;scene.remove(s);q.props=q.props.filter(p=>p!==s);q.remove();s.position.set(c.X-.55,top+.05,c.Z+.1);s.rotation.set(0,PI/2,0);s.rotateZ(PI/2);s.children[0].visible=true;scene.add(s);laid={sword,name,at:new V(c.X,top+.1,c.Z),off:()=>scene.remove(s),show:v=>s.visible=v}}
+   else{q.at(c.X+.75,c.Z,PI/2);q.pos.y=top-.02;for(const k of q.cloths)k.floor=top+.02;q.draw(false);q.sheath.visible=false;for(const m of q.skins)m.visible=false;q.play(lying);laid={sword,name,q,at:new V(c.X,top+.2,c.Z),off:()=>q.remove(),show:v=>{for(const o of [...q.coats,...q.props,...q.cloths.map(k=>k.mesh)])o.visible=v}}}
+  }
+  // What you brought lies at the end of the slab until it is taken.
+  const bring=m=>{gift=new THREE.Mesh(new THREE.DodecahedronGeometry(.13),glyphs(new THREE.MeshStandardMaterial({color:magics[m].color,roughness:.7}),{cell:[.03,.05],space:'rest',gap:.3}));gift.scale.set(1.2,.8,1);gift.position.set(c.X-1.15,top+.08,c.Z+.28);gift.castShadow=true;scene.add(gift)}
+  const strip=()=>{if(gift){scene.remove(gift);gift=null}if(!laid)return;laid.off();laid=null}
+  // Without the piece on the rock you stand in your old company's plain gear.
+  const bare=()=>{if(!laid)return;const a=state.armor,s=state.sword;if(!laid.sword&&laid.name===a)state.armor='Akatsuki';if(laid.sword&&laid.name===s)state.sword='Akatsuki';land.refreshLook();state.armor=a;state.sword=s}
+  const end=text=>{const r=run;if(!r)return;run=null;r.stop?.();land.rockKey=null;world.flood=1;world.rain=false;hud.timer(null);hud.hint(null);P.noDraw=P.rooted=false;if(!r.q)P.locked=false;if(P.move===crawl||P.move===kneel)P.stop(.3);fight.noDebt=false;for(const e of r.actors)if(fight.enemies.includes(e)&&e.dead===undefined){fight.puff(e,40);e.remove();fight.enemies.splice(fight.enemies.indexOf(e),1)}strip();land.refreshLook();if(text)hud.sub('',text)}
+  const win=async()=>{
+   const r=run;if(!r||r.won)return;r.won=true;sfx.riteWon(laid.at);land.rockKey=null;hud.timer(null);hud.hint(null);r.stop?.();const color=magics[r.m].color,at=laid.at.clone();laid.show(true)
+   for(let i=0;i<4;i++){names.forEach((m,k)=>{const [x,z]=spot(k),p=new V(c.X+x,H(c.X+x,c.Z+z)+1.2,c.Z+z);fx.burst(p.lerp(at,.2+i*.2),{count:6,color,speed:.7,up:.4,fall:-.2,life:.8,size:.1})});await wait(.22)}
+   fx.ring(at.clone().setY(H(c.X,c.Z)+.1),color,9,1.2);fx.burst(at,{count:90,color,speed:3.4,up:2.4,fall:-.5,life:1.3,size:.12});hud.pain_=r.m==='Blood'?1:0;await wait(1.3)
+   take(offerings[r.m].item);const map=r.sword?state.onSword:state.onArmor;map[r.name]=r.m;if(r.sword&&state.sword===r.name)fight.power=1;P.hp=Math.max(1,P.hp);note(NAME,r.name+(r.sword?' sword':' armor')+' carries '+r.m+'. '+asks[r.m]);hud.title(r.m,r.name+(r.sword?' sword':' armor'),'sin');end();changed();save();land.refresh(NAME)
+  }
+  const lose=text=>end(text||'The rock gives it back unchanged.')
+  const foe=(k,x,z,o={})=>{const p=c.free(c.X+x,c.Z+z),e=fight.spawn(k,p.x,p.z,{aware:true,danger:0,...o});run.actors.push(e);return e}
+  const alone=()=>run.actors.every(e=>e.dead!==undefined)
+  // ---- what each magic asks for ----
+  const rites={
+   // It drinks while you hold. When it bites, let go.
+   Blood(r){
+    let drunk=0,bite=0,next=1.6,warned=0;P.hp=P.maxHp;hud.hint('<b>Hold E</b> Bleed. Let go when it bites')
+    r.tick=dt=>{P.locked=true;P.goal=Math.atan2(c.X-P.pos.x,c.Z-P.pos.z);if(P.move!==kneel)P.play(kneel);const on=keyHeld(keys,'interact')&&r.let;if(!keyHeld(keys,'interact'))r.let=true
+     if(bite>0){bite-=dt;warned+=dt;fight.shake=.12;if(on&&warned>.55){P.hp-=1;hud.pain();fight.shake=.5;bite=0;next=1.2+Math.random()*1.4;fx.burst(new V(c.X,top+.1,c.Z),{count:50,color:'#c23b3b',speed:4,up:2})}if(bite<=0){hud.hint('<b>Hold E</b> Bleed. Let go when it bites');if(next<=0)next=1.1+Math.random()*1.5}}
+     else if(on){drunk+=dt/9;P.hp=Math.max(.06,P.hp-dt*(P.maxHp-1)/9.5);next-=dt;if(Math.random()<dt*34){const p=P.pos.clone().lerp(laid.at,.55+.3*Math.random());fx.burst(p.setY(top+.15),{count:2,color:'#c23b3b',speed:.8,up:.2,fall:1.6,life:.6,size:.09})}if(next<=0){bite=.95;warned=0;hud.hint('<b class="bites">It bites</b> Let go');fx.ring(new V(c.X,H(c.X,c.Z)+.1,c.Z),'#c23b3b',3,.4)}}
+     hud.timer('The rock drinks',Math.min(1,drunk));if(P.hp<=.07){P.hp=1;lose('It took too much.')}else if(drunk>=1)win()}
+   },
+   // Somebody has to stay behind. He knows it.
+   Death(r){
+    const q=r.man=c.person({name:'him',look:dress('man',2,{robe:'#57524a'}),dx:2.6,dz:3.4,yaw:PI*.25,brave:true});q.bound=true;q.play(kneeling);let said=0
+    const u=c.use({x:q.pos.x,z:q.pos.z,r:2.6,label:()=>'Cut',when:()=>run===r&&!r.done,act:async()=>{r.done=true;P.goal=Math.atan2(q.pos.x-P.pos.x,q.pos.z-P.pos.z);P.draw(true);P.calmFor=0;P.play(land.moves.fall);await wait(.2);q.dead=0;q.play(move([[1.35,'Death01',.15,2.39]],{stay:true,grip:0,fade:.08}));const at=q.pos.clone().setY(q.pos.y+1);fx.slash(at,1.4,{length:5,width:.16,life:.35});fx.burst(at,{count:60,color:'#a3201c',speed:4,up:1.6});fight.shake=.3;await wait(.5);fx.pool(q.pos.x,q.pos.y,q.pos.z,1.1);await wait(1.2);win()}})
+    r.tick=()=>{if(!said&&P.pos.distanceTo(q.pos)<3.2){said=1;hud.sub('','He does not look up.',3)}}
+    r.stop=()=>{land.uses=land.uses.filter(o=>o!==u);if(!r.done){q.dead=99;q.remove();land.people=land.people.filter(p=>p!==q);c.people=c.people.filter(p=>p!==q)}}
+   },
+   // Every lamp you kill lets something closer.
+   Darkness(r){
+    const spots=[[-6.2,2.2],[5.8,3.4],[-3.2,7.4],[3.6,8.2]],lamps=spots.map(([x,z])=>{const y=H(c.X+x,c.Z+z),m=new THREE.Mesh(new THREE.BoxGeometry(.3,.42,.3),glyphs(new THREE.MeshBasicMaterial({color:'#ffd9a0'}),{cell:[.05,.085],space:'rest',gap:.62})),p=new THREE.Mesh(new THREE.CylinderGeometry(.04,.05,1.1,6),glyphs(new THREE.MeshStandardMaterial({color:'#6a503a'}),{cell:[.05,.085],space:'rest'}));m.position.set(c.X+x,y+1.25,c.Z+z);p.position.set(c.X+x,y+.55,c.Z+z);scene.add(m,p);return {m,p,on:true,x:c.X+x,z:c.Z+z,lamp:{p:new V(c.X+x,y+1.25,c.Z+z),color:'#ffcf8a',place:c.def.id}}})
+    for(const l of lamps)c.b.lamps.push(l.lamp);const was=state.clock;const us=lamps.map(l=>c.use({x:l.x,z:l.z,r:1.7,urgent:true,label:()=>'Put out the lamp',when:()=>run===r&&l.on,act:async()=>{l.on=false;l.m.visible=false;c.b.lamps.splice(c.b.lamps.indexOf(l.lamp),1);const n=lamps.filter(k=>!k.on).length;world.flood=[1,.62,.4,.24,.1][n];fx.burst(new V(l.x,l.lamp.p.y,l.z),{count:24,color:'#8d8a80',speed:.6,up:1,fall:-.8,life:1.2});const a=Math.random()*6.28,e=foe(n>2?'Masked':'Hollow Guard',(l.x-c.X)+Math.cos(a)*4.5,(l.z-c.Z)+Math.sin(a)*4.5);e.emerge?.()}}))
+    const back=c.use({dx:0,dz:1.1,r:2.2,urgent:true,label:()=>'Touch the rock',when:()=>run===r&&!r.won&&lamps.every(l=>!l.on),act:async()=>{win()}})
+    r.tick=()=>{hud.timer('Lamps burning '+lamps.filter(l=>l.on).length,lamps.filter(l=>l.on).length/4)}
+    r.stop=()=>{for(const l of lamps){scene.remove(l.m,l.p);const i=c.b.lamps.indexOf(l.lamp);if(i>=0)c.b.lamps.splice(i,1)}land.uses=land.uses.filter(u=>u!==back&&!us.includes(u));state.clock=was}
+   },
+   // They run at you. They are not there. Probably.
+   Fear(r){
+    const here=P.pos.clone();let t=0,k=0,hits=0;P.draw(false);P.noDraw=true;hud.hint('Do not move');const broke=()=>{if(run===r&&!r.won&&t>1.2)lose('You moved.')};land.rockKey=k=>{if(!['Tab','Escape','KeyC'].includes(k))broke()}
+    r.tick=dt=>{t+=dt;P.safe=1;P.calmFor=9;if(t<1.2)here.copy(P.pos);else if(P.pos.distanceTo(here)>.35)return broke()
+     const n=12;if(k<n&&t>1.8+k*(1.25-.05*k)){const a=P.yaw+(k%3-1)*.9+(k>6?PI*(k%2):0),d=13,x=P.pos.x+Math.sin(a)*d,z=P.pos.z+Math.cos(a)*d,e=fight.spawn(k%4===3?'Heavy':'Hatamoto',x,z,{aware:true,danger:0});r.actors.push(e);e.wait=999;e.draw(true);e.guard=1;k++
+      e.update=function(dt,p,time,wind){const to=p.pos.clone().sub(this.pos).setY(0),far=to.length();this.away=true;this.pos.y+=(H(this.pos.x,this.pos.z)-this.pos.y)*.3
+       if(!this.cut&&far<3.1){this.cut=true;this.play(blows.over(.42,{reach:0,red:true}));this.t=.1}if(this.move){this.tick(dt);this.look(dt);if(this.t>.4&&!this.gone_){this.gone_=true;hits++;fight.shake=.35;hud.pain_=.35;fight.puff(this,110);this.dead=3;this.gone=1;this.hide(true);return}}else this.locomote(dt,{dir:to.normalize(),speed:8.6,run:1,sneak:0});this.animate(dt,wind,time)}}
+     hud.timer('',1-Math.min(1,hits/n));if(hits>=n)win()}
+    r.stop=()=>{P.noDraw=false;hud.hint(null)}
+   },
+   // It does not cost you anything. That is the curse.
+   Curse:async(r,t)=>{
+    const list=state.found.filter(n=>{const s=land.map.site(n);return s&&['village','port'].includes(s.icon)&&!state.flags['cursed:'+n]});if(!list.length){lose('You know nobody it could take.');return}
+    const i=await t.ask('','Say the name of a village.',[...list.slice(0,8),'No']);if(i>=Math.min(8,list.length)){lose('');return}const v=list[i];state.trust[v]=0;state.flags['cursed:'+v]=true;delete state.cheap[v];hud.sub('','A bell, very far away. It rings '+(5+i)+' times.',4);await wait(2.4);win()
+   },
+   // Cords around your legs. A and D, one after the other.
+   Torment(r){
+    const a=[c.X+.2,c.Z+12.5],end_=c.Z+1.7;let z=a[1],last='',pace=0,pulled=0;P.hp=P.maxHp;P.at(...c.free(a[0],a[1])&&a,PI);P.draw(false);hud.hint('<b>A</b><b>D</b> Pull yourself forward')
+    const posts=[-2.6,2.6].map(s=>new V(c.X+s,H(c.X+s,c.Z+13.6)+.7,c.Z+13.6)),cords=posts.map(()=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,1,5),glyphs(new THREE.MeshBasicMaterial({color:'#b7a04a'}),{cell:[.04,.06],space:'rest',gap:.6}));scene.add(m);return m}),stakes=posts.map(p=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.08,.1,1.5,7),glyphs(new THREE.MeshStandardMaterial({color:'#6a503a'}),{cell:[.05,.085],space:'rest'}));m.position.copy(p);scene.add(m);return m})
+    land.rockKey=k=>{if(k!==last&&(keyIs(k,'left')||keyIs(k,'right'))){last=k;pace=Math.min(3.1,pace+.78);pulled++;if(pulled%3===0)fx.burst(P.pos.clone().setY(P.pos.y+.3),{count:8,color:'#a3201c',speed:1.4,up:.6})}}
+    r.tick=dt=>{P.locked=P.away=true;if(P.move!==crawl)P.play(crawl);const drag=.55+.95*(1-(z-end_)/11);pace=Math.max(-1.1,pace-dt*(2.2+1.5*drag));z=Math.min(a[1],z-pace*dt*.95);P.goal=PI;P.lean=.75;P.pos.set(a[0],H(a[0],z),z);P.hp=Math.max(.05,P.hp-dt*(P.maxHp-.4)/24);if(Math.random()<dt*2)fx.pool(P.pos.x,P.pos.y,P.pos.z,.18)
+     cords.forEach((m,i)=>{const from=posts[i],to=P.pos.clone().setY(P.pos.y+.35+.45*i),d=to.clone().sub(from),l=d.length();m.position.copy(from).addScaledVector(d,.5);m.scale.y=l;m.quaternion.setFromUnitVectors(new V(0,1,0),d.normalize())});hud.timer('',1-Math.max(0,(z-end_)/(a[1]-end_)))
+     if(P.hp<=.06){P.hp=1;lose('The cords hold.')}else if(z<=end_)win()}
+    r.stop=()=>{P.away=false;P.lean=0;P.sure=null;P.stop(.3);P.locked=false;for(const m of [...cords,...stakes])scene.remove(m)}
+   },
+   // What you laid down gets up.
+   Possession(r){
+    const l=r.sword?{...mine,steel:swords[r.name].color,trail:swords[r.name].color}:{...mine,...sets[r.name],steel:'#59a89a',trail:'#59a89a'};laid.show(false);const base=ranks[kind.Duelist],{cutA,cutB,over,thrust}=blows
+    const e=foe({...base,name:'You',hp:9,rest:[.7,1.3],pace:2.6,skilled:true,armored:true,elite:true,patterns:[[cutA(.52,{next:.3}),cutB(.48)],[cutB(.5,{next:.28}),cutA(.46,{next:.5}),over(.62)],[thrust(.78)]],look:l},0,-2.2);e.name='You';e.noCounter=true;e.emerge();r.tick=()=>{hud.timer('',Math.max(0,e.hp/e.max));if(Math.random()<.2&&e.dead===undefined)fx.burst(e.pos.clone().setY(e.pos.y+2.6),{count:1,color:'#59a89a',speed:.2,fall:1.4,life:.7,size:.08,up:0});if(alone()&&!r.won)win()}
+   }
+  }
+  c.begin=async(sword,name,m,t)=>{lay(sword,name);bring(m);sfx.rite(m,laid.at);run={sword,name,m,actors:[]};c.run_=run;bare();fight.noDebt=true;await (t?t.say('',asks[m]):0);if(run)await rites[m](run,t);if(run)hud.close()}
+  c.use({dx:0,dz:1.3,r:2.4,label:()=>'Kneel at the rock',when:()=>!run,act:async t=>{
+   if(!state.magics.length)return t.say('','Cold, and very old. Nothing you know of wants anything from it yet.')
+   const k=await t.ask('','What do you lay on the rock?',['A sword','An armor','Nothing']);if(k>1)return;const sword=!k,own=(sword?[...new Set(state.swords)]:[...new Set(state.armors)]).filter(n=>n!==FIRST),map=sword?state.onSword:state.onArmor
+   const i=own.length>1?await t.ask('',sword?'Which sword?':'Which armor?',[...own.map(n=>n+(map[n]?' · '+map[n]:'')),'None']):0;if(i>=own.length)return
+   lay(sword,own[i]);const list=state.magics.filter(m=>m!==map[own[i]]),j=await t.ask('','What should it carry?',[...list.map(m=>(count(offerings[m].item)?m+' · '+magics[m][sword?'sword':'armor']:m+' · needs a '+offerings[m].item)),'Take it back']);strip();if(j>=list.length)return
+   const want=offerings[list[j]];if(!count(want.item))return t.say('',want.how+' '+want.where)
+   await c.begin(sword,own[i],list[j],t)
+  }})
+  c.tick(dt=>{
+   dust.u.time.value+=dt*(run?2.2:1);dust.u.scale.value=innerHeight*Math.min(2,devicePixelRatio)*1.87
+   if(laid?.q)laid.q.animate(dt,new V(.25,0,0),performance.now()/1000),laid.q.finish()
+   if(laid&&run&&Math.random()<dt*9)fx.burst(laid.at.clone().add(new V((Math.random()-.5)*2,.1,(Math.random()-.5)*.7)),{count:1,color:magics[run.m].color,speed:.15,fall:-.7,life:1.2,size:.08,up:.2})
+   if(!run||run.won)return
+   if(P.dead){P.dead=false;P.move=null;P.hp=1;P.safe=1.5;return lose('You were allowed to stand up. It was not mercy.')}
+   if(Math.hypot(P.pos.x-c.X,P.pos.z-c.Z)>24)return lose()
+   if(!land.busy||run.m==='Blood'||run.m==='Torment')run.tick?.(dt)
+  })
+  c.onLeave=()=>{end();strip();scene.remove(dust.p);dust.p.geometry.dispose()}
+ })
+ // A village that was named. Three new graves by the road, and nobody says whose.
+ const enter=land.onEnter;land.onEnter=(c,def)=>{enter?.call(land,c,def);if(state.flags['cursed:'+def.id]){for(let i=0;i<5;i++)c.at(-7+i*1.3,9.5+.3*(i%2)).grave(.8+.2*(i%2),undefined,.05*(i%3-1))}}
+}

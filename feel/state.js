@@ -1,0 +1,58 @@
+// Everything that is remembered between sessions.
+import {skillOf,items,armors,pairs,magics} from './data.js'
+// Four save slots. Slot 1 is the old single save, so saved games from before the slots keep working.
+// The active slot is the one save(), load() and wipe() use. Options > Save slots changes it.
+const BASE='broken-oath-save-1'
+export const SLOTS=4,slotKey=n=>n>1?BASE+'-slot'+n:BASE
+export let slot=Math.min(SLOTS,Math.max(1,+localStorage.getItem('save.slot')||1))
+export function useSlot(n){slot=n;localStorage.setItem('save.slot',n)}
+// What a slot holds, without loading it: null when empty.
+export function peek(n){try{return JSON.parse(localStorage.getItem(slotKey(n)))}catch{return null}}
+export function erase(n){localStorage.removeItem(slotKey(n))}
+// Stop all saving until the page reloads (used when switching slots, so the old journey is not written into the new slot).
+let frozen=false;export const freeze=()=>{frozen=true}
+let KEY=slotKey(slot)
+const fresh=()=>({skills:['Timed Block'],points:1,coins:20,bag:{'Linen Bandage':2},armor:'Akatsuki',sword:'Akatsuki',armors:['Akatsuki'],swords:['Akatsuki'],
+ magics:[],onSword:{},onArmor:{},flags:{},trust:{},cheap:{},quests:{},journal:[],found:[],sins:0,clock:.35,days:0,pos:null,marked:{},rivals:[],kills:0,rested:true,way:null,canoe:null,temper:{},plated:{}})
+export const state=fresh()
+const listeners=[]
+export const onChange=f=>listeners.push(f)
+// Runs something with another memory, and puts the real one back. Nothing on screen hears about it.
+let quiet=false
+export function inside(other,f){const real={...state};Object.assign(state,other);quiet=true;try{return f()}finally{for(const k in other)other[k]=state[k];for(const k in state)if(!(k in real))delete state[k];Object.assign(state,real);quiet=false}}
+export const changed=()=>{if(quiet)return;for(const f of listeners)f()}
+export const has=name=>state.skills.includes(name)
+export const tier=branch=>state.skills.filter(n=>skillOf[n]?.branch===branch&&skillOf[n].kind==='core').length
+export const count=item=>state.bag[item]||0
+export function give(item,n=1){const l=Object.keys(state.bag).length;if(!state.bag[item]&&l>=(has('Deep Pockets')?28:20))return false;state.bag[item]=count(item)+n;changed();return true}
+export function take(item,n=1){if(count(item)<n)return false;state.bag[item]-=n;if(!state.bag[item])delete state.bag[item];changed();return true}
+// Why a skill cannot be learned now, or an empty string.
+export function blocked(name){
+ const s=skillOf[name]
+ if(has(name))return 'Learned'
+ if(s.needs&&!has(s.needs))return 'Needs '+s.needs
+ if(s.kind==='sealed')return 'Sealed. Finish the ritual at '+s.site
+ if(state.points<1)return 'Needs a skill point'
+ return ''
+}
+export function learn(name,ritual){if(!ritual){if(blocked(name))return false;state.points--}else if(has(name))return false;state.skills.push(name);changed();return true}
+export const note=(title,text)=>{if(state.journal.some(j=>j.title===title&&j.text===text))return;state.journal.unshift({title,text,day:state.days+1});changed()}
+// The last set holds everything: all armor magics at once, and any sword magic you choose.
+export const FIRST='First Shogun'
+export const swordMagic=()=>state.sword===FIRST?state.chosen||'Death':state.onSword[state.sword],armorMagic=()=>state.onArmor[state.armor]
+export const armorHas=m=>!!m&&(state.armor===FIRST||armorMagic()===m)
+export const blade=n=>state.sword===n||state.sword===FIRST
+export const nextMagic=()=>{if(state.sword!==FIRST)return null;const l=Object.keys(magics);state.chosen=l[(l.indexOf(swordMagic())+1)%l.length];changed();return state.chosen}
+// armor: the armor magic the caller is asking about.
+export const pair=armor=>(state.armor===FIRST&&state.sword===FIRST)||!!state.flags.twin&&pairs.some(p=>p.sword===swordMagic()&&p.armor===armor&&armorHas(armor))
+export const armorTier=()=>armors[state.armor].tier
+const levels=['Wary','Known','Welcome','Sheltered']
+export const trust=v=>levels[Math.max(0,Math.min(3,state.trust[v]||0))]
+export function befriend(v,n=1){state.trust[v]=Math.max(0,Math.min(3,(state.trust[v]||0)+n));changed()}
+export const now=()=>state.days+state.clock
+export function price(item,v){
+ let p=items[item].price||5;const t=state.trust[v]||0;p*=[1.25,1,.9,.85][Math.min(3,t)];if((state.cheap[v]||0)>now())p*=.75;return Math.max(1,Math.round(p))
+}
+export function save(){if(quiet||frozen)return;KEY=slotKey(slot);state.savedAt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(state))}catch{}}
+export function load(){KEY=slotKey(slot);try{const s=JSON.parse(localStorage.getItem(KEY));if(!s)return false;Object.assign(state,fresh(),s);changed();return true}catch{return false}}
+export function wipe(){KEY=slotKey(slot);if(!frozen)localStorage.removeItem(KEY);for(const k in state)delete state[k];Object.assign(state,fresh());changed()}

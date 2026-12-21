@@ -1,0 +1,246 @@
+import * as THREE from 'three'
+import {loadKit,follow,Fighter,move} from './fighter.js'
+import {loadMap} from './map.js'
+import {Player,tune,moves,look} from './player.js'
+import {Fight} from './fight.js'
+import {Effects} from './effects.js'
+import {World} from './world.js'
+import {Lens} from './lens.js'
+import {Land} from './land.js'
+import {stories} from './stories.js'
+import {finale} from './finale.js'
+import {places} from './places.js'
+import {prologue} from './prologue.js'
+import {territories} from './wilds.js'
+import {commanders} from './scenes.js'
+import {settle} from './territories.js'
+import {hunted} from './hunted.js'
+import {hamlet} from './hamlet.js'
+import {rivalry} from './rival.js'
+import {rift} from './rift.js'
+import {mark} from './prompt.js'
+import {marks} from './marks.js'
+import {curse} from './curse.js'
+import {pressPoster} from './poster.js'
+import {Film} from './film.js'
+import {sets} from './sins.js'
+import {Hud} from './hud.js'
+import {Menu} from './menu.js'
+import {Way} from './way.js'
+import * as music from './music.js'
+import * as sfx from './sfx.js'
+import {canoes} from './canoe.js'
+import {rock} from './rock.js'
+import {letters} from './letters.js'
+import {campfire} from './campfire.js'
+import {Multikill} from './multikill.js'
+import {Techniques} from './techniques.js'
+import {conceal} from './stealth.js'
+import {state,has,count,onChange,swordMagic,nextMagic,FIRST,save,load,wipe,changed,now} from './state.js'
+import {items,magics,swords} from './data.js'
+import './voice.js'
+import {Pause} from './pause.js'
+import {weather} from './weather.js'
+import './charms.js'
+import {title} from './title.js'
+import {K,is,held as down} from './keys.js'
+const $=s=>document.querySelector(s),V=THREE.Vector3
+async function boot(){
+ const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'})
+ renderer.shadowMap.enabled=true
+ document.body.prepend(renderer.domElement)
+ const scene=new THREE.Scene(),[map,kit]=await Promise.all([loadMap().then(settle),loadKit()]),world=Fighter.world=new World(scene,map),player=new Player(scene,kit),effects=new Effects(scene)
+ const fight=new Fight(scene,kit,player,effects),hud=new Hud()
+ // Distant, fixed-angle cameras. The first follows the wave clip, the second the README preview.
+ const views=[{name:'Behind',pitch:50,yaw:0,distance:15},{name:'Angled',pitch:35,yaw:29,distance:21}]
+ const camera=new THREE.PerspectiveCamera(30,1,.5,160),focus=new V()
+ let lesson=0,shown=-1,view=0,time=0,away=views[0].distance,tilt=0,eye=0,wide=0,trail=null,borrowed=null,killer=null,deadFor=0,paused=true
+ const held=new Set(),input=new V(),mouse=new THREE.Vector2(0,.3),ray=new THREE.Raycaster(),floor=new THREE.Plane(new V(0,1,0),0),spot=new V()
+ pressPoster(renderer,kit);const lens=new Lens(renderer),film=new Film(renderer,kit)
+ // A scene can borrow the camera. shot: {pitch, yaw, distance, fog:[near,far], ahead:[x,y,z], ease}.
+ const held_={k:0,pitch:40,yaw:0,distance:20,fog:[40,90],ahead:[0,0,0]}
+ const size=()=>{renderer.setPixelRatio(Math.min(2,devicePixelRatio));renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();lens.size(renderer.domElement.width,renderer.domElement.height);effects.points.material.uniforms.scale.value=renderer.domElement.height*1.87}
+ addEventListener('resize',size);size()
+ // Travel anywhere at once. Used for boats, saves and testing.
+ function go(x,z,yaw=Math.PI){land.canoe?.drop();player.at(x,z,yaw);focus.copy(player.pos);world.stream(player.pos,true);land.stream(player.pos,true);const p={x,z};world.push(p,.4);player.at(p.x,p.z,yaw)}
+ const land=new Land({scene,kit,world,map,player,fight,effects,hud,go,film})
+ land.way=new Way(scene,map);land.way.onArrive=()=>effects.ring(player.pos.clone().setY(player.pos.y+.1),'#f1e7cf',4,.9)
+ land.steer=()=>({on:down(held,'up'),back:down(held,'down'),aim:cursor()})
+ land.lens=lens;land.camera=camera;land.moves=moves;campfire(land);stories(land);finale(land);prologue(land);places(land);territories(land);hunted(land);hamlet(land);rift(land);curse(land);commanders(land);canoes(land);rock(land);letters(land)
+ land.refreshLook=()=>{const m=swordMagic(),c=m?magics[m].color:null;player.redress({...look,...sets[state.armor],steel:swords[state.sword].color,trail:state.sword===FIRST?'#ffffff':c||swords[state.sword].color,first:state.sword===FIRST})}
+ // Let the camera look at something for a moment.
+ land.glance=(pos,t=2.6)=>{borrowed={e:{pos},t}}
+ const menu=new Menu(land,{renderer,kit,lens});land.menu=menu
+ const pause=new Pause({toast:t=>hud.toast(t),onExit:()=>{sessionStorage.setItem('skipCard','1');location.reload()}})
+ const multi=new Multikill({fight,player,effects,land,free:()=>free()&&!hud.talking})
+ // Techniques on 1, 2 and 3; the pouch on the wheel and X (techniques.js).
+ const tech=new Techniques({fight,player,effects,land,hud,scene,multi,free:()=>free()&&!hud.talking});tech.aim=()=>cursor();land.tech=tech;menu.tech=tech
+ fight.onHurt=e=>{killer=e;player.disguise=false}
+ fight.onAlert=e=>{land.onAlert?.(e);if(e.greet)hud.sub(e.name,e.greet)}
+ // One flash along the blade: the stance is ready.
+ player.onGathered=()=>{const g=player.sword.parent;for(let i=0;i<16;i++)effects.burst(new V(0,0,.15+.055*i).applyQuaternion(g.quaternion).add(g.position),{count:2,color:swords[state.sword].color,speed:1.6,up:.4,fall:0,life:.35,size:.13})}
+ function read(){
+  const on=a=>Number(down(held,a))
+  if(player.rooted)return input.set(0,0,0)
+  input.set(on('right')-on('left'),0,on('down')-on('up'))
+  if(input.lengthSq())input.normalize().applyAxisAngle(new V(0,1,0),views[view].yaw*Math.PI/180)
+  return input
+ }
+ // From the player to the cursor, on the ground.
+ function cursor(){floor.constant=-player.pos.y;ray.setFromCamera(mouse,camera);return ray.ray.intersectPlane(floor,spot)?spot.clone().sub(player.pos):new V()}
+ const free=()=>!paused&&!menu.open&&!player.locked&&!player.dead
+ function eagle(){if(!has('Eagle Eye'))return hud.toast('You have not learned to see yet.');eye=5;effects.ring(player.pos.clone().setY(player.pos.y+.1),'#e6e3d6',has('Through Walls')?24:13,.9)
+  trail=null;if(has('Tracks')){const foes=fight.alive.filter(e=>!e.aware),near=foes.sort((a,b)=>a.pos.distanceTo(player.pos)-b.pos.distanceTo(player.pos))[0],camps=land.camps.filter(([n,id,days])=>!(state.flags['clear:'+id]>now()-days)).map(([n])=>map.site(n)).sort((a,b)=>Math.hypot(a.x-player.pos.x,a.y-player.pos.z)-Math.hypot(b.x-player.pos.x,b.y-player.pos.z))[0];trail=near?near.pos:camps&&new V(camps.x,0,camps.y)}
+  if(has('Borrowed Eyes')){const e=fight.alive.filter(e=>!e.aware&&e.pos.distanceTo(player.pos)>10&&e.pos.distanceTo(player.pos)<70).sort((a,b)=>b.pos.distanceTo(player.pos)-a.pos.distanceTo(player.pos))[0];if(e)borrowed={e,t:3}}
+ }
+ addEventListener('keydown',e=>{
+  if(['Space','ArrowUp','ArrowDown','Tab',K.dash,K.menu].includes(e.code))e.preventDefault()
+  if(e.repeat)return
+  if(pause.open){pause.key(e);return}
+  if(paused||film.on||land.staged)return
+  if(e.code==='Escape'&&!menu.open){if(!hud.talking){pause.toggle(true);held.clear();player.release?.();player.poise?.(false)}return}
+  // Keys from the keymap (keys.js), changeable in Options.
+  const c=e.code
+  if(is(c,'menu')||c==='Escape'){if(!hud.talking)menu.toggle();held.clear();return}
+  if(is(c,'gear')||is(c,'map')){if(!hud.talking)menu.toggle(true,+is(c,'map'));held.clear();return}
+  held.add(e.code)
+  if(multi.key(e))return
+  if(player.dead&&!land.quiet){if(is(c,'interact')&&deadFor>1.2)wake();return}
+  if(!free())return
+  if(player.boat&&!['interact','camera','eagle'].some(a=>is(c,a)))return
+  if(is(c,'dash')){if(player.rooted)return;if(player.load&&count('Box of Bones')){hud.toast('Not with the box.');return}player.dash(read())}
+  if(is(c,'block'))fight.block()
+  // Q is the big moment: finish him if you can, otherwise let the sword loose.
+  // Q never lets the magic loose: that is R, so a missing Resolve never spends the power bar.
+  if(is(c,'finish')&&!fight.execute()&&!multi.start()&&fight.hostile.length&&!has('Ground Execution'))hud.toast('Learn Ground Execution first.')
+  if(is(c,'magic')){if(e.shiftKey){const m=nextMagic();if(m)hud.sub('',m+'. '+magics[m].sword,2.6)}else if(fight.near(player.pos,11))fight.unleash()}
+  if(tech.key(e))return
+  if(is(c,'item'))tech.useItem()
+  if(is(c,'eagle'))eagle()
+  // The same Rift for hands without a second mouse button.
+  if(is(c,'rift')&&state.flags.rift){player.tearKey=true;player.poise(true,fight)}
+  if(is(c,'hide'))land.hide(!player.hooded)
+  if(is(c,'camera'))view=(view+1)%views.length
+  if(is(c,'interact'))land.interact()
+ })
+ addEventListener('keyup',e=>{held.delete(e.code);if(is(e.code,'rift')&&player.tearKey){if(player.tear>=1)player.cut(fight,cursor());player.tearKey=false;player.poisedAt=1;player.poise(false)}});addEventListener('blur',()=>{held.clear();player.release();player.poise(false)})
+ const point=e=>mouse.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2)
+ addEventListener('pointermove',point)
+ // Mouse events, not pointer events: a second button pressed while one is held sends no pointerdown.
+ renderer.domElement.addEventListener('mousedown',e=>{point(e);if(!free())return;if(player.refuse){player.onRefuse?.();return}if(player.noDraw)return;if(e.button===0)player.press(fight,cursor());if(e.button===2)player.poise(true,fight)})
+ addEventListener('mouseup',e=>{if(e.button===0)player.release();if(e.button===2)player.poise(false,fight)})
+ addEventListener('contextmenu',e=>e.preventDefault())
+ // After a defeat you wake where you last slept.
+ async function wake(){
+  if(land.waking)return;land.waking=true;land.fallen(killer);const boss=killer?.rank?.boss&&killer.home;await hud.fade(1);const lost=boss?0:Math.floor(state.coins*.2);state.coins-=lost;land.clear()
+  const a=map.site('Aoba Village'),[x,z]=boss&&land.beside(boss)||state.pos||[a.x-9,a.y+7];player.reset();player.calmFor=9;player.draw(false);player.gone=0;go(x,z);for(const k of ['curseSpent','debtSpent','bloodSpent'])delete state.flags[k]
+  deadFor=0;killer=null;changed();save();await hud.fade(0);land.waking=false;if(lost)hud.toast('Somebody carried you back. '+lost+' coins are gone.')
+ }
+ const bar=$('#health'),stam=$('#stamina'),quick=$('#quick'),V4=new V()
+ const status=()=>{
+  bar.innerHTML='<i></i>'.repeat(player.maxHp);stam.innerHTML='<i></i>'.repeat(player.maxStamina)
+  tech.settle();tech.draw()
+  const m=swordMagic();$('#power').hidden=!m;if(m){$('#power').style.setProperty('--c',magics[m].color);$('#power span').textContent=m+(state.sword===FIRST?' · Shift R':'')}
+  player.straw=player.disguise||state.flags.painter==='bad';player.load=!!count('Box of Bones');land.goalNow()
+ }
+ onChange(status)
+ const clocks=real=>{for(const t of land.timers)if(t.f?t.f():(t.t-=real)<=0){t.done=true;t.r()}land.timers=land.timers.filter(t=>!t.done)}
+ function step(real){
+  music.update(real,{fight,hud,land,player,menu,film})
+  sfx.update(real,{fight,land,player,menu,film,world,map,camera})
+  if(film.on){film.step(real);clocks(real);return}
+  // Contact nearly stops the fight for a moment. The wind keeps moving.
+  multi.update(real);tech.update(real)
+  let dt=fight.freeze>0?real*.04:real
+  fight.freeze-=real;time+=real;eye-=real
+  player.covered=world.data[((Math.floor(player.pos.z)&255)*256+(Math.floor(player.pos.x)&255))*4+1]>.4
+  conceal(player,world,real)
+  weather(real,world,land)
+  world.update(time,player.pos,focus,real)
+  fight.hold=land.busy
+  fight.update(dt)
+  player.update(dt,read(),down(held,'sneak'),time,world.wind,fight,cursor())
+  if(fight.slow>0){fight.slow-=real;dt*=.35}
+  const all=[...fight.enemies,...fight.allies];for(const e of all)e.update(dt,player,time,world.wind,fight)
+  land.update(real,time)
+  // Your first fight after the escape teaches the two moves nobody showed you.
+  if(state.flags.prologue&&!state.flags.stances&&!land.quiet){
+   const now_=fight.near(player.pos,9)&&!player.dead&&!land.busy?lesson:-1;if(player.move===moves.fall&&lesson===0)lesson=1;if(player.move===moves.reed&&lesson===1){state.flags.stances=true;hud.hint(null);shown=-1}
+   else if(now_!==shown){shown=now_;hud.hint([,'<b>Hold right click</b> Raise your sword, then click','<b>Shift and click</b> Dash past and cut'][now_+1]||null)}
+  }
+  clocks(real)
+  const m=swordMagic();if(m&&player.drawn&&Math.random()<real*(fight.power>=1?26:7)){const g=player.sword.parent,p=new V(0,0,.3+.6*Math.random()).applyQuaternion(g.quaternion).add(g.position);effects.burst(p,{count:1,color:magics[m].color,speed:.5,fall:-.6,life:.7,size:.07,up:0})}
+   // The blade collects light while the stance is held.
+  if(player.gather>0&&player.inStance&&Math.random()<real*(player.gather>=1?45:18)){const g=player.sword.parent,p=new V(0,0,.15+.85*(player.gather>=1?Math.random():player.gather)).applyQuaternion(g.quaternion).add(g.position);effects.burst(p,{count:1,color:swords[state.sword].color,speed:.35,up:.2,fall:-.3,life:.45,size:player.gather>=1?.12:.08})}
+  player.haunt?.(real,effects,time)
+  land.way.update(real,player.pos,world,land.quiet||land.busy||player.dead||!!hud.foe||fight.near(player.pos,12),renderer.domElement.height*1.87)
+  effects.floor=player.pos.y+.03
+  effects.update(fight.freeze>0?real*.25:real,camera)
+  if(borrowed){borrowed.t-=real;if(borrowed.t<=0||borrowed.e.dead!==undefined||fight.near(player.pos,9))borrowed=null}
+  focus.lerp(borrowed?borrowed.e.pos:player.pos,follow(borrowed?.3:.08,real));fight.shake*=1-follow(.07,real);fight.pain=Math.max(fight.pain,hud.pain_)*(1-follow(.2,real));hud.pain_=0
+  const base=views[view].distance,want=hud.wide?36:fight.zoom?base*.62:land.indoors?base*.72:fight.sky?base*fight.sky:hud.foe?base*1.1:base;away+=(want-away)*follow(fight.zoom?.12:.35,real);tilt+=((hud.wide?-22:0)-tilt)*follow(.4,real);land.indoors=false
+  wide+=((hud.wide?1:0)-wide)*follow(.4,real);scene.fog.near=away+9+10*wide;scene.fog.far=away+35+42*wide
+  const s=land.shot;if(s){const e=held_.k<.001||s.cut?1:follow(s.ease||.5,real);for(const n of ['pitch','yaw','distance'])if(s[n]!==undefined)held_[n]+=(s[n]-held_[n])*e;for(const n of ['fog','ahead'])if(s[n])held_[n]=held_[n].map((v,i)=>v+(s[n][i]-v)*e)}
+  held_.k=s?.cut?1:held_.k+((s?1:0)-held_.k)*follow(s?.ease||.5,real);if(held_.k<.0005)held_.k=0
+  if(held_.k){scene.fog.near+=(held_.fog[0]-scene.fog.near)*held_.k;scene.fog.far+=(held_.fog[1]-scene.fog.far)*held_.k}
+  if(player.dead)deadFor+=real
+ }
+ const tags=[]
+ function labels(){
+  const list=fight.alive.map(e=>({e})),canExec=fight.canExecute()?.e,sight=eye>0?(has('Through Walls')?60:30):0
+  if(sight){for(const p of land.people)if(p.pos.distanceTo(player.pos)<sight)list.push({at:p.pos,mark:'·'});for(const u of land.uses)if((!u.when||u.when())&&Math.hypot(u.x-player.pos.x,u.z-player.pos.z)<sight)list.push({at:new V(u.x,world.height(u.x,u.z),u.z),mark:'◇'})}
+  while(tags.length<list.length){const d=document.createElement('div');d.className='tag';d.innerHTML='<b></b><span></span><u></u>';$('#tags').append(d);tags.push(d)}
+  tags.forEach((d,i)=>{
+   const o=list[i],[key,bar,word]=d.children
+   d.hidden=!o;if(!o)return
+   const e=o.e,at=e?e.pos:o.at;V4.copy(at);V4.y+=e?2.25*e.size:2;V4.project(camera);if(V4.z>1||Math.abs(V4.x)>1.15||Math.abs(V4.y)>1.2){d.hidden=true;return}
+   // The mark never leaves the screen while its owner is near the edge of it.
+   const asks=e&&(multi.ask(e)||fight.ask(e)||(e===canExec?{key:'Q',kill:e.rank.boss&&e.hp<=e.max*fight.bossCut+1e-6}:null)||tech.ask(e)),x=(V4.x+1)/2*innerWidth,y=(1-V4.y)/2*innerHeight;
+   d.style.transform=`translate(${asks?Math.max(50,Math.min(innerWidth-50,x)):x}px,${asks?Math.max(document.querySelector('#boss')?.hidden===false?210:120,y):y}px)`;d.classList.toggle('see',!e)
+   if(!e){mark(key);bar.hidden=true;word.hidden=false;word.textContent=o.mark;return}
+   mark(key,asks)
+   const boss=e.rank.boss,text=boss?'':'■'.repeat(Math.max(0,Math.ceil(e.hp)))+'□'.repeat(Math.max(0,Math.ceil(e.max-Math.ceil(Math.max(0,e.hp)))));if(bar.textContent!==text)bar.textContent=e.max>20?'':text
+   bar.hidden=!e.aware||(e.hp===e.max&&!e.rank.skilled)
+   word.hidden=!!e.aware&&!(sight||e.mark)&&!e.rank.captain;const habit=e.rank.captain&&has('Known Habits')?e.rank.ghost?' · cut when it appears':' · opens after the last block':'';word.textContent=e.aware?(e.rank.captain||sight?e.name+habit:''):e.alarm>.05?'?'.repeat(1+Math.floor(e.alarm*3)):sight?'◆ '+(has('Known Routes')&&e.posts?'→':''):player.sneak>.5&&e.pos.distanceTo(player.pos)<3.2&&has('Silent Kill')?'Click':''
+  })
+  ;[...bar.children].forEach((e,i)=>e.style.setProperty('--f',100*Math.max(0,Math.min(1,player.hp-i))+'%'));[...stam.children].forEach((e,i)=>e.style.setProperty('--f',100*Math.max(0,Math.min(1,player.stamina-i))+'%'))
+  document.querySelectorAll('#resolve i').forEach((e,i)=>e.className=i<player.resolve?'on':'');$('#resolve span').textContent=player.streak>2?'×'+player.streak:''
+  $('#power').style.setProperty('--f',fight.power*100+'%');$('#power b').hidden=fight.power<1
+  $('#pain').style.opacity=Math.max(fight.pain*.8,player.dead?.5:player.hp<=1?.16:0)
+  $('#say').textContent=player.dead&&!land.quiet&&deadFor>1.2&&!land.waking?'You fell.\nE to wake':''
+  const u=free()?land.near():null;$('#use').hidden=!u;if(u)$('#use span').textContent=u.label()
+  if(hud.foe)$('#boss i').style.setProperty('--f',100*Math.max(0,hud.foe.hp/hud.foe.max)+'%')
+  const q=hud.target||(eye>0&&trail)||(eye>0&&land.goalPlace()&&new V(land.goalPlace()[0],0,land.goalPlace()[1]));$('#goal').hidden=!q;if(q){const d=Math.hypot(q.x-player.pos.x,q.z-player.pos.z);V4.set(q.x,player.pos.y+1,q.z).project(camera);if(V4.z>1)V4.multiplyScalar(-1);const k=Math.max(1,Math.abs(V4.x)/.88,Math.abs(V4.y)/.76);$('#goal').style.transform=`translate(${(V4.x/k+1)/2*innerWidth}px,${(1-V4.y/k)/2*innerHeight}px)`;if(!hud.target)$('#goal span').textContent=Math.round(d)+' m';else $('#goal span').dataset.d=d}
+ }
+ function draw(){
+  if(film.on)return film.draw()
+  player.finish();for(const e of [...fight.enemies,...fight.allies])e.finish();for(const q of land.people)if(q.shown)q.finish()
+  const {pitch,yaw}=views[view],h=held_,mix=THREE.MathUtils.lerp,p=mix(pitch+tilt,h.pitch,h.k)*Math.PI/180,y=mix(yaw,h.yaw,h.k)*Math.PI/180,s=fight.shake,aim=focus.clone().addScaledVector(new V(...h.ahead),h.k)
+  camera.position.set(Math.sin(y)*Math.cos(p),Math.sin(p),Math.cos(y)*Math.cos(p)).multiplyScalar(mix(away,h.distance,h.k)).add(aim)
+  camera.position.y+=.8;camera.position.y=Math.max(camera.position.y,map.height(camera.position.x,camera.position.z)+1.5);camera.lookAt(aim.x,aim.y+.8,aim.z)
+  if(s>.002){camera.translateX(Math.sin(time*91)*s*.5);camera.translateY(Math.sin(time*77+1)*s*.5)}
+  camera.updateMatrixWorld();labels();marks(camera,fight,land)
+  lens.render(scene,camera)
+ }
+ const RATE=1/60
+ let last=performance.now(),frames=0,since=last,left=0,warm=false
+ function frame(t){
+  const was=last;left=Math.min(.1,left+(t-last)/1000);last=t
+  // While the title shows, only the title is drawn (title.js). The world is drawn once, hidden, so its shaders are ready.
+  if(title.on){left=0;if(!warm){warm=true;draw()}}else if(menu.open){left=0;menu.frame((t-was)/1000)}else if(pause.open||land.reading){left=0;draw()}else{while(left>=RATE-1e-4){step(RATE);left-=RATE}draw()}
+  frames++
+  if(t-since>500){$('#info').textContent=Math.round(frames*1000/(t-since))+' fps';frames=0;since=t}
+  requestAnimationFrame(frame)
+ }
+ // ---- title ----
+ const a=map.site('Aoba Village'),opening=title=>{paused=false;$('#title').hidden=true;if(title)title()}
+ $('#continue').hidden=!load()||!(state.flags.prologue||state.flags.grave);rivalry(land)
+ const [x,z]=state.pos||[a.x-9,a.y+7];go(x,z);land.refreshLook();player.reset();status();hud.task('')
+ $('#continue').onclick=()=>opening(()=>{status();if(!state.flags.prologue)return land.grave();land.lastGoal=null;land.goalNow()})
+ $('#new').onclick=()=>opening(()=>{wipe();land.clear();player.reset();land.refreshLook();land.begin()})
+ addEventListener('beforeunload',()=>{if(state.flags.prologue&&!player.dead&&!land.quiet){state.pos=player.boat?.from||[player.pos.x,player.pos.z];save()}})
+ window.feel={frame:dt=>menu.frame(dt),move,step,draw,player,fight,held,tune,moves,camera,canvas:renderer.domElement,views,setView:i=>{view=i;away=views[i].distance},renderer,scene,world,map,go,focus,land,hud,menu,state,opening,eagle,wake,status,kit,wipe,lens,film}
+ // Frame-by-frame control for recordings: open with ?manual.
+ if(!location.search.includes('manual'))requestAnimationFrame(frame);else paused=false
+}
+boot().catch(e=>{console.error(e);$('#error').textContent='Could not start: '+e.message})
