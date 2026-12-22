@@ -7,7 +7,7 @@ import {solidMaterial} from './structures.js'
 import {dress} from './people.js'
 import {seat} from './routines.js'
 import {move} from './fighter.js'
-import {state,save,note,give,take,count,befriend,has,changed,now,tier,learn,armorTier} from './state.js'
+import {state,save,note,give,take,count,befriend,has,changed,now,tier,learn,armorTier,grantPoint} from './state.js'
 import {magics,skills,offerings} from './data.js'
 import {sins,rankOf,rouse} from './sins.js'
 import {unlocked,LOCKED,notYet} from './missions.js'
@@ -58,6 +58,8 @@ function tollBridge(c){
  if(tm){let angry=false;for(const e of tm.members){e.patrol=function(dt){this.locomote(dt,{dir:this.dir,speed:0,run:0,sneak:0},this.facing,.2);if(angry&&!this.aware){this.aware=true;this.wait=.4}};const was=e.struck;e.struck=function(...a){angry=true;return was.apply(this,a)}}}
 }
 const sitting=move([[900,'Sitting_Idle_Loop',0,900]],{loop:true,grip:0,stay:true,fade:.4}),eating=move([[900,'Consume',0,900]],{loop:true,grip:0,stay:true,fade:.4}),counting=move([[900,'PickUp_Table',0,900]],{loop:true,grip:0,stay:true,fade:.4}),brushing=move([[900,'Farm_Watering',0,900]],{loop:true,grip:0,stay:true,fade:.4}),waiting=move([[900,'Idle_Loop',0,900]],{loop:true,grip:0,stay:true,fade:.4}),folded=move([[900,'Idle_FoldArms_Loop',0,900]],{loop:true,grip:0,stay:true,fade:.4})
+// A soft round light, drawn once.
+let haze_=null;const haze=()=>haze_||=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,0,32,32,32);for(const [k,v] of [[0,.62],[.2,.42],[.4,.21],[.6,.08],[.8,.02],[1,0]])r.addColorStop(k,`rgba(255,255,255,${v})`);g.fillStyle=r;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})()
 export function stories(land){
  const {fight,hud,player:P,map,effects:fx}=land,site=n=>map.site(n)
  const far=(c,dx=0,dz=0)=>Math.hypot(P.pos.x-c.X-dx,P.pos.z-c.Z-dz)
@@ -188,7 +190,7 @@ export function stories(land){
     if(s.walks&&e.dead===undefined&&(P.dead||d>38)){begun=false;gone();e=null;return}
     if(begun&&e.dead===undefined&&(P.dead||d>30)){begun=false;e.hp=e.max;e.low=false;e.pattern=null;e.stop(.2);e.aware=false;e.fixed=true;e.pos.set(IDLE.x,e.pos.y,IDLE.z);e.sure=null;for(const k of e.cloths)k.first=true;hud.boss(null)}
    })
-   function fell(){land.world.hush=false;e.keep=60;hud.boss(null);state.flags[key]=true;state.sins=sins.filter(o=>state.flags['sin:'+o.sin]).length;if(state.track===s.sin||state.sins>6){state.track=null;if(state.sins<7){const p=land.player.pos,n=land.goals().filter(g=>g.at&&g.id!==s.sin).map(g=>[Math.hypot(g.at[0]-p.x,g.at[1]-p.z),g]).sort((a,b)=>a[0]-b[0])[0];if(n&&n[0]<300)state.track=n[1].id}}drop(c,e.pos.x-c.X+1,e.pos.z-c.Z+.6);save();land.after(1.5,async t=>{for(const l of s.end){const [who,...r]=l.split(': ');await hud.say(who,r.join(': '))}hud.sin(s.name+' is dead',state.sins<7?'Far away, one color goes out.':'Far away, the last color goes out.');land.point(s.name+' is dead.',2);if(state.sins===7)land.after(5,async t=>{await t.say('','Seven commanders. Seven swords. The temple steps are open.')})})}
+   function fell(){land.world.hush=false;e.keep=60;hud.boss(null);state.flags[key]=true;state.sins=sins.filter(o=>state.flags['sin:'+o.sin]).length;if(state.track===s.sin||state.sins>6){state.track=null;if(state.sins<7){const p=land.player.pos,n=land.goals().filter(g=>g.at&&g.id!==s.sin).map(g=>[Math.hypot(g.at[0]-p.x,g.at[1]-p.z),g]).sort((a,b)=>a[0]-b[0])[0];if(n&&n[0]<300)state.track=n[1].id}}drop(c,e.pos.x-c.X+1,e.pos.z-c.Z+.6);save();land.after(1.5,async t=>{for(const l of s.end){const [who,...r]=l.split(': ');await hud.say(who,r.join(': '))}hud.sin(s.name+' is dead',state.sins<7?'Far away, one color goes out.':'Far away, the last color goes out.');grantPoint(1,s.name+' is dead.');if(state.sins===7)land.after(5,async t=>{await t.say('','Seven commanders. Seven swords. The temple steps are open.')})})}
   })
  })
  // ================= magic trials =================
@@ -211,6 +213,10 @@ export function stories(land){
   fx.ring(new V(c.X,land.world.height(c.X,c.Z)+.1,c.Z+1),'#b7c4c9',16,1.6);await t.say('','It should not ring. It has no clapper. Somewhere a roll call begins.')
   for(let i=0;i<(hard?4:2);i++){const e=actor(c,'Hollow Guard',Math.cos(i*2)*6,Math.sin(i*2)*6);e.emerge()}
   let time=hard?70:50;c.every=dt=>{time-=dt;hud.timer('The bell',time/50);if(gone(c)){c.every=null;hud.timer(null);hud.toast('Return their tags to the armor stands.');c.tags=2}else if(time<=0)c.lose('The bell goes quiet before they do.')}
+  // While you hold their tags, the empty stands breathe a little light.
+  if(!c.lit_){c.lit_=true;const lit=[0,1,2,3,4].map(i=>{const m=new THREE.SpriteMaterial({map:haze(),color:'#cfe2ea',transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:0}),s=new THREE.Sprite(m),x=c.X+9+i*1.5,z=c.Z+13;s.scale.set(2.6,3.4,1);s.position.set(x,land.world.height(x,z)+1.05,z);s.visible=false;land.scene.add(s);return s});let lt=0
+  c.tick(dt=>{const on=!!c.tags&&c.running;lt+=dt;lit.forEach((s,i)=>{const w=on?.34+.14*Math.sin(lt*2.2-i*.5):0,m=s.material;m.opacity+=(w-m.opacity)*Math.min(1,dt*2.5);s.visible=m.opacity>.01})})
+  const was=c.onLeave;c.onLeave=()=>{was?.();for(const s of lit){land.scene.remove(s);s.material.dispose()}}}
   c.use({dx:12,dz:11,r:3.4,label:()=>'Hang the name tags',when:()=>c.tags&&c.running,act:async t=>{c.tags=0;await t.say('','The plates straighten. Two men who are not there kneel beside you.');c.win()}})
  })}
  const isle=(name,m,build)=>{const s=site(name);land.add(name,s.x,s.y,14,c=>{c.village=name;c.at(-7,6,.5).boat();c.use({dx:-7,dz:6,r:2.6,label:()=>'Take the boat',when:()=>!c.running,act:async t=>{const home={'Blind Reef':'Sazanami Harbor','Red Basin':'Tsukimi Islands','White Bell':'Kiyomi Harbor','Split Lantern':'Kiyomi Harbor','Briar Isle':'Kiyomi Harbor','Puppet Isle':'Kiyomi Harbor'}[name];await land.sail(home,...land.landing(site(home)))}});build(c)})}

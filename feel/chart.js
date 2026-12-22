@@ -53,6 +53,7 @@ export class Chart{
  }
  click(p,button){
   const way=this.land.way,u=this.under(p);if(button===2||u?.way)return way.clear()
+  if(u?.of)this.land.choose?.(u.of)
   if(u?.goal){state.track=state.picked=u.goal.id;state.pickedSin=!!u.goal.sin;this.land.lastGoal=null;changed()}const [x,z]=u?.goal?.edge?.(this.land.player.pos)||u?.at||this.world(p);if(way.set(x,z,!u?.goal)){way.plan(this.land.player.pos);this.hit=0}this.onPick?.()
  }
  draw(dt){
@@ -101,7 +102,7 @@ export class Chart{
   if(!u?.dot)for(const l of lands){const a=this.glow.get(l.id)||0;if(a<.03||!this.seen(l))continue;const [x,y]=this.screen(...l.label);text(l.name,x,y,Math.min(34,20+v.k*8),'#ff5f4d',a,3+3*(1-a));const who=l.sin?(dead(l)?l.who+' is dead':l.who):'';if(who)text(who,x,y+28,13,'#e9e0cb',a*.8,1)
    // How afraid of you they are here.
    const n=dreadOf(l.id);if(n)text('▮'.repeat(Math.ceil(n/10))+'▯'.repeat(10-Math.ceil(n/10))+'  '+NAMES[step(l.id)],x,y+48,12,'#ff8a78',a*.85,1)}
-  if(u?.cipher)drawCipher(g,this.mouse[0],this.mouse[1]-26,t,this.W);else if(u&&!u.way)text(u.text,this.mouse[0],this.mouse[1]-24,14,u.color||'#fff4d8',1,.5)
+  if(u?.cipher)drawCipher(g,this.mouse[0],this.mouse[1]-26,t,this.W,u.color);else if(u&&!u.way)text(u.text,this.mouse[0],this.mouse[1]-24,14,u.color||'#fff4d8',1,.5)
   this.el.style.cursor=this.down?.moved?'grabbing':u?'pointer':'crosshair'
   g.globalAlpha=1
  }

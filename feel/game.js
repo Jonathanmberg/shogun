@@ -55,6 +55,7 @@ import {Cam,CAM} from './cam.js'
 import {Enemy} from './enemy.js'
 import * as stances from './stances.js'
 import {Minimap} from './minimap.js'
+import {news} from './points.js'
 const $=s=>document.querySelector(s),V=THREE.Vector3
 async function boot(){
  const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'})
@@ -179,6 +180,7 @@ async function boot(){
   const m=swordMagic();$('#power').hidden=!m;if(m){$('#power').style.setProperty('--c',magics[m].color);$('#power span').textContent=m+(state.sword===FIRST?' · '+(onPad()?'Hold '+padName('magic'):'Shift R'):'')}
   player.straw=player.disguise||state.flags.painter==='bad';player.load=!!count('Box of Bones');land.goalNow()
  }
+ land.systems.push(()=>news(land))
  onChange(status)
  const clocks=real=>{for(const t of land.timers)if(t.f?t.f():(t.t-=real)<=0){t.done=true;t.r()}land.timers=land.timers.filter(t=>!t.done)}
  function step(real){
@@ -219,6 +221,8 @@ async function boot(){
   cam.update(real,{player,fight,world,land,focus,away,moving:input.lengthSq()>0&&!player.move,pitch:views[view].pitch,shot:!!land.shot,h:held_})
   wide+=((hud.wide?1:0)-wide)*follow(.4,real);scene.fog.near=away+9+10*wide;scene.fog.far=away+35+42*wide
   const s=land.shot;if(s){const e=held_.k<.001||s.cut?1:follow(s.ease||.5,real);for(const n of ['pitch','yaw','distance'])if(s[n]!==undefined)held_[n]+=(s[n]-held_[n])*e;for(const n of ['fog','ahead'])if(s[n])held_[n]=held_[n].map((v,i)=>v+(s[n][i]-v)*e)}
+  // A shot can hold on a place in the world: whoever runs or lunges, that place stays in the middle.
+  if(s?.at){const w=held_.world_||(held_.world_=new V(focus.x+held_.ahead[0],focus.y+held_.ahead[1],focus.z+held_.ahead[2]));if(held_.k<.001||s.cut)w.copy(s.at);else w.lerp(s.at,follow(s.pull||.18,real));held_.ahead=[w.x-focus.x,w.y-focus.y,w.z-focus.z]}else held_.world_=null
   held_.k=s?.cut?1:held_.k+((s?1:0)-held_.k)*follow(s?.ease||.5,real);if(held_.k<.0005)held_.k=0
   if(held_.k){scene.fog.near+=(held_.fog[0]-scene.fog.near)*held_.k;scene.fog.far+=(held_.fog[1]-scene.fog.far)*held_.k}
   if(player.dead)deadFor+=real

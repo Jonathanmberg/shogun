@@ -85,7 +85,7 @@ export const items={
 // What each magic wants carried to the black rock, and the only way to get it.
 export const offerings={
  Blood:{item:'Warm Heart',how:'From a living captain. Beat him without being touched once.',where:'Captains hold the camps and roads.'},
- Death:{item:'Loose Jaw',how:'From a Hollow Captain. Kill it in the small hours, when the villages sleep.',where:'One stands in the Ruined Castle.'},
+ Death:{item:'Loose Jaw',how:'From a Hollow Captain.',where:'One walks the Ruined Castle.'},
  Darkness:{item:'Black Wick',how:'From a masked one that never saw you.',where:'They gather at Snowfield Pass.'},
  Fear:{item:'Cut Tongue',how:'From a mourner, silenced within eight seconds.',where:'One weeps at Snowfield Pass.'},
  Curse:{item:'Nailed Doll',how:'Inside a puppet. End it with one heavy cut or it breaks.',where:'They walk on Kanzan Range.'},

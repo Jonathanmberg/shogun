@@ -10,7 +10,7 @@
 import * as THREE from 'three'
 import {dress} from './people.js'
 import {move} from './fighter.js'
-import {state,save,changed,give,grantPoint} from './state.js'
+import {state,save,changed,give} from './state.js'
 import {lands} from './territories.js'
 import {paint} from './nature.js'
 import {solidMaterial} from './structures.js'
@@ -66,11 +66,11 @@ export function kin(land){
    if(rows&&d<34&&(beat-=dt)<=0){beat=2.5;people.forEach((p,i)=>{if(p.guard_)land.timers.push({t:.04*(i*7%5),r:()=>{if(!up&&p.shown)p.play(drill)}})})}
   })
   c.use({dx:0,dz:0,r:2.6,label:()=>'Sleep by the fire',when:()=>!fight.near(P.pos,16),act:()=>land.rest('Somebody keeps watch.')})
-  // What they leave for you: something for every four of them, and a skill point at five, ten and fifteen.
+  // What they leave for you: something for every four of them.
   const due=Math.floor(n/4),[gx,gz]=L(2.6,2.2)
   if(due>(f().kinGift||0)){const m=c.at(gx,gz,a).box(0,0,0,.6,.1,.45,'#6b5338');void m;b.add(new THREE.SphereGeometry(.2,10,7).scale(1,.75,1),'#8a7a5c',0,.2,0)
    c.use({dx:gx,dz:gz,r:1.8,label:()=>'Take what they left for you',when:()=>due>(f().kinGift||0),act:async t=>{const g=f().kinGift=(f().kinGift||0)+1;for(const it of [['Linen Bandage','Rice Ball'],['Star Iron'],['Linen Bandage','Whetstone'],['Lacquer Plate']][(g-1)%4])if(give(it))t.float(it);changed();save()}})}
-  for(const k of [5,10,15])if(n>=k&&!f()['kinPoint'+k]){f()['kinPoint'+k]=true;land.timers.push({t:4,r:()=>grantPoint(1,k+' people are alive because of you.')})}
+  for(const k of [5,10,15])if(n>=k&&!f()['kinPoint'+k]){f()['kinPoint'+k]=true;land.timers.push({t:4,r:()=>land.hud.toast(k+' people are alive because of you.')})}
  }
  const goals0=land.goals;land.goals=function(){const out=goals0.call(this);if(HOME&&f().prologue&&count()&&!f().kinSeen)out.push({id:'kin',text:'See who lit the fire near Aoba',why:'The ones you cut loose all ran the same way.',where:'A hollow near Aoba',at:[HOME[0],HOME[1]],color:'#ffb36a',name:'A fire'});return out}
  // Someone new since the camp was built: build it again before you see it.

@@ -56,7 +56,7 @@ export class Fight{
   const dir=flat(toward);if(dir.lengthSq()<.01)dir.set(Math.sin(player.yaw),0,Math.cos(player.yaw));dir.normalize()
   let target,best=1e9
   for(const e of this.enemies){
-   if(e.dead!==undefined||e.unseen_)continue
+   if(e.dead!==undefined||e.unseen_||e.kneels)continue
    const d=flat(e.pos.clone().sub(player.pos)),far=d.length(),off=d.normalize().angleTo(dir)
    if(far<range&&off<(far<2.2?2.2:1)){const score=far+off*1.6+(e.solid?0:1.5);if(score<best){best=score;target=e}}
   }
@@ -149,6 +149,8 @@ export class Fight{
  execute(){
   const p=this.player,c=this.kneeler?{e:this.kneeler,cost:0}:this.canExecute();if(!c)return false
   const {e,cost}=c;this.byMeter=!!c.meter;if(c.meter)p.exec=0;else if(cost){p.resolve-=cost;if(has('No Witnesses'))p.resolve=Math.max(2,p.resolve)}
+  // A captain is not killed by it: the hilt puts him on his knees, and then you choose (mercy.js).
+  if(!this.kneeler&&e.spares_?.()){const v=flat(e.pos.clone().sub(p.pos)),l=v.length();v.normalize();this.clash=null;p.ready();p.play(moves.pommel);p.safe=.6;p.pressed=p.queued=null;p.goal=Math.atan2(v.x,v.z);p.reach(Math.max(0,l-1.25*e.size),v,0,.13);this.later(.16,()=>{if(!e.spares_())return;this.freeze=.09;this.shake=.12;sfx.play('stab_in',{at:e,volume:.5});this.effects.burst(this.chest(e),{count:30,color:'#ff6a50',speed:5,dir:v});e.die(v,true)});return true}
   const lvl=execLevel(),kind=e.rank.boss||!this.gore.can(e)?'stab':KINDS[lvl][Math.floor(Math.random()*KINDS[lvl].length)]
   Object.assign(moves.execute,executions[kind==='head'?1:kind==='waist'?2:0],{kind});p.spun=Math.atan2(e.pos.x-p.pos.x,e.pos.z-p.pos.z)
   this.clash=null;this.doomed=e;p.ready();p.play(moves.execute);p.safe=1.5;p.pressed=p.queued=null
@@ -170,7 +172,7 @@ export class Fight{
   // Whoever sees it may break and run. How many depends on how far you have gone (execution.js).
   const lvl=execLevel();if(!e.rank.boss)for(const o of this.alive)if(o!==e&&!o.rank.boss&&!o.rival&&!o.kneels&&!o.held_by&&o.aware&&!(o.fleeing>0)&&o.pos.distanceTo(p.pos)<SEEN(lvl)&&Math.random()<breaks(o,lvl))this.later(.15+Math.random()*.6,()=>{if(o.dead!==undefined||o.kneels)return;o.stop(.1);o.pattern=null;o.fleeing=1;o.routed=.01;o.draw?.(false)})
   const more=has('Five Graves')?2:has('Chain Execution')?1:0
-  for(const o of around.filter(o=>!o.rank.boss).slice(0,more)){this.effects.slash(this.chest(o),Math.random()*3,{length:4.5,width:.062,life:.35});o.die();if(lvl>3)this.gore.apart(o,lvl>4?'head':'waist',p.pos,BLOOD[lvl])}
+  for(const o of around.filter(o=>!o.rank.boss&&!o.rank.captain).slice(0,more)){this.effects.slash(this.chest(o),Math.random()*3,{length:4.5,width:.062,life:.35});o.die();if(lvl>3)this.gore.apart(o,lvl>4?'head':'waist',p.pos,BLOOD[lvl])}
   if(has('Borrowed Blade')){const o=around[more];if(o)this.shoot(at,o,{from:'player'})}
  }
  // ---- thrown things ----

@@ -1,6 +1,6 @@
 {
   "name": "broken-oath-feel",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "main": "main.js",
@@ -32,7 +32,8 @@
     },
     "files": [
       "**/*",
-      "!node_modules{,/**/*}"
+      "!node_modules{,/**/*}",
+      "!tools{,/**/*}"
     ],
     "asar": true,
     "compression": "maximum",

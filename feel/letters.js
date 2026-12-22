@@ -42,7 +42,7 @@ export const LETTERS={
   sign:'Your master, who did not come back',find:'the black rock',line:'Search the lake island for the black rock'}
 }
 // Where the ones a ritual wants are found. The region is drawn around this, never on the enemy.
-export const HUNT={Blood:[1320,830,'the war camps','Captains, at the war camps east of Mizu'],Death:[570,750,'the ruined castle','A Hollow Captain, in the small hours, in the ruined castle'],Darkness:[709,83,'Snowfield Pass','A masked one, at Snowfield Pass'],Fear:[709,83,'Snowfield Pass','A mourner, at Snowfield Pass'],
+export const HUNT={Blood:[1320,830,'the war camps','Captains, at the war camps east of Mizu'],Death:[570,750,'the ruined castle','A Hollow Captain, in the ruined castle'],Darkness:[709,83,'Snowfield Pass','A masked one, at Snowfield Pass'],Fear:[709,83,'Snowfield Pass','A mourner, at Snowfield Pass'],
  Curse:[1275,175,'Kanzan Range','A puppet, on Kanzan Range'],Torment:[826,343,'the still water','A drowned one, in the Kirisawa Marshes'],Possession:[1628,357,'the fortress','A Hatamoto, at Higashi Fortress']}
 const riteText={Death:'It wants a jaw that still tries to say its name.',Darkness:'It wants a wick that burns dark.',Blood:'It wants a heart that has not stopped.',Fear:'It wants a tongue that moves when somebody lies.',Curse:'It wants the doll that lives inside a puppet.',Torment:'It wants a rope that never dries.',Possession:'It wants a face. Not yours. Not yet.'}
 const bound=m=>Object.values(state.onSword).includes(m)||Object.values(state.onArmor).includes(m)
@@ -138,6 +138,9 @@ addEventListener('keydown',e=>{
  if(['KeyF','Enter','NumpadEnter'].includes(e.code)){const b=view.querySelector('button.find');if(b&&!b.disabled)b.click()}
  else if(['KeyE','Escape','Space'].includes(e.code))close()},true)
 export const reading=()=>!!closing
+// The letters you still carry: everything read that still leads somewhere. The inventory shows them (menu.js).
+export const held=()=>Object.keys(f()).filter(k=>k.startsWith('paper:')&&f()[k]).map(k=>k.slice(6)).filter(id=>(LETTERS[id]||ORDERS[id]||id.startsWith('rite:')&&magics[id.slice(5)])&&!step(id).done)
+export const inkOf=id=>color(id)
 // For scripted tests only.
 export const _test={step:id=>step(id)}
 // What he says to himself when he puts it down. Once for each, in his own voice, and nothing at all without a recording.
@@ -160,6 +163,7 @@ export function read(id){
 }
 // An order makes its Sin the task. Any other letter only sends the wind: its place is a point on the map (points.js), not a task.
 export function seek(id){const o=letter(id).order;if(o){state.track=o;if(landRef)landRef.lastGoal=null;changed();save();return}
+ const L=letter(id),m=L.rite||L.magic||L.rock&&'rock';if(m){landRef?.choose?.(m);state.track=state.picked=null;if(landRef)landRef.lastGoal=null}
  const s=step(id),w=landRef?.way;if(s.at&&w?.set(s.at[0],s.at[1],true)){w.plan(landRef.player.pos);landRef.hud.toast('The wind blows to '+s.find+'.')}}
 // ---------------- the golden bird ----------------
 // Sometimes, near something worth finding, a small gold bird flies past toward it.
@@ -188,7 +192,7 @@ export function letters(land){
   if(first){if(!L.rite)note(L.title,L.to+' '+L.text.replace(/\n+/g,' ')+' '+(L.sign.startsWith('[')?L.sign:'— '+L.sign));const j=state.journal.find(j=>j.title===L.title);if(j)j.paper=id;hud.float(L.title);changed();save()}
   // Until it has been opened, it is unread: quitting on its line shows it again next time (QA r1 #17).
   if(!id.startsWith('rite:')){f()['unread:'+id]=true;save()}
-  if(how)await hud.say('',how);hud.close();await read(id);delete f()['unread:'+id];if(first&&!L.order&&!L.verse&&!step(id).done)hud.toast('There is a new point on your map.');save()
+  if(how)await hud.say('',how);hud.close();await read(id);delete f()['unread:'+id];save()
  }
  land.readLetter=id=>read(id)
  // Called when a ritual is learned for the first time (stories.js learned): its name, then its page.

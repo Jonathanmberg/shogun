@@ -75,17 +75,20 @@ export class Land{
  killed(e){
   const coins=e.rank.ghost||e.rank.wet||e.rank.jerks||e.rank.shade?0:1+Math.floor(Math.random()*4)+(e.rank.captain?14:0)+(e.level===2?3:0)
   if(coins){state.coins+=coins;this.hud.float('+'+coins+' coins')}
-  if(e.rank.name==='Hollow Guard'&&Math.random()<.5&&give('Old Name Tag'))this.hud.float('Old Name Tag')
+  if((e.rank.name==='Hollow Guard'||e.rank.field)&&Math.random()<.5&&give('Old Name Tag'))this.hud.float('Old Name Tag')
   else if(e.rank.captain&&Math.random()<(has('Trophy Hand')?.8:.4)){const i=Math.random()<.5?'Lacquer Plate':'Star Iron';if(give(i))this.hud.float(i)}
   else if(Math.random()<.14&&!e.rank.ghost){const i=['Linen Bandage','Ash Powder','Rice Ball','Whetstone'][Math.floor(Math.random()*4)];if(give(i))this.hud.float(i)}
-  // Captains drop one skill point; it is the main way to earn them.
-  if(e.rank.captain&&!e.rank.ghost)grantPoint(1,'The captain is dead.')
+  // Skill points come only from people and things worth fearing (Jonathan, 2026-12-22): captains, bounty hunters, men who
+  // killed you before, a ghost captain, the seven (stories.js), and every fifth ghost.
+  if(!e.fake){const r=e.rank,ghost=r.ghost||r.spirit
+   if(e.rival||e.bounty||r.captain&&(!ghost||r.name==='Hollow Captain'||r.shade))grantPoint(1,e.bounty?'The hunter is dead.':ghost?'It is quiet now.':r.captain?'The captain is dead.':'He is dead.')
+   else if(ghost&&!r.boss){state.flags.ghosts=(state.flags.ghosts||0)+1;if(state.flags.ghosts%5===0)grantPoint(1,'Five of the dead lie down again.')}}
   this.beaten(e);e.onFall?.();changed()
  }
  // Dead, or run off for good: once nobody of a group is left, its place is free.
  beaten(e){const g=e.owner_;if(g&&!g.done&&g.members.every(m=>m.dead!==undefined||m.ally)){state.flags[g.key]=now();g.done=true;g.reward?.();save()}}
- // Round 3: points are scarce. A deed that used to give two gives one; small ones give none (only their line shows).
- point(why,n=1){const k=Math.floor(n/2);if(k)grantPoint(k,why);else if(why)this.hud.toast(why);changed()}
+ // A deed earns its line, never a skill point (see killed).
+ point(why){if(why)this.hud.toast(why);changed()}
  // One place that fails to build is logged and skipped; it must never stop the land from updating.
  enter(def,c0){const c=c0||this.ctx(def);this.live.set(def.id,c);try{def.build(c);this.onEnter?.(c,def);c.b.finish()}catch(e){console.error('Place '+def.id+' failed to build:',e);(this.broken||=new Set()).add(def.id);try{this.leave(def.id)}catch(e2){this.live.delete(def.id)}return}for(const l of c.b.lamps)l.place=def.id;for(const p of c.people){const q={x:p.pos.x,z:p.pos.z};this.world.push(q,.4);p.pos.x=q.x;p.pos.z=q.z;p.home.copy(p.pos);p.sure=null}}
  leave(id){
@@ -171,11 +174,14 @@ export class Land{
   // land; another land's goal only when you picked it on the map (state.picked) or follow a letter's lead. The map lists everything.
   const all=this.goals(),P=this.player.pos,here=landAt(P.x,P.z)?.id||this.in_?.id,local=g=>!g.at||!here||landAt(g.at[0],g.at[1])?.id===here
   const ok=g=>local(g)||g.id===state.picked&&!g.sin||g.id===state.picked&&g.sin&&state.pickedSin
-  const g=all.find(g=>g.id===state.track&&ok(g))||all.find(local);return g?[g.text,g.at,g]:[state.flags.shogun?'Without him, the war comes back':'',null]
+  const g=all.find(g=>g.id===state.track&&ok(g))||all.find(local)
+  // Something new was put on the map and you have not looked yet (points.js news). A village under attack, an order to pick up and the Sin you hunt keep their line; the note goes under it (goalNow).
+  if(state.flags.checkMap&&!g?.sin&&!/^(free:|order:|siege)/.test(g?.id||''))return ['Check your map',null,{id:'map',text:'Check your map',why:'There is a new place on it.',color:'#fff4d8'}]
+  return g?[g.text,g.at,g]:[state.flags.shogun?'Without him, the war comes back':'',null]
  }
  goalText(){return this.goalStep()[0]}
  goalPlace(){return this.goalStep()[1]}
- goalNow(){if(this.way&&!this.way.want)this.way.want=()=>{const [t,at,g]=this.goalStep();return t&&at?(via(this,g)?.at||at):null};const [t,,g]=this.goalStep();if(!this.quiet&&t!==this.lastGoal){this.lastGoal=t;if(t)this.hud.task(t,g?.where&&g.sin?g.where:g?.why,g?.color);else this.hud.task('');tell(this,g)}}
+ goalNow(){if(this.way&&!this.way.want)this.way.want=()=>{const [t,at,g]=this.goalStep();return t&&at?(via(this,g)?.at||at):null};const [t,,g]=this.goalStep();if(!this.quiet&&t!==this.lastGoal){this.lastGoal=t;if(t)this.hud.task(t,state.flags.checkMap&&(g?.sin||/^order:/.test(g?.id||''))?'There is a new place on your map.':g?.where&&g.sin?g.where:g?.why,g?.color);else this.hud.task('');tell(this,g)}}
  // The one call that starts the story once the opening hands over (missions.js).
  beginStory(){return begin(this)}
  // ---- items ----

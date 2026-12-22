@@ -1,7 +1,7 @@
 // The islands. An old man who teaches what nobody else can (forms.js), a woman who knows the seven magics,
 // a ring of stones where somebody always waits, warm black water, and three bells that want to be rung in their own order.
 import * as THREE from 'three'
-import {state,has,learn,give,grantPoint,save,changed,now} from './state.js'
+import {state,has,learn,give,save,changed,now} from './state.js'
 import {magics} from './data.js'
 import {dress} from './people.js'
 import {glyphs} from './ascii.js'
@@ -134,7 +134,7 @@ export function isles(land){
   for(let i=0;i<4;i++){c.at(-4.3+i*.9,3.7+.3*(i%2),.3*i).box(0,0,0,.5,.22,.42,['#5e6a70','#6b3a34','#4f4a40','#5a5148'][i]);b.add(new THREE.SphereGeometry(.17,10,6,0,6.3,0,1.6),'#4a4f54',0,.24,0)}
   let t=0;c.tick(dt=>{t+=dt;if(Math.random()<dt*12){const a=Math.random()*6.283,r=Math.sqrt(Math.random())*2.7;fx.burst(new V(X+Math.sin(a)*r,y+.3,Z+Math.cos(a)*r),{count:1,color:'#8fa3a8',speed:.12,up:.55,fall:-.5,life:3,size:.13})}})
   const was=c.onLeave;c.onLeave=()=>{was?.();land.scene.remove(pool);pool.geometry.dispose()}
-  c.use({dx:0,dz:0,r:4,label:()=>'Go into the water',when:()=>!fight.hostile.length,act:async h=>{P.draw(false);h.dark?.(true);await land.after_(1.4);P.hp=P.maxHp;P.stamina=P.maxStamina;P.resolve=5;if(!f().spring){f().spring=true;grantPoint(1,'Something in you closed.')}changed();save();h.dark?.(false);sfx.play('wade',{at:P,volume:.5})}})
+  c.use({dx:0,dz:0,r:4,label:()=>'Go into the water',when:()=>!fight.hostile.length,act:async h=>{P.draw(false);h.dark?.(true);await land.after_(1.4);P.hp=P.maxHp;P.stamina=P.maxStamina;P.resolve=5;if(!f().spring){f().spring=true;hud.toast('Something in you closed.')}changed();save();h.dark?.(false);sfx.play('wade',{at:P,volume:.5})}})
  })
 
  // ================= three bells =================
@@ -145,7 +145,7 @@ export function isles(land){
     if(rung.includes(i))return;rung.push(i);sfx.play('bell',{at:P,volume:.55,rate:[1,.82,1.25][i]});fx.ring(new V(X+x,P.pos.y+1.6,Z+z),'#e2cf9a',5,.9);P.play_?.()
     if(rung.length<3)return;const ok=rung.join()==='2,0,1';rung=[]
     await land.after_(1.6)
-    if(ok){f().bells=true;give('Star Iron');give('Lacquer Plate');hud.float('Star Iron');hud.float('Lacquer Plate');grantPoint(2,'The bells are quiet now.');fx.ring(new V(X,P.pos.y+.2,Z),'#e2cf9a',9,1.4);changed();save();return}
+    if(ok){f().bells=true;give('Star Iron');give('Lacquer Plate');hud.float('Star Iron');hud.float('Lacquer Plate');hud.toast('The bells are quiet now.');fx.ring(new V(X,P.pos.y+.2,Z),'#e2cf9a',9,1.4);changed();save();return}
     // It was not time. They come up anyway.
     for(let k=0;k<4;k++){const a=k*1.57+.4,p=c.free(X+Math.sin(a)*7,Z+Math.cos(a)*7),e=fight.spawn('Drowned',p.x,p.z,{aware:true,group:'bells'});e.wait=1.5+k*.4;fx.burst(e.pos.clone().setY(e.pos.y+.3),{count:30,color:'#4d7a66',speed:2.4,up:1,life:1})}
    }})})

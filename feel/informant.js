@@ -10,23 +10,27 @@ import {landAt,turn} from './territories.js'
 import {sins} from './sins.js'
 import * as sfx from './sfx.js'
 const V=THREE.Vector3,flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),pick=a=>a[Math.floor(Math.random()*a.length)]
-export const ASK={chance:.125,apart:600,seconds:12,grace:.7}
+export const ASK={chance:.3,more:.2,apart:600,again:120,seconds:20,grace:.7}
 // What is wrong with a captain, in the words the map shows. It is true when you get there.
 export const WEAK={wound:'an old wound',nerve:'loses his nerve',alone:'his men hate him'}
 export function informants(land){
  const {fight,hud,player:P,effects:fx,map}=land,marks=()=>state.told||=[];const soon=()=>(state.played||0)-(state.askedAt??-1e9)<ASK.apart
  const human=e=>!!e.owner_&&!e.fake&&!e.ally&&!e.rival&&!e.bounty&&!e.siege_&&!e.cursed_&&!['boss','captain','elite','ghost','spirit','shade','wet','jerks','echoes','wails'].some(k=>e.rank[k])
  const spawn=fight.spawn;fight.spawn=function(...a){const e=spawn.apply(this,a);if(!e.rank.captain&&!e.rank.boss)arm(e);return e}
+ // The longer nobody has talked, the likelier the next one does.
+ let missed=0
  const arm=e=>{
   const die=e.die;e.die=function(...a){
    // An execution, a silent kill or a string through several men leaves nobody to ask.
    if(this.final||this.kneels||this.swallowed||this.asked_told||!human(this)||!this.aware||this.fleeing>0||land.quiet||land.staged||P.dead||fight.doomed===this&&P.move===moves.execute||P.move?.silent||land.multi?.on||flat(this.pos,P.pos)>6
-    ||soon()||Math.random()>=(land.askRoll_??ASK.chance)||!(this.news_=news()))return die.apply(this,a)
-   state.askedAt=state.played||0;this.hp=.5;this.kneels=true;this.tells=true;this.kneelFor=ASK.seconds;this.grace=ASK.grace;this.pattern=null;this.rate=1;this.mode='';this.fx.flash.value=.6;land.knees.fall(this)}
-  // The rest of the string that felled him does not count; a new blow does.
-  const struck=e.struck;e.struck=function(d,from,o={}){if(!this.tells||!this.kneels)return struck.call(this,d,from,o);if(this.grace>0||this.talking)return;this.final=true;this.kneels=false;this.hp=.1;return struck.call(this,9,from,{...o,lethal:true})}
+    ||soon()||Math.random()>=(land.askRoll_??ASK.chance+ASK.more*missed++)||!(this.news_=news()))return die.apply(this,a)
+   missed=0;state.askedAt=state.played||0;this.hp=.5;this.kneels=true;this.tells=true;this.kneelFor=ASK.seconds;this.grace=ASK.grace;this.pattern=null;this.rate=1;this.mode='';this.fx.flash.value=.6;land.knees.fall(this)}
+  // On his knees he is yours to decide about (Q or T): a blow never takes the choice away.
+  const struck=e.struck;e.struck=function(d,from,o={}){if(!this.tells||!this.kneels)return struck.call(this,d,from,o);return 'passed'}
   const up=e.update;e.update=function(dt,...a){if(this.tells&&this.kneels&&this.dead===undefined){this.wait=9;this.grace-=dt;if(this.move!==land.knees.still)this.play(land.knees.still)
-    if(!this.talking&&!land.knees.busy&&((this.kneelFor-=dt)<=0||flat(P.pos,this.pos)>18)){this.kneels=false;this.rising=true;land.knees.flee(this,()=>run(this))}}
+    if(!this.talking&&!land.knees.busy&&((fight.hostile.some(o=>flat(o.pos,P.pos)<14)?this.kneelFor:this.kneelFor-=dt)<=0||flat(P.pos,this.pos)>30)){
+     // Nobody asked him anything: the next chance comes in two minutes, not ten.
+     state.askedAt=(state.played||0)-ASK.apart+ASK.again;this.kneels=false;this.rising=true;land.knees.flee(this,()=>run(this))}}
    if(this.rising)this.wait=9;up.call(this,dt,...a)}
  }
  const run=e=>{e.kneels=e.rising=e.talking=false;e.asked_told=true;e.draw(false);e.aware=true;e.fleeing=1;e.routed=.01}

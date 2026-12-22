@@ -32,11 +32,11 @@ export function rivalry(land){
   tempo(e,fight,{haste:1.08,strings:[1,2],tired:1.8,rest:[.15,.5]})
   // Beaten, he goes to his knees first. What happens then is up to you.
   const struck=e.struck;e.struck=function(d,from,o={}){
-   if(this.kneels){this.mercy=0;r.dead=true;this.kneels=false;this.bound_=false;this.hp=.1;return struck.call(this,9,from,{...o,lethal:true})}
+   if(this.kneels)return 'passed'
    const keep=this.hp;const res=struck.call(this,o.lethal?Math.min(keep,3):Math.min(d,keep-.02>0?d:d),from,{...o,lethal:false,pierce:o.pierce||o.lethal})
    return res}
-  const die=e.die;e.die=function(...a){if(this.final)r.dead=true;if(!r.dead&&!this.kneels&&!this.final){this.hp=.5;this.kneels=true;this.mercy=9;this.pattern=null;this.rate=1;this.mode='';land.knees?land.knees.fall(this):this.play(knee);hud.sub(e.name,r.scars?'Finish it this time.':'Do it.',3);fx.burst(fight.chest(this),{count:40,color:'#ff6a50',speed:5});for(const m of fight.alive)if(m.group===this.group&&m!==this)m.fleeing=20;return}die.apply(this,a);if(this.dead!==undefined)gone(r)}
-  const up=e.update;e.update=function(dt,...a){if(this.kneels){this.wait=9;this.aware=true;this.mercy-=dt;if(land.knees){if(this.move!==land.knees.still)this.play(land.knees.still)}else if(!this.move)this.play(knee);if(!land.knees?.busy&&(this.mercy<=0||P.pos.distanceTo(this.pos)>15))land.mercy?land.mercy.go(this,false):spare(this,r)}up.call(this,dt,...a)}
+  const die=e.die;e.die=function(...a){if(this.final)r.dead=true;if(!r.dead&&!this.kneels&&!this.final){this.hp=.5;this.kneels=true;this.mercy=25;this.pattern=null;this.rate=1;this.mode='';land.knees?land.knees.fall(this):this.play(knee);hud.sub(e.name,r.scars?'Finish it this time.':'Do it.',3);fx.burst(fight.chest(this),{count:40,color:'#ff6a50',speed:5});for(const m of fight.alive)if(m.group===this.group&&m!==this)m.fleeing=20;return}die.apply(this,a);if(this.dead!==undefined)gone(r)}
+  const up=e.update;e.update=function(dt,...a){if(this.kneels){this.wait=9;this.aware=true;if(!fight.hostile.some(o=>o.pos.distanceTo(P.pos)<14))this.mercy-=dt;if(land.knees){if(this.move!==land.knees.still)this.play(land.knees.still)}else if(!this.move)this.play(knee);if(!land.knees?.busy&&(this.mercy<=0||P.pos.distanceTo(this.pos)>30))land.mercy?land.mercy.go(this,false):spare(this,r)}up.call(this,dt,...a)}
   r.met=now();r.said=r.wins;return e
  }
  const spare=(e,r)=>{e.kneels=false;e.stop(.3);e.fleeing=99;e.walks_=true;r.scars=(r.scars||0)+1;r.rests=now()+.6;hud.sub(e.name,'You will wish you had.',3.5);save();const t=()=>{if(e.pos.distanceTo(P.pos)>22||!fight.enemies.includes(e)){const i=fight.enemies.indexOf(e);if(i>=0){e.remove();fight.enemies.splice(i,1)}return true}return false};land.timers.push({f:t,r:()=>{}})}

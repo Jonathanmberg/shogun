@@ -61,7 +61,7 @@ export function bounties(land){
   P.release();P.poise(false);P.pressed=P.queued=null;P.draw(false);P.noDraw=true;P.locked=false;P.rooted=true;P.refuse=true;P.onRefuse=press;P.stop(.1);P.speed=0;P.goal=yaw;P.play(low)
   e.draw(true);e.goal=yaw+PI_;e.play(high);e.patrol=function(dt){this.speed=0;this.goal=yaw+PI_;this.look(dt,.1);this.tick(dt)}
   // From the side, low, both of them in the picture and nothing else.
-  const mid=P.pos.clone().lerp(e.pos,.5),f=()=>land.shot;land.shot={pitch:7,yaw:yaw*180/Math.PI+90,distance:9.2,ahead:[mid.x-P.pos.x,.45,mid.z-P.pos.z],ease:.35,fog:[16,44]};duel.shot=f()
+  const mid=P.pos.clone().lerp(e.pos,.5),f=()=>land.shot;land.shot={pitch:7,yaw:yaw*180/Math.PI+90,distance:9.2,ahead:[mid.x-P.pos.x,.45,mid.z-P.pos.z],at:new V(mid.x,P.pos.y+.45,mid.z),ease:.35,fog:[16,44]};duel.shot=f()
   document.body.classList.add('standoff');sfx.play('sword_draw',{at:e,volume:.6})
  }
  const PI_=Math.PI
@@ -74,7 +74,10 @@ export function bounties(land){
  // Both cross. For a moment nobody has fallen.
  const cross=(e,then)=>{const d=flat(e.pos.clone().sub(P.pos)),l=d.length();d.normalize();P.ready();P.play(moves.draw);P.goal=Math.atan2(d.x,d.z);P.safe=3;P.reach(l+2.2,d,0,.16);P.lean=1;P.freeze(d.clone().multiplyScalar(l*.8),4);e.goal=Math.atan2(-d.x,-d.z);e.play(moves.draw);e.reach(1.6,d.clone().negate(),0,.16);then(d,l)}
  const win=()=>{
-  const {e}=duel,D=duel;D.over=true;release_();D.won=true;const keep=e.struck;e.struck=()=>'hit'
+  const {e}=duel,D=duel;D.over=true;release_();D.won=true;
+  // You go through him and past him. The picture goes to where the two of you meet and stays there, so the cut and the fall are both in it.
+  {const d=flat(e.pos.clone().sub(P.pos)).normalize(),s=D.shot;s.at=e.pos.clone().addScaledVector(d,.35).setY(e.pos.y+.4);s.pull=.09;s.distance=8.4}
+  const keep=e.struck;e.struck=()=>'hit'
   cross(e,()=>{fight.slow=.5;fight.shake=.1;fight.freeze=.1;const at=fight.chest(e);fx.slash(at,.15,{length:7,width:.16,color:'#ffffff',life:.35});sfx.play('cut_deep',{at:e})})
   e.struck=keep;e.patrol=function(dt){this.speed=0;this.tick(dt)};e.wait=99
   // Then he comes apart.

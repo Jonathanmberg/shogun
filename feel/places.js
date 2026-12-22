@@ -162,8 +162,12 @@ export function places(land){
   const s=c.spot(6,5,2.7,17);if(s){c.b.house({w:6,d:5,ruin:1,lit:false});c.use({x:s.x,z:s.z,r:2.4,label:()=>'Turn over the nameplates',when:()=>!state.flags.boats,act:async t=>{await t.say('','Six boards, six names, worn smooth where a thumb goes. On the back of each is a bearing cut with a knife.');state.flags.boats=true;note('Six bearings','Blind Reef, southwest of Sazanami. Red Basin, west of Tsukimi. White Bell, east of the snow. Split Lantern, northeast of Kiyomi. Briar Isle and Puppet Isle, far south. The ferrymen can take me.');t.toast('The ferrymen can now take you to six islands.')}})}
   c.at(0,1).bell(3.4,'#4f5a58')
   land.trials.Death(c)
-  c.group('hollow',[['Hollow Guard',8,9],['Hollow Guard',-9,7],['Hollow Guard',-6,-10],['Hollow Guard',11,-7]],{again:1.4,aware:false})
-  if(tier('Execution')>=2||state.sins>1)c.group('hollow captain',[['Hollow Captain',-3,-5]],{again:9,reward:()=>land.point('The captain of the ruined castle is quiet.',2)})
+  c.group('hollow',[['Hollow Guard',8,9],['Hollow Guard',-9,7],['Hollow Guard',-6,-10],['Hollow Guard',11,-7]],{again:0,aware:false}) // back every time you come back
+  // Their captain. While Death magic still wants his jaw he always comes, also right after the trial; otherwise now and then.
+  const wants=()=>state.magics.includes('Death')&&!count('Loose Jaw')&&![...Object.values(state.onSword),...Object.values(state.onArmor)].includes('Death')
+  let cap=null,due=9;const rise=(o={})=>{cap=c.group('hollow captain',[['Hollow Captain',-3,-5]],{again:.7,...o});return cap}
+  if(wants())rise({again:0});else if(tier('Execution')>=2||state.sins>1)rise()
+  c.tick(dt=>{if(!wants()||c.running||cap&&!cap.done||land.busy||land.reading||land.quiet)return;if((due-=dt)>0)return;due=9;const e=rise({again:0})?.members[0];if(e){e.emerge?.();e.aware=true;land.fight.shake=.06;land.glance?.(e.pos,1.4)}})
  })
  site('Shogun’s Temple',c=>{
   c.at(0,24).torii(5,5);c.at(0,16,0).torii(4.4,4.4);for(const x of [-6.6,6.6])for(const z of [9,16,23])c.at(x,z).stoneLamp();c.at(0,-44).keep(15,3,0)

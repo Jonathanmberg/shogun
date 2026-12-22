@@ -2,6 +2,8 @@
 import {state,has,blocked,learn,changed,FIRST,swordMagic,armorMagic,save} from './state.js'
 import {skills,branches,items,armors,swords,magics} from './data.js'
 import {picture,frame} from './icons.js'
+import {held,letter,inkOf} from './letters.js'
+import {looked,COLORS} from './points.js'
 import {Chart} from './chart.js'
 import {Stage} from './stage.js'
 import {is as keyIs,onPad,padName as P,name as keyName} from './keys.js'
@@ -37,6 +39,10 @@ document.head.append(Object.assign(document.createElement('style'),{textContent:
 `}))
 // The skill before it is yours and nothing but points stands in the way.
 const reach=s=>/skill points/.test(blocked(s.name))||!blocked(s.name)
+// A folded letter for the inventory: paper in letters, its sign in the color of what it leads to.
+function folded(id){const c=document.createElement('canvas');c.width=c.height=160;const g=c.getContext('2d');g.translate(80,80);g.rotate(-.1);g.font='bold 13px "Game Mono",Menlo,monospace';g.textAlign='center';g.textBaseline='middle'
+ for(let y=-5;y<=5;y++)for(let x=-4;x<=4;x++){const e=Math.abs(y)===5||Math.abs(x)===4;g.fillStyle=e?'#8a6236':'#d9b67e';g.fillRect(x*10-5,y*12-6,10.5,12.5);g.fillStyle=e?'#e2bf86':'#a87c46';g.globalAlpha=e?.9:.45;g.fillText('#%&=-:;+'[Math.abs(x*7+y*5+id.length)%8],x*10,y*12);g.globalAlpha=1}
+ g.fillStyle='#1a120b';g.beginPath();g.arc(0,0,27,0,7);g.fill();{const L=letter(id);g.fillStyle=COLORS[L.rock?'rock':L.rite||L.magic]||inkOf(id)}g.font='38px "Yuji Syuku","Hiragino Mincho ProN",serif';g.fillText(letter(id).order?'令':'文',0,2);return c}
 export class Menu{
  constructor(land,{renderer,kit,lens}){this.land=land;this.tab=0;this.open=false;this.branch=0;this.skill=0;this.entry=0;this.pick=null;this.stage=new Stage(renderer,kit,lens);this.chart=new Chart(land);this.ready()
   // Draw the map sheet while the title is up, so M opens it at once.
@@ -71,8 +77,8 @@ export class Menu{
   ;[this.gear,this.map,this.tree,this.journal,this.arts][this.tab].call(this,b);for(const e of b.querySelectorAll('.frame'))frame(e,e.classList.contains('slot')?.8:1)
  }
  // ---- gear: you on the left, what you wear in the middle, what you carry on the right ----
- get things(){return [...state.armors.filter(n=>n!==state.armor).map(n=>['armor',n]),...state.swords.filter((n,i,a)=>n!==state.sword&&a.indexOf(n)===i).map(n=>['sword',n]),...Object.keys(state.bag).map(n=>['thing',n])].filter(([k,n],i,a)=>a.findIndex(o=>o[0]===k&&o[1]===n)===i)}
- slot(kind,name){const s=E('button','slot frame');if(name){s.append(picture(kind,name));s.dataset.kind=kind;s.dataset.name=name;const m=kind==='armor'?state.onArmor[name]:kind==='sword'?state.onSword[name]:null;if(m){s.classList.add('bound');s.style.setProperty('--c',magics[m].color)}if(kind==='thing'&&state.bag[name]>1)s.append(E('i','',state.bag[name]))}return s}
+ get things(){return [...state.armors.filter(n=>n!==state.armor).map(n=>['armor',n]),...state.swords.filter((n,i,a)=>n!==state.sword&&a.indexOf(n)===i).map(n=>['sword',n]),...Object.keys(state.bag).map(n=>['thing',n]),...held().map(n=>['letter',n])].filter(([k,n],i,a)=>a.findIndex(o=>o[0]===k&&o[1]===n)===i)}
+ slot(kind,name){const s=E('button','slot frame');if(name){s.append(kind==='letter'?folded(name):picture(kind,name));s.dataset.kind=kind;s.dataset.name=name;const m=kind==='armor'?state.onArmor[name]:kind==='sword'?state.onSword[name]:null;if(m){s.classList.add('bound');s.style.setProperty('--c',magics[m].color)}if(kind==='thing'&&state.bag[name]>1)s.append(E('i','',state.bag[name]))}return s}
  gear(b){
   const f=E('div','figure frame');b.append(f);f.onpointerdown=e=>{this.stage.grab=true;f.setPointerCapture(e.pointerId);let x=e.clientX;f.onpointermove=q=>{this.stage.turn+=(q.clientX-x)*.011;this.stage.spin=(q.clientX-x)*.4;x=q.clientX}};f.onpointerup=()=>{this.stage.grab=false;f.onpointermove=null}
   const w=E('div','worn');b.append(w);for(const [label,kind,name] of [['Armor','armor',state.armor],['Sword','sword',state.sword]]){const s=this.slot(kind,name);w.append(E('h2','',label),s);s.onpointerenter=()=>{this.tell(kind,name);if(kind==='sword')this.stage.hand(2.5)};s.onpointerleave=()=>this.tell()}
@@ -84,17 +90,19 @@ export class Menu{
  move(d){const n=this.things.length;if(!n||!d)return;this.pick=this.pick===null?0:Math.max(0,Math.min(n-1,this.pick+d));this.mark();document.querySelectorAll('#menu .grid .slot')[this.pick]?.scrollIntoView({block:'nearest'})}
  tell(kind,name){
   const l=this.line;if(!l)return;l.replaceChildren();if(!kind)return l.classList.remove('on')
+  if(kind==='letter'){const L=letter(name);l.append(E('b','',L.title),E('p','',L.to),E('p','','Read it again, or go where it leads.'));l.classList.add('on');return}
   const m=kind==='armor'?(name===FIRST?null:state.onArmor[name]):kind==='sword'?(name===FIRST?null:state.onSword[name]):null
   l.append(E('b','',name+(kind==='thing'?'':kind==='armor'?' armor':' sword')),E('p','',(kind==='armor'?armors:kind==='sword'?swords:items)[name].text));if(m){const p=E('p','',m+'. '+magics[m][kind]);p.style.color=magics[m].color;l.append(p)}l.classList.add('on')
  }
  act(){
   const t=this.things[this.pick];if(!t)return;const [kind,n]=t,land=this.land
+  if(kind==='letter'){land.readLetter(n).then(v=>{if(v==='track')this.toggle(false);else if(this.open)this.draw()});return}
   if(kind==='thing'){if(items[n].use&&land.use(n))this.toggle(false);return}
   if(land.fight.near(land.player.pos,12)){this.line.replaceChildren(E('b','','Not while they are watching you.'));this.line.classList.add('on');return}
   state[kind]=n;this.pick=null;changed();land.refreshLook();this.stage.wear(state.armor,state.sword);this.stage.surge=1;if(kind==='sword')this.stage.hand(3);save();this.draw()
  }
  // ---- map ----
- map(b){const s=E('div','sheet');b.append(s);const now=E('p','now'),say=()=>{const [t,,g]=this.land.goalStep();now.replaceChildren(E('b','',t||''));if(g?.why)now.append(E('span','',g.why))};say();this.chart.onPick=say;b.append(now);this.chart.open(s)}
+ map(b){looked(this.land);const s=E('div','sheet');b.append(s);const now=E('p','now'),say=()=>{const [t,,g]=this.land.goalStep();now.replaceChildren(E('b','',t||''));if(g?.why)now.append(E('span','',g.why))};say();this.chart.onPick=say;b.append(now);this.chart.open(s)}
  // ---- skills ----
  // The page opens on the first skill you can unlock now; else the next one in line; else the first.
  aim(){const l=skills.filter(s=>s.branch===branches[this.branch]),i=l.findIndex(s=>!blocked(s.name)),j=l.findIndex(s=>!has(s.name)&&reach(s));this.skill=i>=0?i:j>=0?j:0}
