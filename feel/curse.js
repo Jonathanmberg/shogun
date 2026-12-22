@@ -66,7 +66,7 @@ export function curse(land){
     e.fist=null;k=0;await until(()=>{k=Math.min(1,k+1/60/.5);e.lift=-.75-1.6*k*k;e.fx.gone.value=.12+.88*k;return k>=1});land.shut(t);await wait(.5);pull(e);e=null;land.shot=null;await wait(1.4)
     P.safe=0;land.staged=land.busy=P.locked=false;document.body.classList.remove('scene');world.hush=false;state.kills++;grantPoint(2);changed();save()
    }
-   const tell=()=>{const k=land.tech?.riftKey;land.trial('Cut the air open beside him',k?'Steel goes through him now. Press '+keyName(k)+'. Three times.':'Steel goes through him now. Put the Rift on a key first.')}
+   const tell=()=>{const k=land.tech?.riftKey;land.trial('Open the Rift beside him',k?'Steel goes through him now. Press '+keyName(k)+'. Three times.':'Steel goes through him now. Put the Rift on a key first.')}
    const start=()=>{
     e=make(X,Z-6,true);e.home=new V(X,P.pos.y,Z);e.fadeIn=1;e.fx.gone.value=1;e.word=()=>{}
     Object.defineProperty(e,'solid',{get(){return !this.unseen_&&!(this.lift>.8)&&(!this.low||torn>0)}});e.stun_=e.stun

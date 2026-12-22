@@ -37,7 +37,10 @@ export function canoes(land){
  const bank=()=>{for(let r=1;r<5.6;r+=.6)for(let k=0;k<16;k++){const a=ride.yaw+k*.3927,x=ride.x+Math.sin(a)*r,z=ride.z+Math.cos(a)*r;if(world.deckAt(x,z)||map.height(x,z)>-.12&&map.open(x,z)&&!map.stop?.(x,z)){const p={x,z};world.push(p,.4);if(world.open(p.x,p.z))return [p.x,p.z]}}return null}
  const end=at=>{const r=ride;ride=null;P.boat=null;P.noDraw=P.rooted=P.away=false;P.after=null;P.lift=0;P.stop(.25);P.safe=.4;hud.hint(null);land.scene.remove(r.mesh.oar);if(near.get(r.moor)?.gone&&r.moor!=='own')near.delete(r.moor);if(at){land.scene.remove(r.mesh);const o=near.get('own');if(o){land.scene.remove(o.mesh);land.uses=land.uses.filter(u=>u!==o.use);near.delete('own')}state.canoe=[r.x,r.z,r.yaw];P.at(at[0],at[1],Math.atan2(at[0]-r.x,at[1]-r.z));save()}else land.scene.remove(r.mesh)}
  const step={boat:true,label:()=>'Step ashore',act:async()=>{const b=ride&&bank();if(b)end(b)}}
- const place=()=>{const r=ride,y=world.u.tide.value-.16+.045*Math.sin(time*1.5)+.02*Math.sin(time*2.7);r.mesh.position.set(r.x,y,r.z);r.mesh.rotation.set(.018*Math.sin(time*1.3)-.02*r.v/SPEED,r.yaw,.03*Math.sin(time*1.1)-r.turn*.07);P.pos.set(r.x-Math.sin(r.yaw)*.35,y+.02,r.z-Math.cos(r.yaw)*.35);P.goal=r.yaw}
+ const place=()=>{const r=ride,y=world.u.tide.value-.16+.045*Math.sin(time*1.5)+.02*Math.sin(time*2.7);r.mesh.position.set(r.x,y,r.z);r.mesh.rotation.set(.018*Math.sin(time*1.3)-.02*r.v/SPEED,r.yaw,.03*Math.sin(time*1.1)-r.turn*.07);const px=P.pos.x,py=P.pos.y,pz=P.pos.z;P.pos.set(r.x-Math.sin(r.yaw)*.35,y+.02,r.z-Math.cos(r.yaw)*.35);P.goal=r.yaw
+  // A boat taken from the top of a bank drops metres in one frame: his clothes go with him, and the floor they rest on is the boat, not the bank he left.
+  for(const c of P.cloths)c.floor=y
+  if(Math.hypot(P.pos.x-px,P.pos.y-py,P.pos.z-pz)>.6){P.sure=null;for(const c of P.cloths)c.first=true}}
  land.canoe={afloat,grab,foot,get on(){return !!ride},get ride(){return ride},drop(){if(ride)end(null)},ashore(){return ride&&Math.abs(ride.v)<6&&bank()?step:null}}
  // The paddle goes in, pulls back and comes out. Both hands follow it.
  P.paddle=()=>{

@@ -64,7 +64,7 @@ export function chiburi(F,e){
 
 const CSS=`#quick{align-items:flex-end}#quick .tq{transition:opacity .4s}#quick.calm .tq{opacity:.28}#quick .tq.off{opacity:.38}#quick .tq.live{opacity:1;box-shadow:inset 0 0 0 1px ${RED}}#quick .tq{position:relative}
 #quick .tq em{display:block;font-style:normal;font-size:9px;letter-spacing:2px;color:var(--dim);height:9px;line-height:9px}#quick .tq.wait::after{content:'';position:absolute;left:0;bottom:0;height:1px;width:var(--cd);border-bottom:1px dotted var(--ink)}
-#quick .tq.empty span{color:var(--dim)}#quick .pouch s{text-decoration:none;color:var(--dim);display:none}#quick .pouch.open s{display:inline}
+#quick .tq.empty span{color:var(--dim)}#quick .tq:not(.empty):not(.off) span,#quick .tq:not(.empty):not(.off) b{color:#ff4030}#quick.calm .tq:not(.empty):not(.off){opacity:.75}#quick .pouch s{text-decoration:none;color:var(--dim);display:none}#quick .pouch.open s{display:inline}
 `
 
 export class Techniques{

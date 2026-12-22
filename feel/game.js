@@ -10,6 +10,8 @@ import {Lens} from './lens.js'
 import {Land} from './land.js'
 import {stories} from './stories.js'
 import {finale} from './finale.js'
+import {fortress} from './fortress.js'
+import {herald} from './herald.js'
 import {places} from './places.js'
 import {prologue} from './prologue.js'
 import {territories} from './wilds.js'
@@ -94,7 +96,7 @@ async function boot(){
  mini.cam=cam;mini.land=land
  land.way=new Way(scene,map);land.way.onArrive=()=>effects.ring(player.pos.clone().setY(player.pos.y+.1),'#f1e7cf',4,.9)
  land.steer=()=>({on:down(held,'up'),back:down(held,'down'),aim:cursor()})
- land.lens=lens;land.camera=camera;land.moves=moves;campfire(land);stories(land);finale(land);prologue(land);places(land);territories(land);hunted(land);hamlet(land);rift(land);curse(land);commanders(land);canoes(land);rock(land);letters(land)
+ land.lens=lens;land.camera=camera;land.moves=moves;campfire(land);stories(land);fortress(land,map.site('Shogun’s Temple'));finale(land);prologue(land);places(land);territories(land);hunted(land);hamlet(land);rift(land);curse(land);commanders(land);canoes(land);rock(land);letters(land)
  land.refreshLook=()=>{const m=swordMagic(),c=m?magics[m].color:null;player.redress({...look,...sets[state.armor],steel:swords[state.sword].color,trail:state.sword===FIRST?'#ffffff':c||swords[state.sword].color,first:state.sword===FIRST})}
  // Let the camera look at something for a moment.
  // A glance at a place or a Sin: the camera turns to it from behind the player and leans toward it; the player stays on screen.
@@ -234,7 +236,7 @@ async function boot(){
   else focus.lerp(borrowed?borrowed.e.pos:player.pos,follow(borrowed?.3:.08,real));fight.shake*=1-follow(.07,real);fight.pain=Math.max(fight.pain,hud.pain_)*(1-follow(.2,real));hud.pain_=0
   const base=views[view].distance,want=hud.wide?36:land.indoors?base*.72:hud.free?base*.82:base;away+=(want-away)*follow(.35,real);tilt+=((hud.wide?28-cam.pitch:0)-tilt)*follow(.4,real);land.indoors=false
   cam.update(real,{player,fight,world,land,focus,away,moving:input.lengthSq()>0&&!player.move,pitch:views[view].pitch,shot:!!land.shot,h:held_})
-  wide+=((hud.wide?1:0)-wide)*follow(.4,real);scene.fog.near=away+9+10*wide;scene.fog.far=away+35+42*wide
+  wide+=((hud.wide?1:0)-wide)*follow(.4,real);{const k=land.clearAir||0;scene.fog.near=away+9+10*wide+24*k;scene.fog.far=away+35+42*wide+75*k}
   const s=land.shot;if(s){const e=held_.k<.001||s.cut?1:follow(s.ease||.5,real);for(const n of ['pitch','yaw','distance'])if(s[n]!==undefined)held_[n]+=(s[n]-held_[n])*e;for(const n of ['fog','ahead'])if(s[n])held_[n]=held_[n].map((v,i)=>v+(s[n][i]-v)*e)}
   // A shot can hold on a place in the world: whoever runs or lunges, that place stays in the middle.
   if(s?.at){const w=held_.world_||(held_.world_=new V(focus.x+held_.ahead[0],focus.y+held_.ahead[1],focus.z+held_.ahead[2]));if(held_.k<.001||s.cut)w.copy(s.at);else w.lerp(s.at,follow(s.pull||.18,real));held_.ahead=[w.x-focus.x,w.y-focus.y,w.z-focus.z]}else held_.world_=null
@@ -308,8 +310,10 @@ async function boot(){
   safe('the spare clock',()=>{const n=performance.now();if(!title.on&&!menu.open&&!pause.open&&!land.reading){step(RATE);draw()}last=n})},33)
  // ---- title ----
  const a=map.site('Aoba Village'),opening=title=>{paused=false;$('#title').hidden=true;if(title)title()}
- $('#continue').hidden=!load()||!(state.flags.prologue||state.flags.grave)||!current(state);rivalry(land);shops(land);dread(land);riders(land);knees(land);mercies(land);takedown(land,()=>free()&&!hud.talking);informants(land);land.multi=multi
- const [x,z]=state.pos||[a.x-9,a.y+7];go(x,z);land.refreshLook();player.reset();status();hud.task('')
+ $('#continue').hidden=!load()||!(state.flags.prologue||state.flags.grave)||!current(state);rivalry(land);shops(land);dread(land);riders(land);knees(land);mercies(land);takedown(land,()=>free()&&!hud.talking);informants(land);land.multi=multi;herald(land)
+ // The seven are dead: the first time a save from then is opened it starts on the road under the temple (Jonathan, 2026-12-22).
+ if(state.sins>6&&state.flags.prologue&&!state.flags.shogun&&!state.flags.underTemple){const s=map.site('Shogun’s Temple');state.flags.underTemple=true;state.pos=[s.x,s.y+50];state.canoe=state.canoe||null}
+ const [x,z]=state.pos||[a.x-9,a.y+7];go(x,z);if(state.sins>6&&!state.flags.shogun)cam.behind(Math.PI);land.refreshLook();player.reset();status();hud.task('')
  $('#continue').onclick=()=>opening(()=>{if(!current(state)){wipe();land.clear();player.reset();land.refreshLook();land.begin();return}status();if(!state.flags.prologue)return land.grave();land.lastGoal=null;land.goalNow()})
  $('#new').onclick=()=>opening(()=>{wipe();land.clear();player.reset();land.refreshLook();land.begin()})
  addEventListener('beforeunload',()=>{if(state.flags.prologue&&!player.dead&&!land.quiet){state.pos=player.boat?.from||[player.pos.x,player.pos.z];save()}})

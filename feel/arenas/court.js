@@ -59,9 +59,6 @@ export function courtDress(c){
   for(const y of [3.05,3.6])b.box(.46,y,.04,.75,.05,.01,'#1c1b1d')}
  // ---- black pines in the north corners, trained flat against the wind ----
  for(const s of [-1,1]){c.at(s*11.6,-15.3,s);pine(b,X,s,77+s)}
- // ---- the keep: three lit windows, so it is a shape in the fog and not a hole ----
- {const site=land.map.site('Shogun’s Temple');b.frame(site.x,site.y-44,0);const w=15,lv=[[0,1],[1,-1],[2,0]];let y=2.6
-  for(let i=0;i<3;i++){const S=w*(1-.24*i)*.78,h=2.4-.25*i;for(const [l,kx] of lv)if(l===i)b.box(kx*S*.28,y+h*.35+.04,S/2+.075,.42,.6,.03,'#ffcf8a',undefined,b.lit);y+=h+.55}}
  // ---- the gravel is the court's floor; when the court comes apart (finale.js, the black plane) it goes with it ----
  X.finish()
  const g=X.meshes.line;if(g){let t=0;c.tick(dt=>{t-=dt;if(t>0||!g.visible)return;t=.4;for(const o of land.scene.children)if(o.isMesh&&o.visible&&o.renderOrder===1&&o.geometry?.parameters?.width===190&&o.material?.color?.getHex()===0){g.visible=false;break}})}

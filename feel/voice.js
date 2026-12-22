@@ -31,11 +31,15 @@ function duck(on){
 export const volume={voice:1,vox:.75}
 // True while a spoken line (say, talk box, narration, kuso, news, exchange) is playing. sfx.js reads it: no grunts, sfx ducked.
 export const speaking=()=>ducked>0
-function play(file,{vol=volume.voice,ducks=true,onLength}={}){
+// Everyone else falls silent in the other world (sharingan.js). A line with clean is still heard.
+const live=new Set();let mute_=false
+export function still(v){mute_=!!v;for(const a of live)fade(a)}
+const fade=a=>{clearInterval(a.fade_);a.fade_=setInterval(()=>{const to=mute_&&!a.clean_?0:a.full_;a.volume=Math.max(0,Math.min(1,a.volume+(to-a.volume)*.3));if(Math.abs(a.volume-to)<.02){a.volume=to;clearInterval(a.fade_)}},30)}
+function play(file,{vol=volume.voice,ducks=true,onLength,clean=false}={}){
  if(!have.has(file))return {done:Promise.resolve(0),stop(){}}
- const a=new Audio('voices/'+file+'.mp3');a.volume=Math.max(0,Math.min(1,vol));let over=false,end
+ const a=new Audio('voices/'+file+'.mp3');a.volume=Math.max(0,Math.min(1,vol));let over=false,end;a.full_=a.volume;a.clean_=clean;live.add(a);if(mute_&&!clean)a.volume=0
  const done=new Promise(r=>{end=r})
- const finish=()=>{if(over)return;over=true;if(ducks)duck(false);end(a.duration||0)}
+ const finish=()=>{if(over)return;over=true;live.delete(a);clearInterval(a.fade_);if(ducks)duck(false);end(a.duration||0)}
  a.addEventListener('loadedmetadata',()=>onLength?.(a.duration));a.addEventListener('ended',finish);a.addEventListener('error',finish)
  if(ducks)duck(true);a.play().catch(finish)
  return {done,stop(){a.pause();finish()},audio:a}
@@ -81,7 +85,7 @@ export function say(x,o={}){
  // No voice, no words: nothing is shown, and the scene waits only a breath.
  if(!o.force&&!(file&&have.has(file)))return new Promise(r=>setTimeout(r,Math.min(base,1)*1000))
  const sub=o.silent?{gone(){},hold(){}}:show(q.label||who,q.text,base+.9)
- const p=play(file,{onLength:d=>sub.hold?.(Math.max(base*.6,d)+1.2)})
+ const p=play(file,{clean:!!q.clean,onLength:d=>sub.hold?.(Math.max(base*.6,d)+1.2)})
  return p.done.then(d=>new Promise(r=>{const left=d?.25:base;setTimeout(()=>{if(d)sub.hold?.(.9);r()},left*1000)}))
 }
 export const subtitle=show

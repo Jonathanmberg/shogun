@@ -3,6 +3,8 @@ import * as THREE from 'three'
 import {dress} from './people.js'
 import {models as trees,material as treeMaterial} from './nature.js'
 import {knows,chain} from './letters.js'
+import {ranks,kind} from './enemy.js'
+import {move} from './fighter.js'
 import {state,save,note,give,take,count,befriend,has,changed,trust,now,tier,learn,FIRST} from './state.js'
 import {magics,items,skills,skillOf,armors,swords} from './data.js'
 import {buildVillage,villageStages} from './vkit.js'
@@ -24,6 +26,7 @@ const fresh=(q,...pools)=>{pools=pools.filter(a=>a?.length);const all=pools.flat
 export const chat=(...own0)=>{const f=async(t,q)=>{const v=x=>(x||[]).filter(l=>voiced(l,q.name)),own=v(own0),town=v(small[trust(q.village)]);if(!own.length&&!town.length)return;const a=own.length&&Math.random()<.65?fresh(q,own,town):fresh(q,town,own);await t.say(q.name,a)};f.lines=[...own0,...Object.values(small).flat()];return f}
 const guardRoute=[[-9,0],[9,0],[0,9]]
 import {ladyKnown} from './strength.js'
+const bowed=move([[900,'Fixing_Kneeling',.4,.41]],{stay:true,grip:0,fade:.35})
 export function places(land){
  const S=n=>land.map.site(n),fight=land.fight
  const site=(name,build,r)=>{const s=S(name);land.add(name,s.x,s.y,r||s.r,c=>{c.village=name;build(c)})}
@@ -177,9 +180,12 @@ export function places(land){
   c.tick(dt=>{if(!wants()||c.running||cap&&!cap.done||land.busy||land.reading||land.quiet)return;if((due-=dt)>0)return;due=9;const e=rise({again:0})?.members[0];if(e){e.emerge?.();e.aware=true;land.fight.shake=.06;land.glance?.(e.pos,1.4)}})
  })
  site('Shogun’s Temple',c=>{
-  c.at(0,24).torii(5,5);c.at(0,16,0).torii(4.4,4.4);for(const x of [-6.6,6.6])for(const z of [9,16,23])c.at(x,z).stoneLamp();c.at(0,-44).keep(15,3,0)
-  c.use({dx:0,dz:-1.2,r:3,label:()=>'Open the gate',when:()=>!state.flags.templeOpen&&state.sins>6,act:t=>land.openTemple(t)})
-  c.group('temple',[['Hatamoto',-4,12],['Hatamoto',4,12],['Hatamoto',-8,17,{route:[[-8,17],[8,17]]}],['Hatamoto Spear',8,13],['Hatamoto Spear',-9,10]],{again:8,reward:raised('The temple guard',90)})
+  // The fortress itself is fortress.js; its gate stands at dz 22.
+  c.at(0,41).torii(8.4,7.6);for(const x of [-7.6,7.6])for(const z of [30,36.5])c.at(x,z).stoneLamp()
+  c.use({dx:0,dz:25,r:3.4,label:()=>'Open the gate',when:()=>!state.flags.templeOpen&&state.sins>6,act:t=>land.openTemple(t)})
+  // He said no guards. After the letter they kneel on both sides of the road and let you through.
+  if(state.flags.duel)for(let i=0;i<8;i++){const side=i%2?1:-1,p=c.person({name:'',look:{...ranks[kind[i%4<2?'Hatamoto':'Hatamoto Spear']].look,lite:true},dx:side*5.1,dz:27+Math.floor(i/2)*3.6,yaw:-side*Math.PI/2,brave:true,work:'Fixing_Kneeling'});p.bound=true;p.play(bowed)}
+  else c.group('temple',[['Hatamoto',-4,31],['Hatamoto',4,31],['Hatamoto',-8,35,{route:[[-8,35],[8,35]]}],['Hatamoto Spear',8,32],['Hatamoto Spear',-9,29]],{again:8,reward:raised('The temple guard',90)})
  })
  // ---------------- wild places ----------------
  site('Kazan Plains',c=>{

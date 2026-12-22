@@ -170,7 +170,9 @@ export class Land{
   for(const l of lands)if(l.sin&&!dead(l)){if(!unlocked(l.sin)){const g=gateGoals(this,l);if(g)out.push(g);continue}const s=sins.find(s=>s.sin===l.sin);out.push({id:l.sin,text:'Kill '+l.who+' · '+l.name,at:s.at,color:'#ff5f4d',name:l.who})}
   if(f.rift&&!f.cursed2)out.push({id:'curse',text:'Find the Cursed Samurai in the wild woods',at:WOODS,color:'#e4dfce',name:'The Cursed Samurai'})
   out.push(...sideGoals(this))
-  if(state.sins>6&&!f.shogun)out.unshift({id:'shogun',text:f.rift?'Climb the temple steps':'Learn to cut the air',why:f.rift?undefined:'Lay '+price_(RIFT)+' on the black rock. You have '+held(RIFT)+'.',at:f.rift?S('Shogun’s Temple'):ROCK,color:'#ffffff',name:'The Shogun'})
+  // The Shogun's letter (herald.js) opens the last road. The Rift stays there to be learned, but nobody has to have it.
+  if(state.sins>6&&!f.shogun){if(!f.rift)out.unshift({id:'rift_',text:'Rift in the Void',why:'Lay '+price_(RIFT)+' on the black rock. You have '+held(RIFT)+'.',at:ROCK,color:'#a89fb5',name:'The Rift'})
+   if(f.duel||f.templeOpen)out.unshift({id:'shogun',text:'Climb the temple steps',why:'He wants to fight you himself. He will wait.',at:S('Shogun’s Temple'),color:'#ffffff',name:'The Shogun'})}
   return explain(out,this)
  }
  goalStep(){

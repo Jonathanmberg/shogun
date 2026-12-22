@@ -21,7 +21,7 @@ const HOLD_BATTLE=6,HOLD_BOSS=3,BATTLE_RANGE=30,RESUME_WITHIN=25
 const SCENE=.3,MENU=.55,DUCK=.3
 
 let ac=null,out=null,duckNode=null,mix=null,on=localStorage.getItem('music.mute')!=='1',volume=+(localStorage.getItem('music.volume')??.6)
-let lastCtx=null
+let lastCtx=null,dead=false
 const tracks={},info={state:'',want:'',forced:null,lastBattle:-1e9,lastBoss:-1e9,clock:0,scene:false,menu:false,ducked:false}
 export const music=info
 
@@ -70,7 +70,7 @@ function choose(state){
 const TRACK_OF={oath:'battle',rise:'battle'}
 const grim=new Map(wilds.map(w=>[w.name,w.kind]))
 function inGrim(land,p){for(const d of land?.defs||[]){const k=grim.get(d.id);if(!k||(k==='village'&&game.flags['free:'+d.id]))continue;if(k!=='massacre'&&k!=='village')continue;if(Math.hypot(d.x-p.x,d.z-p.z)<d.r+4)return d.id}return null}
-function level(){if(!ac)return;const v=(info.scene&&info.forced!=='rise'?SCENE:1)*(info.menu?MENU:1)*(info.ducked?DUCK:1);ramp(duckNode.gain,v,info.ducked?.25:info.scene?2:.8)}
+function level(){if(!ac)return;if(dead){ramp(duckNode.gain,0,.35);return}const v=(info.scene&&info.forced!=='rise'?SCENE:1)*(info.menu?MENU:1)*(info.ducked?DUCK:1);ramp(duckNode.gain,v,info.ducked?.25:info.scene?2:.8)}
 
 // What should be playing now. ctx: {fight,hud,land,player,menu,film}.
 function want(dt,{fight,hud,land,player,film}){
@@ -94,6 +94,8 @@ export function update(dt,ctx){
 // The menu stops the game loop, so check it on a slow clock too.
 setInterval(()=>{if(lastCtx&&!!lastCtx.menu?.open!==info.menu){info.menu=!!lastCtx.menu.open;level()}},250)
 
+// The other world (sharingan.js): no music in it at all.
+export function still(v){dead=!!v;level()}
 // Lower the music under a voice line. duck(true) when it starts, duck(false) when it ends.
 export function duck(v){info.ducked=!!v;level()}
 // Force a state for a scripted scene: 'wander', 'battle', 'boss', 'title' or 'silent'. set(null) hands back.

@@ -19,10 +19,12 @@ import {RIFT,RIFT_REST} from './arts.js'
 import {took} from './heads.js'
 const V=THREE.Vector3,PI=Math.PI,rnd=(a,b)=>a+(b-a)*Math.random(),{cutA,cutB,over,thrust}=blows,f=()=>state.flags
 export const WOODS=[1476,824]
-// rend: when he is down, when the blade stops, when he starts to rise.
+// rend: when he is up, when the blade stops, when he starts to let it down.
 const swing=move([[2.8,'Sword_Idle',0,2.8]],{contact:.3,free:.72,chain:.72,sweep:[.15,.302],fade:.08,grip:0,tear:true,rend:[.13,.28,2.25],angle:.1})
 const ease=k=>{k=Math.max(0,Math.min(1,k));return k*k*(3-2*k)}
 // HANG: the line is cut and nothing moves. RIP: it tears open. SHUT: it closes again. Splinters fade after that.
+// What one cut takes from a boss, of all he has (Jonathan, 2026-12-22: "a lot of damage to bosses"). It never finishes one.
+const RIFT_BOSS=.15
 const HANG=.52,RIP=.16,SHUT=.17,AFTER=.85
 // The picture itself is made in lens.js. Yours crosses everything in sight, theirs is as long as it is wide.
 export class Tear{
@@ -56,13 +58,19 @@ export function rift(land){
  P.tearing=()=>P.tearKey?(up(2)?.75:1.2):0
  P.tear=0
  P.onTorn=()=>{fx.ring(P.pos.clone().setY(P.pos.y+.1),'#ffffff',2,.35);fight.shake=Math.max(fight.shake,.04)}
- P.onRift=aim=>{const {dir,target}=fight.aim(P,aim,5.5);P.ready();P.tilt=rnd(.05,.1)*(Math.random()<.5?-1:1);P.play(swing);P.goal=Math.atan2(dir.x,dir.z)+.36;const gap=target?target.pos.distanceTo(P.pos):2.8;P.reach(Math.max(.5,Math.min(2.6,gap-1.2)),dir,.04,.27);P.safe=Math.max(P.safe,.35);P.rifting=dir.clone();P.gather=0;if(land.tech)land.tech.cool[RIFT]=RIFT_REST}
+ P.onRift=aim=>{const {dir,target}=fight.aim(P,aim,5.5);P.ready();P.play(swing);P.goal=Math.atan2(dir.x,dir.z)+.36;
+  // The steel stops lying across the picture, to whichever side is the natural end of the swing, on the slant of the cut.
+  {const r=new V().setFromMatrixColumn(land.camera.matrixWorld,0),v=P.goal-Math.atan2(r.x,r.z);let a=v;while(a<.35)a+=Math.PI;while(a>=.35+Math.PI)a-=Math.PI;P.endA=a;P.lean_r=Math.random()<.5?-1:1;P.cutTilt=.12*P.lean_r*(Math.cos(a-v)>0?1:-1)}
+  const gap=target?target.pos.distanceTo(P.pos):2.8;P.reach(Math.max(.5,Math.min(2.6,gap-1.2)),dir,.04,.27);P.safe=Math.max(P.safe,.35);P.rifting=dir.clone();P.gather=0;if(land.tech)land.tech.cool[RIFT]=RIFT_REST}
  const mighty=e=>e.rank.boss||e.rank.captain||e.rival||e.max>5.5
  land.tear=(at,dir,o)=>{const t=new Tear(land,at,dir,o);tears.push(t);fight.freeze=Math.max(fight.freeze,t.full?HANG:.1);fight.shake=Math.max(fight.shake,.05);return t}
  land.shut=t=>{t.hold=false;t.t=Math.max(t.hang,t.life-.02)}
  fight.onTear=()=>{
-  // The line lies on the steel. It starts there, opens there, and runs on both ways from it.
-  P.yaw=P.goal;P.yawV=0;P.pose(0);const d=P.rifting,b=P.steelAt(),t=land.tear(b.at,d,{wide:up(1)?4.6:3,side:b.dir});t.self=-.95;f().riftUsed=true;hud.hint(null)
+  // The line starts at the steel and runs both ways from it, across the picture: always from side to side with a slight slant,
+  // whichever way he faces (Jonathan, 2026-12-22: "its too vertical").
+  P.yaw=P.goal;P.yawV=0;P.pose(0);const d=P.rifting,b=P.steelAt(),flat=new V().setFromMatrixColumn(land.camera.matrixWorld,0).setY(0).normalize(),lean=P.lean_r||1,
+   // Above his head, where the steel is (Jonathan: "it must be over player character"), and lens.js keeps him in front of it.
+   t=land.tear(b.at.setY(Math.max(b.at.y+.12,P.pos.y+1.98)),d,{wide:up(1)?4.6:3,side:flat.setY(lean*rnd(.08,.15)).normalize()});t.self=(P.pos.x-b.at.x)*t.side.x+(P.pos.z-b.at.z)*t.side.z;t.slant=lean*rnd(.09,.15);f().riftUsed=true;hud.hint(null)
   const seen=e=>{const q=e.pos.clone().setY(e.pos.y+.9).project(land.camera);return q.z<1&&Math.abs(q.x)<1.06&&Math.abs(q.y)<1.1}
   for(const e of [...fight.alive]){
    if(e.lift>.8||e.unseen_)continue;const close=t.near(e.pos)<t.reach+(e.pos.clone().sub(t.at).dot(d)>0?1.2:0);if(!close&&(e.onTorn||!seen(e)))continue
@@ -71,6 +79,8 @@ export function rift(land){
    const far=t.near(e.pos);e.hauled={from:e.pos.clone(),to:t.mouth(e.pos),late:rnd(0,.1),time:mighty(e)?1.75:Math.min(1.65,1+.075*far)}
   }
  }
+ // What is left of it: small lights all along the line, going out one by one.
+ let turned=0;const spark=t=>{for(let i=0;i<70;i++){const p=t.at.clone().addScaledVector(t.side,rnd(-9,9));p.y+=rnd(-.05,.05);fx.burst(p,{count:1,color:Math.random()<.6?'#fff4ee':'#ff5a48',speed:.25,up:.1,fall:.5,life:rnd(.35,1.1),size:rnd(.04,.09)})}}
  const taken=e=>{e.swallowed=true;e.hp=0;fx.burst(fight.chest(e),{count:60,color:'#cfd6d8',speed:2.5,fall:0,life:.6});e.die();e.dead=9}
  // Pulled off his feet backwards, clawing the other way, faster the closer he gets, and in.
  const dragged=move([[.35,'Hit_Knockback',.03,.26],[9,'Hit_Knockback',.26,.3]],{stay:true,grip:0,fade:.12})
@@ -85,13 +95,13 @@ export function rift(land){
   if(q<1&&Math.random()<.35+q){const to=t.mouth(body),v=to.sub(body).multiplyScalar(1/(.05*.42));fx.burst(body,{count:1,color:Math.random()<.4?'#ffffff':e.rank.look.robe,speed:.05,dir:v,up:0,fall:0,life:.42,size:.11})}
   if(q>0&&q<.8)fx.burst(e.pos.clone().setY(e.pos.y+.08),{count:1,color:'#a39c8c',speed:.9,up:.5,fall:1.5,life:.5,size:.09})
   if(strong)return
-  e.lean=1.1*Math.min(1,q*2);e.lift=Math.max(0,Math.min(.75,h.lift||0))*Math.pow(Math.min(1,q/.8),3);if(q>.66){const a=(q-.66)/.34;e.fx.gone.value=Math.max(e.fx.gone.value,.97*a);for(let i=0;i<4;i++){const b=e.pos.clone();b.y+=.2+1.3*Math.random();fx.burst(b,{count:1,color:Math.random()<.5?'#ffffff':e.rank.look.robe,speed:3,dir:t.side.clone().multiplyScalar(Math.random()<.5?2.5:-2.5),up:0,fall:0,life:.4,size:.1})}}
+  e.lean=1.1*Math.min(1,q*2);e.lift=Math.max(0,Math.min(1.6,h.lift||0))*Math.pow(Math.min(1,q/.8),3);if(q>.66){const a=(q-.66)/.34;e.fx.gone.value=Math.max(e.fx.gone.value,.97*a);for(let i=0;i<4;i++){const b=e.pos.clone();b.y+=.2+1.3*Math.random();fx.burst(b,{count:1,color:Math.random()<.5?'#ffffff':e.rank.look.robe,speed:3,dir:t.side.clone().multiplyScalar(Math.random()<.5?2.5:-2.5),up:0,fall:0,life:.4,size:.1})}}
   if(q>=1)taken(e)
  }
  // A tear somebody else made. The ground shows it first.
  land.foeTear=(x,z,warn=1.05)=>{let t=0;const y=world.height(x,z),spot=new V(x,y+.12,z);let beat=0;land.timers.push({f:()=>{t+=1/60;beat-=1/60;if(beat<=0){beat=.17;fx.ring(spot,'#ff3326',3*(1-.6*t/warn),.3)}return t>=warn},r:()=>{if(!P.dead)land.tear(new V(x,y+1.1,z),new V(rnd(-1,1),0,rnd(-1,1)),{by:'foe',color:'#ff9d8c',wide:3.4,life:1.9})}})}
  land.systems.push(dt=>{
-  const u=land.lens.last.uniforms,mine=tears.find(t=>t.full&&!t.shut),want=mine?mine.open?.62:.85:P.tear>0&&!P.dead?.35+.65*P.tear:0;u.dim.value+=(want-u.dim.value)*Math.min(1,dt*(want?mine&&!mine.open?14:5:2.2))
+  const u=land.lens.last.uniforms;for(const t of tears)if(t.full)t.man=(t.man||new V()).set(P.pos.x,P.pos.y+.9,P.pos.z);u.turn.value=turned>0?1:0;turned-=dt;const mine=tears.find(t=>t.full&&!t.shut),want=mine?mine.open?.62:.85:P.tear>0&&!P.dead?.35+.65*P.tear:0;u.dim.value+=(want-u.dim.value)*Math.min(1,dt*(want?mine&&!mine.open?14:5:2.2))
   if(P.tear>0){world.hush=true;P.hushed=true;const g=P.sword.parent;for(let i=0;i<2;i++){const b=new V(0,0,rnd(.2,1)).applyQuaternion(g.quaternion).add(g.position),a=rnd(0,6.283),p=b.clone().add(new V(Math.sin(a)*1.6,rnd(-.8,.8),Math.cos(a)*1.6));fx.burst(p,{count:1,color:P.tear>=1?'#ffffff':'#7d898c',speed:.1,dir:b.sub(p).multiplyScalar(70),up:0,fall:0,life:.4,size:.1})}}
   else if(P.hushed){P.hushed=false;world.hush=false}
   for(const t of tears){
@@ -103,7 +113,7 @@ export function rift(land){
     const d=t.at.clone().sub(P.pos).setY(0),far=d.length();if(far<t.reach+1.2&&!P.dashing){P.pos.addScaledVector(d.normalize(),Math.min(far,3.1*dt*(1.3-far/(t.reach+1.2)+.35)));if(far<.6&&went>.2&&!t.bit&&!(P.safe>0)){t.bit=true;fight.hurt({pos:t.at.clone(),rank:{}},1.8);t.t=t.life-.02}}
    }
   }
-  tears=tears.filter(t=>{if(t.step(dt))return true;if(t.shut){if(!t.over)return true;t.remove();return false}t.shut=true;if(t.by==='player'){fight.shake=Math.max(fight.shake,.14);for(const e of t.held)if(e.dead===undefined&&fight.enemies.includes(e)){if(!mighty(e))taken(e);else if(e.rank.boss){const d=Math.min(3.5,e.hp-.5);if(d>0){e.hp-=d;e.fx.flash.value=1}e.stun(1.6)}else{e.struck(Math.max(4,e.max*.45),P.pos,{pierce:true});if(e.dead===undefined)e.stun(1.6)}}}return true})
+  tears=tears.filter(t=>{if(t.step(dt))return true;if(t.shut){if(!t.over)return true;t.remove();return false}t.shut=true;if(t.by==='player'){fight.shake=Math.max(fight.shake,.14);turned=.075;spark(t);for(const e of t.held)if(e.dead===undefined&&fight.enemies.includes(e)){if(!mighty(e))taken(e);else if(e.rank.boss){const d=Math.min(Math.max(3.5,e.max*RIFT_BOSS),e.hp-.5);if(d>0){e.hp-=d;e.fx.flash.value=1}e.stun(1.6)}else{e.struck(Math.max(4,e.max*.45),P.pos,{pierce:true});if(e.dead===undefined)e.stun(1.6)}}}return true})
  })
  // ================= the woods =================
  const [X,Z]=WOODS,ghost={...ranks[kind['Hollow Captain']].look,size:1.05,crest:null}

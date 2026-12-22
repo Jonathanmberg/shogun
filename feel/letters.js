@@ -41,6 +41,9 @@ export const LETTERS={
  toll:{toll:true,color:'#4f86ff',title:'What the ferryman carried',to:'To whoever is left in the castle,',
   text:'I rowed your brothers out here. All of them. They paid me with their names and I let them drown.\n\nThe bell in your yard has no clapper. It rings anyway, if somebody pulls it who has put you down before.\n\nThree times. They come. They come. Then nobody does.',
   sign:'[wet, and never sent]',find:'the old castle',line:'Go back to the old castle and ring the bell'},
+ duel:{duel:true,color:'#e9e4d8',title:'From the Shogun',to:'To the one who will not stop,',
+  text:'Seven of mine are dead. My roads are full of bodies. In every village they say your name and shut the door.\n\nI am tired of you.\n\nNo army. No guards. You and me, one sword each, at the top of my steps.\n\nCome when you want. I will be standing there.',
+  sign:'The Shogun',find:'the temple',line:'Climb the temple steps'},
  rock:{rock:true,title:'My master’s letter',to:'Tetsu,',
   text:'The anvil only hardens what is already there. What you saw me bring back was not forged.\n\nThere is a black rock on the island in the middle of the lake, behind the shrine with the red gate. It takes what you give it. Then it takes a little more.\n\nDo not follow me. Look after the forge.',
   sign:'Your master, who did not come back',find:'the black rock',line:'Search the lake island for the black rock'}
@@ -90,6 +93,7 @@ function step(id){
  if(id==='isle_witch')return nextMagic()?{find:'the Lady of Seven Flames',at:[ISLES.witch[2],ISLES.witch[3]]}:{done:'Done'}
  if(L.verse)return {done:'A circle on your map',find:'it'};if(L.order)return state.flags['sin:'+L.order]?{done:'Dead'}:{find:L.find,at:L.at}
  if(L.rite){const m=L.rite,o=offerings[m];if(bound(m)||f()['final:'+m])return {done:'Done'};if(!count(o.item)){const h=HUNT[m];return {find:h[2],at:[h[0],h[1]]}}return {find:'the black rock',at:[...ROCK]}}
+ if(L.duel){const s=landRef.map.site('Shogun’s Temple');return f().shogun?{done:'Done'}:{find:'the temple',at:[s.x,s.y+30]}}
  if(L.rock)return f().rockSeen?{done:'Found'}:{find:'the black rock',at:[...ROCK]}
  {const C=chain();if(L.toll)return C?{find:C.find,at:C.at}:{done:'Done'};if(C&&L.magic==='Death'&&C.stage!=='tags')return {find:C.find,at:C.at}}
  if(L.magic&&SECOND[L.magic]?.at&&f()['thing:'+L.magic]&&!state.magics.includes(L.magic))return {find:SECOND[L.magic].find,at:[...SECOND[L.magic].at]}
@@ -186,7 +190,7 @@ export function thought(id){const k=String(id).startsWith('order')?'order':id,t=
 export function read(id){
  if(!view)css();const L=letter(id),s=step(id),E=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}
  const p=E('div','paper'),body=E('div','body');for(const para of L.text.split('\n\n'))body.append(E('p','',para))
- const btn=E('button','find'),on=!s.done&&(L.order?state.track===L.order:!!state.way&&Math.hypot(state.way[0]-s.at[0],state.way[1]-s.at[1])<12)
+ const btn=E('button','find'),on=!s.done&&(L.duel?state.track==='shogun':L.order?state.track===L.order:!!state.way&&Math.hypot(state.way[0]-s.at[0],state.way[1]-s.at[1])<12)
  if(s.done){btn.disabled=true;btn.textContent=s.done}else if(on){btn.disabled=true;btn.textContent='The wind blows to '+s.find}else btn.append(E('kbd','','F'),document.createTextNode('Go to '+s.find))
  btn.onclick=e=>{e.stopPropagation();close('track')}
  const bar=E('div','bar');bar.append(E('span','','E · Esc   put it down'),btn)
@@ -197,6 +201,7 @@ export function read(id){
 }
 // An order makes its Sin the task. Any other letter only sends the wind: its place is a point on the map (points.js), not a task.
 export function seek(id){const o=letter(id).order;if(o){landRef?.unchoose?.();state.track=state.picked=o;state.pickedSin=true;if(landRef)landRef.lastGoal=null;changed();save();return}
+ if(id==='duel'){landRef?.unchoose?.();state.track=state.picked='shogun';state.pickedSin=false;if(landRef)landRef.lastGoal=null;changed();save();return}
  const L=letter(id),m=L.last?lastWant(L.last):id==='isle_witch'?'lady':L.toll?'Death':L.rite||L.magic||L.rock&&'rock';if(m){landRef?.choose?.(m);state.track=state.picked=null;if(landRef)landRef.lastGoal=null}
  const s=step(id),w=landRef?.way;if(s.at&&w?.set(s.at[0],s.at[1],true)){w.plan(landRef.player.pos);landRef.hud.toast('The wind blows to '+s.find+'.')}}
 // ---------------- the golden bird ----------------
@@ -219,7 +224,9 @@ export function letters(land){
  for(const id of Object.keys(LETTERS))if(id.startsWith('isle_'))carry(id,'Folded inside his sleeve.')
  landRef=land;const {hud,fight,effects:fx}=land
  // Hands the letter over and opens it at once. Kept in the journal, where it can be read again.
+ const seen_=new Set()
  land.paper=async(id,how)=>{
+  seen_.add(id)
   if(String(id).startsWith('order:'))land.orderRead_=Date.now()
   hud.scene()
   const L=letter(id),first=!f()['paper:'+id];if(!id.startsWith('rite:'))f()['unread:'+id]=true;f()['paper:'+id]=state.days+1
@@ -283,7 +290,7 @@ export function letters(land){
   if(flight<=0){flight=18+Math.random()*20;const aims=[...lying_.filter(([id])=>!F['paper:'+id]).map(l=>[l[1],l[2]]),...CARRIERS.filter(c=>F['drop:'+c.id]&&!F['paper:'+c.id]).map(c=>F['drop:'+c.id])].filter(a=>{const d=Math.hypot(a[0]-P.x,a[1]-P.z);return d<150&&d>14})
    if(aims.length&&!land.player.boat)bird(land,P.clone(),aims[Math.floor(Math.random()*aims.length)])}
   // A letter taken but never opened (the game was closed on its line) opens again, once.
-  if(!land.unreadShown&&!land.isles?.school){const u=Object.keys(F).find(k=>k.startsWith('unread:'));if(u&&!land.staged&&!hud.foe){land.unreadShown=true;land.after(2,()=>land.staged||hud.foe||land.isles?.school?(land.unreadShown=false):land.paper(u.slice(7)))}}
+  if(!land.unreadShown&&!land.isles?.school){const u=Object.keys(F).find(k=>k.startsWith('unread:')&&!seen_.has(k.slice(7)));if(u&&!land.staged&&!hud.foe){land.unreadShown=true;land.after(2,()=>land.staged||hud.foe||land.isles?.school?(land.unreadShown=false):land.paper(u.slice(7)))}}
   // Story: the first commander you kill, or the first officer, carried orders for a castle.
   if(!F['paper:castle']&&!F.castleAsked&&landAt(P.x,P.z)?.id==='west'&&!land.isles?.school&&state.sins<7&&Date.now()-(land.orderRead_||0)>120000&&!land.staged&&!hud.foe&&(state.sins>0||Object.keys(F).filter(k=>k.startsWith('free:')).length>1)&&!Object.keys(F).some(k=>k.startsWith('unread:')||k.startsWith('drop:order:')&&!F['paper:'+k.slice(5)])){F.castleAsked=true;land.after(3,()=>land.staged||hud.foe||land.isles?.school?(F.castleAsked=false):land.paper('castle',state.sins>0?'Inside his coat, a letter. Folded, sealed, never sent.':'The officer carried a letter. Folded, sealed, never sent.'))}
  })

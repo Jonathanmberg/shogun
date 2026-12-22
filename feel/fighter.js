@@ -162,7 +162,7 @@ export class Fighter{
    this.fade-=dt;const w=smooth(this.fade/this.fadeTime)
    for(const [b,f] of this.from){b.quaternion.slerp(f.q,w);b.position.lerp(f.p,w)}
   }
-  this.root.position.copy(this.pos);this.root.position.y+=(this.lift||0)-(this.move?.rend?.4*this.size*this.rending():0);this.root.rotation.set(0,this.yaw+(this.spin||0),0)
+  this.root.position.copy(this.pos);this.root.position.y+=(this.lift||0)-(this.move?.rend?.05*this.size*this.rending():0);this.root.rotation.set(0,this.yaw+(this.spin||0),0)
   this.root.rotateX(this.lean*.42+(this.move?0:.035*mv))
   this.bent?.(this.root)
   this.root.updateMatrixWorld(true)
@@ -375,20 +375,22 @@ export class Fighter{
  }
  // How deep he is in the long low cut: in fast, held, then up again.
  rending(){const m=this.move,t=this.t;return smooth(t/m.rend[0])*(1-smooth((t-m.rend[2])/(m.length-m.rend[2])))}
- // One hand, knees deep, the blade drawn flat from the left hip all the way round and held out behind him.
- // Hand and steel stay in one tilted plane, and at the end they lie on one straight line. The Rift opens along it.
+ // One hand, straight up: the blade goes flat round over his head and stops pointing out to the side (Jonathan, 2026-12-22:
+ // "sword has to be over head"). Hand and steel end on one straight line, and the Rift opens along it, above him.
+ // endA: where the steel stops, seen from where he faces (rift.js sets it so that it lies across the picture).
  rend(w){
   const B=this.bone,z=this.size,m=this.move,turn=new Q().setFromAxisAngle(UP,this.yaw),at=(x,y,d)=>new V(x,y,d).multiplyScalar(z).applyQuaternion(turn)
-  const k=smooth((this.t-m.rend[0]*.8)/(m.rend[1]-m.rend[0]*.8)),mix=THREE.MathUtils.lerp,tilt=this.tilt||.07
-  for(const [s,x,d,px] of [['L',.2,.68,.35],['R',-.26,-.8,-.5]]){const foot=B['foot'+s].getWorldPosition(new V());foot.lerp(this.pos.clone().add(at(x,s==='L'?.09:.14,d)),w);this.leg(s,foot,at(px,s==='L'?.2:-.1,1))}
-  this.tip('spine001',.5*w);this.twist('spine003',mix(.75,-.95,k)*w);this.rise('head',.55*w);this.twist('head',mix(-.2,.35,k)*w)
-  const round=a=>new V(-Math.sin(a),-tilt*Math.sin(a),Math.cos(a)).applyQuaternion(turn),a=mix(-2.4,2.04,k),b=mix(-.75,2.04,k)
-  const hand=this.pos.clone().add(at(0,.86,.1)).addScaledVector(round(b),mix(.36,.6,k)*z);hand.lerpVectors(B.handR.getWorldPosition(new V()),hand,w)
-  this.arm('R',hand,at(-.5,-.6,-.2))
+  const k=smooth((this.t-m.rend[0]*.6)/(m.rend[1]-m.rend[0]*.6)),mix=THREE.MathUtils.lerp,end=this.endA??1.9,tilt=this.cutTilt??.07
+  for(const [s,x,d,px] of [['L',.26,.36,.4],['R',-.3,-.38,-.55]]){const foot=B['foot'+s].getWorldPosition(new V()),y=foot.y;foot.lerp(this.pos.clone().add(at(x,0,d)).setY(y),w);this.leg(s,foot,at(px,0,1))}
+  this.rise('spine001',.85*w);this.rise('spine003',.8*w);this.twist('spine003',mix(.6,-.55,k)*w);this.rise('head',.7*w);this.twist('head',mix(-.15,.3,k)*w)
+  const round=a=>new V(-Math.sin(a),tilt*Math.cos(a-end),Math.cos(a)).applyQuaternion(turn),a=mix(end-4.6,end,k),b=mix(end-3,end,k)
+  const hand=this.pos.clone().add(at(-.06,1.97,.04)).addScaledVector(round(b),mix(.1,.2,k)*z);hand.lerpVectors(B.handR.getWorldPosition(new V()),hand,w)
+  this.arm('R',hand,at(-.8,.1,.35))
   const dir=round(a).normalize(),back=round(a-Math.PI/2),side=back.clone().cross(dir).normalize();back.crossVectors(dir,side)
   const q=new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(side,back,dir)).multiply(this.restQ.handR),now=B.handR.getWorldQuaternion(new Q()).slerp(q,w)
   B.handR.quaternion.copy(B.handR.parent.getWorldQuaternion(new Q()).invert().multiply(now));B.handR.updateMatrixWorld(true)
-  const left=this.pos.clone().add(at(.46,.5,mix(.1,.34,k)));left.lerpVectors(B.handL.getWorldPosition(new V()),left,w);this.arm('L',left,at(.8,.1,-.4))
+  // The other arm swings out low, for balance.
+  const left=this.pos.clone().add(at(mix(.3,.55,k),mix(1.15,.95,k),mix(.3,-.12,k)));left.lerpVectors(B.handL.getWorldPosition(new V()),left,w);this.arm('L',left,at(.8,-.1,-.5))
  }
  // Where the steel is right now: its middle and the way it points.
  steelAt(){const q=this.frame('handR',new Q()),p=this.bone.handR.getWorldPosition(new V()),z=this.size;return {at:new V(-.085,-.01,.53).multiplyScalar(z).applyQuaternion(q).add(p),dir:new V(0,0,1).applyQuaternion(q).normalize()}}

@@ -160,7 +160,7 @@ export function rock(land){
     pay(n);if(n===RIFT)state.flags.rift=true;else learn(n,true)
     const s=state.slots||(state.slots=[null,null,null]);if(n!==RIFT&&!s.includes(n)&&s.includes(null)){s[s.indexOf(null)]=n;state.flags['slot:'+n]=true}
     P.stamina=P.maxStamina;sfx.play('skill',{volume:.8});hud.title(n,'','sin');note(n,ABOUT[n]);changed();save();land.lastGoal=null;land.goalNow()
-    const i=(state.slots||[]).indexOf(n),k=n===RIFT?land.tech?.riftKey:null;land.after(3,()=>hud.toast(n===RIFT?(k?'Press '+keyName(k)+' to cut the air.':'Put it on a key on the Arts page.'):i>=0?'Press '+(i+1)+' to use '+n+'.':'Put it on a key on the Arts page.'))
+    const i=(state.slots||[]).indexOf(n),k=n===RIFT?land.tech?.riftKey:null;land.after(3,()=>hud.toast(n===RIFT?(k?'Press '+keyName(k)+' for the Rift in the Void.':'Put it on a key on the Arts page.'):i>=0?'Press '+(i+1)+' to use '+n+'.':'Put it on a key on the Arts page.'))
    }finally{for(const o of laidOut)scene.remove(o);world.flood=flood;land.busy=false;P.locked=false;P.stop(.4);paying=false}}
   c.teach=teach
   // ---- what there is to ask it for ----

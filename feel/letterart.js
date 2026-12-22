@@ -10,6 +10,7 @@ const water=(g,y,n=5)=>{for(let i=0;i<n;i++)line(g,Array.from({length:16},(_,k)=
 const roof=(g,x,y,w,h,k=.95)=>poly(g,[[x-w/2-16,y+h],[x-w*.32,y+h*.35],[x-w*.2,y],[x+w*.2,y],[x+w*.32,y+h*.35],[x+w/2+16,y+h],[x+w/2,y+h+5],[x-w/2,y+h+5]],k)
 const man=(g,x,y,s,k=.95,hat=true)=>{poly(g,[[x-13*s,y],[x-8*s,y-34*s],[x-4*s,y-40*s],[x+4*s,y-40*s],[x+8*s,y-34*s],[x+13*s,y]],k);dot(g,x,y-45*s,5.4*s,k);if(hat)poly(g,[[x-15*s,y-45*s],[x,y-57*s],[x+15*s,y-45*s]],k)}
 const PIC={
+ duel:g=>{for(let i=0;i<4;i++){roof(g,150,2+i*24,54+i*30,18);poly(g,[[128-i*15,22+i*24],[172+i*15,22+i*24],[175+i*15,28+i*24],[125-i*15,28+i*24]],.45)}for(let i=0;i<5;i++)line(g,[[118-i*16,112+i*9],[182+i*16,112+i*9]],4,.7);man(g,150,110,.62);man(g,150,154,1.05)},
  castle:g=>{for(let i=0;i<4;i++){roof(g,150,12+i*28,60+i*26,20);poly(g,[[125-i*13,34+i*28],[175+i*13,34+i*28],[178+i*13,42+i*28],[122-i*13,42+i*28]],.45)}poly(g,[[70,150],[92,122],[208,122],[230,150]],.7);line(g,[[205,10],[192,60],[214,80]],5,0)},
  reef:g=>{poly(g,[[20,112],[46,70],[62,84],[84,40],[108,92],[132,64],[150,112]],.85);poly(g,[[180,98],[280,92],[262,114],[196,114]],.95);man(g,226,98,.8);line(g,[[236,72],[204,124]],3,.9);water(g,116,4)},
  basin:g=>{for(let i=0;i<9;i++){const a=i/9*T;dot(g,150+118*Math.cos(a),86+44*Math.sin(a),17+5*Math.sin(i*3),.75)}ink(g,.95);g.beginPath();g.ellipse(150,86,92,30,0,0,T);g.fill();for(let i=0;i<4;i++){ink(g,.35);g.lineWidth=2;g.beginPath();g.ellipse(150,86,76-i*18,24-i*6,0,0,T);g.stroke()}},
@@ -26,7 +27,7 @@ const PIC={
  note:g=>{line(g,[[20,122],[92,96],[170,112],[280,84]],3,.55);line(g,[[20,140],[92,112],[170,128],[280,98]],3,.55);man(g,204,104,1.2);for(let i=0;i<7;i++){const x=30+i*19;line(g,[[x,96],[x+4*Math.sin(i),40+10*Math.sin(i*2)]],3,.75);poly(g,[[x-10,78],[x,32+10*Math.sin(i*2)],[x+10,78]],.6)}},
  order:g=>{poly(g,[[112,126],[100,82],[118,44],[150,32],[182,44],[200,82],[188,126]],.9);poly(g,[[92,86],[108,40],[150,22],[192,40],[208,86],[150,72]],1);line(g,[[132,30],[104,4],[98,-6]],8,1);line(g,[[168,30],[196,4],[202,-6]],8,1);ink(g,0);for(const x of [132,168]){g.beginPath();g.ellipse(x,88,10,4,x<150?.3:-.3,0,T);g.fill()}for(let i=0;i<6;i++)line(g,[[126+i*9.6,108],[126+i*9.6,122]],3,.1)}
 }
-const MARK={castle:'城',reef:'礁',basin:'血',bell:'鐘',lantern:'灯',briar:'茨',puppet:'面',rock:'岩',isle_master:'師',isle_witch:'巫',isle_ring:'石',isle_bells:'三',isle_spring:'湯',order:'令',rite:'儀',note:'文'}
+const MARK={duel:'将',castle:'城',reef:'礁',basin:'血',bell:'鐘',lantern:'灯',briar:'茨',puppet:'面',rock:'岩',isle_master:'師',isle_witch:'巫',isle_ring:'石',isle_bells:'三',isle_spring:'湯',order:'令',rite:'儀',note:'文'}
 // w: how wide the sheet's text is, in CSS pixels.
 export function letterArt(id,w,color='#8e1d12'){
  const key=PIC[id]?id:/^order/.test(id)?'order':/^rite/.test(id)?'rock':'note',mark=MARK[id]||(/^order/.test(id)?MARK.order:/^rite/.test(id)?MARK.rite:MARK.note)

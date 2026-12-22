@@ -7,4 +7,4 @@ export const RIFT='The Rift',RIFT_REST=30
 export const ARTS=[...ORDER,EYENAME,RIFT],owned=n=>n===RIFT?!!state.flags.rift:has(n)
 export const ABOUT={...Object.fromEntries(Object.entries(FORMS).map(([n,q])=>[n,q.text])),
  [EYENAME]:'The world turns red. For five seconds everyone else moves in slow time and you do not. Every click cuts the same man again until he falls, then takes you to the next. The execution meter fills three times as fast. Rests ninety seconds.',
- [RIFT]:'You raise the blade and cut the air open. Everyone near is dragged in, and nothing that goes in comes out. A blow or a dash while you raise it breaks it off. Rests thirty seconds.'}
+ [RIFT]:'You raise the blade and cut a rift in the void. Everyone near is dragged in, and nothing that goes in comes out. A blow or a dash while you raise it breaks it off. Rests thirty seconds.'}
