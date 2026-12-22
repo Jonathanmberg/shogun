@@ -226,7 +226,7 @@ export class Land{
   this.lights.forEach((l,i)=>{const s=lamps[i];if(s){l.position.copy(s[0].p);l.color.set(s[0].color)}l.intensity+=((s?9+14*(this.world.night||0):0)-l.intensity)*Math.min(1,dt*3)})
   const at=this.map.where(p.pos.x,p.pos.z),name=at?.name;this.border(dt);if(name&&name!==this.visited&&!this.quiet&&!(this.crossed>0)&&!this.hud.titleBusy?.()){this.visited=name;if(!state.found.includes(name)){state.found.push(name);changed()}this.hud.place(name,placeLine(at,name)||(['village','port'].includes(at.icon)||name==='Hinata'?trust(name):''))}
   else if(!at)this.visited=null
-  this.forage(dt);this.patrols(dt);for(const f of this.systems)f(dt,time)
+  this.forage(dt);this.patrols(dt);for(const f of this.systems)try{f(dt,time)}catch(e){if(!f.failed_){f.failed_=true;console.error('A land system failed (the others go on):',e?.stack||e)}}
   // Grass parts above men who have not seen you.
   if(has('Read the Wind')&&Math.random()<dt*5)for(const e of this.fight.alive)if(!e.aware&&e.pos.distanceTo(p.pos)<26)this.effects.burst(e.pos.clone().setY(e.pos.y+1.9),{count:4,color:'#c9c79a',speed:1.4,life:.7,size:.1,fall:-.4,spread:.6})
  }

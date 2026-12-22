@@ -192,24 +192,29 @@ async function boot(){
  land.systems.push(()=>news(land))
  onChange(status)
  const clocks=real=>{for(const t of land.timers)if(t.f?t.f():(t.t-=real)<=0){t.done=true;t.r()}land.timers=land.timers.filter(t=>!t.done)}
+ // One thing going wrong must never stop the rest (Jonathan's freeze at a camp, 2026-12-22). Said once, with where, and main.js writes it to errors.log.
+ const told_=new Set(),oops=(what,e)=>{const k=what+' '+(e?.message||e);if(told_.has(k)||told_.size>40)return;told_.add(k);console.error('Went on after an error in '+what+':',e?.stack||e)}
+ const safe=(what,f)=>{try{return f()}catch(e){oops(what,e)}}
  function step(real){
-  music.update(real,{fight,hud,land,player,menu,film})
-  sfx.update(real,{fight,land,player,menu,film,world,map,camera})
+  safe('music',()=>music.update(real,{fight,hud,land,player,menu,film}))
+  safe('sound',()=>sfx.update(real,{fight,land,player,menu,film,world,map,camera}))
   if(film.on){film.step(real);clocks(real);return}
   // Contact nearly stops the fight for a moment. The wind keeps moving.
-  multi.update(real);tech.update(real)
+  safe('multikill',()=>multi.update(real));safe('techniques',()=>tech.update(real))
   tickEye(real,fight);let dt=fight.freeze>0?real*(eyeOpen.on?.3:.04):real
   fight.freeze-=real;time+=real*(1-(1-EYE.world)*eyeOpen.open);eye-=real
   player.covered=world.data[((Math.floor(player.pos.z)&255)*256+(Math.floor(player.pos.x)&255))*4+1]>.4
   conceal(player,world,real)
-  weather(real,world,land)
+  safe('weather',()=>weather(real,world,land))
   world.update(time,player.pos,cam.center(focus,held_.k),real);cam.shade(world,cam.center(player.pos,held_.k))
   fight.hold=land.busy
-  fight.update(dt)
+  safe('fight',()=>fight.update(dt))
   player.update(eyeOpen.on&&player.move===moves.execute?dt*EYE.execute:dt,read(),down(held,'sneak'),time,world.wind,fight,cursor())
   if(fight.slow>0){fight.slow-=real;dt*=.35}
-  const all=[...fight.enemies,...fight.allies];for(const e of all)e.update(eyeOpen.on&&!e.ally?dt*(fight.doomed===e&&player.move===moves.execute?EYE.execute:pace(e)):dt,player,time,world.wind,fight)
-  if(land.chat)land.chat.q.speaks_=hud.talking&&!hud.choices&&land.chat.speaker===land.chat.q.name;land.update(real,time);stances.tick(real,hud)
+  const all=[...fight.enemies,...fight.allies];for(const e of all)try{e.update(eyeOpen.on&&!e.ally?dt*(fight.doomed===e&&player.move===moves.execute?EYE.execute:pace(e)):dt,player,time,world.wind,fight);e.bad_=0}catch(x){oops('the enemy '+e.rank?.name,x)
+   // He keeps failing: he is taken away instead of standing there for good.
+   if(!e.rank?.boss&&(e.bad_=(e.bad_||0)+1)>90){for(const l of [fight.enemies,fight.allies]){const i=l.indexOf(e);if(i>=0)l.splice(i,1)}safe('removing him',()=>e.remove())}}
+  if(land.chat)land.chat.q.speaks_=hud.talking&&!hud.choices&&land.chat.speaker===land.chat.q.name;safe('the land',()=>land.update(real,time));stances.tick(real,hud)
   // Your first fight after the escape teaches the two moves nobody showed you.
   if(state.flags.prologue&&!state.flags.stances&&!land.quiet&&!land.ambushing){
    const now_=fight.near(player.pos,9)&&!player.dead&&!land.busy?lesson:-1;if(player.move===moves.fall&&lesson===0)lesson=1;if(player.move===moves.reed&&lesson===1){state.flags.stances=true;hud.hint(null);shown=-1}
@@ -287,14 +292,19 @@ async function boot(){
  const RATE=1/60
  let last=performance.now(),frames=0,since=last,left=0,warm=false
  function frame(t){
-  const was=last;left=Math.min(.1,left+(t-last)/1000);last=t
+  // The next picture is asked for first, so nothing below can end the game's own loop.
+  requestAnimationFrame(frame);seenAt=performance.now()
+  const was=last;left=Math.min(.1,Math.max(0,left+(t-last)/1000));last=t
   // While the title shows, only the title is drawn (title.js). The world is drawn once, hidden, so its shaders are ready.
-  if(title.on){left=0;if(!warm){warm=true;draw()}}else if(menu.open){left=0;menu.frame((t-was)/1000)}else if(pause.open||land.reading){left=0;draw()}else{while(left>=RATE-1e-4){try{step(RATE)}catch(e){if(!frame.failed){frame.failed=true;console.error('Step failed (the game goes on):',e)}}left-=RATE}draw()}
-  cam.sync(!title.on&&!menu.open&&!pause.open&&!land.reading&&!film.on&&!land.staged&&!land.shot&&(!hud.talking||hud.free)&&free())
+  if(title.on){left=0;if(!warm){warm=true;draw()}}else if(menu.open){left=0;menu.frame((t-was)/1000)}else if(pause.open||land.reading){left=0;safe('drawing',draw)}else{while(left>=RATE-1e-4){try{step(RATE)}catch(e){oops('the step',e)}left-=RATE}safe('drawing',draw)}
+  safe('the camera',()=>cam.sync(!title.on&&!menu.open&&!pause.open&&!land.reading&&!film.on&&!land.staged&&!land.shot&&(!hud.talking||hud.free)&&free()))
   frames++
-  if(t-since>500){const fps=frames*1000/(t-since);$('#info').textContent=Math.round(fps)+' fps';if(!title.on&&!menu.open&&!pause.open&&!film.on&&document.hasFocus?.()!==false)adapt(fps);frames=0;since=t}
-  requestAnimationFrame(frame)
+  if(t-since>500){const fps=frames*1000/(t-since);$('#info').textContent=Math.round(fps)+' fps';if(!title.on&&!menu.open&&!pause.open&&!film.on&&document.hasFocus?.()!==false)safe('graphics',()=>adapt(fps));frames=0;since=t}
  }
+ // The system can stop asking for pictures while you are still playing (a full screen window it takes for a covered one). Then a clock asks instead.
+ let seenAt=performance.now(),slowed=false
+ if(!location.search.includes('manual'))setInterval(()=>{if(performance.now()-seenAt<1200||!document.hasFocus?.())return;if(!slowed){slowed=true;console.error('No pictures for over a second. visibility '+document.visibilityState+', size '+innerWidth+'x'+innerHeight+', lost '+renderer.getContext().isContextLost())}
+  safe('the spare clock',()=>{const n=performance.now();if(!title.on&&!menu.open&&!pause.open&&!land.reading){step(RATE);draw()}last=n})},33)
  // ---- title ----
  const a=map.site('Aoba Village'),opening=title=>{paused=false;$('#title').hidden=true;if(title)title()}
  $('#continue').hidden=!load()||!(state.flags.prologue||state.flags.grave)||!current(state);rivalry(land);dread(land);riders(land);knees(land);mercies(land);takedown(land,()=>free()&&!hud.talking);informants(land);land.multi=multi

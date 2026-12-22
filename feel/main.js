@@ -1,5 +1,5 @@
 import {app,BrowserWindow,Menu} from 'electron'
-import {writeFileSync,mkdtempSync,readFileSync} from 'node:fs'
+import {writeFileSync,mkdtempSync,readFileSync,appendFileSync,existsSync,statSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 // The downloaded game has no developer tools and no menu bar on Windows. `npm start` keeps both.
@@ -10,10 +10,19 @@ if(process.env.SHOGUN_SMOKE)app.setPath('userData',mkdtempSync(join(tmpdir(),'sh
 app.whenReady().then(()=>{
  const smoke=process.env.SHOGUN_SMOKE // Packaging test only: a file path. Unset for players, so this does nothing.
  // Never pass fullscreen:false: on a Mac that switches full screen off for good, the green button and Options too.
- const win=new BrowserWindow({width:1440,height:900,fullscreenable:true,...(!smoke&&wasFull()?{fullscreen:true}:{}),backgroundColor:'#050808',title:'Shogun',show:!smoke,autoHideMenuBar:shipped,webPreferences:{sandbox:true,devTools:!shipped,spellcheck:false,backgroundThrottling:!smoke}})
+ const win=new BrowserWindow({width:1440,height:900,fullscreenable:true,...(!smoke&&wasFull()?{fullscreen:true}:{}),backgroundColor:'#050808',title:'Shogun',show:!smoke,autoHideMenuBar:shipped,webPreferences:{sandbox:true,devTools:!shipped,spellcheck:false,backgroundThrottling:false}})
+ if(!smoke)keepErrors(win)
  win.loadFile('index.html')
  if(smoke)smokeTest(win,smoke);else fullscreen(win)
 })
+// What went wrong, written next to the saves (errors.log), so a freeze can be looked into afterwards. Only on this computer, never sent.
+function keepErrors(win){
+ const file=join(app.getPath('userData'),'errors.log');let n=0
+ const put=s=>{if(n++>200)return;try{if(existsSync(file)&&statSync(file).size>4e5)writeFileSync(file,'');appendFileSync(file,new Date().toISOString()+' '+app.getVersion()+' '+s+'\n')}catch{}}
+ win.webContents.on('console-message',e=>{if(e.level==='error')put(String(e.message).slice(0,2500))})
+ win.webContents.on('render-process-gone',(e,d)=>put('the game stopped: '+d.reason+' '+d.exitCode));win.on('unresponsive',()=>put('not answering'));win.on('responsive',()=>put('answering again'))
+ app.on('child-process-gone',(e,d)=>put(d.type+' stopped: '+d.reason))
+}
 // Fullscreen, for the couch: Options > Display writes localStorage 'fullscreen'; this follows it, remembers it for the next
 // start (the window opens fullscreen), and writes back when the player leaves or enters fullscreen another way:
 // the green button, F11, or Cmd+F (Ctrl+Cmd+F) on a Mac.
