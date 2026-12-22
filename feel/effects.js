@@ -52,6 +52,8 @@ class Blood{
  floor(x,z,y){const g=this.fx.ground;if(!g)return this.fx.floor;const h=g(x,z);return h>y+1.2?this.fx.floor:h+.02}
  one(p,v,s){const i=this.n++%TILES,t=this.l[i];t.p.copy(p);t.v.copy(v);t.r.set(Math.random()*6,Math.random()*6,Math.random()*6);t.w.set(Math.random()-.5,Math.random()-.5,Math.random()-.5).multiplyScalar(17);t.s=s;t.age=0;t.rest=false;t.hop=0;t.up=Math.random()<.45?.12+.5*Math.random():0;this.fly.add(i);this.tone.setXY(i,Math.random()*.999,Math.random());this.tone.needsUpdate=true}
  spray(at,n,{speed,dir,up,spread}){for(let i=0;i<n;i++){const v=new V(Math.random()-.5,Math.random()*.7-.1,Math.random()-.5).normalize().multiplyScalar(speed*(.2+.6*Math.random()));if(dir)v.addScaledVector(dir,speed*.65*Math.random());v.y+=up*(.4+Math.random());this.one(spread?at.clone().add(new V(Math.random()-.5,Math.random()-.5,Math.random()-.5).multiplyScalar(spread)):at,v,.055+.075*Math.random()**1.6)}}
+ // All of it gone at once.
+ clear(){M_.makeScale(0,0,0);for(let i=0;i<TILES;i++){const t=this.l[i];t.age=1e9;t.rest=true;t.s=0;this.mesh.setMatrixAt(i,M_)}this.fly.clear();this.wells=[];this.mesh.instanceMatrix.needsUpdate=true}
  // It keeps coming: blocks well up under him and push outward.
  well(x,y,z,size){this.wells.push({x,y,z,size,t:0,n:Math.round(46*size),k:0})}
  set(i,t,s){E_.set(t.r.x,t.r.y,t.r.z);M_.compose(t.p,Q.setFromEuler(E_),S_.setScalar(s));this.mesh.setMatrixAt(i,M_)}

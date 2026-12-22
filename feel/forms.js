@@ -1,4 +1,4 @@
-// The first three combat arts (Jonathan, 2026-12-22). The old man teaches them (isles.js); they go on 1, 2 and 3 (techniques.js).
+// The first three combat arts (Jonathan, 2026-12-22). The black rock gives them for heads (heads.js, rock.js); they go on 1, 2 and 3 (techniques.js).
 //  Battle Focus: 50% more damage for seven seconds.
 //  Double Strike: for ten seconds every swing cuts twice; the second cut is a red slash a moment later.
 //  Death Step: aim at anybody you can see, click, and you are there, killing him. It only rests once you have used it.
@@ -13,7 +13,7 @@ export const FORMS={
  [DOUBLE]:{cooldown:45,lasts:10,late:.17,short:'Double',text:'For ten seconds every swing cuts twice. A red slash follows the blade and does the same damage again. Rests forty-five seconds.'},
  [STEP]:{cooldown:30,short:'Step',text:'Press it, then look at anybody you can see. He turns red. Click, and you are beside him, and he dies. It does not matter how far away he is. Press it again to let it go. Rests thirty seconds, and only once you have used it.'}
 }
-export const ORDER=[FOCUS,DOUBLE,STEP]
+export const ORDER=[STEP,FOCUS,DOUBLE]
 // ---- Battle Focus and Double Strike: two clocks on the fight (fight.js reads them) ----
 export function begin(F,name){
  const p=F.player,at=p.pos.clone().setY(p.pos.y+.1)

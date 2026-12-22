@@ -98,8 +98,8 @@ export function explain(list,land){
   if(id.startsWith('order:')){Object.assign(g,{why:'Some give up when they are beaten. One of them knows where '+sinOf(id.slice(6)).name+' is.',where:''});continue}
   const s=sinOf(id);if(s){const l=landOfSin(id);Object.assign(g,{sin:s,color:RED,text:'Kill '+s.name+', Sin of '+s.sin,why:(state.flags['paper:order:'+id]?'The order came from '+(/’s /.test(s.place)?'':'the ')+s.place+'. ':'')+SEVEN[id],where:s.place+' · '+l.name,big:s.name,small:s.title+' · Sin of '+s.sin});continue}
   if(id.startsWith('armor:'))g.why=ARMOR[id.slice(6)]
-  else if(id==='curse')g.why='You know the Rift now. He is still waiting where he won.'
-  else if(id==='shogun')g.why=state.sins>6?'All seven are dead. The wall on the steps is open.':''
+  else if(id==='curse')g.why='He stands where the dead men walk. Only the Rift can hold him.'
+  else if(id==='shogun')g.why=!state.flags.rift?g.why:state.sins>6?'All seven are dead. The wall on the steps is open.':''
   if(!g.where&&g.name&&g.why)g.where=g.name
  }
  return list

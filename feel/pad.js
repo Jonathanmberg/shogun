@@ -87,9 +87,9 @@ function uiButton(i){
   case B.circle:return {start(){tap('Escape')}}
   case B.l1:return tab>=0?{start(){tap('KeyQ')}}:null
   case B.r1:return tab>=0?{start(){tap('KeyE')}}:null
-  // Arts: □ △ R2 put the art in slot 1 2 3. Map: △ takes the mark away, L2/R2 zoom.
+  // Gear: △ is the next look of the First Shogun's armor. Arts: □ △ R2 put the art in slot 1 2 3. Map: △ takes the mark away, L2/R2 zoom.
   case B.square:return tab===4?{start(){tap('Digit1')}}:null
-  case B.triangle:return tab===4?{start(){tap('Digit2')}}:tab===1?{start(){tap('KeyX')}}:null
+  case B.triangle:return tab===4?{start(){tap('Digit2')}}:tab===0?{start(){tap('Period')}}:tab===1?{start(){tap('KeyX')}}:null
   case B.r2:return tab===4?{start(){tap('Digit3')}}:tab===1?{start(){tap('Equal')},held(dt,t){if(t>.3&&(this.z=(this.z||0)+dt)>.12){this.z=0;tap('Equal')}}}:null
   case B.l2:return tab===1?{start(){tap('Minus')},held(dt,t){if(t>.3&&(this.z=(this.z||0)+dt)>.12){this.z=0;tap('Minus')}}}:null
   case B.share:case B.touch:return tab>=0?{start(){tap(K.map)}}:null

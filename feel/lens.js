@@ -55,7 +55,7 @@ export class Lens{
       k+=vec3(2.6,2.3,2.2)*mix(vec3(1.),color,.4)*keep*step(w.x,s*1.5)*step(w.y,s*.7)*bits*ends*(1.-hid);}
     }
     gl_FragColor=vec4(k,c.a);}`,Object.fromEntries(['map','deep','beyond','unit','reach','grown','high','hair','bits','age','time','depth','slope','seed','drawn','near'].map(n=>[n,v(0)]).concat([['size',v(new THREE.Vector2())],['range',v(new THREE.Vector2())],['mid',v(new THREE.Vector2())],['along',v(new THREE.Vector2(1,0))],['color',v(new THREE.Color())]])))
-  this.last=m(`varying vec2 v;uniform sampler2D map,glow,deep;uniform vec2 px,range;uniform float fogNear,fogFar,dim,drain,red;
+  this.last=m(`varying vec2 v;uniform sampler2D map,glow,deep;uniform vec2 px,range;uniform float fogNear,fogFar,dim,drain,red,redT;
    float z(vec2 p){float d=texture2D(deep,p).r;return range.x*range.y/(range.y-d*(range.y-range.x));}
    void main(){vec4 c=texture2D(map,v);float me=z(v),line=0.;
     // Drawn on the near side of an edge, only around things that ask for it.
@@ -64,8 +64,14 @@ export class Lens{
     vec2 e=v-.5;k*=1.-.55*smoothstep(.35,.95,length(e)*1.25);
     k=mix(k,vec3(dot(k,vec3(.3,.59,.11))),drain);k*=1.-dim*(.35+.6*smoothstep(.06,.34,length(e*vec2(1.5,1.))));
     // The open eye: everything is one red, bright things burn, the edges close in.
-    if(red>0.){float g=dot(k,vec3(.34,.5,.16)),q=length(e*vec2(1.25,1.));vec3 r=vec3(1.05,.055,.03)*pow(clamp(g*1.9,0.,1.),1.25)+vec3(1.,.62,.5)*smoothstep(.42,1.15,g)+vec3(.022,0.,.001);k=mix(k,r*(1.-.6*smoothstep(.3,.85,q)),red*.94);}
-    gl_FragColor=vec4(k,1.);\n#include <colorspace_fragment>\n}`,{red:eye.red,map:v(this.full.texture),glow:v(this.a.texture),deep:v(this.full.depthTexture),px:v(new THREE.Vector2()),range:v(new THREE.Vector2()),fogNear:v(24),fogFar:v(50),dim:v(0),drain:v(0)})
+    if(red>0.){
+     // The picture swims a little and leaves itself behind: what you see is a moment old.
+     vec2 w=v+red*.0022*vec2(sin(v.y*38.+redT*2.1),cos(v.x*29.-redT*1.6)),b=.5+(w-.5)*(.972+.008*sin(redT*3.1));vec3 late=texture2D(map,b).rgb;k=max(texture2D(map,w).rgb+vec3(.30,.31,.33)*line+texture2D(glow,w).rgb*.6,late*.42);k*=1.-.4*smoothstep(.2,.8,length(e));
+     float g=dot(k,vec3(.34,.5,.16)),q=length(e*vec2(1.25,1.));vec3 r=vec3(.7,.014,.012)*pow(clamp(g*1.7,0.,1.),1.5)+vec3(1.,.16,.09)*smoothstep(.5,1.25,g)+vec3(.012,0.,0.);
+     // Dark comes in from the edges in veins, and draws back and in again with a slow heart.
+     float a=atan(e.y,e.x),beat=pow(max(0.,sin(redT*6.283)),6.),vein=abs(sin(a*7.+sin(q*17.-redT*.9)*1.3+sin(a*3.)*2.)),edge=smoothstep(.62-.1*beat,.2,q-.16*(1.-vein)*smoothstep(.2,.7,q));
+     r*=mix(.05,1.,edge);r+=vec3(.20,.003,.004)*smoothstep(.075,.0,vein)*smoothstep(.27,.6,q)*(.5+.5*beat);k=mix(k,r,red*.97);}
+    gl_FragColor=vec4(k,1.);\n#include <colorspace_fragment>\n}`,{red:eye.red,redT:eye.time,map:v(this.full.texture),glow:v(this.a.texture),deep:v(this.full.depthTexture),px:v(new THREE.Vector2()),range:v(new THREE.Vector2()),fogNear:v(24),fogFar:v(50),dim:v(0),drain:v(0)})
  }
  // Four-sample antialiasing only below 1.75 pixels per point: on a retina screen at full resolution it costs a third of the frame and shows nothing.
  size(w,h){const smp=w>=innerWidth*1.5?0:4;if(this.full.samples!==smp){this.full.dispose();this.full.samples=smp}this.full.setSize(w,h);this.W=w;this.H=h;for(const t of this.torn)t.setSize(w,h);const a=Math.max(1,w>>2),b=Math.max(1,h>>2);this.a.setSize(a,b);this.b.setSize(a,b);this.bright.uniforms.px.value.set(1/w,1/h);this.w=a;this.h=b;const t=Math.max(1,Math.round(h/900));this.last.uniforms.px.value.set(t/w,t/h)}

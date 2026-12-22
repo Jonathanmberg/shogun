@@ -245,12 +245,15 @@ export function knees(land){
   for(const s of fight.shots)if(s.from==='foe')s.life=0})
  for(const k of ['strike','hurt']){const was=fight[k];fight[k]=function(e,...a){if(land.knees.truce&&!e?.foe&&!e?.rank?.boss)return;return was.call(this,e,...a)}}
  // Q on a captain: the same start, but the hilt instead of the point. It puts him on his knees, and then it waits for you (mercy.js).
- fight.topple=e=>{pierce(e,{down:true});return true}
+ // Only a captain who has less than half left, or who has had the blade in him once. The first time he takes it through the chest,
+ // loses half of what he has, and tears himself off it (Jonathan, 2026-12-22).
+ fight.topple=e=>{if(cast.has(P))return true;if(e.ran_||e.hp<=e.max*.5+1e-6){pierce(e,{down:true});return true}
+  e.ran_=true;pierce(e,{hit:()=>{e.hp=Math.max(.5,Math.min(e.max*.5,e.hp-e.max*.5))},out:r=>{if(e.dead!==undefined)return;cast.get(e)?.off();e.staged_=e.held_by=false;e.stop(.18);e.aware=true;e.alarm=1;e.draw?.(true);e.wait=1.5;e.reach?.(1.3,r,0,.32);sfx.play('punch',{at:e,volume:.4})}});return true}
  // Q on a man who still stands (fight.js execute).
  fight.pierce=e=>{pierce(e,{out:()=>{e.staged_=false;fight.doomed=e;fight.finishExecution()}});return true}
  // ================= he never saw you =================
  // Round behind him, low. A hand over his mouth, the blade through his back, and you let him down so nobody hears it.
- const shadow=e=>{
+ const shadow=e=>{e.asleep_=true;
   const z=e.size,yaw=e.yaw,r=new V(Math.sin(yaw),0,Math.cos(yaw)),c=P.pos.clone().sub(e.pos).setY(0),d0=c.length(),D=.56*(.5+.5*z),from=Math.atan2(c.x,c.z),sweep=wrap(yaw+Math.PI-from)
   const W=Math.max(.34,Math.min(1.15,.2+Math.abs(sweep)*.26+d0*.1)),captain=!!(e.rank.captain&&e.spares_),S=W+(captain?1.5:3.1);let t=0
   hold(e,S);P.hidden=Math.max(P.hidden||0,S+.3);P.play(creep);e.pattern=null;e.goal=yaw;e.staged_=true;if(!e.move)e.play(still)

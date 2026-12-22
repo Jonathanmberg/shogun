@@ -3,6 +3,7 @@
 // behind you. Scenes can still borrow the camera with land.shot (game.js blends the two).
 import * as THREE from 'three'
 import {follow,wrap,clothEye} from './fighter.js'
+import {first,any,boxOf} from './rays.js'
 import {cutaway,day,lensRoom,lensTurn,lensSide} from './ascii.js'
 const V=THREE.Vector3,D=Math.PI/180,clamp=THREE.MathUtils.clamp
 
@@ -112,10 +113,10 @@ export class Cam{
   // Room around the lens: a wall, a post or a roof just in front of or beside the lens brings the arm in until the camera
   // stands clear of it, at the same height (third-person games do this). Checked with the building rays, every fourth frame.
   // The lens-room search stops at 60% of the arm: closer than that at this height the view turns top-down; the glyph shader clears the rest.
-  if(ri>=0||snap){this.room=1;R1.copy(P);R1.y=B.y;const least=Math.max(short,.6);for(let f=1;f>=least-1e-3;f-=.06){R2.copy(R1).lerp(B,f);if(this.roomy(R2,P,land)){this.room=f;break}this.room=Math.max(least,f-.06)}}
+  if(ri>=0||snap){this.room=1;R1.copy(P);R1.y=B.y;const least=Math.max(short,.8);for(let f=1;f>=least-1e-3;f-=.06){R2.copy(R1).lerp(B,f);if(this.roomy(R2,P,land)){this.room=f;break}this.room=Math.max(least,f-.06)}}
   // Outdoors at this height the arm never comes in past 60%: a closer lens looks straight down. A wall or roof still in the
   // way is cut out by the glyph shader along the lens-to-player line instead (the bird's-eye cutaway).
-  const floor=this.under?short:Math.max(short,.6),want=clamp(Math.min((arm*L-.7)/Math.max(L,1),this.room??1),floor,1)
+  const floor=this.under?short:Math.max(short,.8),want=clamp(Math.min((arm*L-.7)/Math.max(L,1),this.room??1),floor,1)
   this.arm=snap?want:this.arm+(want-this.arm)*follow(want<this.arm?.06:.6,dt)
   // Only when even the shortest arm is inside the wall, rise a little over it.
   if(arm*L-.7<MIN_ARM)need=Math.max(need,...this.lifts.map((l,i)=>this.hits[i]*L-.7<MIN_ARM?Math.min(l,4):0))
@@ -133,17 +134,18 @@ export class Cam{
   a.copy(focus).add(this.frame).addScaledVector(F.set(-Math.sin(this.yaw),0,-Math.cos(this.yaw)),CAM.ahead*s);a.y=focus.y+CAM.lift*(.55+.45*s)
   const q=p*D;c.set(Math.sin(this.yaw)*Math.cos(q),Math.sin(q),Math.cos(this.yaw)*Math.cos(q)).multiplyScalar(away).add(a)
  }
- solids(land){if(performance.now()-this.solidsAt>500){this.solidsAt=performance.now();this.meshes=[];this.boxes=[];for(const l of land.live.values())l.b?.group?.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh&&o.visible){this.meshes.push(o);this.boxes.push(new THREE.Box3().setFromObject(o))}})}return this.meshes}
+ solids(land){if(performance.now()-this.solidsAt>500){this.solidsAt=performance.now();this.meshes=[];this.boxes=[];for(const l of land.live.values())l.b?.group?.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh&&o.visible){this.meshes.push(o);this.boxes.push(boxOf(o))}});this.mine=new Set(this.meshes)}return this.meshes}
  // Is there room for the lens at p, looking at the player P? Nothing within 1.5 m around it, and nothing in the lower
  // foreground or at the frame edges within 3.5-4 m (where a wall or a gate post would fill the frame).
  roomy(p,P,land){
   if(!land||!this.solids(land).length)return true
   // Buildings, plus the props around the player (gates, fences, walls in their own groups), gathered twice a second.
   if(performance.now()-(this.propsAt||-1e9)>500){this.propsAt=performance.now();this.props=[];const sc=land.scene,bb=new THREE.Box3(),sz=new V()
-   for(const g of sc.children){if(g.isLight||g.isCamera)continue;g.traverse(o=>{if(!o.isMesh||o.isSkinnedMesh||!o.visible||o.frustumCulled===false||this.meshes.includes(o))return
+   for(const g of sc.children){if(g.isLight||g.isCamera)continue;g.traverse(o=>{if(!o.isMesh||o.isSkinnedMesh||!o.visible||o.frustumCulled===false||this.mine.has(o))return
     // Fences and gates are often instanced: their box covers every copy.
     if(o.isInstancedMesh){if(!o.boundingBox)o.computeBoundingBox();bb.copy(o.boundingBox).applyMatrix4(o.matrixWorld)}else{if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)}bb.getSize(sz)
-    if(sz.y<1.2||sz.x>40||sz.z>40||bb.distanceToPoint(P)>16)return;if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere();this.props.push([o,bb.clone()])})}}
+    // A post, a lantern or a mast is thin: it never pulls the lens in (it stood over you, looking straight down).
+    if(sz.y<1.2||Math.max(sz.x,sz.z)<1.3||sz.x>40||sz.z>40||bb.distanceToPoint(P)>16)return;if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere();this.props.push([o,bb.clone()])})}}
   const near=[];for(let i=0;i<this.meshes.length;i++){const m=this.meshes[i];if(!(Array.isArray(m.material)?m.material[0]:m.material)?.userData?.leafy&&this.boxes[i].distanceToPoint(p)<4)near.push(m)}
   // Props (gates, walls) count only straight ahead; at the frame edges the glyph shader just leaves them out.
   // A low prop (a fence, a hedge) whose top is a metre or more under the lens doesn't pull the arm in.
@@ -153,7 +155,8 @@ export class Cam{
   for(const [a,dy,far] of [[0,-.25,3.5],[.2,-.2,3.5],[-.2,-.2,3.5],[.45,-.15,2],[-.45,-.15,2],[.75,-.1,1.5],[-.75,-.1,1.5],[1.57,0,1.5],[-1.57,0,1.5],[3.14,0,1.5],[0,1,1.5]]){
    RD.set(Math.sin(yaw+a),dy,Math.cos(yaw+a)).normalize();r.set(p,RD);r.far=far
    // Walls, posts and roofs count; the ground well below the lens does not.
-   if(r.intersectObjects(Math.abs(a)<.5?ahead:near,false).some(h=>h.point.y>p.y-2.5||!h.face||Math.abs(H.copy(h.face.normal).transformDirection(h.object.matrixWorld).y)<.7))return false
+   if(any(near,p,RD,0,far,(t,ny)=>p.y+RD.y*t>p.y-2.5||Math.abs(ny)<.7))return false
+   if(ahead.length>near.length&&Math.abs(a)<.5&&r.intersectObjects(ahead.slice(near.length),false).some(h=>h.point.y>p.y-2.5||!h.face||Math.abs(H.copy(h.face.normal).transformDirection(h.object.matrixWorld).y)<.7))return false
   }
   return true
  }
@@ -163,24 +166,21 @@ export class Cam{
  occluded(from,to,land){
   if(!land||!this.solids(land).length)return false
   const d=G.copy(to).sub(from),L=d.length();if(L<1)return false
-  const r=this.rc;r.set(from,d.multiplyScalar(1/L));r.near=.5;r.far=L-.6
-  return r.intersectObjects(this.meshes,false).length>0
+  return any(this.meshes,from,d.multiplyScalar(1/L),.5,L-.6)
  }
  roofed(P,land){
   if(!land||!this.solids(land).length)return false
-  const r=this.rc;r.set(H.set(P.x,P.y+1.8,P.z),G.set(0,1,0));r.near=0;r.far=5
-  return r.intersectObjects(this.meshes,false).length>0
+  return any(this.meshes,H.set(P.x,P.y+1.8,P.z),G.set(0,1,0),0,5)
  }
  blocked(a,c,land){
   // Nothing to hit: the arm stays out (a bare 0 here made hits[] undefined and the camera NaN).
   if(!land)return {t:1,lift:0}
   this.solids(land)
   if(!this.meshes.length)return {t:1,lift:0}
-  const d=G.copy(c).sub(a),L=d.length(),r=this.rc;r.set(a,d.multiplyScalar(1/L));r.far=L;r.near=.6
-  const hit=r.intersectObjects(this.meshes,false).find(h=>h.object.visible);if(!hit)return {t:1,lift:0}
-  const t=hit.distance/L;if(t<.04)return {t:1,lift:0}
-  r.set(H.set(hit.point.x,hit.point.y+9,hit.point.z),DOWN);r.near=0;r.far=9.5
-  const top=r.intersectObjects(this.meshes,false)[0],y=top?top.point.y:hit.point.y,line=a.y+(c.y-a.y)*t
+  const d=G.copy(c).sub(a),L=d.length();d.multiplyScalar(1/L)
+  const hit=first(this.meshes,a,d,.6,L);if(hit===null)return {t:1,lift:0}
+  const hy=a.y+d.y*hit,t=hit/L;if(t<.04)return {t:1,lift:0}
+  const top=first(this.meshes,H.set(a.x+d.x*hit,hy+9,a.z+d.z*hit),DOWN,0,9.5),y=top!==null?hy+9-top:hy,line=a.y+(c.y-a.y)*t
   return {t,lift:Math.min(14,Math.max(0,(y+.7-line)/Math.max(t,.12)))}
  }
  // Indoors (under) only the ground counts: the roof and walls are cut away instead.

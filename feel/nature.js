@@ -96,6 +96,8 @@ export function isKept(x,z,pad=0){for(const s of cells.get(Math.floor(x/CELL)+',
 // Take every solid a place has put down, keep plants off it, and pull out any already standing there.
 export function keepClear(world,owner,rects=[]){
  if(keptBy.has(owner))return;keptBy.add(owner);const mine=new Set(rects)
+ // A piece of ground that is being made right now starts over, so nothing grows into the house.
+ if(world.job){world.dirty?.add(world.job.key);world.job=null}
  for(const s of [...rects,...[...world.solids.values()].flat().filter(s=>s.owner===owner)])if(!mine.has(s)||rects.includes(s)){mine.add(s);const r=(s.r??Math.hypot(s.hx,s.hz))+2.2,k={...s};kept.push(k)
   for(let i=Math.floor((s.x-r)/CELL);i<=Math.floor((s.x+r)/CELL);i++)for(let j=Math.floor((s.z-r)/CELL);j<=Math.floor((s.z+r)/CELL);j++){const key=i+','+j;if(!cells.has(key))cells.set(key,[]);cells.get(key).push(k)}}
  const M=new THREE.Matrix4(),p=new THREE.Vector3(),q=new THREE.Quaternion(),s=new THREE.Vector3(),zero=new THREE.Matrix4().makeScale(0,0,0)

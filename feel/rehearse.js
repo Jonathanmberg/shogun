@@ -106,9 +106,9 @@ export class Rehearsal{
  grass(e){const n=700,g=new THREE.ConeGeometry(.022,.85,3).translate(0,.42,0),m=this.add(new THREE.InstancedMesh(g,new THREE.MeshStandardMaterial({color:'#8b8f72'}),n)),o=new THREE.Object3D(),q=Array.from({length:n},(_,i)=>{const a=i*2.4,r=3.2*Math.sqrt(i/n);return [Math.cos(a)*r*1.25,Math.sin(a)*r*.75]})
   m.frustumCulled=false;this.sway=()=>{q.forEach(([x,z],i)=>{const dx=x-e.pos.x,dz=z-e.pos.z,d=Math.hypot(dx,dz)+.001,k=Math.max(0,1-d/1.15)*(.8+.35*Math.sin(this.t*3+i)),w=.14*Math.sin(this.t*1.6+x*1.4);o.position.set(x,0,z);o.rotation.set(dz/d*k*1.1,0,-dx/d*k*1.1-.18-w);o.scale.setScalar(.75+.4*((i*7)%10)/10);o.updateMatrix();m.setMatrixAt(i,o.matrix)});m.instanceMatrix.needsUpdate=true}}
  // ---- running ----
- get parts(){const P=this.P;return [P.root,...P.props,...P.cloths.map(c=>c.mesh),this.floor,this.fx.points]}
+ get parts(){const P=this.P;return [P.root,...P.props,...P.cloths.map(c=>c.mesh),this.floor,this.fx.points,this.fx.blood.mesh]}
  hide(on){if(on){this.clear();for(const m of this.parts)m.visible=false;P_trail(this.P).visible=false}else for(const m of this.parts)m.visible=true;this.on=!on}
- clear(){inside(this.state,()=>this.F.reset());for(const m of this.bits){this.scene.remove(m);m.geometry?.dispose()}this.bits=[];this.speech.clear();for(const p of [...this.fx.pools,...this.fx.waves,...this.fx.lines])p.visible=false;for(const s of this.fx.s)s.life=0;for(const g of this.P.ghosts)g.mesh.visible=false}
+ clear(){inside(this.state,()=>this.F.reset());for(const m of this.bits){this.scene.remove(m);m.geometry?.dispose()}this.bits=[];this.speech.clear();for(const p of [...this.fx.pools,...this.fx.waves,...this.fx.lines])p.visible=false;for(const s of this.fx.s)s.life=0;this.fx.blood.clear();for(const g of this.P.ghosts)g.mesh.visible=false}
  wear(look){this.dress=look;this.P.redress(look)}
  play(name){this.name=name;this.again()}
  again(){const was=Fighter.world;Fighter.world=null;try{this.begin()}finally{Fighter.world=was}}

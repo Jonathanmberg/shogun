@@ -25,7 +25,7 @@ const answer={...moves.counter,lethal:false,snd:'swing_light',act(F){const k=F.b
 export const tellOf=b=>!b||b.ranged||b.summon?null:b.disarm||b.grabs?'yellow':b.red&&!b.parry?'red':b.parry?'blue':null
 const V=THREE.Vector3,flat=v=>v.clone().setY(0)
 // A captain with this much of his life left, or less, can be put on his knees with Q.
-export const WORN=.4
+export const WORN=.5
 export class Fight{
  constructor(scene,kit,player,effects){
   this.bossCut=BOSS_CUT;this.tells=new Ground(this);this.gore=new Gore(this)
@@ -96,6 +96,7 @@ export class Fight{
  wound(e,m,{third,amount}={}){
   const p=this.player,at=this.chest(e),dir=flat(e.pos.clone().sub(p.pos)).normalize(),fx=this.effects
   let d=amount??(m.fall?p.force:m.quick&&e.rank.boss?.3:m.force?m.force:m.pass?has('Reed Cutter')?1.6:1.2:m.heavy?2:1)*this.damage;const s=state.sword
+  e.asleep_=!e.aware
   if(!amount){
    if(p.afterBlock>0){if(has('Return Cut'))d+=1;if(blade('Shinku'))d*=1.5;p.afterBlock=0}
    if(blade('Shisha')&&p.stillFor_>1){d*=2;p.stillFor_=0}
@@ -173,7 +174,7 @@ export class Fight{
   const {e,cost}=c;this.wantQ=0;if(!e.aware){this.alert(e);e.aware=true;e.alarm=1;e.spot_=null}this.byMeter=!!c.meter;if(c.meter)p.exec=0;else if(cost){p.resolve-=cost;if(has('No Witnesses'))p.resolve=Math.max(2,p.resolve)}
   // A captain is not killed by it: the hilt puts him on his knees, and then you choose (mercy.js).
   if(!this.kneeler&&e.spares_?.()){if(this.topple){this.clash=null;for(const o of this.hostile)if(o!==e&&(o.attacking||o.wait<1.5)){if(o.attacking)o.stop(.3);o.pattern=null;o.wait=1.4+Math.random()}this.cooldown=1.6;return this.topple(e)}const v=flat(e.pos.clone().sub(p.pos)),l=v.length();v.normalize();this.clash=null;p.ready();p.play(moves.pommel);p.safe=.6;p.pressed=p.queued=null;p.goal=Math.atan2(v.x,v.z);p.reach(Math.max(0,l-1.25*e.size),v,0,.13);this.later(.16,()=>{if(!e.spares_())return;this.freeze=.09;this.shake=.12;sfx.play('stab_in',{at:e,volume:.5});this.effects.burst(this.chest(e),{count:30,color:'#ff6a50',speed:5,dir:v});e.die(v,true)});return true}
-  const lvl=execLevel(),kind=e.rank.boss||!this.gore.can(e)?'stab':KINDS[lvl][Math.floor(Math.random()*KINDS[lvl].length)]
+  e.axed_=true;const lvl=execLevel(),kind=e.rank.boss||!this.gore.can(e)?'stab':KINDS[lvl][Math.floor(Math.random()*KINDS[lvl].length)]
   if(this.pierce&&!e.rank.boss){moves.execute.kind='stab';this.clash=null;this.doomed=e;for(const o of this.hostile)if(o!==e&&(o.attacking||o.wait<1.5)){if(o.attacking)o.stop(.3);o.pattern=null;o.wait=1.4+Math.random()}this.cooldown=1.6;return this.pierce(e)}
   Object.assign(moves.execute,executions[kind==='head'?1:kind==='waist'?2:0],{kind});p.spun=Math.atan2(e.pos.x-p.pos.x,e.pos.z-p.pos.z)
   this.clash=null;this.doomed=e;p.ready();p.play(moves.execute);p.safe=1.5;p.pressed=p.queued=null
@@ -319,7 +320,7 @@ export class Fight{
   const d=flat(e.pos.clone().sub(p.pos));p.parry(Math.atan2(d.x,d.z));p.safe=e.rank.boss||e.rank.captain||e.rank.echoes?.2:.75
   // A spear is not met blade to blade: you turn the shaft aside with a short step off its line, and he stays at his reach.
   const spear=!!e.rank.spear;if(spear){const s=new V(d.z,0,-d.x).normalize().multiplyScalar(Math.random()<.5?1:-1);p.reach(.6,s,0,.14)}
-  this.clash={e,t:T,perfect,tight,counter,spear,from:e.pos.clone(),to:spear?e.pos.clone():p.pos.clone().addScaledVector(d.normalize(),1.3*e.span).setY(e.pos.y)}
+  e.turned_=true;this.clash={e,t:T,perfect,tight,counter,spear,from:e.pos.clone(),to:spear?e.pos.clone():p.pos.clone().addScaledVector(d.normalize(),1.3*e.span).setY(e.pos.y)}
   return true
  }
  meet(c){

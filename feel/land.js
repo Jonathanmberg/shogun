@@ -13,6 +13,10 @@ import {lands,landAt,danger,dead} from './territories.js'
 import {sins} from './sins.js'
 // voice.js imports the fight and the hud, which lead back here: loaded once the modules are in place.
 let talkable=()=>true;import('./voice.js').then(m=>{talkable=m.talkable}).catch(()=>{})
+import {RIFT} from './arts.js'
+import {took,held,price as price_} from './heads.js'
+import {WOODS} from './rift.js'
+import {ROCK} from './rock.js'
 import {explain,sideGoals,placeLine,begin,tell,via,unlocked,gateGoals} from './missions.js'
 const V=THREE.Vector3,LEAVE=4.2
 export class Land{
@@ -83,6 +87,8 @@ export class Land{
   if(!e.fake){const r=e.rank,ghost=r.ghost||r.spirit
    if(e.rival||e.bounty||r.captain&&(!ghost||r.name==='Hollow Captain'||r.shade))grantPoint(1,e.waits_?'He is dead.':e.bounty?'The samurai is dead.':ghost?'It is quiet now.':r.captain?'The captain is dead.':'He is dead.')
    else if(ghost&&!r.boss){state.flags.ghosts=(state.flags.ghosts||0)+1;if(state.flags.ghosts%5===0)grantPoint(1,'Five of the dead lie down again.')}}
+  // What the black rock takes for an art (heads.js).
+  if(!e.fake&&!e.rank.ghost&&!e.rank.spirit&&!e.rank.jerks&&!e.rank.wet&&!e.rank.shade&&!e.rank.boss){if(e.rank.captain||e.rival)took('captain',this.hud);else if(e.axed_)took('man',this.hud);else if(e.asleep_)took('knot',this.hud);else if(e.turned_)took('sword',this.hud)}
   this.beaten(e);e.onFall?.();changed()
  }
  // Dead, or run off for good: once nobody of a group is left, its place is free.
@@ -90,7 +96,10 @@ export class Land{
  // A deed earns its line, never a skill point (see killed).
  point(why){if(why)this.hud.toast(why);changed()}
  // One place that fails to build is logged and skipped; it must never stop the land from updating.
- enter(def,c0){const c=c0||this.ctx(def);this.live.set(def.id,c);try{def.build(c);this.onEnter?.(c,def);c.b.finish()}catch(e){console.error('Place '+def.id+' failed to build:',e);(this.broken||=new Set()).add(def.id);try{this.leave(def.id)}catch(e2){this.live.delete(def.id)}return}for(const l of c.b.lamps)l.place=def.id;for(const p of c.people){const q={x:p.pos.x,z:p.pos.z};this.world.push(q,.4);p.pos.x=q.x;p.pos.z=q.z;p.home.copy(p.pos);p.sure=null}}
+ // The programs that draw a new place are made beside the game, not in the frame that shows it first.
+ warm(def,c){const L=this.lens,g=c.b.group,P=this.player.pos;if(!L||!g||Math.hypot(def.x-P.x,def.z-P.z)<def.r+16)return
+  const r=L.renderer,was=r.getRenderTarget();g.visible=false;const show=()=>{g.visible=true};try{r.setRenderTarget(L.full);r.compileAsync(g,this.camera,this.scene).then(show,show)}catch(e){show()}finally{r.setRenderTarget(was)}}
+ enter(def,c0){const c=c0||this.ctx(def);this.live.set(def.id,c);try{def.build(c);this.onEnter?.(c,def);c.b.finish()}catch(e){console.error('Place '+def.id+' failed to build:',e);(this.broken||=new Set()).add(def.id);try{this.leave(def.id)}catch(e2){this.live.delete(def.id)}return}for(const l of c.b.lamps)l.place=def.id;for(const p of c.people){const q={x:p.pos.x,z:p.pos.z};this.world.push(q,.4);p.pos.x=q.x;p.pos.z=q.z;p.home.copy(p.pos);p.sure=null}this.warm(def,c)}
  leave(id){
   const c=this.live.get(id);if(!c)return;this.live.delete(id);c.b.remove();c.onLeave?.()
   for(const p of c.people)p.remove();this.people=this.people.filter(p=>!c.people.includes(p));this.uses=this.uses.filter(u=>!c.uses.includes(u))
@@ -159,9 +168,9 @@ export class Land{
  goals(){
   const f=state.flags,S=n=>{const s=this.map.site(n);return [s.x,s.y]},out=[]
   for(const l of lands)if(l.sin&&!dead(l)){if(!unlocked(l.sin)){const g=gateGoals(this,l);if(g)out.push(g);continue}const s=sins.find(s=>s.sin===l.sin);out.push({id:l.sin,text:'Kill '+l.who+' · '+l.name,at:s.at,color:'#ff5f4d',name:l.who})}
-  if(f.cursedAt&&f.rift&&!f.cursed2)out.push({id:'curse',text:'Go back to where he beat you',at:f.cursedAt,color:'#e4dfce',name:'Him'})
+  if(f.rift&&!f.cursed2)out.push({id:'curse',text:'Find the Cursed Samurai in the wild woods',at:WOODS,color:'#e4dfce',name:'The Cursed Samurai'})
   out.push(...sideGoals(this))
-  if(state.sins>6&&!f.shogun)out.unshift({id:'shogun',text:f.rift?'Climb the temple steps':'Climb the temple steps. Learn to cut the air first',at:S('Shogun’s Temple'),color:'#ffffff',name:'The Shogun'})
+  if(state.sins>6&&!f.shogun)out.unshift({id:'shogun',text:f.rift?'Climb the temple steps':'Learn to cut the air',why:f.rift?undefined:'Lay '+price_(RIFT)+' on the black rock. You have '+held(RIFT)+'.',at:f.rift?S('Shogun’s Temple'):ROCK,color:'#ffffff',name:'The Shogun'})
   return explain(out,this)
  }
  goalStep(){
@@ -232,7 +241,7 @@ export class Land{
   const p=this.player.pos,l=landAt(p.x,p.z);if(l&&!state.flags['seen:'+l.id]&&!this.quiet){state.flags['seen:'+l.id]=true;changed()}// Where you wake (a new game or Continue) needs no banner: the first land is taken silently, and so is the place you stand in.
   if(!this.in_&&l){this.in_=l;this.next_=null;this.visited=this.map.where(p.x,p.z)?.name||null;this.lastGoal=null;this.goalNow();return}
   if(l===this.in_){this.next_=null;return}if(this.in_&&this.next_!==l){this.next_=l;return}
-  if(this.hud.foe||this.busy||this.fight.near(p,12))return;this.in_=l;this.next_=null;this.crossed=4.6;this.visited=null;this.lastGoal=null;this.goalNow();this.hud.land(l.name,l.sin?(dead(l)?l.who+' is dead':state.track===l.sin?l.who:''):'',l.color,Math.max(0,Math.min(100,state.dread?.[l.id]||0)))
+  if(this.hud.foe||this.busy||this.fight.near(p,12))return;this.in_=l;this.next_=null;this.crossed=4.6;this.visited=null;this.lastGoal=null;this.goalNow();this.hud.land(l.name,l.sin?(dead(l)?'<s>'+l.who+'</s>':state.track===l.sin?l.who:''):'',l.color,Math.max(0,Math.min(100,state.dread?.[l.id]||0)))
  }
  // Bitter root grows away from the roads. The same patch comes back two days after it is picked.
  forage(dt){

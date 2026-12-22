@@ -59,7 +59,7 @@ export function glyphs(material,{cell,space='uv',gap=.22,clear=false,leafy=false
     ${clear?`// Nothing stands between the camera and the player, and nothing is drawn right in front of the lens:
      // a fine screen dither thins it out (never whole letters, which grow huge up close).
      {vec3 a=cameraPosition,ab=hero+vec3(0.,1.,0.)-a;float t=dot(vWorld-a,ab)/dot(ab,ab);
-      float near=length(vWorld-a-ab*t),r=mix(${leafy?'5.':'3.'},${leafy?'1.8':'1.5'},clamp(t,0.,1.))*smoothstep(1.,.9,t),d=length(vWorld-a);
+      float near=length(vWorld-a-ab*t),r=mix(${leafy?'5.':'3.'},${leafy?'2.7':'1.5'},clamp(t,0.,1.))*smoothstep(${leafy?'1.06,.99':'1.,.9'},t),d=length(vWorld-a);
       float dith=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
       float gone_=max(t>0.?1.-smoothstep(r*.5,r,near):0.,smoothstep(${leafy?'9.,3.':'5.5,2.5'},d));
       // Leaves thin out (dither). Walls, posts and roofs are either there or gone: no half-see-through slab in front of the lens (detail QA).

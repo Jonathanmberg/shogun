@@ -6,8 +6,7 @@ import {offerings} from './data.js'
 import {ISLES} from './territories.js'
 import {ROCK} from './rock.js'
 import {WOODS} from './rift.js'
-import {ORDER as TAUGHT} from './forms.js'
-import {readyForRift} from './arts.js'
+import {next as nextArt,price} from './heads.js'
 import {TURN,done,nextMagic,ladyKnown,nextArmor,hunting} from './strength.js'
 import {LETTERS,HUNT,chain,SECOND,idOf,knows,placeOf} from './letters.js'
 export const DOT=11 // how close the mouse has to be, in pixels
@@ -34,16 +33,16 @@ function every(land){
   if(!state.magics.includes(m)){if(s&&knows(m))add('magic:'+m,'magic',[s.x,s.y],m+' magic',[m]);continue}
   if(count(offerings[m].item)){carry.push(m);continue}
   const h=HUNT[m];add('hunt:'+m,'magic',[h[0],h[1]],m+' magic',[m])}
- if(carry.length)add('rock','magic',[...ROCK],'The black rock',carry)
+ const art=nextArt()
+ if(carry.length||art)add('rock','magic',[...ROCK],'The black rock',carry.length?carry:['rock'])
  else if(f['paper:rock']&&!f.rockSeen)add('rock','magic',[...ROCK],'The black rock',['rock'])
  // People.
  const at=k=>[ISLES[k][2],ISLES[k][3]]
  if(ladyKnown()&&nextMagic())add('witch','person',at('witch'),'The Lady of Seven Flames',['lady'])
  if(state.sins>0&&nextArmor()&&land.armorerAt)add('armorer','person',[...land.armorerAt],'The armorer',['armorer'])
  {const a=hunting();if(a&&land.wearersAt)add('armor:'+a,'armor',[...land.wearersAt[a]],'Better armor',['armor:'+a])}
- if(!knows('master'));else if(!f.rift&&TAUGHT.some(n=>!has(n)))add('master','person',at('master'),'The old man')
- else if(!f.rift&&!readyForRift()&&state.sins>=5)add('master','person',at('master'),'The old man')
- if(!f.rift&&readyForRift())add('woods','person',[...WOODS],'The dead in the wild woods')
+ if(knows('master')&&!f.masterMet)add('master','person',at('master'),'The old man')
+ if(!f.rift&&!f.fourth&&state.sins>3)add('woods','person',[...WOODS],'The dead in the wild woods')
  return out
 }
 // What the map shows. Exactly one magic is the next one: the one you chose, else the step you are deepest into.
@@ -71,7 +70,7 @@ export function mission(land){
  if(p.id==='chain:toll')return g({text:'Ring the bell in the old castle',why:'Three times.'})
  if(m==='Darkness'&&p.id!=='rock')return g({text:p.id.startsWith('hunt:')?'Put out the last lamp again':'Put out the '+['first','second','last'][LETTERS.reef.step()]+' lamp',why:'They come when the light goes.'})
  if(p.id.startsWith('second:'))return g({text:SECOND[m].go,why:'It glows when you are close.'})
- return p.id==='rock'?g({text:'Go to the black rock',why:it?'Lay the '+it+' on it, with a sword or an armor.':'It is on the island in the lake.'}):p.id.startsWith('hunt:')?g({text:'Get the '+it,why:HUNT[m][3].replace(/\.?$/,'.')}):g({text:'Find '+L.find,why:L.line+'.'})
+ return p.id==='rock'?g({text:'Go to the black rock',why:it?'Lay the '+it+' on it, with a sword and an armor.':nextArt()?'Lay '+price(nextArt())+' on it.':'It is on the island in the lake.'}):p.id.startsWith('hunt:')?g({text:'Get the '+it,why:HUNT[m][3].replace(/\.?$/,'.')}):g({text:'Find '+L.find,why:L.line+'.'})
 }
 // You go for this magic now.
 export function choose(m){

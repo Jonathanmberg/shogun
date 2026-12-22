@@ -2,11 +2,13 @@
 export const KIND={dirt:0,paved:1,planks:2,trail:3,earth:4} // earth: trodden village ground, no slabs
 // The laid-out villages reshape the ground on top of the bake: terraces, retaining-wall blocks, stairs, streets (villages.js).
 import {reshape} from './villages.js'
+import {shallows} from './shallows.js'
 export async function loadMap(){
  const [info,buffer]=await Promise.all([fetch('./map.json').then(r=>r.json()),fetch('./map.bin').then(r=>r.arrayBuffer())])
  const {w,h,step,types}=info,n=w*h,H=new Int16Array(buffer,0,n),T=new Uint8Array(buffer,2*n,n),R=new Uint8Array(buffer,3*n,n),K=new Uint8Array(buffer,4*n,n)
  // Optional sixth layer: ground you must not walk into, because nothing leads back out (see tools/bake-map.mjs).
  const X=buffer.byteLength>=6*n?new Uint8Array(buffer,5*n,n):null
+ shallows(H,w,h,step)
  const clamp=(v,m)=>v<0?0:v>m?m:v
  const cell=(x,z)=>clamp(Math.round(z/step),h-1)*w+clamp(Math.round(x/step),w-1)
  const blend=(A,x,z)=>{

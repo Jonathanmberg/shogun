@@ -5,6 +5,8 @@ import * as THREE from 'three'
 import {blows,bow} from './enemy.js'
 import {wear} from './regalia.js'
 import {special,heaven} from './heaven.js'
+import {vanishing} from './vanish.js'
+import {steps} from './steps.js'
 import {sets} from './sins.js'
 import {Builder} from './structures.js'
 import {dress} from './people.js'
@@ -30,8 +32,11 @@ const shed=f=>{const near=motes(f,20,.9);let d=0,m=0;return (dt,fx)=>{
  while(m>1){m--;const a=rnd(0,6.283),q=rnd(.3,.6);fx.burst(new V(f.pos.x+Math.sin(a)*q,f.pos.y+.1,f.pos.z+Math.cos(a)*q),{count:1,color:'#cfd9de',speed:.2,dir:new V(Math.sin(a),0,Math.cos(a)).multiplyScalar(3),up:.05,fall:-.05,life:1.6,size:.13})}
 }}
 // White on white. Only the shape of the plates tells them apart.
-function white(K,f){
- const L=K.glow(LACE,.6);K.gosoku(PLATE,LACE,{w:.29,rows:6,len:.42});K.kabuto(PLATE,LACE,LACE);K.menpo('#f4f6f8','#15181b',{full:true,moustache:'#ffffff'})
+// style: 0 the hat you started with, 1 a hood, 2 the helmet with the mask and the crest (you choose in Gear).
+function white(K,f,style=2){
+ const L=K.glow(LACE,.6);K.gosoku(PLATE,LACE,{w:.29,rows:6,len:.42})
+ if(style<2){if(style)K.hood('#e9edef',LACE);for(const s of [1,-1])K.strip('spine003',[s*.075,.08,.19],.035,.42,LACE,{flare:1.2,cols:2,rows:7,gap:.25});return}
+ K.kabuto(PLATE,LACE,LACE);K.menpo('#f4f6f8','#15181b',{full:true,moustache:'#ffffff'})
  // A fan of seven flat blades on the brow, the middle one tallest.
  for(let i=-3;i<=3;i++){const h=.36-.055*Math.abs(i),s=new THREE.Shape();s.moveTo(-.013,0);s.lineTo(-.02,h*.8);s.lineTo(0,h);s.lineTo(.02,h*.8);s.lineTo(.013,0);K.put(0,new THREE.ShapeGeometry(s),L,[i*.016,.055,.175-.004*Math.abs(i)],[0,0,-i*.27],f.hat)}
  K.put(0,new THREE.CylinderGeometry(.034,.034,.016,20).rotateX(PI/2),L,[0,.07,.182],0,f.hat)
@@ -39,7 +44,7 @@ function white(K,f){
  for(const x of [-.085,0,.085])K.strip('head',[x,.06,-.17+.03*Math.abs(x)*10],.085,.82,LACE,{flare:1.5,cols:3,rows:10,gap:.3,shape:.01})
  for(const s of [1,-1])K.strip('spine003',[s*.075,.08,.19],.035,.42,LACE,{flare:1.2,cols:2,rows:7,gap:.25})
 }
-wear['set:'+FIRST]=(K,f)=>{white(K,f);f.haunt=motes(f,5,.6)}
+wear['set:'+FIRST]=(K,f)=>{white(K,f,f.look_.style??2);f.haunt=motes(f,5,.6)}
 wear.First=(K,f)=>{white(K,f);K.ground(LACE,1.5);f.haunt=shed(f)}
 // The blade is white. Gold only where a hand would look for it.
 wear.gild=(K,f)=>{
@@ -48,9 +53,9 @@ wear.gild=(K,f)=>{
  for(const z of [.3,.36,.42])on(new THREE.BoxGeometry(.012,.013,.026),[0,.004,z])
  f.sheath.children[0].material=f.hilt[0].material=W;f.hilt[1].material=G
 }
-Object.assign(sets,{[FIRST]:{robe:CLOTH,accent:LACE,hat:PLATE,rim:LACE,body:'#cfd5d9',cape:CLOTH,set:FIRST}})
+Object.assign(sets,{[FIRST]:{robe:CLOTH,accent:LACE,hat:PLATE,rim:LACE,body:'#cfd5d9',cape:CLOTH,set:FIRST,get style(){return state.shogunLook??2}}})
 const suit={...sets[FIRST],lite:false,steel:LACE,trail:LACE,first:true}
-const rank=()=>({name:'The First Shogun',hp:40,span:1.2,rest:[.65,1.15],pace:2.3,boss:true,skilled:true,armored:true,spirit:true,sin:'First',openRate:1.15,patterns:[[cutA(.46)]],look:{...suit,set:null,sin:'First',ghost:true,size:1.55},far:2.9,near:10})
+const rank=()=>({name:'The First Shogun',hp:46,span:1.2,rest:[.65,1.15],pace:2.3,boss:true,skilled:true,armored:true,spirit:true,sin:'First',openRate:1.15,patterns:[[cutA(.46)]],look:{...suit,set:null,sin:'First',ghost:true,size:1.55},far:2.9,near:10})
 // His own sword first. Then each magic in turn, in its own color.
 const own={pair:()=>[cutA(.46,{next:.3}),cutB(.46,{big:true})],wait:()=>[cutA(.5,{next:.8}),cutB(.44,{next:.3}),thrust(.78,{reach:4.6,big:true,stick:1})],fall:()=>[over(.85,{big:true,next:.35}),cutB(.46,{stick:.9})]}
 const magic={
@@ -59,30 +64,43 @@ const magic={
  Blood:()=>[cutA(.44,{next:.24}),cutB(.44,{next:.24}),cutA(.44,{big:true})],
  Curse:()=>[cutB(.46,{next:1.1}),cutA(.42,{big:true})],
  Torment:()=>[thrust(.8,{next:.35,reach:4.6}),over(.8,{big:true})],
- Possession:p=>{const of={down:()=>cutA(.44,{next:.28}),rise:()=>cutB(.44,{next:.28}),over:()=>over(.5,{next:.3}),lunge:()=>thrust(.7,{next:.35}),dash:()=>thrust(.75,{next:.35})};return [...['down','rise',...(p.style||[])].slice(-3).map(k=>of[k]()),cutB(.46,{big:true})]}
+ Possession:p=>{const of={down:()=>cutA(.44,{next:.28}),rise:()=>cutB(.44,{next:.28}),over:()=>over(.5,{next:.3}),lunge:()=>thrust(.7,{next:.35}),dash:()=>thrust(.75,{next:.35})};return [...['down','rise',...(p.style||[])].slice(-3).map(k=>(of[k]||of.down)()),cutB(.46,{big:true})]}
+}
+// Two or three of his great blows in one breath. Only the last one leaves him open.
+const chain=(...l)=>l.flatMap(([s,next],i)=>i<l.length-1?s.map((b,j)=>j<s.length-1?b:Object.assign(b,{next:next??.25,stick:0,big:false})):s)
+const storm={
+ gale:()=>chain([special.wave(.85),.12],[special.charge(.85)]),
+ hammer:()=>chain([special.leap(),.3],[special.ring(.75,3.4)]),
+ wheel:()=>chain([special.ring(.95,3.2),.2],[special.ring(.7,3.6),.25],[special.quake(1)]),
+ hunt:()=>chain([special.charge(.95),.2],[[cutB(.5)],.2],[special.charge(.75)]),
+ five:()=>[cutA(.46,{next:.2}),cutB(.4,{next:.2}),cutA(.38,{next:.45}),cutB(.42,{next:.2}),over(.7,{red:true,big:true,stick:1.2})],
+ late:()=>[cutB(.5,{next:.95}),cutA(.42,{next:.2}),thrust(.72,{reach:4.8,big:true,stick:1})]
 }
 function rouse(e,fight,raise,crack){
  let n=0,part=0,now=null;const P=fight.player,at=()=>e.pos.clone().setY(e.pos.y+.1)
- e.noCounter=true;heaven(e,fight);let last=-99,clock=0;const run=e.update;e.update=(dt,...a)=>{clock+=dt;run(dt,...a)}
+ e.noCounter=true;heaven(e,fight);vanishing(e,fight,{ash:'#aeb8bd',pale:LACE,ring:LACE,away:[1.2,2.6],first:13,gap:[13,18]});steps(e,fight);let last=-99,clock=0;const run=e.update;e.update=(dt,...a)=>{clock+=dt;run(dt,...a)}
  e.choose=p=>{
   const far=e.pos.distanceTo(p.pos)
   const q=e.hp/e.max,phase=q>.66?0:q>.33?1:2
   if(phase>part){part=phase;n=0;fight.effects.ring(at(),magics.Death.color,8,.9);if(phase===1)raise();else crack()}
   // At half health he goes up for the first time. After that he does it whenever he has had time to gather himself.
   const kill=q<=.5&&clock-last>(phase===2?20:26)
-  let key=kill?'heaven':phase===0?['pair','leap','wait','charge','wave','fall','ring'][n%7]:phase===1?['Darkness','leap','Blood','rain','Fear','charges','waves','Curse','ring'][n%9]:['leaps','Torment','charges','rain','Possession','waves','Darkness','ring','Fear','leap','Blood','Curse'][n%12];n++
+  // Like the Cursed Samurai he goes out and comes back with the sword up. And he walks: one step, one more, one more (steps.js).
+  if(!kill&&!(phase===2&&!e.walked3_)&&e.due())return e.vanish(Math.random()<[.25,.5,.6][phase])
+  if(!kill&&(e.walks()||phase===2&&!e.walked3_)){if(phase===2)e.walked3_=true;return e.stalk(phase+1)}
+  let key=kill?'heaven':phase===0?['pair','leap','wait','gale','fall','charges','late','ring','five'][n%9]:phase===1?['Darkness','hammer','Blood','rain','five','Fear','hunt','waves','Curse','wheel','late'][n%11]:['leaps','Torment','hunt','five','Possession','gale','Darkness','wheel','rain','late','hammer','Blood','Fear','Curse'][n%14];n++
   // Keeping your distance is no answer.
-  if(far>5&&!special[key]&&key!=='Darkness')key=['leap','wave','charge','rain'][n%4]
+  if(far>5&&!special[key]&&!['Darkness','gale','hammer','hunt'].includes(key))key=['leap','gale','charge','rain'][n%4]
   if(kill)last=clock
   now=magic[key]?key:null;e.rank.blinks=key==='Darkness'
   const c=now?magics[now].color:LACE;e.trail.mesh.material.color.set(c);if(now){fight.effects.ring(at(),c,3,.5);fight.effects.burst(fight.chest(e),{count:26,color:c,speed:3,life:.5})}
-  e.begin(special[key]?special[key]():(own[key]||magic[key])(p))
+  e.begin(special[key]?special[key]():(own[key]||storm[key]||magic[key])(p))
  }
- tempo(e,fight,{haste:1.12,strings:[2,3],tired:1.75})
- duel(e,fight,{segs:6});e.perfectWin=.17;e.redLead=.4;e.guardRate=.45;e.rank.lose='You kneel, at last.'
+ tempo(e,fight,{haste:1.2,strings:[2,3],tired:1.65})
+ duel(e,fight,{segs:6,onPhase:ph=>{if(ph===3)e.haste+=.05}});e.perfectWin=.17;e.redLead=.4;e.guardRate=.5;e.rank.lose='You kneel, at last.'
  // A wound from him costs whatever that magic costs.
  e.landed=()=>{if(now==='Blood'){e.hp=Math.min(e.max,e.hp+1);fight.effects.burst(fight.chest(e),{count:30,color:magics.Blood.color,speed:2,fall:-1})}if(now==='Curse')fight.power=0;if(now==='Torment'){P.resolve=0;P.stamina=0}}
- e.damage=b=>{const gap=5-armorTier();return b.kills?Infinity:gap<=0?(b.big?1:.6):gap===1?(b.big?4.4:3.4):(b.big?6:4.4)}
+ e.damage=b=>{const gap=5-armorTier();return b.kills?Infinity:gap<=0?(b.big?1.2:.75):gap===1?(b.big?4.4:3.4):(b.big?6:4.4)}
 }
 // Painted gold, like the beginning. Three hundred years in four pictures.
 const box=(w,h,d=1)=>new THREE.BoxGeometry(w,h,d),ghostly={...suit,set:null,sin:'First',lite:true},plain={robe:'#555',body:'#333',accent:'#777',hat:'#555',rim:'#999',steel:'#ddd',trail:'#fff'}
@@ -236,6 +254,7 @@ export function finale(land){
    if(phase==='again'&&P.pos.z<c.Z+11&&!land.busy)first()
    if(!e||land.staged)return
    land.world.hush=d<26
+   if(R<90&&e?.arena){e.arena.r=Math.min(9,R-.5);e.arena.z=c.Z+1}
    if(R<90){const pen=(q,r)=>{const x=q.pos.x-c.X,z=q.pos.z-c.Z-1,l=Math.hypot(x,z);if(l>r){q.pos.x=c.X+x/l*r;q.pos.z=c.Z+1+z/l*r}};pen(P,R-.3);if(e)pen(e,R-.5);for(const q of dead)if(q.dead===undefined)pen(q,R-.6)}
    for(const q of [e,o])if(q){q.pos.x=Math.max(c.X-12.6,Math.min(c.X+12.6,q.pos.x));q.pos.z=Math.max(c.Z-9,Math.min(c.Z+13.4,q.pos.z))}
    if((P.dead||d>32)&&phase!=='told')gone()

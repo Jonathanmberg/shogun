@@ -11,7 +11,7 @@ export const tune={
  // runAfter: walk this long before the run (was 1.5 s: "a little slow to start the sprint"). crouch: crouch-walk speed times the clip's own (was 1: "wayy to slow in grass").
  runAfter:.45,runRise:.13,
  // stride: with nobody near, after a second and a half of running he opens up to this times his running speed (2026-12-22: "a little too big", "a little slow").
- stride:1.5,strideAfter:1.4,strideRise:1.1,crouch:1.65,combatPace:.25,
+ stride:1.5,strideAfter:1.4,strideRise:1.1,crouch:2.9,combatPace:.25,
  dash:6.5,dashTime:.05,dashCooldown:.4,stamina:4,recover:2.2,breath:.7,ghostLife:.8,ghosts:8,
  health:4,holdForLunge:.17,lungeAim:.4,lungeAimMax:1.3
 }

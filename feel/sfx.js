@@ -22,7 +22,7 @@ const TAKES={sharingan:1,amb_army:1,amb_battle:1,amb_camp:1,amb_fire:1,amb_fores
 const MIX={thunder:1,scream_m:.24,scream_f:.24,dying:.22,flee_scream:.24,fear_scream:.22,fear_breath:.18,crack:.75,jp_sting:.5,grunt:.16,jump:.14,player_death:.9,swing_light:.45,swing_heavy:.55,thrust:.45,clash:.4,block_perfect:.55,deflect:.3,armor_hit:.7,sword_draw:.35,sword_sheathe:.3,sword_drop:.45,
  cut:.75,cut_deep:.85,stab_in:.8,stab_out:.6,execution:.95,behead:.95,body_fall:.6,blood:.45,punch:.8,slam:.85,knife:.5,flee:.5,
  step_stone:.32,step_dirt:.3,step_grass:.3,step_wood:.34,step_snow:.3,step_water:.4,wade:.4,dash:.5,crouch:.25,paddle:.45,
- scream:.22,crowd_scream:.3,crying:.5,door_slam:.5,ui_open:.3,ui_close:.3,bandage:.45,skill:.5,coins:.4,waypoint:.35,sharingan:.95,bell:.45,beam_collapse:.6,
+ scream:.22,crowd_scream:.3,crying:.5,door_slam:.5,ui_open:.3,ui_close:.3,bandage:.45,skill:.5,coins:.4,waypoint:.35,sharingan:2.1,bell:.45,beam_collapse:.6,
  amb_fire:1.8,rite_blood:1.5,rite_possession:1.5,rift_cut:.7,rift_drag:.7,rift_close:.8,rift_open:.95,rite_win:.8,offering:.6,stones_light:.6,white_magic:.85,vanish:.55,appear:.55}
 const MAXD=46
 

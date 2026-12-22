@@ -22,7 +22,7 @@ const names=Object.keys(regions)
 export const rand=(x,y,k=0)=>{let n=Math.imul(x|0,374761393)+Math.imul(y|0,668265263)+Math.imul(k,1442695041);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296}
 export class World{
  constructor(scene,map){
-  this.scene=scene;this.map=map;this.chunks=new Map();this.solids=new Map();this.decks=[];this.queue=[];this.clearings=map.sites.filter(s=>s.icon!=='flower'&&s.icon!=='reed');this.clearings.push({x:442,y:295,r:8},{x:976,y:845,r:7.5});this.marks=[];this.dirty=new Set()
+  this.scene=scene;this.map=map;this.chunks=new Map();this.solids=new Map();this.decks=[];this.queue=[];this.clearings=map.sites.filter(s=>s.icon!=='flower'&&s.icon!=='reed');this.clearings.push({x:442,y:295,r:8},{x:976,y:845,r:7.5},{x:1476,y:824,r:11,wild:true});this.marks=[];this.dirty=new Set()
   scene.background=new THREE.Color('#050808');scene.fog=new THREE.Fog('#050808',24,50)
   this.sky=new THREE.HemisphereLight('#a3b7c4','#2b322f',1.75);scene.add(this.sky)
   this.moon=new THREE.DirectionalLight('#dfe9f2',2.5)
@@ -128,30 +128,33 @@ export class World{
   return m.height(px,pz)<=this.height(x,z)+.08*Math.hypot(px-x,pz-z)+.012
  }
  // ---- ground ----
- build(ci,cj){
+ // A piece of ground takes far longer than a frame. all: at once (a teleport). Else a few milliseconds a frame until it is done.
+ build(ci,cj){for(const _ of this.make(ci,cj));}
+ *make(ci,cj){
+  const near=this.clearings.filter(s=>{const d=Math.hypot(Math.max(0,Math.abs(s.x-(ci+.5)*SIZE)-SIZE/2),Math.max(0,Math.abs(s.y-(cj+.5)*SIZE)-SIZE/2));return d<s.r*1.95+2}),solids=[]
   const m=this.map,n=SIZE+1,x0=ci*SIZE,z0=cj*SIZE,YD=this.yards(x0,z0),P=new Float32Array(n*n*3),N=new Float32Array(n*n*3),C=new Float32Array(n*n*3),K=new Float32Array(n*n*4),index=[],c=new THREE.Color(),q=new V()
-  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+  for(let j=0;j<n;j++){if(j%3===2)yield;for(let i=0;i<n;i++){
    const k=j*n+i,x=x0+i,z=z0+j,h=m.height(x,z),t=m.type(x,z),road=m.road(x,z),kind=m.kind(x,z)
    P.set([x,h,z],k*3);q.set(m.height(x-1,z)-m.height(x+1,z),2,m.height(x,z-1)-m.height(x,z+1)).normalize().toArray(N,k*3)
    c.set(regions[t][0]);if(road>.1){const u=new THREE.Color(kind===1?'#77787a':kind===2?'#7d7266':t==='snow'?'#94989c':'#706d69');c.lerp(u,Math.min(1,road*1.2))}
    if(h<.35)c.lerp(new THREE.Color('#5a564a'),Math.min(1,(.35-h)*3));if(t!=='snow'&&h>46)c.lerp(new THREE.Color('#aab2b8'),Math.min(1,(h-46)/12))
-   const rm=this.room(x,z,true),g=rm<1?this.yard(x,z,rm,c,YD):(this.tuft_=0);c.toArray(C,k*3);K.set([kind===0?(road>.05?road:-g):kind===3||kind===4?-Math.max(road,g):-g,kind===1?road:0,kind===2?road:0,t==='snow'?1:0],k*4)
+   const rm=this.room(x,z,true,near),g=rm<1?this.yard(x,z,rm,c,YD):(this.tuft_=0);c.toArray(C,k*3);K.set([kind===0?(road>.05?road:-g):kind===3||kind===4?-Math.max(road,g):-g,kind===1?road:0,kind===2?road:0,t==='snow'?1:0],k*4)
    if(i<SIZE&&j<SIZE){
     const a=((z%TEX+TEX)%TEX*TEX+(x%TEX+TEX)%TEX)*4
     const wet=m.creekAt?.(x,z),bare=(m.stop?.(x,z)||wet&&wet[0]<4.5&&h<wet[1]+.8?0:1)*Math.max(0,1-road*5)*(h>.35?1:0)*(q.y>.84?1:0)*Math.max(rm,this.tuft_)
     this.data.set([h,regions[t][3]*bare*(h>50?.3:1),names.indexOf(t),road],a)
     index.push(k,k+n,k+1,k+1,k+n,k+n+1)
    }
-  }
-  this.near.needsUpdate=true
+  }}
+  this.near.needsUpdate=true;yield
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('normal',new THREE.BufferAttribute(N,3));g.setAttribute('color',new THREE.BufferAttribute(C,3));g.setAttribute('cover',new THREE.BufferAttribute(K,4));g.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(n*n*2),2));g.setIndex(index)
   const ground=new THREE.Mesh(g,this.groundMaterial);ground.receiveShadow=true
   const group=new THREE.Group();group.add(ground);const key=ci+','+cj
   // Plants are placed by position, so the same tree is always in the same place.
   const found={},M=new THREE.Matrix4(),Q=new THREE.Quaternion(),S=new V(),up=new V(0,1,0)
-  for(let j=0;j<SIZE;j+=2)for(let i=0;i<SIZE;i+=2){
+  for(let j=0;j<SIZE;j+=2){if(j%4===2)yield;for(let i=0;i<SIZE;i+=2){
    const x=x0+i+2*rand(x0+i,z0+j,1),z=z0+j+2*rand(x0+i,z0+j,2),h=m.height(x,z);if(h<.6||m.road(x,z)>.02||m.bare?.(x,z)||m.stop?.(x,z)||(m.creekAt?.(x,z)?.[0]??99)<3.5||isKept(x,z,1.4))continue
-   const slope=m.slope(x,z),room=this.room(x,z);if(room<1&&rand(x*9,z*9,8)>room*.4)continue
+   const slope=m.slope(x,z),room=this.room(x,z,false,near);if(room<1&&rand(x*9,z*9,8)>room*.4)continue
    let pick=rand(x0+i,z0+j,3)/4;const mix=regions[m.type(x,z)][4]||[]
    for(const [name,d] of [...mix,['stone',slope>.45?.03:0]]){
     if(pick<d){
@@ -161,22 +164,24 @@ export class World{
      // Stones lie along the slope and sit into it, so no edge hangs over the ground below.
      let y=h;if(name==='stone'){const r=Math.max(1,s),gx=(m.height(x+r,z)-m.height(x-r,z))/(2*r),gz=(m.height(x,z+r)-m.height(x,z-r))/(2*r);const bend=Math.max(...[[1,1],[1,-1],[-1,1],[-1,-1]].map(([u,v])=>Math.abs(m.height(x+u*r*.7,z+v*r*.7)-h-(u*gx+v*gz)*r*.7)));if(bend>.45*s+.2)break;Q.premultiply(new THREE.Quaternion().setFromUnitVectors(up,new V(-gx,1,-gz).normalize()));y=h-.1-s*(.18*Math.min(1,Math.hypot(gx,gz)*2)+.5*Math.min(bend,.6*s)/Math.max(s,.01))}
      M.compose(new V(x,y,z),Q,S.set(s,s*(.85+.3*rand(x*3,z*3,6)),s));(found[name]||=[]).push(M.clone())
-     if(name!=='stone'||s>.5)this.solid({x,z,r:models[name].solid*s},key)
+     if(name!=='stone'||s>.5)solids.push({x,z,r:models[name].solid*s})
      break
     }
     pick-=d
    }
-  }
+  }}
   for(const name in found){
    const list=found[name],mesh=new THREE.InstancedMesh(models[name].geometry,name==='stone'?stoneMaterial:material,list.length);list.forEach((a,i)=>{mesh.setMatrixAt(i,a);const t=.75+.5*rand(i,ci*31+cj,7);mesh.setColorAt(i,c.setRGB(t,t*(.94+.12*rand(i,cj,9)),t))})
    mesh.castShadow=mesh.receiveShadow=true;mesh.computeBoundingSphere();group.add(mesh)
   }
+  // Rebuilt: the old piece goes in the same moment the new one comes.
+  if(this.chunks.has(key))this.drop(key);for(const s of solids)this.solid(s,key)
   this.scene.add(group);this.chunks.set(key,{group,ci,cj})
  }
  // 1 in open country, 0 inside a village, shrine or arena.
  // The wild places keep most of their grass.
   // A clearing's edge wanders and fades over a few metres, so no arena or yard is a stamped oval in the grass.
- room(x,z,grass){let r=1;for(const s of this.clearings){const q=Math.atan2(z-s.y,x-s.x),d=Math.hypot(s.x-x,s.y-z)/s.r*(1+.14*Math.sin(q*3+s.x)+.08*Math.sin(q*7+s.y)+.07*Math.sin(x*.41+z*.37));if(d<1.35)r=Math.min(r,Math.max(grass&&s.wild&&s.icon!=='village'&&s.kind!=='camp'&&s.kind!=='scene'?Math.min(.62,Math.max(0,(d*s.r-5)/6)):0,(d-.78)/.5))}return r}
+ room(x,z,grass,near=this.clearings){let r=1;for(const s of near){const fx=s.x-x,fz=s.y-z;if(fx*fx+fz*fz>3.7*s.r*s.r)continue;const q=Math.atan2(z-s.y,x-s.x),d=Math.hypot(s.x-x,s.y-z)/s.r*(1+.14*Math.sin(q*3+s.x)+.08*Math.sin(q*7+s.y)+.07*Math.sin(x*.41+z*.37));if(d<1.35)r=Math.min(r,Math.max(grass&&s.wild&&s.icon!=='village'&&s.kind!=='camp'&&s.kind!=='scene'?Math.min(.62,Math.max(0,(d*s.r-5)/6)):0,(d-.78)/.5))}return r}
  drop(key){
   const c=this.chunks.get(key);this.scene.remove(c.group)
   for(const m of c.group.children)if(m.isInstancedMesh)m.dispose();else m.geometry.dispose()
@@ -188,10 +193,13 @@ export class World{
   for(let j=-R;j<=R;j++)for(let i=-R;i<=R;i++)if(!this.chunks.has((ci+i)+','+(cj+j))){
    const dx=(ci+i+.5)*SIZE-p.x,dz=(cj+j+.5)*SIZE-p.z;want.push([Math.hypot(dx,dz),ci+i,cj+j])
   }
-  want.sort((a,b)=>a[0]-b[0]);for(const [,i,j] of all?want:want.slice(0,1))this.build(i,j)
+  want.sort((a,b)=>a[0]-b[0]);if(all){this.job=null;for(const [,i,j] of want)this.build(i,j)}
+  // One piece at a time. Right under your feet it cannot wait.
+  if(!all){if(want.length&&want[0][0]<SIZE*.8){const k=want[0];if(this.job?.key===k[1]+','+k[2]){for(const _ of this.job.g);this.job=null}else this.build(k[1],k[2])}
+   else{if(!this.job){let k=want[0]&&want[0][1]+','+want[0][2];if(!k&&this.dirty.size){k=this.dirty.values().next().value;this.dirty.delete(k);if(!this.chunks.has(k))k=null}if(k){const [a,b]=k.split(',').map(Number);this.job={key:k,g:this.make(a,b)}}}
+    if(this.job){const t=performance.now();do{if(this.job.g.next().done){this.job=null;break}}while(performance.now()-t<2.5)}}}
   for(const [key,c] of this.chunks)if(Math.abs(c.ci-ci)>R+1||Math.abs(c.cj-cj)>R+1)this.drop(key)
-  // Chunks under a place that was just built get their yards (paths, damp, tufts): one rebuild every other frame.
-  if(this.dirty.size&&(this.dirtyT=(this.dirtyT||0)+1)%2===0){const key=this.dirty.values().next().value;this.dirty.delete(key);if(this.chunks.has(key)){const [a,b]=key.split(',').map(Number);this.drop(key);this.build(a,b)}}
+  // Chunks under a place that was just built get their yards (paths, damp, tufts): rebuilt the same way, above.
  }
  // ---- yards ----
  // Houses and wells report themselves (structures.js); the ground under a settlement then shows worn paths

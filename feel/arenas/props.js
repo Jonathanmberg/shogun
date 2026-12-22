@@ -50,8 +50,9 @@ const waterMat=glyphs(std({roughness:.3}),{cell:[.07,.11],space:'rest',gap:.3,la
 // Cloth that flies: uv.x is 0 at the pole and 1 at the free edge.
 const flutMat=glyphs(std(),{cell:[.05,.085],space:'rest',gap:.36,clear:true,uniforms:{time:T},vertexHead:'uniform float time;',
  vertex:'{float u=uv.x;float w=sin(time*5.1+position.y*1.3-u*3.5+position.x*.21)*.65+sin(time*8.3-u*6.+position.z*.3)*.35;transformed+=normal*u*w*.2;transformed.y-=u*u*.05*(1.+w);}'})
-const mistMat=glyphs(additive({fog:false}),{cell:[.08,.13],space:'rest',gap:.62,uniforms:{time:T},vertexHead:'uniform float time;',vertex:'transformed.x+=sin(time*.06+position.z*.05+position.y)*1.8;transformed.z+=cos(time*.05+position.x*.04)*1.2;',
- fragmentHead:'uniform float time;',fragment:'{float n=.5+.5*sin(vWorld.x*.23+time*.13)*sin(vWorld.z*.19-time*.09+vWorld.y*.4);outgoingLight*=n*n*(.6+.4*hash(id+5.));}'})
+// Loose letters that thin out toward the edge of each drift, never a sheet with corners.
+const mistMat=glyphs(additive(),{cell:[.13,.2],space:'rest',gap:.2,clear:true,leafy:true,uniforms:{time:T},vertexHead:'uniform float time;',vertex:'transformed.x+=sin(time*.06+position.z*.05+position.y)*1.8;transformed.z+=cos(time*.05+position.x*.04)*1.2;',
+ fragmentHead:'uniform float time;',fragment:'{float c0=max(vColor.r,max(vColor.g,vColor.b));if(hash(id+3.)>smoothstep(0.,.13,c0)*.5)discard;float n=.5+.5*sin(vWorld.x*.23+time*.13)*sin(vWorld.z*.19-time*.09+vWorld.y*.4);outgoingLight*=n*n*(.6+.4*hash(id+5.));}'})
 // Leaves that must carry colour from afar (red maples): lit like people, not greyed like the land.
 const leafMat=glyphs(std(),{cell:[.055,.095],space:'rest',gap:.42,clear:true,leafy:true,line:0,vertexHead:'attribute vec3 face;',vertex:'if(dot(face,face)>.01)vRestN=face;'})
 // Light on the ground reads as ASCII, never a plate: each letter cell is drawn or not by chance, the chance falling off
@@ -363,8 +364,9 @@ Object.assign(P,{
  mist(w=20,d=8,{y=0,k=.35}={}){
   const R=this.rng_(18),n=Math.ceil(w*d/14)
   for(let i=0;i<n;i++){const x=(R()-.5)*w,z=(R()-.5)*d,s=3+4*R(),c=new THREE.Color('#a6b0b4').multiplyScalar(k*(.5+.6*R()))
-   this.add(new THREE.PlaneGeometry(s*1.8,s*.6).rotateX(-PI/2+(R()-.5)*.5),c,x,y+R()*3,z,[0,R()*3,0],0,this.xl_('mist'))
-   if(R()<.5)this.add(new THREE.PlaneGeometry(s*1.6,s*.5),c.clone().multiplyScalar(.7),x,y+1+R()*3,z,[0,R()*3,0],0,this.xl_('mist'))}
+   const rings=4,seg=18,p=[],C=[],a=R()*3,tip=(R()-.5)*.3,h=y+R()*3,at=(i,j)=>{const r=i/rings*s,q=j/seg*PI*2,u=Math.cos(q)*r*1.2,v=Math.sin(q)*r*.6;return [x+u*Math.cos(a)-v*Math.sin(a),h+v*tip,z+u*Math.sin(a)+v*Math.cos(a)]}
+   for(let i=0;i<rings;i++)for(let j=0;j<seg;j++)for(const [ii,jj] of [[i,j],[i+1,j+1],[i+1,j],[i,j],[i,j+1],[i+1,j+1]]){p.push(...at(ii,jj));const f=(1-ii/rings)**1.5;C.push(c.r*f,c.g*f,c.b*f)}
+   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(p.map((_,i)=>i%3===1?1:0),3));this.raw_(g,this.xl_('mist'))}
   return this
  },
  // Yukimi: three splayed legs and a wide cap that gathers snow.

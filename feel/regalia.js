@@ -78,7 +78,25 @@ export function forge(f,prop,glyphs,std){
   // Iron half mask. The eyes are all you see of the face.
   menpo:(color,eye,{full=false,moustache}={})=>{K.put('head',new THREE.SphereGeometry(.126,18,12,0,PI,full?.9:1.62,full?1.7:.98),mat(color,{gap:.4,cell:[.016,.026]}),[0,.095,.022]);K.put('head',new THREE.ConeGeometry(.017,.05,4),mat(color),[0,.085,.15],[-.25,0,0]);K.put('head',new THREE.BoxGeometry(.062,.01,.012),K.glow('#0b0808',1),[0,.038,.135]);K.eyes(eye,[0,.112,.138],.034,.22);if(moustache)for(const s of [1,-1])K.put('head',new THREE.ConeGeometry(.012,.07,4),mat(moustache,{gap:.5}),[s*.035,.052,.142],[0,0,s*1.9])
    K.put('neck',new THREE.CylinderGeometry(.1,.15,.07,18,1,true,-1.5,3),mat(color),[0,.035,.025])},
-  // Shoulder boards. They hang flat on the outside of the arm.
+   // A cloth hood: an arch over the brow, a soft crease along the top, and a fold that falls back to the nape. The face stays in the dark.
+  hood:(color,edge,{mantle=true,face='#050507'}={})=>{
+   const H=f.hat,m=mat(color,{gap:.2,cell:[.02,.034]}),R=[[.118,.116,.262,.03],[.098,.13,.281,.018],[.05,.143,.298,.006],[-.01,.149,.304,0],[-.066,.146,.296,-.012],[-.108,.138,.272,-.026],[-.136,.126,.234,-.04],[-.152,.112,.184,-.046],[-.158,.098,.124,-.044],[-.156,.086,.058,-.036],[-.15,.074,-.01,-.02],[-.146,.05,-.074,0]],U=22,low=-.078,p=[],uv=[],ix=[]
+   R.forEach(([zz,w,top,lean],r)=>{for(let i=0;i<=U;i++){const s=i/U*2-1,mid=Math.min(.07,(top+low)/2),k=Math.abs(s),t=k*PI*.64,c=Math.cos(t),fold=1+.03*Math.sin(r*2.1+k*6)*k
+     const x=Math.sign(s)*w*Math.sin(t)**.92*fold,y=(c>0?mid+(top-mid)*c:mid+(mid-low)*c/.426)+(r<7?.014:0)*(1-k)**5,zq=zz+lean*c-(r===0?.018*k*k:0)
+     p.push(x,y-.135,zq-.01);uv.push((s+1)*.32,r*.055)}})
+   for(let r=0;r<R.length-1;r++)for(let i=0;i<U;i++){const a=r*(U+1)+i,b=a+U+1;ix.push(a,a+1,b,b,a+1,b+1)}
+   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals()
+   H.visible=true;H.geometry=g;H.material=glyphs(std(color),{cell:[.02,.034],gap:.2});H.children[0].visible=false;H.children[0].scale.setScalar(.001)
+   // The hem round the face, and the dark inside.
+   const rim=[];for(let i=0;i<=U;i++)rim.push(new V(p[i*3],p[i*3+1],p[i*3+2]+.004));K.put(0,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rim),40,.0065,5),mat(edge,{gap:.4}),[0,0,0],0,H)
+   if(face)K.put('head',new THREE.SphereGeometry(.119,16,12),new THREE.MeshBasicMaterial({color:face}),[0,.085,-.004])
+   if(mantle){const n=40,q=[],qu=[],qi=[],L=[[.115,.06],[.15,.035],[.2,-.01],[.245,-.065],[.268,-.115]];L.forEach(([r,y],j)=>{for(let i=0;i<=n;i++){const a=i/n*PI*2,w=1+.05*j/4*Math.sin(a*9+1)+.03*j/4*Math.sin(a*5);q.push(Math.sin(a)*r*w,y-(j===4?.018*Math.cos(a*2):0)-.02*(j/4)*Math.max(0,Math.cos(a)),Math.cos(a)*r*w*.8);qu.push(i/n*1.5,j*.055)}})
+    for(let j=0;j<4;j++)for(let i=0;i<n;i++){const a=j*(n+1)+i,b=a+n+1;qi.push(a,b,a+1,b,b+1,a+1)}
+    const c=new THREE.BufferGeometry();c.setAttribute('position',new THREE.Float32BufferAttribute(q,3));c.setAttribute('uv',new THREE.Float32BufferAttribute(qu,2));c.setIndex(qi);c.computeVertexNormals();K.put('neck',c,H.material,[0,0,0])
+    const e=[];for(let i=0;i<n;i++)e.push(new V().fromArray(q,(4*(n+1)+i)*3));K.put('neck',new THREE.TubeGeometry(new THREE.CatmullRomCurve3(e,true),60,.006,5,true),mat(edge,{gap:.4}),[0,0,0])}},
+  // Two solid horns that grow out of the brow plate, out, up and in again. pts: one side, from the root to the tip.
+  horns:(color,pts=[[.03,.03,.165],[.1,.06,.175],[.185,.13,.165],[.225,.235,.145],[.205,.345,.125],[.165,.42,.115]],r=.021)=>{const m=K.glow(color,.62),n=14;for(const s of [1,-1]){const c=new THREE.CatmullRomCurve3(pts.map(([x,y,q])=>new V(s*x,y,q)));for(let i=0;i<n;i++){const a=c.getPoint(i/n),b=c.getPoint((i+1)/n),t=u=>r*(1-.88*u**1.3),q=new THREE.Mesh(new THREE.CylinderGeometry(t((i+1)/n),t(i/n),a.distanceTo(b)*1.12,7).scale(1,1,.6),m);q.position.copy(a).lerp(b,.5);q.quaternion.setFromUnitVectors(UP,b.sub(a).normalize());q.castShadow=true;f.hat.add(q)}}},
+ // Shoulder boards. They hang flat on the outside of the arm.
   sode:(color,lace,{w=.25,rows=5,only}={})=>{for(const s of only?[only]:[1,-1]){K.rows('upper_arm'+(s>0?'L':'R'),[s*.035,.135,0],rows,w,.066,color,lace,{curve:.5,r:new THREE.Euler().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new V(0,0,-s),new V(-s,0,0),new V(0,1,0))).toArray().slice(0,3),step:.054,out:.012,flare:.02})}},
   // Full armor in two calls: plates, then lacing.
   gosoku:(color,lace,o={})=>{K.shell(color,lace,'vRest.y>.98&&vRest.y<1.37&&abs(vRest.x)<.185',{out:.052});K.shell(color,lace,'abs(vRest.x)>.46&&abs(vRest.x)<.7&&vRest.y>1.2',{out:.016,step:.07});K.shell(color,lace,'vRest.y>.1&&vRest.y<.46&&abs(vRest.x)<.3',{out:.02,step:.09});K.sode(color,lace,o);K.tassets(color,lace,o)},

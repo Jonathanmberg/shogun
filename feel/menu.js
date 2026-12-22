@@ -7,7 +7,9 @@ import {looked,COLORS} from './points.js'
 import {Chart} from './chart.js'
 import {Stage} from './stage.js'
 import {is as keyIs,onPad,padName as P,name as keyName} from './keys.js'
-import {ARTS,RIFT,ABOUT,WHERE,owned} from './arts.js'
+import {ARTS,RIFT,ABOUT,owned} from './arts.js'
+import {PRICE,held as taken,price as asks,open as openArt} from './heads.js'
+const where=n=>'The black rock gives it for '+asks(n)+'. '+(openArt(n)?PRICE[n].how+' You have '+taken(n)+'.':n===RIFT?'It comes last of all.':'Learn the first three before it.')
 import {STANCES,unlocked as knowsStance,current as stanceNow,equip as takeStance} from './stances.js'
 import {seven,heading} from './missions.js'
 const $=s=>document.querySelector(s),E=(t,c,x='')=>{const e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e}
@@ -24,6 +26,8 @@ document.head.append(Object.assign(document.createElement('style'),{textContent:
 .about .sin i{display:inline;margin-left:12px;font-style:normal;font-size:12px;color:#8f887a;letter-spacing:.5px}.about .sin p{margin:2px 0 0;font-size:13px;line-height:1.4;color:#b9b09c}
 .about .sin.dead{opacity:.45;border-left-style:dotted}.about .sin.dead b{text-decoration:line-through;text-decoration-thickness:1px}.about .sin.on b::after{content:"  ◆ following";font:400 11px "Game Mono",Menlo,monospace;letter-spacing:1px;color:#e4b65c}
 .paths .gap{margin-bottom:14px}
+.looks{position:absolute;inset:0;pointer-events:none}.looks button{position:absolute;top:22%;width:52px;height:64px;font-size:44px;line-height:56px;color:#d9d0bb;pointer-events:auto;transition:color .15s,text-shadow .15s}.looks button:first-child{left:4px}.looks button:nth-child(2){right:4px}.looks button:hover{color:#fff;text-shadow:0 0 18px #fff}
+.looks span{position:absolute;left:0;right:0;bottom:14px;text-align:center;font-size:14px;letter-spacing:1px;color:#d9d0bb}
 #page.arts{display:grid;grid-template-columns:minmax(300px,1fr) min(38vw,600px);gap:5vw;align-items:center;padding:20px 0}
 .arts .slots{display:flex;gap:14px;margin-bottom:34px}.arts .slots button{flex:1;min-height:78px;padding:12px 14px;border:1px solid #4a463e;text-align:left;color:#fff;display:flex;flex-direction:column;justify-content:space-between;transition:border-color .2s,background .2s,box-shadow .2s}
 .arts .slots button:hover{border-color:#f4ecd8}.arts .slots button.on{border-color:#fff;box-shadow:0 0 18px #ffffff30}.arts .slots kbd{align-self:flex-start;font:600 12px/1 Inter,sans-serif;padding:4px 7px;border:1px solid #8d877a;border-radius:3px;color:#d9d0bb}.arts .slots span{font-size:14px;letter-spacing:.5px}.arts .slots .empty span{color:#6f6a5f}
@@ -55,6 +59,7 @@ export class Menu{
    else if(this.tab===1){const d={KeyA:[-1,0],ArrowLeft:[-1,0],KeyD:[1,0],ArrowRight:[1,0],KeyW:[0,-1],ArrowUp:[0,-1],KeyS:[0,1],ArrowDown:[0,1]}[k];if(d)this.chart.pan(...d);else if(k==='Equal')this.chart.zoom(1.3);else if(k==='Minus')this.chart.zoom(1/1.3);else if(k==='Backspace'||k==='KeyX')this.land.way.clear();else if(k==='Enter'||k==='Space'){const c=this.chart;if(c.W)c.click([c.W/2,c.H/2],0)}else return}
    else if(this.tab===4&&/^(Digit|Numpad)[1-3]$/.test(k))this.put(+k.slice(-1)-1)
    else if(this.tab===2&&['ArrowLeft','KeyA'].includes(k)){this.branch=(this.branch+4)%5;this.aim();this.draw()}else if(this.tab===2&&['ArrowRight','KeyD'].includes(k)){this.branch=(this.branch+1)%5;this.aim();this.draw()}
+   else if(this.tab===0&&(k==='BracketLeft'||k==='BracketRight'||k==='Comma'||k==='Period'))this.looks(k==='BracketLeft'||k==='Comma'?-1:1)
    else if(this.tab===0&&/^(Arrow|Key[WASD])/.test(k))this.move({ArrowLeft:-1,KeyA:-1,ArrowRight:1,KeyD:1,ArrowUp:-4,KeyW:-4,ArrowDown:4,KeyS:4}[k]||0)
    else if(['ArrowUp','KeyW'].includes(k))this.step(-1);else if(['ArrowDown','KeyS'].includes(k))this.step(1);else if(k==='Enter'||k==='Space')this.tab===0?this.act():$('#menu .act')?.click();else return
    e.preventDefault();e.stopImmediatePropagation()},true)
@@ -80,8 +85,11 @@ export class Menu{
  // ---- gear: you on the left, what you wear in the middle, what you carry on the right ----
  get things(){return [...state.armors.filter(n=>n!==state.armor).map(n=>['armor',n]),...state.swords.filter((n,i,a)=>n!==state.sword&&a.indexOf(n)===i).map(n=>['sword',n]),...Object.keys(state.bag).map(n=>['thing',n]),...held().map(n=>['letter',n])].filter(([k,n],i,a)=>a.findIndex(o=>o[0]===k&&o[1]===n)===i)}
  slot(kind,name){const s=E('button','slot frame');if(name){s.append(kind==='letter'?folded(name):picture(kind,name));s.dataset.kind=kind;s.dataset.name=name;const m=kind==='armor'?state.onArmor[name]:kind==='sword'?state.onSword[name]:null;if(m){s.classList.add('bound');s.style.setProperty('--c',magics[m].color)}if(kind==='thing'&&state.bag[name]>1)s.append(E('i','',state.bag[name]))}return s}
+ // The First Shogun's armor is worn three ways: the straw hat, the hood, the helmet and mask.
+ looks(d){if(this.tab||state.armor!==FIRST)return;state.shogunLook=((state.shogunLook??2)+d+3)%3;changed();this.land.refreshLook();this.stage.worn=null;this.stage.wear(state.armor,state.sword);this.stage.surge=1;save();this.draw()}
  gear(b){
   const f=E('div','figure frame');b.append(f);f.onpointerdown=e=>{this.stage.grab=true;f.setPointerCapture(e.pointerId);let x=e.clientX;f.onpointermove=q=>{this.stage.turn+=(q.clientX-x)*.011;this.stage.spin=(q.clientX-x)*.4;x=q.clientX}};f.onpointerup=()=>{this.stage.grab=false;f.onpointermove=null}
+  if(state.armor===FIRST){const k=E('div','looks'),n=state.shogunLook??2;for(const [t,d] of [['‹',-1],['›',1]]){const x=E('button','',t);x.setAttribute('aria-label',d<0?'Previous look':'Next look');x.onpointerdown=e=>e.stopPropagation();x.onclick=()=>this.looks(d);k.append(x)}k.append(E('span','',['Hat','Hood','Helmet and mask'][n]));f.append(k)}
   const w=E('div','worn');b.append(w);for(const [label,kind,name] of [['Armor','armor',state.armor],['Sword','sword',state.sword]]){const s=this.slot(kind,name);w.append(E('h2','',label),s);s.onpointerenter=()=>{this.tell(kind,name);if(kind==='sword')this.stage.hand(2.5)};s.onpointerleave=()=>this.tell()}
   const g=E('div','carried frame'),grid=E('div','grid'),list=this.things,n=Math.max(16,Math.ceil(list.length/4)*4);g.append(E('h2','','Inventory'),grid);b.append(g)
   for(let i=0;i<n;i++){const t=list[i],s=this.slot(...(t||[]));grid.append(s);if(!t){s.disabled=true;continue}s.onpointerenter=()=>{this.pick=i;this.mark()};s.onpointerleave=()=>{this.pick=null;this.mark()};s.onclick=()=>{this.pick=i;this.act()}}
@@ -128,14 +136,14 @@ export class Menu{
   this.stage.guard=s.id
  }
  // ---- arts: five, learned out in the world, three of them on 1, 2 and 3 ----
- put(i){const n=ARTS[this.art];if(!owned(n)){this.land.hud.toast(WHERE[n]);return}this.tech.pick(this,n,i)}
+ put(i){const n=ARTS[this.art];if(!owned(n)){this.land.hud.toast(where(n));return}this.tech.pick(this,n,i)}
  arts(b){
   const on=this.tech.slots,own=ARTS.map(owned);if(this.art===undefined)this.art=Math.max(0,own.indexOf(true));const pad=onPad(),keys=[1,2,3].map(i=>pad?P('tech'+i):keyName('tech'+i))
   const l=E('div'),w=E('div','slots');b.append(l);l.append(w)
   on.forEach((n,i)=>{const x=E('button',(n?'':'empty')+(n&&n===ARTS[this.art]?' on':''));x.append(E('kbd','',keys[i]),E('span','',n||'Empty'));x.onclick=()=>this.put(i);w.append(x)})
   ARTS.forEach((n,i)=>{const x=E('button','art'+(own[i]?' own':' shut')+(i===this.art?' on':''));x.append(E('b'),E('span','',n));const k=on.indexOf(n);if(k>=0)x.append(E('kbd','',keys[k]));x.onclick=()=>{this.art=i;this.draw()};l.append(x)})
   const n=ARTS[this.art],d=E('div','about');b.append(d);d.append(E('h2','',n),E('p','',ABOUT[n]))
-  if(own[this.art]){const k=on.indexOf(n);d.append(E('p','dim',k>=0?'On '+keys[k]+'.':'Choose a key for it.'))}else d.append(E('p','dim',WHERE[n]))
+  if(own[this.art]){const k=on.indexOf(n);d.append(E('p','dim',k>=0?'On '+keys[k]+'.':'Choose a key for it.'))}else d.append(E('p','dim',where(n)))
   if(n===RIFT)this.stage.rehearse(null);else this.scene(d,n)
  }
  // What the small scene needs written over it: the key, the marks and the prompts.

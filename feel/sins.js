@@ -6,6 +6,7 @@ import {Fighter} from './fighter.js'
 import {forge,wear} from './regalia.js'
 import {swords} from './data.js'
 import {special,heaven} from './heaven.js'
+import {vanishing} from './vanish.js'
 import {tempo} from './tempo.js'
 import {duel} from './duel.js'
 const {cutA,cutB,over,thrust}=blows
@@ -13,16 +14,19 @@ const base={lite:false,trail:'#ff8c70',rim:'#222222'}
 // Window times follow the README: 600, 540, 500, 460 and 430 ms for the first five.
 // The player's armor sets stay lighter than a Sin's, so the two never look alike.
 Object.assign(wear,{
- 'set:Shinku'(K){const B='#1a1416',R='#c22b35',G='#e2b25a';K.cuirass(B,R);K.shoulders(B,R,.22,4);K.skirt(B,R,7,3);K.put('head',new THREE.TorusGeometry(.135,.014,6,24),K.mat(G,{glow:true,gap:.6}),[0,.12,0],[Math.PI/2,0,0])},
- 'set:Tsukikage'(K,f){const B='#14171f',T='#4f86d8';K.cuirass(B,T);K.shoulders(B,T,.24,5);K.skirt(B,T,7,4);K.greaves(B,T);K.put(0,new THREE.CylinderGeometry(.11,.11,.012,24).rotateX(Math.PI/2),K.mat('#e6f1fb',{glow:true,gap:.7}),[0,.17,.12],0,f.hat)},
- 'set:Shisha'(K,f){const B='#17131c',T='#9a62d8';f.hat.geometry=new THREE.SphereGeometry(.2,20,12,0,6.3,0,1.95);f.hat.material=K.mat('#1d1824');f.hat.children[0].visible=false;K.put('neck',new THREE.CylinderGeometry(.17,.34,.2,22,1,true),K.mat('#1d1824'),[0,0,0]);K.put('neck',new THREE.TorusGeometry(.34,.008,5,30),K.mat(T,{glow:true,gap:.6}),[0,-.1,0],[Math.PI/2,0,0]);K.cuirass(B,T);K.skirt(B,T,8,4);K.greaves(B,T)},
- 'set:Onikiri'(K,f){const B='#191a1f',R='#e0343a';K.helmet(B,R);K.cuirass(B,R,1.04,1.04);K.shoulders(B,R,.26,5);K.skirt(B,R,8,4);K.greaves(B,R);for(const s of [1,-1]){K.put(0,new THREE.TorusGeometry(.2,.022,5,14,1.5),K.mat(R,{glow:true,gap:.6}),[s*.14,.1,.1],[0,0,s>0?-.4:Math.PI-1.1],f.hat);for(let i=0;i<3;i++)K.put('upper_arm'+(s>0?'L':'R'),new THREE.ConeGeometry(.025,.16,5),K.mat('#c9c3b8'),[s*(.06+.06*i),.14,0],[0,0,-s*.4])}}
+ 'set:Shinku'(K,f){const B='#1a1416',R='#c22b35',G='#e2b25a';K.cuirass(B,R);K.shoulders(B,R,.22,4);K.skirt(B,R,7,3);K.hood('#6a1a22',G)},
+ 'set:Tsukikage'(K,f){const B='#14171f',T='#4f86d8';K.cuirass(B,T);K.shoulders(B,T,.24,5);K.skirt(B,T,7,4);K.greaves(B,T);
+  // The travelling hat in dark iron, steeper and narrower, a thin moon standing on its brow and a cloth over the mouth.
+  f.hat.scale.set(.9,1.25,.9);const s=new THREE.Shape(),P=Math.PI;s.absarc(0,0,.1,-P*.96,-.04*P,false);s.absarc(0,.03,.086,-.07*P,-P*.93,true);K.put(0,new THREE.ShapeGeometry(s,18),K.mat('#dcebf8',{glow:true,gap:.75}),[0,.15,.19],[-.18,0,0],f.hat)
+  K.put('head',new THREE.CylinderGeometry(.118,.112,.1,20,1,true,-1.7,3.4),K.mat('#1b2336',{gap:.25}),[0,.04,.012])},
+ 'set:Shisha'(K,f){const B='#17131c',T='#9a62d8';K.hood('#2c2338',T);K.cuirass(B,T);K.skirt(B,T,8,4);K.greaves(B,T)},
+ 'set:Onikiri'(K,f){const B='#191a1f',R='#e0343a';K.kabuto(B,R,'#8a8078');K.menpo('#1d1e23','#ffd9c8',{moustache:'#cfc8ba'});K.cuirass(B,R,1.04,1.04);K.shoulders(B,R,.26,5);K.skirt(B,R,8,4);K.greaves(B,R);K.horns('#e8463f');K.put(0,new THREE.CylinderGeometry(.036,.036,.018,18).rotateX(Math.PI/2),K.mat('#e6b25a',{glow:true,gap:.7}),[0,.055,.172],0,f.hat);for(const s of [1,-1]){for(let i=0;i<3;i++)K.put('upper_arm'+(s>0?'L':'R'),new THREE.ConeGeometry(.025,.16,5),K.mat('#c9c3b8'),[s*(.06+.06*i),.14,0],[0,0,-s*.4])}}
 })
 Object.assign(wear,{
  // The Shogun's own samurai: black plates, bone white lacing.
  'set:Hatamoto'(K,f){const B='#17181b',W='#e6e2d6';K.helmet(B,W);K.cuirass(B,W);K.shoulders(B,W,.25,4);K.skirt(B,W,7,3);K.greaves(B,W)}
 })
-export const sets={Akatsuki:{},Shinku:{robe:'#7b1f28',accent:'#c22b35',hat:'#2a2023',rim:'#e2b25a',body:'#241c1e',set:'Shinku'},Tsukikage:{robe:'#26314a',accent:'#4f86d8',hat:'#1c2334',rim:'#cfe2f7',body:'#1a1f2b',set:'Tsukikage'},Shisha:{robe:'#2b2336',accent:'#9a62d8',hat:'#1d1824',rim:'#9a62d8',body:'#1b1722',set:'Shisha'},Onikiri:{robe:'#22232a',accent:'#e0343a',hat:'#191a1f',rim:'#e0343a',body:'#17171c',set:'Onikiri'}}
+export const sets={Akatsuki:{},Shinku:{robe:'#7b1f28',accent:'#c22b35',hat:'#2a2023',rim:'#e2b25a',body:'#241c1e',set:'Shinku'},Tsukikage:{robe:'#26314a',accent:'#4f86d8',hat:'#1c2334',rim:'#2a4674',body:'#1a1f2b',set:'Tsukikage'},Shisha:{robe:'#2b2336',accent:'#9a62d8',hat:'#1d1824',rim:'#9a62d8',body:'#1b1722',set:'Shisha'},Onikiri:{robe:'#22232a',accent:'#e0343a',hat:'#191a1f',rim:'#e0343a',body:'#17171c',set:'Onikiri'}}
 export const sins=[
  {sin:'Greed',lose:'The toll is paid in full.',name:'Genzō',title:'the Toll Keeper',tier:1,hp:19,sword:'Shinku',at:[877,550],place:'Toll Bridge',pace:2,open:1.25,
   habit:'He is counting coins onto a dead man’s chest.',
@@ -54,7 +58,7 @@ export const sins=[
   patterns:{},
   build(player,low){
    const of={down:()=>cutA(.43,{next:.28}),rise:()=>cutB(.43,{next:.28}),over:()=>over(.5,{next:.3}),lunge:()=>thrust(.7,{next:.35}),dash:()=>thrust(.75,{next:.35})}
-   let last=(player.style||[]).slice(-2);if(last.length<2)last=['down','rise'];if(low)last.reverse();const list=last.map(k=>of[k]());if(low)list.push(cutA(.45,{big:true}));return list
+   let last=(player.style||[]).slice(-2);if(last.length<2)last=['down','rise'];if(low)last.reverse();const list=last.map(k=>(of[k]||of.down)());if(low)list.push(cutA(.45,{big:true}));return list
   }},
  {sin:'Gluttony',lose:'The table is cleared.',name:'Daigo',title:'the Siege Ox',tier:3,hp:32,sword:'Kurogane',at:[1556,552],place:'Festival Stage',pace:1.5,open:1.4,heavy:true,
   habit:'He is eating. He does not stand up.',
@@ -110,6 +114,11 @@ const copied={stance:()=>special.charges(1.05,.85),low:()=>special.charge(.95,{r
 // A Sin fights with the sword you will take, so both read the same color.
 // Sins stand a head taller than any soldier (Heavy is 1.2), so a boss reads at a glance (Jonathan 2026-12-21).
 for(const s of sins){s.look.size=1.45;s.look.sin=s.sin;s.look.steel=s.look.trail=swords[s.sword].color}
+// Jonathan liked the Cursed Samurai best ("the funnest to play against. so the bosses maybe more like that"): like him they go out, walk round
+// you unseen and come back with the blade up; and between their own strings they throw in a held blow or a drop and a lunge.
+// from: the part of the fight it starts in. first, gap: seconds. feint: how often the first blow is a lie.
+const FADE={Greed:{from:2,first:9,gap:[20,25],away:[1.6,2.4],feint:0},Wrath:{from:2,first:9,gap:[18,23],away:[1.2,2],feint:0},Envy:{from:1,first:12,gap:[14,19],away:[1.6,3],feint:.5},Gluttony:{from:2,first:9,gap:[20,26],away:[1.6,2.4],feint:0},Sloth:{from:1,first:14,gap:[17,23],away:[2.4,4],feint:.2},Lust:{from:1,first:12,gap:[14,19],away:[1.6,2.8],feint:.4},Pride:{from:1,first:12,gap:[14,19],away:[1.4,2.6],feint:.5}}
+const EXTRA=[()=>[cutB(.52,{next:.9}),cutA(.44,{next:.28}),cutB(.46,{big:true})],()=>[over(.8,{next:.4}),thrust(.75,{reach:4.6,big:true,stick:1})]]
 // Turn a Sin into something the fight can run.
 // span: how far his blows reach, times a man's. He stands 1.45 tall; his reach grows less, so the red circles stay fair.
 export function rankOf(s){return {name:s.name,lose:s.lose,hp:tuning(s).hp||s.hp,span:1.2,rest:[.7,1.25],pace:s.pace,boss:true,skilled:true,armored:true,sin:s.sin,openRate:1.15/s.open,patterns:[Object.values(s.patterns)[0]||[cutA(.43)]],look:s.look,far:s.waits?2.1:2.9,near:s.near||5.2}}
@@ -130,13 +139,14 @@ export const TUNING=[
 export const tuning=s=>TUNING[Math.max(0,ORDER.indexOf(s.sin))]||TUNING[3]
 export function rouse(e,s,fight){
  const T=tuning(s);e.perfectWin=T.perfect;e.redLead=T.red;e.guardRate=T.guard
- let n=0,since=1,turn=0;e.noCounter=true;heaven(e,fight);const [early,late,gap0,last]=plans[s.sin]
+ const F=FADE[s.sin];let n=0,since=1,turn=0;e.noCounter=true;heaven(e,fight);const [early,late,gap0,last]=plans[s.sin]
  e.choose=p=>{
   // Three parts: the first third, the second (new moves), the last (all of them, more often, and red chains).
-  const ph=e.phase_||1,low=ph>=2,gap=ph===3?Math.max(1,gap0-1):gap0
+  const ph=e.phase_||1,low=ph>=2,gap=ph===3?1:Math.min(2,gap0)
   if(low&&!e.low){e.low=true
    // Masanori opens his second half with the cut from the beginning of the game. This time it can be blocked.
    if(s.sin==='Pride'){turn=0;since=gap}}
+  if(ph>=F.from&&!e.staged_&&e.due())return e.vanish(Math.random()<F.feint)
   // He never opens with one, and never uses two in a row.
   const away=e.pos.distanceTo(p.pos)>5
   if(++since>gap||away){
@@ -146,6 +156,7 @@ export function rouse(e,s,fight){
   }
   // From the second part on, now and then a chain you cannot block all of: red, red, then blue (or blue between two reds at the end).
   if(!s.build&&(T.chain?low&&n%T.chain===T.chain-1:ph===3&&n%5===4)){n++;const w=.64-.02*s.tier;e.begin(ph===3&&n%8===0?[cutB(w,{red:true,next:.2}),cutA(w,{next:.2}),cutB(w+.06,{red:true,big:true})]:[cutA(w,{red:true,next:.22}),cutB(w,{red:true,next:.22}),cutA(w)]);return}
+  if(n%4===2){n++;e.begin(EXTRA[(n>>2)%2]());return}
   const key=s.build?'':s.choose(e,low,n,e.pos.distanceTo(p.pos)),list=s.build?s.build(p,low):s.patterns[key];n++
   if(key==='knock')for(const t of [0,.16])fight.later(t,()=>{if(e.dead===undefined)fight.effects.burst(fight.chest(e),{count:24,color:s.look.trail,speed:4,life:.3})})
   const b=s.borrowed?.[key];if(b){const c=swords[b[0]].color;e.trail.mesh.material.color.set(c);fight.effects.ring(e.pos.clone().setY(e.pos.y+.1),c,2.6,.5);if(!(e.told||=new Set()).has(key)){e.told.add(key);e.word?.(s.name+': '+b[1])}}
@@ -154,7 +165,8 @@ export function rouse(e,s,fight){
   e.begin(list)
  }
  // Armor decides how much a mistake costs.
- tempo(e,fight,{haste:T.haste,strings:T.strings,tired:1.35+.5*s.open})
+ tempo(e,fight,{haste:T.haste,strings:T.strings,tired:1.55+.45*s.open})
  duel(e,fight,{lines:taunts[s.sin]||[],segs:T.segs,allow:T.allow,onPhase:ph=>{if(ph===3)e.haste+=T.p3}})
+ vanishing(e,fight,{ash:s.look.accent,pale:s.look.trail,ring:s.look.trail,first:F.first,gap:F.gap,away:F.away})
  e.damage=b=>{const gap=s.tier-armorTier();return gap<=0?(b.big?1.5:.9)*T.dmg:gap===1?(b.big?4.4:3.4):(b.big?6:4.4)}
 }

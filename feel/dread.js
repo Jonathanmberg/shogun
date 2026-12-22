@@ -67,11 +67,9 @@ export function dread(land){
   const R=plan(v,map),A=R?.anchors,w=A?.fire||A?.well||[s.x,s.y],age=(state.played||0)-(f()['freedAt:'+v]||0),n=2+Math.min(6,Math.floor(age/240)),kinds=['woman','child','man','old','child','woman','man','hat']
   const pts=[...(A?.work||[]),...(A?.kneel||[]),...(A?.entries||[])];for(let i=0;i<n;i++){const q=pts.length?pts[(i*3+1)%pts.length]:[w[0]+Math.sin(i*2)*7,w[1]+Math.cos(i*2)*7],k=kinds[i%kinds.length],x=q[0]+Math.sin(i*2.4)*1.7,z=q[1]+Math.cos(i*2.4)*1.7
    if(!map.open(x,z))continue;c.person({name:'',look:dress(k,(i*5+s.x|0)%9),x,z,yaw:i*2,work:['Idle_Loop','Idle_FoldArms_Loop','Sitting_Idle_Loop'][i%3],route:i%2?[[x,z],[w[0]+2*Math.sin(i),w[1]+2*Math.cos(i)]]:undefined})}
-  // The merchant comes back first: a cloth on the ground, a lamp, what he could carry.
-  let at=null;for(const r of [3.6,4.8,6,7.5])for(let k=0;k<12&&!at;k++){const a=k*.52+1,x=w[0]+Math.sin(a)*r,z=w[1]+Math.cos(a)*r;if(map.open(x,z)&&c.people.every(p=>flat(p.pos,{x,z})>1.6)){const p={x,z};world.push(p,.9);if(Math.hypot(p.x-x,p.z-z)<.1)at=[x,z,Math.atan2(w[0]-x,w[1]-z)]}}
-  if(!at)return;const b=c.b;b.frame(at[0]+Math.sin(at[2])*.9,at[1]+Math.cos(at[2])*.9,at[2]);b.box(0,.01,0,1.9,.04,1.1,'#6b4a3c');for(let i=0;i<7;i++)b.add(i%2?new THREE.CylinderGeometry(.09,.11,.22,8):new THREE.BoxGeometry(.24,.14,.18),['#a89468','#7b8a86','#8a4a42','#c4ae72'][i%4],-.75+i*.25,.13,.18*Math.sin(i*2),[0,i,0],.4);b.lamp(1.15,.2,.2,'#ffcf8a')
-  const q=c.person({name:'a merchant',look:dress('hat',4,{robe:'#6a4d5a'}),x:at[0],z:at[1],yaw:at[2],work:'Idle_FoldArms_Loop',brave:true});c.merchant=q
-  c.use({x:at[0]+Math.sin(at[2])*1.6,z:at[1]+Math.cos(at[2])*1.6,r:1.7,label:()=>'Trade',when:()=>q.dead===undefined&&!fight.near(P.pos,12),act:()=>land.shop(v,age>900?['Linen Bandage','Rice Ball','Whetstone','Ash Powder','Star Iron','Lacquer Plate']:['Linen Bandage','Rice Ball','Whetstone'],'a merchant')})}
+  // The merchant comes back first, and he puts up a stall (shop.js).
+  let at=null;for(const r of [4.6,5.8,7,8.5,10,12,15])for(let k=0;k<16&&!at;k++){const a=k*.393+1,x=w[0]+Math.sin(a)*r,z=w[1]+Math.cos(a)*r,face=Math.atan2(w[0]-x,w[1]-z);if([[0,0],[1.7,0],[-1.7,0],[0,1.4],[0,-1.2],[0,2.6]].every(([u,t])=>{const px=x+u*Math.cos(face)+t*Math.sin(face),pz=z-u*Math.sin(face)+t*Math.cos(face),p={x:px,z:pz};if(!map.open(px,pz)||Math.abs(map.height(px,pz)-map.height(x,z))>.3)return false;world.push(p,.7);return Math.hypot(p.x-px,p.z-pz)<.12})&&c.people.every(p=>flat(p.pos,{x,z})>2.6))at=[x,z,face]}
+  if(at)land.stall(c,at,v,dress)}
  // ================= the clock =================
  let look=2;const played=()=>state.played||0,between=([a,b])=>a+(b-a)*Math.random()
  land.systems.push(dt=>{if((look-=dt)>0)return;look=2;if(!live())return

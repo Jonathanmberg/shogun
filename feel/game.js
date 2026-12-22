@@ -16,6 +16,7 @@ import {territories} from './wilds.js'
 import {commanders} from './scenes.js'
 import {settle} from './territories.js'
 import {dread} from './dread.js'
+import {shops} from './shop.js'
 import {riders} from './horse.js'
 import {knees} from './kneel.js'
 import {mercies} from './mercy.js'
@@ -60,7 +61,7 @@ import {Minimap} from './minimap.js'
 import {news} from './points.js'
 const $=s=>document.querySelector(s),V=THREE.Vector3
 async function boot(){
- const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'})
+ const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});renderer.debug.checkShaderErrors=false
  renderer.shadowMap.enabled=true
  document.body.prepend(renderer.domElement)
  const scene=new THREE.Scene(),[map,kit]=await Promise.all([loadMap().then(settle),loadKit()]),world=Fighter.world=new World(scene,map),player=new Player(scene,kit),effects=new Effects(scene)
@@ -83,8 +84,8 @@ async function boot(){
  const shadow=n=>{if(n===shade)return;shade=n;const s=world.moon.shadow;s.mapSize.set(n,n);s.map?.dispose();s.map=null}
  const graphics=()=>{const m=mode();res.auto=m!=='high'&&localStorage.getItem('res.auto')!=='off';res.top=Math.min(2,devicePixelRatio)*(m==='low'?.7:1);if(m==='low')res.top=Math.min(res.top,1);res.now=res.top;res.low=res.high=0;shadow(m==='low'?1024:2048);size()}
  const adapt=fps=>{if(!res.auto)return;const floor=mode()==='low'?.55:fps<40?.7:Math.min(res.top,1.25),now=performance.now();if(fps<40&&res.now<=1)shadow(1024)
-  if(fps<100&&fps>=48&&res.now>1.5){res.high=0;if(++res.mid>=3){res.mid=0;res.now=1.5;res.hold=(res.hold||15000)*2;res.until=now+res.hold;size()}return}res.mid=0
-  if(fps<48){res.high=0;if(++res.low>=3&&res.now>floor){res.now=Math.max(floor,res.now-.25);res.low=0;size()}}else if(fps>=58){res.low=0;if(++res.high>=10&&res.now<res.top&&!(now<res.until)){res.now=Math.min(res.top,res.now+.25);res.high=0;size()}}else res.low=res.high=0}
+  if(fps<100&&fps>=54&&res.now>1.5){res.high=0;if(++res.mid>=3){res.mid=0;res.now=1.5;res.hold=(res.hold||15000)*2;res.until=now+res.hold;size()}return}res.mid=0
+  if(fps<54){res.high=0;if(++res.low>=2&&res.now>floor){res.now=Math.max(floor,res.now-(fps<42?.5:.25));res.low=0;res.wait=Math.min(120000,(res.wait||8000)*1.6);res.until=Math.max(res.until||0,now+res.wait);size()}}else if(fps>=58){res.low=0;if(++res.high>=10&&res.now<res.top&&!(now<res.until)){res.now=Math.min(res.top,res.now+.25);res.high=0;size()}}else res.low=res.high=0}
  const size=()=>{if(mode()!=='low')res.top=Math.min(2,devicePixelRatio);res.now=Math.min(res.now,res.top);renderer.setPixelRatio(res.now);renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();lens.size(renderer.domElement.width,renderer.domElement.height);mirror_.size(renderer.domElement.width,renderer.domElement.height);effects.points.material.uniforms.scale.value=renderer.domElement.height*1.87}
  addEventListener('resize',size);addEventListener('graphics',graphics);graphics()
  // Travel anywhere at once. Used for boats, saves and testing.
@@ -152,7 +153,7 @@ async function boot(){
   // Q never lets the magic loose: that is R, so a missing Resolve never spends the power bar.
   // Q executes when the meter under your bars is full (fight.js EXEC). Nothing is said when it is not.
   if(is(c,'finish')&&land.mercy.press())return
-  if(is(c,'finish')&&!fight.execute()&&!land.takedown.start()&&!multi.start())fight.wantQ=.55
+  if(is(c,'finish')&&!fight.execute()&&!land.takedown.start()&&!multi.start())fight.wantQ=.95
   if(is(c,'magic')&&fight.near(player.pos,11))fight.unleash()
   if(tech.key(e))return
   if(is(c,'item'))tech.useItem()
@@ -307,7 +308,7 @@ async function boot(){
   safe('the spare clock',()=>{const n=performance.now();if(!title.on&&!menu.open&&!pause.open&&!land.reading){step(RATE);draw()}last=n})},33)
  // ---- title ----
  const a=map.site('Aoba Village'),opening=title=>{paused=false;$('#title').hidden=true;if(title)title()}
- $('#continue').hidden=!load()||!(state.flags.prologue||state.flags.grave)||!current(state);rivalry(land);dread(land);riders(land);knees(land);mercies(land);takedown(land,()=>free()&&!hud.talking);informants(land);land.multi=multi
+ $('#continue').hidden=!load()||!(state.flags.prologue||state.flags.grave)||!current(state);rivalry(land);shops(land);dread(land);riders(land);knees(land);mercies(land);takedown(land,()=>free()&&!hud.talking);informants(land);land.multi=multi
  const [x,z]=state.pos||[a.x-9,a.y+7];go(x,z);land.refreshLook();player.reset();status();hud.task('')
  $('#continue').onclick=()=>opening(()=>{if(!current(state)){wipe();land.clear();player.reset();land.refreshLook();land.begin();return}status();if(!state.flags.prologue)return land.grave();land.lastGoal=null;land.goalNow()})
  $('#new').onclick=()=>opening(()=>{wipe();land.clear();player.reset();land.refreshLook();land.begin()})

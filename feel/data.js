@@ -34,11 +34,11 @@ export const skillOf=Object.fromEntries(skills.map(s=>[s.name,s]))
 export const LESS=.12
 export const armors={
  Akatsuki:{tier:1,text:'Plain steel under a traveling robe. Your old company’s issue.'},
- Shinku:{tier:2,text:'Black lacquer and crimson bands. Worn by a man who cut prisoners loose.'},
+ Shinku:{tier:2,text:'A crimson hood over black lacquer. Worn by a man who cut prisoners loose.'},
  Tsukikage:{tier:3,text:'Black lacquer under a silver moon. Raised from a well.'},
  Shisha:{tier:4,text:'A black hood edged in violet. Wrapped in a missing burial cloth.'},
  Onikiri:{tier:5,text:'Black iron beaten from a bell that was meant to signal a massacre.'},
- 'First Shogun':{tier:6,text:'White plates, white lacing and nobody inside. All seven armor magics at once.'}
+ 'First Shogun':{tier:6,text:'White plates, white lacing and nobody inside. All seven armor magics at once. The arrows on you change what is on your head.'}
 }
 export const swords={
  Akatsuki:{damage:1,text:'A plain sword that has been cleaned too often.',color:'#f4fbff'},
