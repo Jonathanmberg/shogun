@@ -206,9 +206,9 @@ export function finale(land){
    await wait(.8);if(q.move)q.stop(.4);if(P.move)P.stop(.4)
    // Everything stops. You know this one.
    const D=()=>Math.hypot(q.pos.x-P.pos.x,q.pos.z-P.pos.z);land.shot={pitch:27,yaw:0,distance:13.5,fog:[14,30],ahead:[away.x*D()/2,0,0],ease:1.1};fight.hold=true;await wait(2.2);let up=true
-   until(()=>{q.raised=Math.min(1,(q.raised||0)+1/60*1.5);return !up});await wait(1.1);hud.hint('<b>'+keyName('rift')+'</b> The Rift');document.body.classList.remove('scene')
-   // Only the Rift ends him: its key, or Shift with a click.
-   let go=false;const press=ev=>{if(ev.type==='keydown'?ev.repeat||ev.code!==K.rift:!ev.shiftKey)return;go=true};addEventListener('pointerdown',press);addEventListener('keydown',press);await until(()=>go);removeEventListener('pointerdown',press);removeEventListener('keydown',press)
+   until(()=>{q.raised=Math.min(1,(q.raised||0)+1/60*1.5);return !up});await wait(1.1);hud.hint('<b>'+keyName(land.tech?.riftKey||'rift')+'</b> The Rift');document.body.classList.remove('scene')
+   // Only the Rift ends him: the key it is on.
+   let go=false;const press=ev=>{if(ev.type==='keydown'?ev.repeat||ev.code!==K[land.tech?.riftKey||'rift']&&ev.code!==K.rift:!ev.shiftKey)return;go=true};addEventListener('pointerdown',press);addEventListener('keydown',press);await until(()=>go);removeEventListener('pointerdown',press);removeEventListener('keydown',press)
    document.body.classList.add('scene');hud.hint(null);up=false;q.raised=0;P.yaw=P.goal=a;q.yaw=q.goal=a+PI;const far=D()+2.4;P.play(land.moves.reed);P.reach(far,away,0,.13);q.play(land.moves.reed);q.reach(far,away.clone().negate(),0,.13);await wait(.06)
    // Black before the steel lands. Only the line of the cut is left on the dark.
    const cam=window.feel?.camera,scr=v=>{if(!cam)return [innerWidth/2,innerHeight/2];const s=v.clone().project(cam);return [(s.x+1)/2*innerWidth,(1-s.y)/2*innerHeight]}

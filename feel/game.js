@@ -16,6 +16,7 @@ import {territories} from './wilds.js'
 import {commanders} from './scenes.js'
 import {settle} from './territories.js'
 import {dread} from './dread.js'
+import {knees} from './kneel.js'
 import {mercies} from './mercy.js'
 import {informants} from './informant.js'
 import {hunted} from './hunted.js'
@@ -96,7 +97,7 @@ async function boot(){
  cam.onLost=()=>setTimeout(()=>{if(land.chat)hud.leave();if(!pause.open&&!menu.open&&free()&&!hud.talking&&!film.on&&!land.staged&&!land.shot){pause.toggle(true);held.clear();keyed.clear();player.release?.();player.poise?.(false)}},150)
  const multi=new Multikill({fight,player,effects,land,free:()=>free()&&!hud.talking})
  // Techniques on 1, 2 and 3; the pouch on the wheel and X (techniques.js).
- const tech=new Techniques({fight,player,effects,land,hud,scene,multi,free:()=>free()&&!hud.talking});tech.aim=()=>cursor();land.tech=tech;menu.tech=tech
+ const tech=new Techniques({fight,player,effects,land,hud,scene,multi,free:()=>free()&&!hud.talking});tech.aim=()=>cursor();tech.view=()=>camera;land.tech=tech;menu.tech=tech
  fight.onHurt=e=>{killer=e;player.disguise=false}
  fight.onAlert=e=>{land.onAlert?.(e);if(e.greet)hud.sub(e.name,e.greet)}
  // One flash along the blade: the stance is ready.
@@ -149,15 +150,14 @@ async function boot(){
   if(is(c,'item'))tech.useItem()
   if(is(c,'eagle'))eagle()
   if(is(c,'stance')){const s=stances.cycle(player);if(typeof s==='string')hud.toast(s);else if(s)stances.show(true)}
-  // The same Rift for hands without a second mouse button.
-  // T near a man on his knees, or behind a soldier, is for him; the Rift otherwise.
-  if(is(c,'rift')&&(land.mercy.shame()||land.informants.down()))return
-  if(is(c,'rift')&&state.flags.rift){player.tearKey=true;player.poise(true,fight)}
+  // T is for a man on his knees: humiliate a captain, make a soldier talk. With the Rift on no key, it is also the Rift against somebody only the Rift can hurt.
+  if(is(c,'rift')&&(land.mercy.shame()||land.informants.ask()))return
+  if(is(c,'rift')&&state.flags.rift&&!tech.riftKey&&!(tech.cool['The Rift']>0)&&fight.alive.some(e=>e.onTorn))tech.raise()
   if(is(c,'hide'))land.hide(!player.hooded)
   if(is(c,'camera')){view=(view+1)%views.length;cam.pitch=views[view].pitch}
   if(is(c,'interact'))land.interact()
  })
- addEventListener('keyup',e=>{held.delete(e.code);keyed.delete(e.code);if(is(e.code,'rift'))land.informants.up();if(is(e.code,'rift')&&player.tearKey){if(player.tear>=1)player.cut(fight,cursor());player.tearKey=false;player.poisedAt=1;player.poise(false)}});addEventListener('blur',()=>{held.clear();keyed.clear();land.informants.up();player.release();player.poise(false)})
+ addEventListener('keyup',e=>{held.delete(e.code);keyed.delete(e.code);});addEventListener('blur',()=>{held.clear();keyed.clear();player.release();player.poise(false)})
  const point=e=>mouse.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2)
  addEventListener('pointermove',point)
  // Mouse events, not pointer events: a second button pressed while one is held sends no pointerdown.
@@ -238,13 +238,13 @@ async function boot(){
    d.hidden=!o;if(!o)return
    const e=o.e,at=e?e.pos:o.at;if(e)crown(e,V4);else{V4.copy(at);V4.y+=2};V4.project(camera);if(V4.z>1||Math.abs(V4.x)>1.15||Math.abs(V4.y)>1.2){d.hidden=true;return}
    // The mark never leaves the screen while its owner is near the edge of it.
-   const asks=e&&(land.mercy.ask(e)||multi.ask(e)||fight.ask(e)||(e===canExec?{key:'Q',kill:e.rank.boss&&e.hp<=e.max*fight.bossCut+1e-6}:null)||tech.ask(e)||land.informants.ask(e)),x=(V4.x+1)/2*innerWidth,y=(1-V4.y)/2*innerHeight;
+   const asks=e&&(land.mercy.ask(e)||multi.ask(e)||fight.ask(e)||(e===canExec?{key:'Q',kill:e.rank.boss&&e.hp<=e.max*fight.bossCut+1e-6}:null)),x=(V4.x+1)/2*innerWidth,y=(1-V4.y)/2*innerHeight;
    d.style.transform=`translate(${asks?Math.max(50,Math.min(innerWidth-50,x)):x}px,${asks?Math.max(document.querySelector('#boss')?.hidden===false?210:120,y):y}px)`;d.classList.toggle('see',!e)
    if(!e){mark(key);bar.hidden=true;word.hidden=false;word.textContent=o.mark;return}
    mark(key,asks?.key==='F'&&document.querySelector('#hint.broken')?null:asks);e.asked_=!key.hidden
    const boss=e.rank.boss,text=boss?'':'■'.repeat(Math.max(0,Math.ceil(e.hp)))+'□'.repeat(Math.max(0,Math.ceil(e.max-Math.ceil(Math.max(0,e.hp)))));if(bar.textContent!==text)bar.textContent=e.max>20?'':text
    bar.hidden=!e.aware||(e.hp===e.max&&!e.rank.skilled)
-   word.hidden=!!e.aware&&!(sight||e.mark)&&!e.rank.captain;const habit=e.rank.captain&&has('Known Habits')?e.rank.ghost?' · cut when it appears':' · opens after the last block':'';word.classList.toggle('spot',!e.aware&&!!e.spot_);word.textContent=e.aware?(e.rank.captain||sight?e.name+habit:''):e.spot_?'!':e.alarm>.05?'?'.repeat(1+Math.floor(e.alarm*3)):sight?'◆ '+(has('Known Routes')&&e.posts?'→':''):player.sneak>.5&&e.pos.distanceTo(player.pos)<3.2&&has('Silent Kill')?(onPad()?padName('attack'):'Click'):''
+   word.hidden=!!e.aware&&!(sight||e.mark)&&!e.rank.captain;const habit=e.rank.captain&&has('Known Habits')?e.rank.ghost?' · cut when it appears':' · opens to a perfect counter':'';word.classList.toggle('spot',!e.aware&&!!e.spot_);word.textContent=e.aware?(e.rank.captain||sight?e.name+habit:''):e.spot_?'!':e.alarm>.05?'?'.repeat(1+Math.floor(e.alarm*3)):sight?'◆ '+(has('Known Routes')&&e.posts?'→':''):player.sneak>.5&&e.pos.distanceTo(player.pos)<3.2&&has('Silent Kill')?(onPad()?padName('attack'):'Click'):''
   })
   mini.update();land.mercyDraw()
   ;[...bar.children].forEach((e,i)=>e.style.setProperty('--f',100*Math.max(0,Math.min(1,player.hp-i))+'%'));[...stam.children].forEach((e,i)=>e.style.setProperty('--f',100*Math.max(0,Math.min(1,player.stamina-i))+'%'))
@@ -284,7 +284,7 @@ async function boot(){
  }
  // ---- title ----
  const a=map.site('Aoba Village'),opening=title=>{paused=false;$('#title').hidden=true;if(title)title()}
- $('#continue').hidden=!load()||!(state.flags.prologue||state.flags.grave)||!current(state);rivalry(land);dread(land);mercies(land);informants(land);land.multi=multi
+ $('#continue').hidden=!load()||!(state.flags.prologue||state.flags.grave)||!current(state);rivalry(land);dread(land);knees(land);mercies(land);informants(land);land.multi=multi
  const [x,z]=state.pos||[a.x-9,a.y+7];go(x,z);land.refreshLook();player.reset();status();hud.task('')
  $('#continue').onclick=()=>opening(()=>{if(!current(state)){wipe();land.clear();player.reset();land.refreshLook();land.begin();return}status();if(!state.flags.prologue)return land.grave();land.lastGoal=null;land.goalNow()})
  $('#new').onclick=()=>opening(()=>{wipe();land.clear();player.reset();land.refreshLook();land.begin()})

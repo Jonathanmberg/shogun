@@ -64,5 +64,8 @@ export function price(item,v){
  let p=items[item].price||5;const t=state.trust[v]||0;p*=[1.25,1,.9,.85][Math.min(3,t)];if((state.cheap[v]||0)>now())p*=.75;return Math.max(1,Math.round(p))
 }
 export function save(){if(quiet||frozen)return;KEY=slotKey(slot);state.savedAt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(state))}catch{}}
-export function load(){KEY=slotKey(slot);try{const s=JSON.parse(localStorage.getItem(KEY));if(!s)return false;Object.assign(state,fresh(),s);changed();return true}catch{return false}}
+// Saves from before 2026-12-22 use the old names.
+const RENAMED={'Patient Eye':'Perfect Counter','Crossing Wind':'Battle Focus','Circle of Reeds':'Double Strike','Falling Mountain':'Death Step'}
+function renamed(){const to=n=>RENAMED[n]||n;state.skills=[...new Set(state.skills.map(to))];if(Array.isArray(state.slots))state.slots=state.slots.map(to);for(const [a,b] of Object.entries(RENAMED))if(state.flags['slot:'+a]){delete state.flags['slot:'+a];state.flags['slot:'+b]=true}}
+export function load(){KEY=slotKey(slot);try{const s=JSON.parse(localStorage.getItem(KEY));if(!s)return false;Object.assign(state,fresh(),s);renamed();changed();return true}catch{return false}}
 export function wipe(){KEY=slotKey(slot);if(!frozen)localStorage.removeItem(KEY);for(const k in state)delete state[k];Object.assign(state,fresh());changed()}

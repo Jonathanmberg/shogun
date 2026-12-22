@@ -121,7 +121,7 @@ export function kin(land){
    for(const [m,y] of [[top,0],[cord,.12],[head,.4]]){const q=new THREE.Mesh(m,solidMaterial);q.position.y=y;q.castShadow=true;up.add(q)}up.position.y=1.74;g.add(up);land.scene.add(g);straw.push({g,up,t:0,v:new V(),r:0,c})}
   c.at(Math.sin(a)*-2.6,Math.cos(a)*-2.6,a).logs?.(1.2)
   let shown=-1,t=0
-  const TEACH=['Click, click, click, click · the fourth turns','Click, then hold · breaks a raised guard','<b>Space</b>, then click · through him','<b>F</b> at the last moment, then click · the point','Hold right click, click, click · down and up again','Click while you back off · keep him away']
+  const TEACH=['Click, click, click, click · the fourth turns','Click, then hold · breaks a raised guard','<b>Space</b>, then click · through him','<b>F</b> when the mark shows · stops the blow','Hold right click, click, click · down and up again','Click while you back off · keep him away']
   // Never in a fight: here, with nobody to hurt.
   c.tick(dt=>{const near=flat(P.pos,{x:c.X,z:c.Z})<6&&!fight.near(P.pos,20)&&!land.quiet&&!land.busy&&!land.chat;if(!near){if(shown>=0){shown=-1;hud.hint(null)}return}if((t-=dt)<=0||shown<0){t=5;shown=(shown+1)%TEACH.length;hud.hint(TEACH[shown])}})
   const was=c.onLeave;c.onLeave=()=>{was?.();if(shown>=0)hud.hint(null);for(const s of straw.splice(0))land.scene.remove(s.g)}

@@ -45,12 +45,12 @@ export function glyphs(material,{cell,space='uv',gap=.22,clear=false,leafy=false
  // The camera's lens-room check skips foliage: it thins out in front of the lens anyway.
  if(clear)material.userData.leafy=leafy
  material.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,{atlas:{value:atlas},cell:{value:new THREE.Vector2(...size)},gone:{value:0},veil:{value:0},flash:{value:0},hero,bare,cutaway,lensRoom,lensTurn,lensSide,day,clouds,cut:{value:new THREE.Vector4(0,0,0,-1)},wcut:{value:new THREE.Vector4(0,0,0,-1)}},uniforms)
+  Object.assign(s.uniforms,{atlas:{value:atlas},cell:{value:new THREE.Vector2(...size)},gone:{value:0},veil:{value:0},flash:{value:0},hunt:{value:0},hero,bare,cutaway,lensRoom,lensTurn,lensSide,day,clouds,cut:{value:new THREE.Vector4(0,0,0,-1)},wcut:{value:new THREE.Vector4(0,0,0,-1)}},uniforms)
   s.vertexShader=s.vertexShader
    .replace('#include <common>','#include <common>\nuniform vec4 cut,wcut;varying float vCut;varying vec3 vRest,vRestN,vWorld;varying vec2 vSheet;\n'+vertexHead)
    .replace('#include <begin_vertex>','#include <begin_vertex>\nvRest=position;vRestN=normal;vSheet='+(space==='uv'?'uv':'vec2(0.)')+';\n'+vertex+'\n{vec4 q=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nq=instanceMatrix*q;\n#endif\nvWorld=(modelMatrix*q).xyz;}\n#ifdef USE_SKINNING\nvCut=dot(position,cut.xyz)-cut.w;\n#else\nvCut=dot(vWorld,wcut.xyz)-wcut.w;\n#endif')
   s.fragmentShader=s.fragmentShader
-   .replace('#include <common>','#include <common>\nuniform sampler2D atlas;uniform vec2 cell;uniform float gone,veil,flash,bare;uniform vec3 hero;uniform vec4 cutaway,lensRoom;uniform vec3 lensSide;uniform float day,lensTurn;uniform vec4 clouds;varying float vCut;varying vec3 vRest,vRestN,vWorld;varying vec2 vSheet;\n'+hash+poolLand+fragmentHead)
+   .replace('#include <common>','#include <common>\nuniform sampler2D atlas;uniform vec2 cell;uniform float gone,veil,flash,hunt,bare;uniform vec3 hero;uniform vec4 cutaway,lensRoom;uniform vec3 lensSide;uniform float day,lensTurn;uniform vec4 clouds;varying float vCut;varying vec3 vRest,vRestN,vWorld;varying vec2 vSheet;\n'+hash+poolLand+fragmentHead)
    .replace('#include <opaque_fragment>',`
     vec2 sheet=${space==='uv'?'vSheet':'abs(vRestN.y)>.75?vRest.xz:abs(vRestN.x)>abs(vRestN.z)?vec2(-vRest.z*sign(vRestN.x),vRest.y):vec2(vRest.x*sign(vRestN.z+.0001),vRest.y)'};
     vec2 g=sheet/cell,id=floor(g),f=fract(g),gx=dFdx(g),gy=dFdy(g);
@@ -91,6 +91,7 @@ export function glyphs(material,{cell,space='uv',gap=.22,clear=false,leafy=false
     ${land||gap>=.5?'':'if(hash(id+53.)<.09+.16*smoothstep(.75,.3,seen))ink*=.06;'}
     float light=${land?'min(.85,.05+top*.95)':`min(${material.transparent?'1.':'1.3'},.24+1.4*pow(max(top,0.),.62))`}*(.8+.4*hash(id+3.));
     outgoingLight=hue*light*${gap>=1?'1.':`mix(${paper.toFixed(3)},1.,ink)`};
+    outgoingLight=mix(outgoingLight,vec3(1.,.07,.04)*(.9+2.2*ink),hunt);
     outgoingLight=mix(outgoingLight,vec3(1.)*(.2+ink),flash);
     outgoingLight=mix(outgoingLight,pow(max(solid,0.),vec3(.8))*3.2,bare);
     #include <opaque_fragment>

@@ -3,7 +3,7 @@
 // every system that asks "was dash pressed, is block held" works unchanged (keys.js names, game.js handlers). Two things
 // are analog and go straight in: the left stick (game.js read(): walk at a small tilt, run at full) and the right stick
 // (cam.turn, the mouse's own path, so every camera clamp still holds).
-// Layout, RDR2-like: R2 cut, ✕ dash, △ block (hold: raise the stance), R3 crouch, R1 finish, L1 sword magic, L2 the Rift.
+// Layout, RDR2-like: R2 cut, ✕ dash, △ block (hold: raise the stance), R3 crouch, R1 finish, L1 sword magic, L2 a man on his knees.
 import {K,device,setFamily,onPad,padName,name as keyName} from './keys.js'
 
 const DZ=.15,TRIG_ON=.2,TRIG_OFF=.12,HOLD=.45,REPEAT0=.34,REPEAT=.085
@@ -87,10 +87,10 @@ function uiButton(i){
   case B.circle:return {start(){tap('Escape')}}
   case B.l1:return tab>=0?{start(){tap('KeyQ')}}:null
   case B.r1:return tab>=0?{start(){tap('KeyE')}}:null
-  // Skills: □ △ R2 put the technique in slot 1 2 3. Map: △ takes the mark away, L2/R2 zoom.
-  case B.square:return tab===2?{start(){tap('Digit1')}}:null
-  case B.triangle:return tab===2?{start(){tap('Digit2')}}:tab===1?{start(){tap('KeyX')}}:null
-  case B.r2:return tab===2?{start(){tap('Digit3')}}:tab===1?{start(){tap('Equal')},held(dt,t){if(t>.3&&(this.z=(this.z||0)+dt)>.12){this.z=0;tap('Equal')}}}:null
+  // Arts: □ △ R2 put the art in slot 1 2 3. Map: △ takes the mark away, L2/R2 zoom.
+  case B.square:return tab===4?{start(){tap('Digit1')}}:null
+  case B.triangle:return tab===4?{start(){tap('Digit2')}}:tab===1?{start(){tap('KeyX')}}:null
+  case B.r2:return tab===4?{start(){tap('Digit3')}}:tab===1?{start(){tap('Equal')},held(dt,t){if(t>.3&&(this.z=(this.z||0)+dt)>.12){this.z=0;tap('Equal')}}}:null
   case B.l2:return tab===1?{start(){tap('Minus')},held(dt,t){if(t>.3&&(this.z=(this.z||0)+dt)>.12){this.z=0;tap('Minus')}}}:null
   case B.share:case B.touch:return tab>=0?{start(){tap(K.map)}}:null
   // Options leaves any screen: the menu, the pause (with its pages), a scene (skip).

@@ -8,7 +8,8 @@ import {Effects} from './effects.js'
 import {skills,skillOf} from './data.js'
 import {inside} from './state.js'
 import {mark} from './prompt.js'
-import {shoulder,chiburi} from './techniques.js'
+import {shoulder,chiburi,flickTarget} from './techniques.js'
+import {ORDER,FOCUS,DOUBLE,STEP,begin,deathStep} from './forms.js'
 const V=THREE.Vector3,PI=Math.PI,E=PI/2,X=new V(1,0,0),rise=move([[1.5,'LayToIdle',0,1.53]],{grip:0,fade:.2})
 const mat=(c,cell=[.05,.08])=>glyphs(new THREE.MeshStandardMaterial({color:c,roughness:1}),{cell,space:'rest',gap:.3})
 // A script is a list of waits. A number waits seconds, a function waits until it is true.
@@ -23,14 +24,18 @@ const guard=function*(s,e){if(!e.attacking)e.begin();s.prompt=e;yield()=>!e.atta
 const generic=function*(s){const e=s.foe('Duelist',1.3,0,{hp:2,max:2});yield .6;cut(s,e);yield .45;cut(s,e);yield 1.6}
 const acts={
  *'Timed Block'(s){const e=s.foe('Recruit',1,0);yield .6;yield*guard(s,e);yield 2},
- *'Patient Eye'(s){s.mark=.89;const e=s.foe('Recruit',1,0);yield .5;yield*guard(s,e);yield 2},
- *'Shoulder Break'(s){s.show='resolve';s.P.resolve=3;const e=s.foe('Duelist',1.6,0,{hp:3,max:3});yield .6;s.key('1');s.P.resolve=2;shoulder(s.F,s.to(e));yield .55;cut(s,e);yield .45;cut(s,e);yield 1.4},
- *'Chiburi'(s){s.show='resolve';s.P.resolve=4;const a=s.foe('Recruit',.9,-.4,{hp:.3,max:.3}),e=s.foe('Duelist',2.6,.6);yield .4;cut(s,a);yield .8;s.F.wet=3;s.key('1');s.P.resolve=3;chiburi(s.F,s.to(e));yield .7;s.P.resolve=3;s.walk(1,.2);yield()=>s.P.pos.distanceTo(e.pos)<3;s.walk();yield*kill(s);yield 1},
- *'Return Cut'(s){const e=s.foe('Duelist',1,0,{hp:4,max:4});yield .5;yield*guard(s,e);yield .42;cut(s,e);yield .25;s.say(e,'+1');yield 1.4},
+ *'Perfect Counter'(s){const e=s.foe('Recruit',1,0);yield .5;yield*guard(s,e);yield 1.5;const c=s.foe('Captain',s.P.pos.x+1.6,s.P.pos.z+.6);yield .3;c.begin([c.rank.patterns[3][0]]);yield*guard(s,c);yield 1.9},
+ *'Shoulder Break'(s){s.place(-2.8,0);const e=s.foe('Duelist',.4,0,{hp:3,max:3});yield .7;s.key('Space');s.P.dash(new V(1,0,0));yield()=>s.P.pos.distanceTo(e.pos)<1.7;shoulder(s.F,e);yield .5;cut(s,e);yield .45;cut(s,e);yield 1.4},
+ *'Chiburi'(s){const a=s.foe('Recruit',.9,-.4,{hp:.3,max:.3}),e=s.foe('Duelist',2.6,.6);yield .4;cut(s,a);yield .45;chiburi(s.F,flickTarget(s.F,a)||e);yield 2.6},
+ *[FOCUS](s){const e=s.foe('Heavy',1,0,{hp:5,max:5});yield .6;s.key('1');begin(s.F,FOCUS);yield .6;for(let i=0;i<3;i++){e.stun(1.4);cut(s,e);yield .5}yield 1.2},
+ *[DOUBLE](s){s.span=6;s.place(-1.6,0);const l=[s.foe('Recruit',0,0,{hp:3.9,max:3.9}),s.foe('Recruit',1.8,.4,{hp:1.9,max:1.9})];yield .5;s.key('1');begin(s.F,DOUBLE);yield .6;for(const e of [l[0],l[0],l[1]]){cut(s,e);yield .7}yield 1.2},
+ *[STEP](s){s.span=8.5;s.place(-1.2,.4);const e=s.foe('Recruit',3.2,-.4);yield .5;s.key('1');for(let i=0;i<12;i++){e.fx.hunt.value=Math.min(1,i/3);yield .06}s.key('Click');e.fx.hunt.value=0;deathStep(s.F,e);yield 2.4},
+ *'Mangekyō Sharingan'(s){s.span=6;s.place(-2.4,0);const l=[[-.4,-.7],[1,.7],[2.2,-.5]].map(([x,z])=>s.foe('Duelist',x,z,{hp:.5,max:.5}));yield .7;s.key('1');s.ground('#7a1712');for(const e of l)e.rate=.14;s.fx.ring(s.P.pos.clone().setY(.1),'#ff3a26',7,.9);yield .5;for(const e of l){s.walk(...s.to(e).normalize().toArray().filter((_,i)=>i!==1));yield()=>s.P.pos.distanceTo(e.pos)<1.7;s.walk();cut(s,e);yield .38}yield 1.4},
+ *'Return Cut'(s){const e=s.foe('Recruit',1,0,{hp:4,max:4});yield .5;yield*guard(s,e);yield .42;cut(s,e);yield .25;s.say(e,'+1');yield 1.4},
  *'Between Blows'(s){s.mark=.76;const e=s.foe('Captain',1.1,0);yield .4;e.begin(e.rank.patterns[0]);yield*guard(s,e);yield()=>!e.attacking;yield()=>e.attacking;yield*guard(s,e);yield 1.6},
  *'Still Point'(s){const e=s.foe('Recruit',1,-.35);s.foe('Recruit',1.1,1);yield .5;yield*guard(s,e);yield 2},
  *'Return the Knife'(s){s.place(-2,0);const e=s.foe('Knife Thrower',2.2,0);yield .4;e.begin();yield()=>s.F.shots.some(k=>k.mesh.position.distanceTo(s.P.pos)<2.6);s.key('F');s.F.block();yield 2},
- *'Iron Wrist'(s){const e=s.foe('Duelist',1,0,{hp:9,max:9});yield .4;yield*guard(s,e);yield .12;const t=s.t;while(e.opened){s.say(e,'open '+(s.t-t).toFixed(1));yield .05}yield 1},
+ *'Iron Wrist'(s){const e=s.foe('Heavy',1,0,{hp:9,max:9});yield .4;e.begin(e.rank.patterns[0]);yield*guard(s,e);yield .12;const t=s.t;while(e.opened){s.say(e,'open '+(s.t-t).toFixed(1));yield .05}yield 1},
  *'Flowing Cut'(s){s.place(0,0);const l=[[1.3,0],[-.7,1.35],[-.7,-1.35]].map(([x,z])=>s.foe('Recruit',x,z,{hp:4,max:4}));yield .5;for(let i=0;i<3;i++){cut(s,l[0]);yield .5}yield 1.3},
  *'Last Stand'(s){s.show='hp resolve';s.P.hp=1;const e=s.foe('Recruit',1,0);yield .6;yield*guard(s,e);yield 2},
  *'High Stance'(s){s.place(-2.6,0);const e=s.foe('Heavy',1.4,0);yield .3;yield*stance(s,e);yield 1.6},
@@ -38,7 +43,7 @@ const acts={
  *'Falling Sky'(s){const l=[s.foe('Recruit',1,0),s.foe('Recruit',.8,1.2),s.foe('Recruit',.8,-1.2)];yield .3;yield*stance(s,l[0]);yield 1.8},
  *'Second Reed'(s){s.place(-2.4,0);const e=s.foe('Heavy',0,0,{hp:6,max:6});s.low=true;yield .5;reed(s,e);yield .62;reed(s,e);yield 1.6},
  *'Unbroken Circle'(s){s.place(0,0);const l=[[1.5,0],[-.9,1.3],[-.9,-1.3]].map(([x,z])=>s.foe('Recruit',x,z));yield .5;for(const e of l)e.begin();yield*guard(s,l[0]);yield 2},
- *'Ground Execution'(s){s.show='resolve';s.P.resolve=3;const e=s.foe('Duelist',.8,0);yield .3;yield*guard(s,e);yield .3;s.P.resolve=3;yield*kill(s);yield 1},
+ *'Ground Execution'(s){s.show='resolve';s.P.resolve=3;const e=s.foe('Heavy',.8,0);yield .3;e.begin(e.rank.patterns[0]);yield*guard(s,e);yield .5;s.P.resolve=3;yield*kill(s);yield 1},
  *'Combat Execution'(s){s.show='resolve';s.P.resolve=5;s.foe('Spearman',.8,0);yield .7;yield*kill(s);yield 1},
  *'Brutal Execution'(s){s.P.resolve=5;s.foe('Recruit',.6,0);s.foe('Duelist',1.7,1.2);s.foe('Duelist',1.7,-1.2);yield .6;yield*kill(s);yield 1.6},
  *'Chain Execution'(s){s.P.resolve=5;s.foe('Recruit',.6,0);s.foe('Recruit',1.8,.9);yield .6;yield*kill(s);yield 1.6},
@@ -50,7 +55,7 @@ const acts={
  *'Five Graves'(s){s.P.resolve=5;s.foe('Recruit',.5,0);s.foe('Recruit',1.7,1);s.foe('Recruit',1.7,-1);yield .6;yield*kill(s);yield 1.6},
  'Silent Kill':silent(1),'Second Shadow':silent(2),'Third Shadow':silent(3),'Fourth Shadow':silent(4),'Fifth Shadow':silent(5),
  *'Soft Step'(s){s.place(-3,1.2);s.span=6;s.foe('Recruit',0,-1.2,{aware:false,yaw:PI,facing:PI});s.walk(1,0);let k=0;while(s.P.pos.x<3){if(k++%5===0){s.fx.ring(s.P.pos.clone().setY(.05),'#57534a',3,.8);s.fx.ring(s.P.pos.clone().setY(.06),'#f1e7cf',1.5,.8)}yield .1}s.walk();yield .5},
- *'Straw Man'(s){s.place(0,1);const e=s.foe('Recruit',-2.6,-1.1,{aware:false,yaw:E,facing:E});yield .5;s.key('1');const h=s.P.hat.clone();h.position.set(0,.95,1);s.add(h);s.P.hat.visible=false;s.low=true;s.walk(1,.15);s.F.lure={pos:new V(0,0,.4)};e.still_=false;yield 3.4;s.walk()},
+ *'Straw Man'(s){s.place(0,1);const e=s.foe('Recruit',-2.6,-1.1,{aware:false,yaw:E,facing:E});yield .5;const h=s.P.hat.clone();h.position.set(0,.95,1);s.add(h);s.P.hat.visible=false;s.low=true;s.walk(1,.15);s.F.lure={pos:new V(0,0,.4)};e.still_=false;yield 3.4;s.walk()},
  *'Drag'(s){s.place(-1.9,0);const e=s.foe('Recruit',0,0,{aware:false,yaw:E,facing:E});s.low=true;yield .6;cut(s,e);yield 2.8},
  *'Rope Walker'(s){s.span=6;for(let i=0;i<17;i++)s.box(-4+i*.5,-.02,.6,.44,.06,1.3,'#7a5c3c');s.place(-3,.6);s.foe('Recruit',.4,-1.6,{aware:false,yaw:PI,facing:PI});s.walk(1,0);let k=0;while(s.P.pos.x<3){if(k++%5===0)s.fx.ring(s.P.pos.clone().setY(.08),'#f1e7cf',.8,.7);yield .1}s.walk();yield .4},
  *'No Shadow'(s){s.place(-1.9,0);const e=s.foe('Recruit',0,0,{aware:false,yaw:E,facing:E}),o=s.foe('Recruit',2.3,.7,{aware:false,yaw:-E,facing:-E});s.low=true;yield .5;cut(s,e);yield .7;s.ghost=true;s.say(o,'?');s.walk(.25,1);yield 2.6;s.walk()},
@@ -108,7 +113,7 @@ export class Rehearsal{
  play(name){this.name=name;this.again()}
  again(){const was=Fighter.world;Fighter.world=null;try{this.begin()}finally{Fighter.world=was}}
  begin(){
-  const s=skillOf[this.name],P=this.P,list=[this.name];if(s.branch==='Stealth'&&s.kind==='core')for(let k=s.needs;k;k=skillOf[k]?.needs)list.push(k);else if(s.branch==='Stealth')list.push('Silent Kill');if(!list.includes('Timed Block'))list.push('Timed Block');if(s.branch==='Execution'||this.name==='Trophy Hand')for(const n of ['Ground Execution','Combat Execution'])if(!list.includes(n))list.push(n)
+  const s=skillOf[this.name]||{},P=this.P,list=[this.name];if(s.branch==='Stealth'&&s.kind==='core')for(let k=s.needs;k;k=skillOf[k]?.needs)list.push(k);else if(s.branch==='Stealth')list.push('Silent Kill');if(!list.includes('Timed Block'))list.push('Timed Block');if(['Still Point','Iron Wrist','Ground Execution','Known Habits','Unbroken Circle'].includes(this.name))list.push('Perfect Counter');if(s.branch==='Execution'||this.name==='Trophy Hand')for(const n of ['Ground Execution','Combat Execution'])if(!list.includes(n))list.push(n)
   // One skill at a time, so nothing else gets the credit.
   this.state.skills=list;this.state.flags={};this.clear();this.hide(false)
   inside(this.state,()=>{P.reset();P.stop?.(.01);P.draw(false);P.guard=0;P.fx.gone.value=0;P.hat.visible=true;P.crouch=false;this.place(-1.2,0);Object.assign(this.F,{freeze:0,slow:0,shake:0,zoom:0,silents:0,blood:0,tags:0,edge:0})})
@@ -124,7 +129,7 @@ export class Rehearsal{
    P.update(dt,this.input,this.low,this.t,this.wind,F,this.aim);if(F.slow>0){F.slow-=real;dt*=.35}
    for(const e of [...F.enemies,...F.allies])e.update(dt,P,this.t,this.wind,F);F.shake=0
    if(this.dark)for(const e of this.dark)e.fx.gone.value=1;if(this.lit)for(const e of this.lit)e.fx.gone.value*=1-follow(.25,real);if(this.ghost)P.fx.gone.value+=(.72-P.fx.gone.value)*follow(.2,real)
-   this.sway?.();this.fx.floor=.03;P.finish();for(const e of [...F.enemies,...F.allies])e.finish()
+   this.blue_=!!this.prompt&&F.blue(this.prompt);this.sway?.();this.fx.floor=.03;P.finish();for(const e of [...F.enemies,...F.allies])e.finish()
   })}finally{Fighter.world=was}
   if(this.restart){this.restart=false;this.again()}
   if(this.pressed&&(this.pressed.t-=real)<=0)this.pressed=null;for(const [e,s] of this.speech)if((s.t-=real)<=0)this.speech.delete(e)
@@ -140,7 +145,7 @@ export class Rehearsal{
   const list=[];if(this.prompt?.attacking)list.push({e:this.prompt,ring:true});for(const [e,s] of this.speech)list.push({e,text:s.text});for(const e of this.F.alive)if(e.aware&&(e.hp<e.max||e.rank.skilled))list.push({e,bar:'■'.repeat(Math.ceil(Math.max(0,e.hp)))+'□'.repeat(Math.max(0,Math.ceil(e.max-Math.ceil(Math.max(0,e.hp)))))})
   while(this.tags.length<list.length||this.tags[0]?.parentNode!==box&&this.tags.length){if(this.tags.length&&this.tags[0].parentNode!==box){this.tags=[];continue}const t=document.createElement('div');t.className='tag';t.innerHTML='<b></b><span></span><u></u>';box.append(t);this.tags.push(t)}
   const r=box.getBoundingClientRect();this.tags.forEach((t,i)=>{const o=list[i];t.hidden=!o;if(!o)return;const v=o.e.pos.clone();v.y+=2.25*(o.e.size||1);v.project(c);t.style.transform=`translate(${(v.x+1)/2*w-r.left}px,${(1-v.y)/2*h-r.top}px)`
-   const [b,s,u]=t.children;mark(b,o.ring&&{key:'F',left:Math.max(0,o.e.left/o.e.window),mark:this.mark||0});s.hidden=!o.bar;u.hidden=!o.text;if(o.bar)s.textContent=o.bar;if(o.text)u.textContent=o.text})
+   const [b,s,u]=t.children;mark(b,o.ring&&{key:'F',left:Math.max(0,o.e.left/o.e.window),mark:this.mark||0,blue:this.blue_});s.hidden=!o.bar;u.hidden=!o.text;if(o.bar)s.textContent=o.bar;if(o.text)u.textContent=o.text})
  }
 }
 const P_trail=p=>p.trail.mesh

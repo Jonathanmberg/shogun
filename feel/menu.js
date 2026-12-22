@@ -4,11 +4,12 @@ import {skills,branches,items,armors,swords,magics} from './data.js'
 import {picture,frame} from './icons.js'
 import {Chart} from './chart.js'
 import {Stage} from './stage.js'
-import {is as keyIs,onPad,padName as P,device} from './keys.js'
-import {TECHNIQUES} from './techniques.js'
+import {is as keyIs,onPad,padName as P,name as keyName} from './keys.js'
+import {ARTS,RIFT,ABOUT,WHERE,owned} from './arts.js'
 import {seven,heading} from './missions.js'
 const $=s=>document.querySelector(s),E=(t,c,x='')=>{const e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e}
-const tabs=['Gear','Map','Skills','Journal'],keys={KeyI:0,KeyM:1}
+// The number is the page (map is 1 everywhere, letters.js counts on it); ORDER is how they stand in the bar.
+const tabs=['Gear','Map','Skills','Journal','Arts'],ORDER=[0,1,2,4,3]
 document.head.append(Object.assign(document.createElement('style'),{textContent:`
 /* The map is ready before you ask for it: open fast (QA r1 #11). */
 #menu.in{animation-duration:.2s}
@@ -20,42 +21,54 @@ document.head.append(Object.assign(document.createElement('style'),{textContent:
 .about .sin i{display:inline;margin-left:12px;font-style:normal;font-size:12px;color:#8f887a;letter-spacing:.5px}.about .sin p{margin:2px 0 0;font-size:13px;line-height:1.4;color:#b9b09c}
 .about .sin.dead{opacity:.45;border-left-style:dotted}.about .sin.dead b{text-decoration:line-through;text-decoration-thickness:1px}.about .sin.on b::after{content:"  ◆ following";font:400 11px "Game Mono",Menlo,monospace;letter-spacing:1px;color:#e4b65c}
 .paths .gap{margin-bottom:14px}
+#page.arts{display:grid;grid-template-columns:minmax(300px,1fr) min(38vw,600px);gap:5vw;align-items:center;padding:20px 0}
+.arts .slots{display:flex;gap:14px;margin-bottom:34px}.arts .slots button{flex:1;min-height:78px;padding:12px 14px;border:1px solid #4a463e;text-align:left;color:#fff;display:flex;flex-direction:column;justify-content:space-between;transition:border-color .2s,background .2s,box-shadow .2s}
+.arts .slots button:hover{border-color:#f4ecd8}.arts .slots button.on{border-color:#fff;box-shadow:0 0 18px #ffffff30}.arts .slots kbd{align-self:flex-start;font:600 12px/1 Inter,sans-serif;padding:4px 7px;border:1px solid #8d877a;border-radius:3px;color:#d9d0bb}.arts .slots span{font-size:14px;letter-spacing:.5px}.arts .slots .empty span{color:#6f6a5f}
+.arts .art{display:flex;align-items:center;gap:18px;width:100%;padding:13px 6px;text-align:left;font-size:18px;letter-spacing:.5px;color:#fff;border-top:1px solid #ffffff12}.arts .art b{flex:none;width:11px;height:11px;transform:rotate(45deg);border:1px solid #fff}.arts .art.own b{background:#fff;box-shadow:0 0 14px #ffffff90}.arts .art.shut{opacity:.36}.arts .art.shut:hover,.arts .art.shut.on{opacity:.75}.arts .art.on{text-shadow:0 0 16px #f4ecd866}.arts .art kbd{margin-left:auto;font:600 11px/1 Inter,sans-serif;padding:4px 7px;border:1px solid currentColor;border-radius:3px}
 .node em.cost{display:block;margin-top:1px;font:400 10px/1 "Game Mono",Menlo,monospace;letter-spacing:1px;color:#8d877a;font-style:normal}.node.can em.cost{color:#e4b65c}
-.about .equip{display:flex;gap:8px;margin:14px 0 0;flex-wrap:wrap}.about button.equip{display:inline-flex;align-items:center;gap:8px;margin:0}.about button.equip kbd{font:600 11px/1 Inter,sans-serif;padding:3px 6px;border:1px solid currentColor;border-radius:3px}
-.about button.equip.on{color:#e4b65c;border-color:#e4b65c}
+.about .unlock{display:flex;align-items:center;gap:16px;width:min(360px,100%);margin:18px 0 0;padding:13px 18px;border:1px solid #f4ecd8;background:#f4ecd8;color:#0a0b0a;letter-spacing:1px;cursor:pointer;transition:background .15s,box-shadow .15s,transform .08s}
+.about .unlock b{font:600 16px/1 inherit;font-family:inherit}.about .unlock span{font-size:13px;opacity:.75}.about .unlock kbd{margin-left:auto;font:600 11px/1 Inter,sans-serif;padding:4px 7px;border:1px solid currentColor;border-radius:3px;opacity:.7}
+.about .unlock:hover{background:#fff;box-shadow:0 0 22px #f4ecd866;text-shadow:none}.about .unlock:active{transform:scale(.98)}
+.about .unlock.no{border:1px solid #4a463e;background:none;color:#8d877a;cursor:default}.about .unlock.no:hover{box-shadow:none}.about p.got{margin-top:18px;color:#fff;letter-spacing:1px}.about p.got::before{content:"";display:inline-block;width:9px;height:9px;margin:0 12px 1px 4px;transform:rotate(45deg);background:#fff;box-shadow:0 0 12px #fff}
+/* Locked is faded, next in line is plain, ready to unlock is bright, unlocked is filled white. */
+.node{transition:color .3s,opacity .3s}.node.shut{opacity:.36}.node.shut:hover,.node.shut.on{opacity:.75}.node.next{color:#a49b88}.node.can{color:#fff}.node.can b{border-width:2px;animation:ready 1.8s ease-in-out infinite}
+.node.own{color:#fff}.node.own b,.node.sealed.own b{background:#fff;border-color:#fff;box-shadow:0 0 14px #ffffff90}.node.own.on b,.node.own:hover b{box-shadow:0 0 0 4px #040505,0 0 0 5px #fff,0 0 18px 5px #ffffff70}.node.fresh b{animation:filled .7s ease-out}
+@keyframes ready{50%{box-shadow:0 0 14px 2px #ffffff80}}@keyframes filled{0%{background:#040505;transform:rotate(45deg) scale(.6)}45%{background:#fff;transform:rotate(45deg) scale(1.9);box-shadow:0 0 40px 10px #fff}}
 `}))
+// The skill before it is yours and nothing but points stands in the way.
+const reach=s=>/skill points/.test(blocked(s.name))||!blocked(s.name)
 export class Menu{
  constructor(land,{renderer,kit,lens}){this.land=land;this.tab=0;this.open=false;this.branch=0;this.skill=0;this.entry=0;this.pick=null;this.stage=new Stage(renderer,kit,lens);this.chart=new Chart(land);this.ready()
   // Draw the map sheet while the title is up, so M opens it at once.
   const pre=()=>{if(!this.chart.sheet)this.chart.build()};(window.requestIdleCallback||setTimeout)(pre,{timeout:2500})}
  ready(){
-  const nav=$('#menu nav');tabs.forEach((t,i)=>{const b=E('button','',t);b.onclick=()=>this.go(i);nav.append(b)})
+  const nav=$('#menu nav');ORDER.forEach(i=>{const b=E('button','',tabs[i]);b.onclick=()=>this.go(i);nav.append(b)})
   addEventListener('keydown',e=>{if(!this.open)return
-   const k=e.code,n=tabs.length;const kk=keyIs(k,'gear')?0:keyIs(k,'map')?1:undefined;if(k==='Tab'||k==='Escape'||keyIs(k,'menu')||kk===this.tab)this.toggle(false);else if(kk!==undefined)this.go(kk);else if(k==='KeyQ')this.go((this.tab+n-1)%n);else if(k==='KeyE')this.go((this.tab+1)%n)
+   const k=e.code,n=tabs.length;const kk=keyIs(k,'gear')?0:keyIs(k,'map')?1:undefined;if(k==='Tab'||k==='Escape'||keyIs(k,'menu')||kk===this.tab)this.toggle(false);else if(kk!==undefined)this.go(kk);else if(k==='KeyQ'||k==='KeyE')this.go(ORDER[(ORDER.indexOf(this.tab)+(k==='KeyE'?1:n-1))%n])
    else if(this.tab===1){const d={KeyA:[-1,0],ArrowLeft:[-1,0],KeyD:[1,0],ArrowRight:[1,0],KeyW:[0,-1],ArrowUp:[0,-1],KeyS:[0,1],ArrowDown:[0,1]}[k];if(d)this.chart.pan(...d);else if(k==='Equal')this.chart.zoom(1.3);else if(k==='Minus')this.chart.zoom(1/1.3);else if(k==='Backspace'||k==='KeyX')this.land.way.clear();else if(k==='Enter'||k==='Space'){const c=this.chart;if(c.W)c.click([c.W/2,c.H/2],0)}else return}
-   else if(this.tab===2&&/^(Digit|Numpad)[1-3]$/.test(k)){const s=skills.filter(s=>s.branch===branches[this.branch])[this.skill];if(s&&(this.form_||this.tech?.learned().includes(s.name)))this.tech.pick(this,s.name,+k.slice(-1)-1)}
-   else if(this.tab===2&&['ArrowLeft','KeyA'].includes(k)){this.branch=(this.branch+4)%5;this.skill=0;this.draw()}else if(this.tab===2&&['ArrowRight','KeyD'].includes(k)){this.branch=(this.branch+1)%5;this.skill=0;this.draw()}
+   else if(this.tab===4&&/^(Digit|Numpad)[1-3]$/.test(k))this.put(+k.slice(-1)-1)
+   else if(this.tab===2&&['ArrowLeft','KeyA'].includes(k)){this.branch=(this.branch+4)%5;this.aim();this.draw()}else if(this.tab===2&&['ArrowRight','KeyD'].includes(k)){this.branch=(this.branch+1)%5;this.aim();this.draw()}
    else if(this.tab===0&&/^(Arrow|Key[WASD])/.test(k))this.move({ArrowLeft:-1,KeyA:-1,ArrowRight:1,KeyD:1,ArrowUp:-4,KeyW:-4,ArrowDown:4,KeyS:4}[k]||0)
    else if(['ArrowUp','KeyW'].includes(k))this.step(-1);else if(['ArrowDown','KeyS'].includes(k))this.step(1);else if(k==='Enter'||k==='Space')this.tab===0?this.act():$('#menu .act')?.click();else return
    e.preventDefault();e.stopImmediatePropagation()},true)
   addEventListener('resize',()=>{if(this.open&&this.tab!==1)this.draw()})
  }
- step(d){const n=this.tab===2?skills.filter(s=>s.branch===branches[this.branch]).length:this.pages().length;if(!n)return;const k=this.tab===2?'skill':'entry';this[k]=(this[k]+d+n)%n;this.draw()}
+ step(d){if(this.tab===4){this.art=((this.art||0)+d+ARTS.length)%ARTS.length;return this.draw()}const n=this.tab===2?skills.filter(s=>s.branch===branches[this.branch]).length:this.pages().length;if(!n)return;const k=this.tab===2?'skill':'entry';this[k]=(this[k]+d+n)%n;this.draw()}
  toggle(on=!this.open,tab){
-  if(on&&(this.land.busy||this.land.quiet&&this.land.hud.talking))return;this.open=on;const m=$('#menu');if(tab!==undefined)this.tab=tab
+  if(on&&(this.land.busy||this.land.quiet&&this.land.hud.talking))return;this.open=on;const m=$('#menu');if(tab!==undefined)this.tab=tab;if(on)this.aim()
   document.body.classList.toggle('menu',on);m.hidden=!on;if(on){m.classList.remove('in');void m.offsetWidth;m.classList.add('in');this.pick=null;this.stage.open();this.draw()}else{this.stage.rehearse(null);save()}
  }
  both(){this.toggle(true,0)}
- go(i){if(i===this.tab)return;this.tab=i;this.pick=null;if(i===0)this.stage.open();this.draw()}
+ go(i){if(i===this.tab)return;this.tab=i;this.pick=null;if(i===2)this.aim();if(i===0)this.stage.open();this.draw()}
  // Called every frame while the menu is open.
  frame(dt){
   dt=Math.min(.05,dt);this.stage.step(dt,this.tab);const f=$('#menu .figure')||$('#menu .scene');let at=null;if(f){const r=f.getBoundingClientRect();at={x:r.left+r.width/2,y:r.top+r.height*.5,h:r.height}}
-  f?.style.setProperty('--aura','#'+this.stage.air.color.value.getHexString());this.stage.draw(at,dt);if(this.tab===2&&this.stage.play?.on)this.hints();if(this.tab===1)this.chart.draw(dt)
+  f?.style.setProperty('--aura','#'+this.stage.air.color.value.getHexString());this.stage.draw(at,dt);if((this.tab===2||this.tab===4)&&this.stage.play?.on)this.hints();if(this.tab===1)this.chart.draw(dt)
  }
  draw(){
-  const b=$('#page');b.replaceChildren();b.className=['gear','map','tree','notes'][this.tab];document.querySelectorAll('#menu nav button').forEach((x,i)=>x.classList.toggle('on',i===this.tab));$('#menu').dataset.tab=this.tab
-  $('#menu .points').textContent=this.tab===2?state.points+(state.points===1?' point':' points'):this.tab===0?state.coins+' coins':'';$('#menu footer').textContent=onPad()?[P('ok')+' wear or use   ·   '+P('back')+' back   ·   '+P('magic')+' '+P('finish')+' change page',P('move')+' move   ·   '+P('ok')+' set your mark at the cross   ·   '+P('block')+' take it away   ·   '+P('rift')+' '+P('attack')+' zoom','← → change path   ·   '+P('ok')+' learn   ·   '+P('interact')+' '+P('block')+' '+P('attack')+': put a technique in slot 1 2 3',P('magic')+' '+P('finish')+' change page'][this.tab]:['Click to wear or use   ·   Drag him to turn','Click: set your mark   ·   Right click: take it away   ·   Scroll: closer   ·   Drag: move','A and D change path   ·   Enter: learn   ·   1 2 3: put a technique in a slot',''][this.tab]
-  ;[this.gear,this.map,this.tree,this.journal][this.tab].call(this,b);for(const e of b.querySelectorAll('.frame'))frame(e,e.classList.contains('slot')?.8:1)
+  const b=$('#page');b.replaceChildren();b.className=['gear','map','tree','notes','arts'][this.tab];document.querySelectorAll('#menu nav button').forEach((x,i)=>x.classList.toggle('on',ORDER[i]===this.tab));$('#menu').dataset.tab=this.tab
+  $('#menu .points').textContent=this.tab===2?state.points+(state.points===1?' point':' points'):this.tab===0?state.coins+' coins':'';$('#menu footer').textContent=onPad()?[P('ok')+' wear or use   ·   '+P('back')+' back   ·   '+P('magic')+' '+P('finish')+' change page',P('move')+' move   ·   '+P('ok')+' set your mark at the cross   ·   '+P('block')+' take it away   ·   '+P('rift')+' '+P('attack')+' zoom','← → change path   ·   '+P('ok')+' unlock',P('magic')+' '+P('finish')+' change page',P('interact')+' '+P('block')+' '+P('attack')+': put it on '+P('tech1')+' '+P('tech2')+' '+P('tech3')][this.tab]:['Click to wear or use   ·   Drag him to turn','Click: set your mark   ·   Right click: take it away   ·   Scroll: closer   ·   Drag: move','A and D change path   ·   Enter: unlock','','W and S choose   ·   1 2 3: put it on that key'][this.tab]
+  ;[this.gear,this.map,this.tree,this.journal,this.arts][this.tab].call(this,b);for(const e of b.querySelectorAll('.frame'))frame(e,e.classList.contains('slot')?.8:1)
  }
  // ---- gear: you on the left, what you wear in the middle, what you carry on the right ----
  get things(){return [...state.armors.filter(n=>n!==state.armor).map(n=>['armor',n]),...state.swords.filter((n,i,a)=>n!==state.sword&&a.indexOf(n)===i).map(n=>['sword',n]),...Object.keys(state.bag).map(n=>['thing',n])].filter(([k,n],i,a)=>a.findIndex(o=>o[0]===k&&o[1]===n)===i)}
@@ -83,15 +96,29 @@ export class Menu{
  // ---- map ----
  map(b){const s=E('div','sheet');b.append(s);const now=E('p','now'),say=()=>{const [t,,g]=this.land.goalStep();now.replaceChildren(E('b','',t||''));if(g?.why)now.append(E('span','',g.why))};say();this.chart.onPick=say;b.append(now);this.chart.open(s)}
  // ---- skills ----
+ // The page opens on the first skill you can unlock now; else the next one in line; else the first.
+ aim(){const l=skills.filter(s=>s.branch===branches[this.branch]),i=l.findIndex(s=>!blocked(s.name)),j=l.findIndex(s=>!has(s.name)&&reach(s));this.skill=i>=0?i:j>=0?j:0}
+ unlock(s){if(!learn(s.name)){this.land.hud.toast(blocked(s.name));return}this.stage.surge=1;this.fresh=s.name;save();this.draw();this.fresh=null}
  tree(b){
-  const l=E('div','paths');b.append(l);branches.forEach((n,i)=>{const r=E('button',i===this.branch?'on':'',n);r.onclick=()=>{this.branch=i;this.skill=0;this.draw()};l.append(r)})
+  const l=E('div','paths');b.append(l);branches.forEach((n,i)=>{const r=E('button',i===this.branch?'on':'',n);r.onclick=()=>{this.branch=i;this.aim();this.draw()};l.append(r)})
   const list=skills.filter(s=>s.branch===branches[this.branch]),t=E('div','web');b.append(t)
-  list.forEach((s,i)=>{const why=blocked(s.name),e=E('button','node '+s.kind+(has(s.name)?' own':why?' shut':' can')+(i===this.skill?' on':'')),mates=list.filter(o=>o.kind==='side'&&o.tier===s.tier),all=list.filter(o=>o.kind==='side'),n=all.indexOf(s);e.style.gridRow=s.tier;e.style.gridColumn=s.kind==='side'?(mates.indexOf(s)?mates.indexOf(s)===1?(all.indexOf(mates[0])%2?1:3):n%2?3:1:n%2?3:1):2;e.append(E('b'),E('span','',s.name));if(!has(s.name)&&s.kind!=='sealed')e.append(E('em','cost',s.cost+' pt'));e.onclick=()=>{this.skill=i;this.draw()};t.append(e)})
-  const s=list[this.skill],d=E('div','about'),why=blocked(s.name);b.append(d);this.tech?.strip(this,d,s.name);d.append(E('h2','',s.name),E('p','',s.text));if(s.kind==='sealed')d.append(E('p','dim',s.site+'. '+s.rite));if(has(s.name))d.append(E('p','dim','Yours'));else{const u=E('button','act'+(why?' no':''),why||(s.kind==='sealed'?'Learn':'Learn · '+s.cost+' points'));u.onclick=()=>{if(learn(s.name)){this.land.hud.toast('Learned '+s.name);this.stage.surge=1; this.draw()}};d.append(u)}
-  // A learned technique: one button per slot, clickable, and on a pad the same buttons the slots answer (□ △ R2 / X Y RT).
-  if(this.tech&&TECHNIQUES.includes(s.name)&&has(s.name)){const row=E('div','equip'),keys=onPad()?(device.family==='xbox'?['X','Y','RT']:['□','△','R2']):['1','2','3'],on=this.tech.slots.indexOf(s.name)
-   keys.forEach((k,i)=>{const b=E('button','act equip'+(on===i?' on':''));b.append(E('kbd','',k),document.createTextNode(on===i?'On '+(i+1):'Equip to '+(i+1)));b.onclick=()=>{this.tech.pick(this,s.name,i)};row.append(b)});d.append(row)}
-  const v=E('div','scene');v.innerHTML='<div class="over"></div><div class="pips"></div><kbd hidden></kbd><div class="pockets" hidden></div>';v.querySelector('.pockets').innerHTML='<i></i>'.repeat(28);d.append(v);this.stage.rehearse(s.name)
+  list.forEach((s,i)=>{const why=blocked(s.name),e=E('button','node '+s.kind+(has(s.name)?' own':!why?' can':reach(s)?' next':' shut')+(this.fresh===s.name?' fresh':'')+(i===this.skill?' on':'')),mates=list.filter(o=>o.kind==='side'&&o.tier===s.tier),all=list.filter(o=>o.kind==='side'),n=all.indexOf(s);e.style.gridRow=s.tier;e.style.gridColumn=s.kind==='side'?(mates.indexOf(s)?mates.indexOf(s)===1?(all.indexOf(mates[0])%2?1:3):n%2?3:1:n%2?3:1):2;e.append(E('b'),E('span','',s.name));if(!has(s.name)&&s.kind!=='sealed')e.append(E('em','cost',s.cost+' pt'));e.onclick=()=>{this.skill=i;this.draw()};t.append(e)})
+  const s=list[this.skill],d=E('div','about'),why=blocked(s.name);b.append(d);d.append(E('h2','',s.name),E('p','',s.text));if(s.kind==='sealed')d.append(E('p','dim',s.site+'. '+s.rite));if(has(s.name))d.append(E('p','got','Unlocked'));else{const u=E('button','act unlock'+(why?' no':''));u.append(E('b','',why?'Locked':'Unlock'),E('span','',why||s.cost+' points'));if(!why)u.append(E('kbd','',onPad()?P('ok'):'Enter'));u.onclick=()=>this.unlock(s);d.append(u)}
+  this.scene(d,s.name)
+ }
+ scene(d,name){
+  const v=E('div','scene');v.innerHTML='<div class="over"></div><div class="pips"></div><kbd hidden></kbd><div class="pockets" hidden></div>';v.querySelector('.pockets').innerHTML='<i></i>'.repeat(28);d.append(v);this.stage.rehearse(name)
+ }
+ // ---- arts: five, learned out in the world, three of them on 1, 2 and 3 ----
+ put(i){const n=ARTS[this.art];if(!owned(n)){this.land.hud.toast(WHERE[n]);return}this.tech.pick(this,n,i)}
+ arts(b){
+  const on=this.tech.slots,own=ARTS.map(owned);if(this.art===undefined)this.art=Math.max(0,own.indexOf(true));const pad=onPad(),keys=[1,2,3].map(i=>pad?P('tech'+i):keyName('tech'+i))
+  const l=E('div'),w=E('div','slots');b.append(l);l.append(w)
+  on.forEach((n,i)=>{const x=E('button',(n?'':'empty')+(n&&n===ARTS[this.art]?' on':''));x.append(E('kbd','',keys[i]),E('span','',n||'Empty'));x.onclick=()=>this.put(i);w.append(x)})
+  ARTS.forEach((n,i)=>{const x=E('button','art'+(own[i]?' own':' shut')+(i===this.art?' on':''));x.append(E('b'),E('span','',n));const k=on.indexOf(n);if(k>=0)x.append(E('kbd','',keys[k]));x.onclick=()=>{this.art=i;this.draw()};l.append(x)})
+  const n=ARTS[this.art],d=E('div','about');b.append(d);d.append(E('h2','',n),E('p','',ABOUT[n]))
+  if(own[this.art]){const k=on.indexOf(n);d.append(E('p','dim',k>=0?'On '+keys[k]+'.':'Choose a key for it.'))}else d.append(E('p','dim',WHERE[n]))
+  if(n===RIFT)this.stage.rehearse(null);else this.scene(d,n)
  }
  // What the small scene needs written over it: the key, the marks and the prompts.
  hints(){

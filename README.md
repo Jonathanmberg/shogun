@@ -24,7 +24,11 @@ Combat is close and deadly: you cut, block, lunge and dash. Soldiers come in ran
 
 Each commander waits in an arena of his own: a toll bridge, a graveyard gate, a sea torii, a snowy summit, a moonlit shrine. You can find the arena early, but he isn't there until you've earned the right to face him. Each one blocks, parries and has a signature attack of his own, and the last ones are hard.
 
-As you go you learn new sword techniques and curses, and a power from a forest of the dead that lets you cut a hole in the world itself. You also learn sword stances:
+Skills you unlock with points are always on. One of them is the perfect counter: press block the moment its key flashes blue, and you cut back.
+
+There are also five combat arts, and you find people out in the world who teach them. You have three keys for five arts, so you have to choose. One lets you point at an enemy you can see, however far away, and be there with your sword in him. The last one, taught by the dead in a forest, cuts a hole in the world itself.
+
+You also learn sword stances:
 
 - **Sun:** your cuts do more damage.
 - **Moon:** you get longer to block, and the enemy's attacks come slower.
@@ -44,9 +48,9 @@ The main story takes about 5–7 hours, and about 20 hours if you explore everyt
 
 Get the file for your computer from the [latest release](../../releases/latest).
 
-- **Mac (Apple Silicon):** `Shogun-0.2.0-mac-arm64.dmg`. Open it and drag Shogun into Applications.
-- **Mac (Intel):** `Shogun-0.2.0-mac-x64.dmg`. Open it and drag Shogun into Applications.
-- **Windows:** `Shogun-Setup-0.2.0.exe`. Run it to install.
+- **Mac (Apple Silicon):** `Shogun-0.3.0-mac-arm64.dmg`. Open it and drag Shogun into Applications.
+- **Mac (Intel):** `Shogun-0.3.0-mac-x64.dmg`. Open it and drag Shogun into Applications.
+- **Windows:** `Shogun-Setup-0.3.0.exe`. Run it to install.
 
 The first time you open it, your computer may warn you about it.
 

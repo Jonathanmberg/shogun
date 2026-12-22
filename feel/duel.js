@@ -29,7 +29,7 @@ export function duel(e,fight,{phases=true,onPhase=null,lines=[],segs=4,allow}={}
  e.clock_=0;e.guards_=0;e.cutsIn_=0
  const struck=e.struck;e.struck=function(...a){
   const o=a[2]||{}
-  if(this.aware&&this.dead===undefined&&this.opened&&!(this.freeT_>0)&&!o.lethal&&(this.guardRate||0)>0){
+  if(this.aware&&this.dead===undefined&&this.opened&&!(this.freeT_>0)&&!o.lethal&&!o.counter&&(this.guardRate||0)>0){
    const mash=this.clock_-(this.guardAt_??-9)<.6;this.cutsIn_++;this.openCuts_=(this.openCuts_||0)+1
    const turn=this.allow!==undefined?this.openCuts_>this.allow:Math.random()<this.guardRate
    if(mash||turn){this.guards_++;this.guardAt_=this.clock_;this.stop?.(.05);this.counter_=mash?.05:this.allow!==undefined?.22:Math.random()<.5?.28:0;this.counterBig_=mash;fight.effects.burst(fight.chest(this),{count:24,color:'#f3eedb',speed:5,life:.3});fight.shake=Math.max(fight.shake,.06)}

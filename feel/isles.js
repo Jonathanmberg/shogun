@@ -6,7 +6,9 @@ import {magics} from './data.js'
 import {dress} from './people.js'
 import {glyphs} from './ascii.js'
 import {solidMaterial,glow} from './structures.js'
-import {FORMS,ORDER} from './forms.js'
+import {ORDER,FOCUS,DOUBLE,STEP} from './forms.js'
+import {EYE,eye} from './sharingan.js'
+import {ABOUT,EYENAME} from './arts.js'
 import {ISLES} from './territories.js'
 import {LETTERS} from './letters.js'
 import {say as voice,voiced} from './voice.js'
@@ -37,8 +39,9 @@ export function isles(land){
  const strawLook={robe:'#9c8650',body:'#8a7646',accent:'#5d4a2a',hat:'#8a7a54',rim:'#b8a36a',steel:'#9c8650',trail:'#9c8650',weapon:'none',lite:true}
  const STRAW={name:'Straw man',hp:.2,rest:[99,99],pace:0,jerks:true,patterns:[],look:strawLook}
  let school=null
- const left=()=>{const m=f().master;return !m||!m.at&&m.at!==0?0:Math.max(0,REST-((state.played||0)-m.at))}
- const next=()=>ORDER.find(n=>!has(n))
+ const left=()=>{const m=f().master;return !m||!m.at&&m.at!==0||state.sins>6?0:Math.max(0,REST-((state.played||0)-m.at))}
+ // Three forms, then the eye. He will not open that for a man who has not killed five Sins.
+ const next=()=>ORDER.find(n=>!has(n))||(has(EYENAME)?undefined:EYENAME),early=()=>next()===EYENAME&&state.sins<EYE.sins
  // A lesson left half way is not learned.
  const undo=()=>{const n=f().trial;if(!n)return;delete f().trial;state.skills=state.skills.filter(s=>s!==n);state.slots=(state.slots||[]).map(s=>s===n?null:s);if(f().trialSlot){state.slots[2]=f().trialSlot;delete f().trialSlot}delete f()['slot:'+n];changed();save()}
  land.isles={left,next,get school(){return school},undo}
@@ -51,8 +54,8 @@ export function isles(land){
   const man=c.person({name:'the old man',look:dress('old',1,{size:.66,robe:'#8f8467',body:'#4a4438',accent:'#c9c2ae',hair:'#e6e4dc'}),dx:-1.7,dz:-.6,yaw:.5,brave:true,work:'Sitting_Idle_Loop'})
   extras(man,{staff:true,beard:true})
   const spots=[[2.6,1.4],[4.6,-.6],[3.2,-2.6]],men=[null,null,null]
-  const straw=i=>{const [x,z]=spots[i],e=fight.spawn(STRAW,X+x,Z+z,{aware:false,danger:0,yaw:Math.atan2(P.pos.x-X-x,P.pos.z-Z-z)});e.straw_=true;e.draw(false);e.guard=0;e.keep=1.2;e.patrol=function(dt){this.speed=0;this.locomote(dt,{dir:this.dir,speed:0,run:0,sneak:0},this.goal,.2)};e.perceive_=false
-   e.onFall=()=>{men[i]=null;if(school&&school.t-school.used<2.2)school.hits++;if(school)land.timers.push({t:2,r:()=>{if(school&&!men[i])men[i]=straw(i)}})};return e}
+  const straw=i=>{const [x,z]=spots[i],e=fight.spawn(STRAW,X+x,Z+z,{aware:false,danger:0,yaw:Math.atan2(P.pos.x-X-x,P.pos.z-Z-z)});e.straw_=true;if(school?.n===DOUBLE)e.hp=e.max=fight.damage*1.6;e.draw(false);e.guard=0;e.keep=1.2;e.patrol=function(dt){this.speed=0;this.locomote(dt,{dir:this.dir,speed:0,run:0,sneak:0},this.goal,.2)};e.perceive_=false
+   e.onFall=()=>{men[i]=null;if(school&&(school.t-school.used<2.2||school.n===EYENAME&&eye.on||school.n===FOCUS&&fight.focus>0||school.n===DOUBLE&&fight.double>0))school.hits++;if(school)land.timers.push({t:2,r:()=>{if(school&&!men[i])men[i]=straw(i)}})};return e}
   const stop=()=>{for(const e of men)if(e&&fight.enemies.includes(e)){e.remove();fight.enemies.splice(fight.enemies.indexOf(e),1)}men.fill(null)}
   const teach=async()=>{
    const n=next();if(!n)return
@@ -61,22 +64,20 @@ export function isles(land){
    man.work='Idle_Loop';man.stop(.4);man.lift=0;await land.after_(1);await speak('The old man','Watch once.')
    for(let k=0;k<3;k++)men[k]=straw(k)
    // He shows it: one turn of the stick, and the straw man nearest him comes apart.
-   man.face0=man.goal=Math.atan2(men[2].pos.x-man.pos.x,men[2].pos.z-man.pos.z);man.work=n==='Falling Mountain'?'Sword_Regular_C':'Sword_Regular_B';man.stop(.1)
-   await land.after_(.45);const e=men[2];if(e&&e.dead===undefined){const h=school?.used;school.used=-9;fx.slash(fight.chest(e),.2,{length:4,width:.12,color:'#f6eccb',life:.3});sfx.play('cut_deep',{at:e,volume:.6});e.die(new V(1,0,0));void h}
+   man.face0=man.goal=Math.atan2(men[2].pos.x-man.pos.x,men[2].pos.z-man.pos.z);man.work=n===STEP?'Sword_Regular_C':'Sword_Regular_B';man.stop(.1)
+   await land.after_(.45);const e=men[2];if(e&&e.dead===undefined&&n!==EYENAME){const h=school?.used;school.used=-9;fx.slash(fight.chest(e),.2,{length:4,width:.12,color:'#f6eccb',life:.3});sfx.play('cut_deep',{at:e,volume:.6});e.die(new V(1,0,0));void h}
    await land.after_(.9);man.work='Idle_FoldArms_Loop';man.stop(.3)
   }
   const done=()=>{const n=school.n;school=null;hud.hint(null);stop();delete f().trial
-   if(f().trialSlot){hud.toast('Choose what goes on 1, 2 and 3 in Skills.');delete f().trialSlot}
-   const m=f().master||{n:0};f().master={n:m.n+1,at:state.played||0};sfx.play('skill',{volume:.8});hud.title('Learned: '+n,FORMS[n].text.replace(/^Technique[^.]*\. /,''),'land');changed();save()
+   if(f().trialSlot){hud.toast('Choose what goes on 1, 2 and 3 in Arts.');delete f().trialSlot}
+   const m=f().master||{n:0};f().master={n:m.n+1,at:state.played||0};sfx.play('skill',{volume:.8});hud.title('Learned: '+n,ABOUT[n],'land');changed();save()
    man.work='Yes';man.stop(.3);land.timers.push({t:1.8,r:()=>{man.work='Sitting_Idle_Loop';man.stop(.5);speak('The old man','Enough. Come back when it has healed.')}})}
-  c.use({x:man.pos.x,z:man.pos.z,r:2.6,label:()=>{const l=left();return !next()?'Bow to him':l>0?'He will teach again in '+Math.ceil(l/60)+' min':'Learn from him'},when:()=>!school&&!fight.hostile.length,
-   act:async()=>{if(!next()||left()>0){man.work='Yes';man.stop(.3);await speak('The old man',next()?'Not yet.':'I have nothing left. Go.');land.timers.push({t:1.6,r:()=>{man.work='Sitting_Idle_Loop';man.stop(.5)}});return}teach()}})
+  c.use({x:man.pos.x,z:man.pos.z,r:2.6,label:()=>{const l=left();return !next()?'Bow to him':early()?'He will teach again when five Sins are dead':l>0?'He will teach again in '+Math.ceil(l/60)+' min':'Learn from him'},when:()=>!school&&!fight.hostile.length,
+   act:async()=>{if(!next()||early()||left()>0){man.work='Yes';man.stop(.3);await speak('The old man',next()?'Not yet.':'I have nothing left. Go.');land.timers.push({t:1.6,r:()=>{man.work='Sitting_Idle_Loop';man.stop(.5)}});return}teach()}})
   c.tick(dt=>{
    if(!school)return;const s=school,p=P;s.t+=dt;p.resolve=5;p.resolveAge=0;p.stamina=p.maxStamina;const T=land.tech
    if(T.cool[s.n]>1)T.cool[s.n]=1;if(T.used===s.n){T.used=null;s.used=s.t}
-   if(!hud.talking)hud.hint('<b>'+(s.i+1)+'</b> '+s.n+' · '+Math.min(3,s.hits)+' of 3')
-   // Still Water needs a blow to answer: he throws a stone at your back.
-   if(s.n==='Still Water'&&p.still_>0&&(s.beat+=dt)>.9){s.beat=0;s.used=s.t;const e=men.filter(e=>e&&e.dead===undefined).sort((a,b)=>flat(a.pos,p.pos)-flat(b.pos,p.pos))[0];if(e){fx.burst(man.pos.clone().setY(man.pos.y+1),{count:3,color:'#c9c2ae',speed:9,dir:p.pos.clone().sub(man.pos).normalize(),life:.35,size:.1});if(flat(e.pos,p.pos)<4.5){fight.hurt(e,.1);s.hits++}}}
+   if(!hud.talking)hud.hint('<b>'+(s.i+1)+'</b> '+s.n+(s.n===STEP?', look at one, click':', then cut')+' · '+Math.min(3,s.hits)+' of 3')
    if(s.hits>=3)done()
    else if(flat(p.pos,{x:X,z:Z})>19||p.dead){school=null;hud.hint(null);stop();undo();man.work='Sitting_Idle_Loop'}
   })

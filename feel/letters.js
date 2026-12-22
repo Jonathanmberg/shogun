@@ -318,9 +318,9 @@ export function letters(land){
   if(flight<=0){flight=18+Math.random()*20;const s=F.seek&&step(F.seek),aims=[...lying_.filter(([id])=>!F['paper:'+id]).map(l=>[l[1],l[2]]),...CARRIERS.filter(c=>F['drop:'+c.id]&&!F['paper:'+c.id]).map(c=>F['drop:'+c.id]),...(s&&s.key&&placed(s.key)?[s.target]:[])].filter(a=>{const d=Math.hypot(a[0]-P.x,a[1]-P.z);return d<150&&d>14})
    if(aims.length&&!land.player.boat)bird(land,P.clone(),aims[Math.floor(Math.random()*aims.length)])}
   // A letter taken but never opened (the game was closed on its line) opens again, once.
-  if(!land.unreadShown){const u=Object.keys(F).find(k=>k.startsWith('unread:'));if(u&&!land.staged&&!hud.foe){land.unreadShown=true;land.after(2,()=>land.staged||hud.foe?(land.unreadShown=false):land.paper(u.slice(7)))}}
+  if(!land.unreadShown&&!land.isles?.school){const u=Object.keys(F).find(k=>k.startsWith('unread:'));if(u&&!land.staged&&!hud.foe){land.unreadShown=true;land.after(2,()=>land.staged||hud.foe||land.isles?.school?(land.unreadShown=false):land.paper(u.slice(7)))}}
   // Story: the first commander you kill, or the first officer, carried orders for a castle.
-  if(!F['paper:castle']&&!F.castleAsked&&state.sins<7&&Date.now()-(land.orderRead_||0)>120000&&!land.staged&&!hud.foe&&(state.sins>0||Object.keys(F).filter(k=>k.startsWith('free:')).length>1)&&!Object.keys(F).some(k=>k.startsWith('unread:')||k.startsWith('drop:order:')&&!F['paper:'+k.slice(5)])){F.castleAsked=true;land.after(3,()=>land.staged||hud.foe?(F.castleAsked=false):land.paper('castle',state.sins>0?'Inside his coat, a letter. Folded, sealed, never sent.':'The officer carried a letter. Folded, sealed, never sent.'))}
+  if(!F['paper:castle']&&!F.castleAsked&&!land.isles?.school&&state.sins<7&&Date.now()-(land.orderRead_||0)>120000&&!land.staged&&!hud.foe&&(state.sins>0||Object.keys(F).filter(k=>k.startsWith('free:')).length>1)&&!Object.keys(F).some(k=>k.startsWith('unread:')||k.startsWith('drop:order:')&&!F['paper:'+k.slice(5)])){F.castleAsked=true;land.after(3,()=>land.staged||hud.foe||land.isles?.school?(F.castleAsked=false):land.paper('castle',state.sins>0?'Inside his coat, a letter. Folded, sealed, never sent.':'The officer carried a letter. Folded, sealed, never sent.'))}
  })
  land.bird=(x,z)=>bird(land,land.player.pos.clone(),[x,z])
 }

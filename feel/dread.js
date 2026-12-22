@@ -11,6 +11,7 @@ import {unlocked,GATES} from './missions.js'
 import {village as plan} from './villages.js'
 import {tempo} from './tempo.js'
 import {special,heaven} from './heaven.js'
+import {execLevel,TOLD} from './execution.js'
 import * as sfx from './sfx.js'
 const V=THREE.Vector3,{cutA,cutB,over,thrust}=blows,flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),pick=a=>a[Math.floor(Math.random()*a.length)],f=()=>state.flags
 export const DREAD={steps:[25,50,75],armor:1.5,
@@ -35,7 +36,7 @@ export function dread(land){
    if(Math.random()<chance(o)){land.timers.push({t:.15+Math.random()*.9,r:()=>{if(o.dead===undefined&&!o.kneels)run(o)}});continue}
    // The ones who stay are slower to come at you.
    if(s&&!o.rank.captain)o.rank={...o.rank,rest:o.rank.rest.map(t=>t*(1+.18*s))}}}
- const kill=fight.onKill;fight.onKill=e=>{kill?.(e);if(!live()||!human(e)&&!e.bounty&&!e.rival)return;const ex=fight.doomed===e;add((e.rival||e.bounty?DREAD.rival:e.rank.captain?DREAD.captain:DREAD.kill)+(ex?DREAD.execution:0),'kill')
+ const kill=fight.onKill;fight.onKill=e=>{kill?.(e);if(!live()||!human(e)&&!e.bounty&&!e.rival)return;const ex=fight.doomed===e;add((e.rival||e.bounty?DREAD.rival:e.rank.captain?DREAD.captain:DREAD.kill)+(ex?DREAD.execution*TOLD(execLevel()):0),'kill')
   // Half of them dead and the rest have to think about it.
   const g=e.owner_;if(g?.members){const left=g.members.filter(m=>m.dead===undefined&&!(m.fleeing>0));if(left.length&&left.length<=g.members.length/2)for(const o of left)if(human(o)&&!o.thought_){o.thought_=true;if(Math.random()<chance(o)*.8)run(o)}}}
  const freed=land.freed;land.freed=(n,x,z)=>{freed?.(n,x,z);f()['freedAt:'+n]=state.played||0;f()['had:'+n]=true;add(DREAD.free,'free',landAt(x,z).id)}

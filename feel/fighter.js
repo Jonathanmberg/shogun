@@ -235,7 +235,7 @@ export class Fighter{
  }
  dress(root,look){
   const z=this.size,{lite}=look;this.look_=look
-  this.fx={gone:{value:0},veil:{value:0},flash:{value:0},cut:{value:new THREE.Vector4(0,0,0,-1)},wcut:{value:new THREE.Vector4(0,0,0,-1)}}
+  this.fx={gone:{value:0},veil:{value:0},flash:{value:0},hunt:{value:0},cut:{value:new THREE.Vector4(0,0,0,-1)},wcut:{value:new THREE.Vector4(0,0,0,-1)}}
   // Ghosts are drawn as broken rows of characters with nothing below the knees.
   const ghost=look.ghost,float=ghost===true?'{float low=smoothstep(.0,.75,vWorld.y-uFloor);if(hash(id+41.)>low*.85+.08||hash(id+floor(uTime*7.))<.12)discard;outgoingLight*=1.5;}':ghost?'{float h=vWorld.y-uFloor,low=smoothstep(.2,'+ghost.toFixed(2)+',h);if(hash(id+41.)>low*1.06||(low<.98&&hash(id+floor(uTime*9.))<.3*(1.-low)))discard;outgoingLight*=1.5;}':''
   this.fx.uFloor={value:0};this.fx.uTime={value:0}

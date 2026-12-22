@@ -50,7 +50,7 @@ export class Stage{
   this.wind.set(1.7,0,-.5).multiplyScalar(.5+.5*Math.sin(t*.5)*Math.sin(t*.23+1)+.6*this.surge)
   if(!this.grab)this.spin*=1-follow(.8,dt);this.turn+=this.spin*dt
   if(page===0&&q){this.holding=(this.holding||0)-dt;const out=this.holding>0;if(q.drawn!==out)q.draw(out);q.guard+=((out?1:0)-q.guard)*follow(.18,dt);q.yaw=q.headYaw=q.goal=this.turn+.06*Math.sin(t*.3);q.animate(Math.min(dt,1/30),this.wind,t);q.haunt?.(dt,{burst(){},ring(){}},t);q.fx.gone.value=Math.min(1,this.gather)}
-  if(page===2)this.play?.on&&this.play.step(Math.min(dt,1/30));else if(this.play?.on)this.rehearse(null)
+  if(page===2||page===4)this.play?.on&&this.play.step(Math.min(dt,1/30));else if(this.play?.on)this.rehearse(null)
   const c=this.tint||new THREE.Color('#fff');this.air.color.value.lerp(page===0?c:new THREE.Color('#b9b09c'),follow(.4,dt));this.rim.color.copy(this.air.color.value).lerp(new THREE.Color('#fff'),.35);this.rim.intensity=3+5*this.surge
   this.air.time.value=t;this.air.near.value+=((page===0?1:0)-this.air.near.value)*follow(.3,dt);this.air.surge.value=this.surge
   this.fadeWall=(this.fadeWall||0)+(1-(this.fadeWall||0))*follow(.9,dt);this.wall.material.opacity=this.fadeWall*(.013+.004*Math.sin(t*.7))*(page===1?0:1)

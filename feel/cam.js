@@ -228,7 +228,10 @@ export class Cam{
   // ground shader (hill). Comes in at once, goes back out slowly. Only past that does the lens rise off the ground.
   if(Math.abs(tilt)<1&&k<1){const P=this.playerRef||focus,ox=C.x-P.x,oz=C.z-P.z;let s=1
    for(let i=0;i<24&&floor(P.x+ox*s,P.z+oz*s)>C.y;i++)s=Math.max(2/Math.max(2,Math.hypot(ox,oz)),s-.04)
-   this.hs=this.hs==null||s<this.hs?s:this.hs+(s-this.hs)*.06;C.x=P.x+ox*this.hs;C.z=P.z+oz*this.hs}
+   this.hs=this.hs==null||s<this.hs?s:this.hs+(s-this.hs)*.06;
+   // A staged close shot (shot.keep) holds its own distance: the hill rule fades out as the shot takes over.
+   const sh=this.landRef?.shot;if(sh)this.keep_=!!sh.keep;else if(k<=0)this.keep_=false
+   const q=this.keep_?mix(this.hs,1,Math.min(1,k*1.6)):this.hs;C.x=P.x+ox*q;C.z=P.z+oz*q}
   const g=floor(C.x,C.z)
   camera.position.copy(C);camera.position.y=Math.max(C.y,g);camera.lookAt(A);clothEye.copy(camera.position)
   // The lens inside a house the player is not in, or that house standing between lens and player (the player in its doorway,

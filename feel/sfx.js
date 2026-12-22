@@ -10,7 +10,7 @@ import {state,armorHas} from './state.js'
 const V=THREE.Vector3,rnd=(a,b)=>a+(b-a)*Math.random()
 
 // How many takes of each sound are in sfx/. One take: name.mp3. More: name_1.mp3, name_2.mp3 ...
-const TAKES={amb_army:1,amb_battle:1,amb_camp:1,amb_fire:1,amb_forest:1,amb_massacre:1,amb_night:1,amb_plains:1,amb_rain:1,amb_river:1,amb_temple:1,amb_village:1,amb_water:1,amb_wind:1,
+const TAKES={sharingan:1,amb_army:1,amb_battle:1,amb_camp:1,amb_fire:1,amb_forest:1,amb_massacre:1,amb_night:1,amb_plains:1,amb_rain:1,amb_river:1,amb_temple:1,amb_village:1,amb_water:1,amb_wind:1,
  appear:1,thunder:1,player_death:1,armor_blood:1,armor_curse:1,armor_darkness:1,armor_death:1,armor_fear:1,armor_hit:3,armor_possession:1,armor_torment:1,bandage:1,beam_collapse:2,behead:2,bell:1,
  block_perfect:2,blood:3,body_fall:3,boss_charge:1,boss_heaven:1,boss_land:1,boss_leap:1,boss_quake:1,boss_rain:1,boss_ring:1,boss_wave:1,clash:4,coins:1,crouch:2,crowd_scream:2,crying:2,cut:4,
  cut_deep:3,dash:3,deflect:3,door_slam:2,execution:2,flee:2,knife:2,offering:1,paddle:3,power_blood:1,power_curse:1,power_darkness:1,power_death:1,power_fear:1,power_possession:1,power_torment:1,
@@ -22,7 +22,7 @@ const TAKES={amb_army:1,amb_battle:1,amb_camp:1,amb_fire:1,amb_forest:1,amb_mass
 const MIX={thunder:1,scream_m:.24,scream_f:.24,dying:.22,flee_scream:.24,fear_scream:.22,fear_breath:.18,crack:.75,jp_sting:.5,grunt:.16,jump:.14,player_death:.9,swing_light:.45,swing_heavy:.55,thrust:.45,clash:.4,block_perfect:.55,deflect:.3,armor_hit:.7,sword_draw:.35,sword_sheathe:.3,sword_drop:.45,
  cut:.75,cut_deep:.85,stab_in:.8,stab_out:.6,execution:.95,behead:.95,body_fall:.6,blood:.45,punch:.8,slam:.85,knife:.5,flee:.5,
  step_stone:.32,step_dirt:.3,step_grass:.3,step_wood:.34,step_snow:.3,step_water:.4,wade:.4,dash:.5,crouch:.25,paddle:.45,
- scream:.22,crowd_scream:.3,crying:.5,door_slam:.5,ui_open:.3,ui_close:.3,bandage:.45,skill:.5,coins:.4,waypoint:.35,bell:.45,beam_collapse:.6,
+ scream:.22,crowd_scream:.3,crying:.5,door_slam:.5,ui_open:.3,ui_close:.3,bandage:.45,skill:.5,coins:.4,waypoint:.35,sharingan:.95,bell:.45,beam_collapse:.6,
  amb_fire:1.8,rite_blood:1.5,rite_possession:1.5,rift_cut:.7,rift_drag:.7,rift_close:.8,rift_open:.95,rite_win:.8,offering:.6,stones_light:.6,white_magic:.85,vanish:.55,appear:.55}
 const MAXD=46
 

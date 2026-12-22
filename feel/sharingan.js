@@ -29,7 +29,7 @@ const show=()=>{if(!box){box=spin();box.id='mangekyo';document.body.append(box);
  box.classList.remove('go');void box.offsetWidth;box.classList.add('go')}
 export function openEye(F){
  if(eye.on)return false
- const p=F.player;eye.on=1;eye.t=EYE.lasts;show();sfx.play('bell',{at:p,volume:1.5,rate:.62});F.shake=Math.max(F.shake,.08)
+ const p=F.player;eye.on=1;eye.t=EYE.lasts;show();sfx.play('sharingan');F.shake=Math.max(F.shake,.08)
  F.effects.ring(p.pos.clone().setY(p.pos.y+.1),'#ff3a26',14,1.1);F.effects.burst(F.chest(p),{count:50,color:'#ff3a26',speed:3.4,up:1.6,fall:-.6,life:1.1,size:.12})
  if(voiced(NAME,'You'))voice({who:'You',text:NAME+'.'});return true
 }

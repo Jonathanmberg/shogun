@@ -22,6 +22,7 @@ canvas{display:block}[hidden]{display:none!important}button{font:inherit;color:i
 .mark.soon{opacity:.5;animation-duration:.8s;scale:.82}.mark.due{scale:1}
 .tag .mark.kill kbd{border-color:#e0382c;color:#ff3b2e}
 /* Red: it cannot be blocked. Dash. Blue (the plain mark) brightens only in the perfect-parry moment. */
+.tag .mark.blue i{background-image:var(--star-blue)}.tag .mark.blue kbd{border-color:#7fd0ff;color:#fff;background:#0d4a78;box-shadow:0 0 16px #3fb2ff,0 0 4px #7fd0ff}
 .tag .mark.red kbd{display:none}.tag .mark.red i{background-image:var(--star-red)}
 /* The tag point is the real top of the head (marks.js crown). The key box sits just over it; the red crest has no box, so its arc comes down to the head,
    and it has no dark breath: on bright grass that read as a smudge (QA r4 #2, #3). */
@@ -171,3 +172,6 @@ div.scene .over .tag u{font-size:14px}
 .menu #marks,.scene #marks,.paused #marks{visibility:hidden}
 /* Controls and How to play: two columns, so everything fits without scrolling. */
 #pause section.controls,#pause section.how{max-width:880px;width:58vw;columns:2;column-gap:52px}#pause section.controls h3,#pause section.how h3{column-span:all}#pause section.controls p,#pause section.how p{break-inside:avoid}
+
+/* The camera is down with the two of them (kneel.js): nothing written over it but the map mark. */
+.close #hud,.close #task,.close #info,.close #tags,.close #boss,.close #goal,.close #use,.close #place,.close #marks,.close #charms,.close #mercy{visibility:hidden}

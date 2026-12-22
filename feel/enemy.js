@@ -119,7 +119,7 @@ export class Enemy extends Fighter{
   if(b.bow){this.rate=1;this.mode='';this.play(b,()=>this.follow());return}
   this.play(b);this.hurry=0;this.struckYet=false;this.mode=''
   // Skills and Fear give the player more time to read the blow.
-  let k=1;if(has('Patient Eye'))k*=1.12;if(has('Still Point'))k*=1.15;if(this.beat&&has('Between Blows'))k*=1.15;if(armorHas('Fear'))k*=1.15;if(this.slowed)k*=1.2
+  let k=1;if(has('Between Blows'))k*=this.beat?1.29:1.12;if(has('Still Point'))k*=1.15;if(armorHas('Fear'))k*=1.15;if(this.slowed)k*=1.2
   this.rate=(this.haste||1)/k
  }
  // A string goes on whether its last blow was blocked or missed.
