@@ -4,7 +4,7 @@
 import * as THREE from 'three'
 import {state,save,changed,now} from './state.js'
 import {moves} from './player.js'
-import {name as keyName} from './keys.js'
+import {name as keyName,is} from './keys.js'
 import {rivals,naming} from './rival.js'
 const V=THREE.Vector3,flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 export const MERCY={seconds:10,returns:.7,rest:[.35,.9]}
@@ -47,8 +47,15 @@ export function mercies(land){
  const types=land.encounters.types,row=['broken',0];types.push(row)
  let look=0;land.systems.push(dt=>{if((look-=dt)>0)return;look=4;row[1]=(state.brokenMen||[]).some(m=>m.at<now())?.3:0})
  land.mercy={kill,shame,nearest,go,ask:e=>e.kneels&&flat(e.pos,P.pos)<3.6?{key:keyName('finish'),kill:true}:null}
- // The second key, next to the first.
+ // The two answers, at the left like every other question. Their own keys work at once; or pick one (arrows, the wheel, the d-pad) and take it with E.
  const el=document.createElement('div');el.id='mercy';el.hidden=true;document.body.append(el)
- el.style.cssText='position:fixed;left:50%;top:73%;transform:translateX(-50%);display:flex;gap:34px;font:500 14px/1 "Game Mono",Menlo,monospace;letter-spacing:1px;color:#e9e3d2;text-shadow:0 1px 4px #000,0 0 12px #000;pointer-events:none;z-index:5'
- land.mercyDraw=()=>{const e=nearest(),on=!!e&&!e.shamed_&&!e.talking;el.hidden=!on;if(!on)return;const t='<span><b style="color:#ff5f4d">'+keyName('finish')+'</b>  Kill</span><span><b>'+keyName('rift')+'</b>  '+(e.tells?'Interrogate':'Humiliate')+'</span>';if(el.dataset.t!==t){el.dataset.t=t;el.innerHTML=t}}
+ let at=0,who=null;const paint=()=>[...el.children].forEach((c,i)=>c.classList.toggle('on',i===at))
+ const open=()=>!el.hidden&&!hud.next&&!window.feel?.pause?.open&&!window.feel?.menu?.open&&!!nearest()
+ const eat=e=>{e.preventDefault?.();e.stopImmediatePropagation()}
+ addEventListener('keydown',e=>{if(!open())return
+  if(e.code==='ArrowUp'||e.code==='ArrowDown'){at=1-at;paint();eat(e)}
+  else if(e.code==='Enter'||is(e.code,'interact')){eat(e);if(!e.repeat)at?shame()||land.informants.ask():kill()}},true)
+ let wheelAt=0;addEventListener('wheel',e=>{if(!open())return;e.stopImmediatePropagation();const n=performance.now();if(n-wheelAt<140)return;wheelAt=n;at=1-at;paint()},{passive:true,capture:true})
+ land.mercyDraw=()=>{const e=nearest(),on=!!e&&!e.shamed_&&!e.talking&&!hud.next;el.hidden=!on;if(!on)return;if(e!==who){who=e;at=0;el.dataset.t=''}
+  const t='<div class="option"><i>'+keyName('finish')+'</i>Kill</div><div class="option"><i>'+keyName('rift')+'</i>'+(e.tells?'Interrogate':'Humiliate')+'</div>';if(el.dataset.t!==t){el.dataset.t=t;el.innerHTML=t;paint()}}
 }

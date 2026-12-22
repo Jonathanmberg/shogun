@@ -128,9 +128,8 @@ export function places(land){
   hold(c,R,'Kiyomi Harbor')
  },60)
  site('Hinata',c=>{
-  if(!state.flags.prologue)return land.prologue?.(c)
   c.at(0,0).well();c.reserve(0,0,3)
-  const widow=c.house(.6,14,5.5,4.6),h=[1.7,2.9,4,5.1].map((a,i)=>c.house(a,16,5,4.4,i%2?{ruin:1,lit:false}:{}));h.forEach((s,i)=>i%2||door(c,s));home(c,widow,'Sleep in the widow’s house')
+  const widow=c.house(.6,14,5.5,4.6),h=[1.7,2.9,4,5.1].map((a,i)=>c.house(a,16,5,4.4,i%2?{lit:false}:{}));h.forEach((s,i)=>i%2||door(c,s));home(c,widow,'Sleep in the widow’s house')
   for(let i=0;i<5;i++)c.at(-17+i*1.6,12+i*.4).grave(.5+.2*(i%2),'#6a675f',.05*i);c.at(5,5).stoneLamp(false)
   c.use({dx:-13.8,dz:13,r:2.6,label:()=>'Pour sake on the graves',when:()=>count('Sake')&&!state.flags.poured,act:async t=>{take('Sake');state.flags.poured=true;await t.say('','Five stones. One of them has your name on it.');befriend('Hinata');land.point('Somebody in Hinata saw you do it.')}})
   if(widow)c.person({name:'Chiyo',look:dress('woman',2),x:widow.door[0],z:widow.door[1],yaw:widow.a,talk:async(t,q)=>{

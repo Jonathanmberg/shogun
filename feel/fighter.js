@@ -413,12 +413,12 @@ export class Fighter{
   for(const h of this.hangs||[])h.place(B(h.bone),this.frame(h.bone,q))
   // A light scarf would whip over the hat as the body straightens after a dash.
   this.scarf.calm=Math.max(0,(this.scarf.calm||0)-dt);this.scarf.drag=this.scarf.calm?.8:.985
-  const far=clothEye.y<-900?0:clothEye.distanceTo(this.pos)
+  const far=this.film||clothEye.y<-900?0:clothEye.distanceTo(this.pos)
   // Beyond 40 m: one step every third frame; beyond 22 m every other frame; beyond 16 m one a frame. Close: two (smooth at 120 Hz).
   this.tick_=((this.tick_|0)+1)%6
   // Someone standing or kneeling still (no move or a held pose, hardly moving): one step every other frame, the cloth only sways (PERF: the opening square).
   // Not the player: his robe is always in front of the camera.
-  const calm=(!this.move||this.move.stay)&&this.speed<.3&&this.vel.lengthSq()<.09&&this.constructor.name!=='Player'
+  const calm=(!this.move||this.move.stay)&&this.speed<.3&&this.vel.lengthSq()<.09&&this.constructor.name!=='Player'&&!this.film
   if(far>40?this.tick_%3!==0:(far>22||calm)&&this.tick_%2!==0){this.lag_=(this.lag_||0)+dt;return}
   // The body as capsules, only when the cloth steps.
   const cap=(a,b,r,sided)=>[...a,...b,r*this.size,sided],legs=[],arms=[]

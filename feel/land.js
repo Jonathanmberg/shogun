@@ -203,7 +203,7 @@ export class Land{
  update(dt,time){
   const p=this.player;this.stream(p.pos);this.chatting()
   if(!this.frozenClock)state.clock+=dt/1500;if(state.clock>=1){state.clock-=1;state.days++}this.world.day=state.clock
-  for(const q of this.people){const far=q.pos.distanceTo(p.pos),on=far<(this.peopleFar||30)&&!q.inside;if(q.shown!==on){q.shown=on;for(const m of [q.root,...q.props,...q.cloths.map(c=>c.mesh)])m.visible=on;if(on)for(const c of q.cloths)c.first=true}if(on||q.follow_||q.always)q.update(dt,p,time,this.world.wind,this.fight)}
+  for(const q of this.people){const far=q.pos.distanceTo(p.pos),on=far<(this.peopleFar||30)&&!q.inside&&!(this.alone&&!q.always);if(q.shown!==on){q.shown=on;for(const m of [q.root,...q.props,...q.cloths.map(c=>c.mesh)])m.visible=on;if(on)for(const c of q.cloths)c.first=true}if(on||q.follow_||q.always)q.update(dt,p,time,this.world.wind,this.fight)}
   // Water: splashes at your feet while you wade (you are slower there, player.js), and a word when it gets too deep to cross.
   if(!p.boat&&!p.dead&&!this.staged){const was=this.wasAt_||p.pos.clone(),moved=Math.hypot(p.pos.x-was.x,p.pos.z-was.z)/Math.max(dt,1e-3);this.wasAt_=p.pos.clone();this.wadeT=(this.wadeT||0)-dt;this.deepT=(this.deepT||0)-dt
    const ford=this.map.ford?.(p.pos.x,p.pos.z)||0

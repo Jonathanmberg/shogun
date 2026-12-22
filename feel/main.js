@@ -9,12 +9,14 @@ if(shipped&&process.platform!=='darwin')Menu.setApplicationMenu(null)
 if(process.env.SHOGUN_SMOKE)app.setPath('userData',mkdtempSync(join(tmpdir(),'shogun-smoke-')))
 app.whenReady().then(()=>{
  const smoke=process.env.SHOGUN_SMOKE // Packaging test only: a file path. Unset for players, so this does nothing.
- const win=new BrowserWindow({width:1440,height:900,fullscreen:!smoke&&wasFull(),backgroundColor:'#050808',title:'Shogun',show:!smoke,autoHideMenuBar:shipped,webPreferences:{sandbox:true,devTools:!shipped,spellcheck:false,backgroundThrottling:!smoke}})
+ // Never pass fullscreen:false: on a Mac that switches full screen off for good, the green button and Options too.
+ const win=new BrowserWindow({width:1440,height:900,fullscreenable:true,...(!smoke&&wasFull()?{fullscreen:true}:{}),backgroundColor:'#050808',title:'Shogun',show:!smoke,autoHideMenuBar:shipped,webPreferences:{sandbox:true,devTools:!shipped,spellcheck:false,backgroundThrottling:!smoke}})
  win.loadFile('index.html')
  if(smoke)smokeTest(win,smoke);else fullscreen(win)
 })
 // Fullscreen, for the couch: Options > Display writes localStorage 'fullscreen'; this follows it, remembers it for the next
-// start (the window opens fullscreen), and writes back when the player leaves or enters fullscreen another way.
+// start (the window opens fullscreen), and writes back when the player leaves or enters fullscreen another way:
+// the green button, F11, or Cmd+F (Ctrl+Cmd+F) on a Mac.
 const FULL=()=>join(app.getPath('userData'),'window.json')
 function wasFull(){try{return !!JSON.parse(readFileSync(FULL(),'utf8')).fullscreen}catch{return false}}
 function fullscreen(win){
@@ -23,8 +25,10 @@ function fullscreen(win){
  const tell=on=>{said=on?'1':'0';keep(on);win.webContents.executeJavaScript(`localStorage.setItem('fullscreen','${said}')`).catch(()=>{})}
  win.on('enter-full-screen',()=>tell(true));win.on('leave-full-screen',()=>tell(false))
  win.webContents.on('did-finish-load',()=>tell(win.isFullScreen()))
+ win.webContents.on('before-input-event',(e,k)=>{if(k.type!=='keyDown'||k.isAutoRepeat)return;if(k.code==='F11'||k.code==='KeyF'&&k.meta){e.preventDefault();win.setFullScreen(!win.isFullScreen())}})
  const t=setInterval(()=>{if(win.isDestroyed())return clearInterval(t)
-  win.webContents.executeJavaScript("localStorage.getItem('fullscreen')").then(v=>{if(v!=='1'&&v!=='0'||v===said)return;said=v;keep(v==='1');if(win.isFullScreen()!==(v==='1'))win.setFullScreen(v==='1')}).catch(()=>{})},400)
+  const was=said
+  win.webContents.executeJavaScript("localStorage.getItem('fullscreen')").then(v=>{if(v!=='1'&&v!=='0'||v===said||was!==said)return;said=v;keep(v==='1');if(win.isFullScreen()!==(v==='1'))win.setFullScreen(v==='1')}).catch(()=>{})},400)
 }
 app.on('window-all-closed',()=>app.quit())
 

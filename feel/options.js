@@ -14,7 +14,7 @@ const FAMS=[['pc','PC'],['ps','PlayStation'],['xbox','Xbox']]
 // Text size for the couch: one variable scales the HUD, subtitles, prompts and menus (Large is for a TV across the room).
 document.head.append(Object.assign(document.createElement('style'),{textContent:`
 :root{--ui:1}body.bigtext{--ui:1.35}
-#hud,#task,#goalcard,#use,#hint,#toasts,#gains,#sub,#talk,#say,#place,#boss,#timer,#skip,#padlost,#tags .tag>*,#goal>*,#menu>header,#menu>footer,#pause>nav,#pause>section,#title .tmenu,#title .tnote{zoom:var(--ui)}
+#hud,#task,#goalcard,#use,#hint,#toasts,#gains,#sub,#talk,#mercy,#refuse,#say,#place,#boss,#timer,#skip,#padlost,#tags .tag>*,#goal>*,#menu>header,#menu>footer,#pause>nav,#pause>section,#title .tmenu,#title .tnote{zoom:var(--ui)}
 #pause>section{max-height:calc(80vh / var(--ui))}
 `}))
 
@@ -80,6 +80,7 @@ export class Options{
    {label:'Back',back:true}]}
   if(name==='display')return {title:'Display',rows:[
    {label:'Fullscreen',kind:'toggle',get:()=>localStorage.getItem('fullscreen')==='1',set:v=>{localStorage.setItem('fullscreen',v?'1':'0')}},
+   {label:/Mac/.test(navigator.platform)?'Cmd + F also switches fullscreen':'F11 also switches fullscreen',kind:'info'},
    {label:'Text size',kind:'pick',values:[['normal','Normal'],['large','Large (TV)']],get:()=>localStorage.getItem('ui.text')==='large'?'large':'normal',set:v=>{localStorage.setItem('ui.text',v);apply()}},
    {label:'Back',back:true}]}
   if(name==='keys'&&onPad())return {title:(device.family==='ps'?'PlayStation':'Xbox')+' buttons',cls:'keys pad',rows:[

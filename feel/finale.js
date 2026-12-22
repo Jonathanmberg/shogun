@@ -9,7 +9,7 @@ import {sets} from './sins.js'
 import {Builder} from './structures.js'
 import {dress} from './people.js'
 import {state,save,note,changed,armorTier,FIRST} from './state.js'
-import {poses} from './film.js'
+import {sword,grave} from './gold.js'
 import {move} from './fighter.js'
 import {seat} from './routines.js'
 import {magics} from './data.js'
@@ -88,15 +88,15 @@ function rouse(e,fight,raise,crack){
 const box=(w,h,d=1)=>new THREE.BoxGeometry(w,h,d),ghostly={...suit,set:null,sin:'First',lite:true},plain={robe:'#555',body:'#333',accent:'#777',hat:'#555',rim:'#999',steel:'#ddd',trail:'#fff'}
 const heir=i=>({...plain,helmet:i%2===0,crest:'#e8c878',bare:i%2===1,cape:'#7b1f28',size:[1,.94,1.03,.97,.9][i]})
 export const years=[
- {text:'Three hundred years ago, one man ended the war.',seconds:7.5,dusk:.35,pale:true,tall:4.8,span:8.6,from:.4,to:-.4,sun:[0,.5,.2],build({put,shape}){
-  for(const [x,l] of [[-3.6,.2],[-2.5,-.15],[-1.5,.12],[1.4,-.2],[2.4,.16],[3.5,-.1]])shape(box(.045,1,.03),{x,y:.4,z:-.8,r:[0,0,l]})
-  for(const [x,y] of [[-2.9,PI/2],[2.7,-PI/2]])put({...plain,bare:true,weapon:'none',unarmed:true},{x,z:.2,yaw:y,pose:poses.dead});put(ghostly,{z:.3,yaw:.35,drawn:true,pale:true})}},
- {text:'He was afraid it would start again.',seconds:7,dusk:.55,pale:true,tall:4.4,span:8,from:-.3,to:.3,sun:[.2,.36,.14],build({put,shape}){
-  for(let i=0;i<14;i++)shape(box(.16,.75+.1*Math.sin(i*5),.1),{x:-5+i*.78,y:.35,z:-2,far:true,r:[0,0,.1*Math.sin(i*3)]});put(ghostly,{x:-.9,z:.3,yaw:PI/2,pose:poses.kneel,pale:true});put({...plain,bare:true,weapon:'none',unarmed:true},{x:.6,z:.2,yaw:-PI/2,pose:poses.dead})}},
- {text:'So he put on his son. Then his son’s son.',seconds:8.5,dusk:.4,pale:true,tall:4.6,span:9.6,from:-.5,to:.5,build({put}){
-  for(let i=0;i<5;i++){const x=-3.7+i*1.85;put(ghostly,{x:x-.34,z:-.45,yaw:.5,pale:true,raised:i%2});put(heir(i),{x:x+.1,z:.35,yaw:.5,drawn:true,raised:i%2})}}},
- {text:'There was only ever one Shogun.',seconds:7.5,black:1.4,dusk:.6,pale:true,tall:3.4,span:5.4,from:0,to:0,sun:[0,.55,.3],build({put,shape}){
-  put(ghostly,{z:-.7,drawn:true,raised:1,pale:true});put({...plain,bare:true,hair:'#555',cape:'#7b1f28'},{z:.4,pose:poses.kneel});for(const s of [-1,1])for(let i=0;i<3;i++)put({...plain,helmet:i===1},{x:s*(1.2+i*.62),z:-.2*i,yaw:-s*1.2,pose:poses.bow})}}
+ {text:'Three hundred years ago, one man ended the war.',seconds:7.5,dusk:.35,pale:true,tall:4.8,span:8.8,sun:[0,.5,.2],build({put,shape,T}){
+  for(const [x,l] of [[-3.6,.2],[-2.5,-.15],[-1.5,.12],[1.4,-.2],[2.4,.16],[3.5,-.1]])sword(shape,x,-.8,l,1.1)
+  for(const [x,y] of [[-2.7,PI/2],[2.7,-PI/2]])put({...plain,bare:true,weapon:'none',unarmed:true},{x,z:.2,yaw:y,lying:true});put(ghostly,{z:.3,yaw:PI/2,drawn:true,pale:true,keys:[[0,'front'],[T*.3,'front'],[T*.6,'low']]})}},
+ {text:'He was afraid it would start again.',seconds:7,dusk:.55,pale:true,tall:4.6,span:8.4,sun:[0.36,.36,.14],build({put,shape,T}){
+  for(let i=0;i<8;i++)grave(shape,-4.6+i*1.3,-2,.8+.1*Math.sin(i*5),true);put(ghostly,{x:-1.3,z:.3,yaw:PI/2,pale:true,keys:[[0,'sit'],[T*.3,'sit'],[T*.7,'sad']]});put({...plain,bare:true,weapon:'none',unarmed:true},{x:1,z:.2,yaw:-PI/2,lying:true})}},
+ {text:'So he put on his son. Then his son’s son.',seconds:8.5,dusk:.4,pale:true,tall:4.8,span:10,build({put,T}){
+  for(let i=0;i<5;i++){const x=-3.8+i*1.9,t=T*(.08+i*.13);put(ghostly,{x:x-.34,z:-.45,yaw:.5,pale:true,pose:'broad'});put(heir(i),{x:x+.1,z:.35,yaw:.5,drawn:true,keys:[[0,'low'],[t,'low'],[t+T*.24,'front']]})}}},
+ {text:'There was only ever one Shogun.',seconds:7.5,black:1.4,dusk:.6,pale:true,tall:4.4,span:7.2,sun:[0,.5,.25],build({put,shape}){
+  put(ghostly,{z:-.7,drawn:true,pose:'broad',pale:true});put({...plain,bare:true,hair:'#555',cape:'#7b1f28'},{z:.4,pose:'sad'});for(const s of [-1,1])for(let i=0;i<3;i++)put({...plain,helmet:i===1},{x:s*(1.3+i*.95),z:-.2*i,yaw:-s*PI/2,keys:[[0,'sit'],[1+i*.6,'sit'],[2.2+i*.6,'bow']]})}}
 ]
 const robes=()=>({...dress('old',2),robe:'#3a2a44',body:'#1b1620',accent:'#c9a24a',steel:'#e6e0d0',trail:'#d8c9a0',weapon:'katana',unarmed:false,lite:false})
 const doll=()=>({name:'The Shogun',hp:18,rest:[1.1,1.7],pace:1.5,boss:true,skilled:true,armored:true,jerks:true,openRate:.9,patterns:[[cutA(.7)]],look:robes(),far:2.7,near:7})

@@ -175,3 +175,5 @@ div.scene .over .tag u{font-size:14px}
 
 /* The camera is down with the two of them (kneel.js): nothing written over it but the map mark. */
 .close #hud,.close #task,.close #info,.close #tags,.close #boss,.close #goal,.close #use,.close #place,.close #marks,.close #charms,.close #mercy{visibility:hidden}
+/* The hurt red at the edges never lies over the gold screens. */
+body.gold #pain{visibility:hidden}

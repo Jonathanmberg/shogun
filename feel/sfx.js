@@ -237,11 +237,12 @@ function tears(list,P){
  bed('tear_gather',P.tear>0&&!P.dead?.15+.7*P.tear:0,{fade:.3})
 }
 // What the land around you sounds like. Crossfades as you walk.
-const FILM=[['ten thousand',{amb_army:.8,amb_wind:.2}],['met death',{amb_battle:.7,amb_wind:.3}],['took their lands',{amb_fire:.5,amb_wind:.25,amb_massacre:.2}],
- ['strongest sons',{amb_wind:.35,amb_massacre:.25}],['thousand years',{amb_wind:.45}],['learned to kneel',{amb_wind:.3,amb_massacre:.35}],['commanders',{amb_camp:.35,amb_wind:.3}],
- ['strongest boys',{amb_village:.3,amb_wind:.3}],['is burned',{amb_fire:.85,amb_wind:.2}],['iron fist',{amb_wind:.25}],['dared',{amb_plains:.4}],['march on',{amb_army:.5,amb_night:.35}],
+const FILM=[['ten thousand',{amb_army:.8,amb_wind:.2}],['met death',{amb_wind:.5}],['strongest sons',{amb_wind:.4}],['thousand years',{amb_wind:.45}],['commanders',{amb_camp:.3,amb_wind:.3}],
+ ['strongest boys',{amb_wind:.4}],['is burned',{amb_fire:.85,amb_wind:.2}],['dared',{amb_army:.3,amb_wind:.35}],['march on',{amb_army:.6,amb_night:.35}],
+ ['one of them once',{amb_army:.5,amb_wind:.25}],['said kill',{amb_wind:.4}],['came for his son',{amb_night:.4,amb_wind:.25}],['Take their heads',{amb_night:.4,amb_fire:.2}],['my wife or son',{amb_night:.4,amb_fire:.2}],
+ ['their family die',{amb_night:.4,amb_fire:.2}],['his wife and his boy',{amb_wind:.35}],['let you go',{amb_wind:.5}],['hunts the last',{amb_army:.35,amb_wind:.35}],['he hunts them',{amb_wind:.55}],
  ['war',{amb_battle:.45,amb_wind:.3}],['afraid',{amb_wind:.35}],['one Shogun',{amb_temple:.3,amb_wind:.25}]]
-const FILM_ONCE=[['strongest sons','crying',2.5,.6],['is burned','crowd_scream',1.2,.8],['is burned','beam_collapse',4.2,.8],['strongest boys','crying',3,.45],['iron fist','bell',1.5,.6],['met death','clash',3.2,.25]]
+const FILM_ONCE=[['is burned','beam_collapse',3.2,.6]]
 const ALL=['amb_plains','amb_forest','amb_night','amb_wind','amb_rain','amb_village','amb_water','amb_river','amb_fire','amb_temple','amb_camp','amb_massacre','amb_army','amb_battle','soot_hum']
 const ROCK=[976,845]   // The Black Rock (rock.js).
 function land(ctx){

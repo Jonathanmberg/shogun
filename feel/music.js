@@ -16,7 +16,7 @@ const TRACKS={
  title:{src:'music/title.mp3',stream:true,level:1}                     // Home screen: Night Watch, then The Broken Oath, looping (made from the two files)
 }
 // Seconds to fade in each state. Leaving battle for wander is slow on purpose.
-const FADE={oath:3,battle:1.5,boss:1.2,wander:4,title:2,silent:2.5}
+const FADE={rise:.12,oath:3,battle:1.5,boss:1.2,wander:4,title:2,silent:2.5}
 const HOLD_BATTLE=6,HOLD_BOSS=3,BATTLE_RANGE=30,RESUME_WITHIN=25
 const SCENE=.3,MENU=.55,DUCK=.3
 
@@ -66,10 +66,11 @@ function choose(state){
  }
 }
 // Burned and occupied places carry the theme of the broken oath: the battle track, faded in slowly.
-const TRACK_OF={oath:'battle'}
+// rise: he gets up at the end of the opening. The same track, from the top, at once, and not held down by the scene.
+const TRACK_OF={oath:'battle',rise:'battle'}
 const grim=new Map(wilds.map(w=>[w.name,w.kind]))
 function inGrim(land,p){for(const d of land?.defs||[]){const k=grim.get(d.id);if(!k||(k==='village'&&game.flags['free:'+d.id]))continue;if(k!=='massacre'&&k!=='village')continue;if(Math.hypot(d.x-p.x,d.z-p.z)<d.r+4)return d.id}return null}
-function level(){if(!ac)return;const v=(info.scene?SCENE:1)*(info.menu?MENU:1)*(info.ducked?DUCK:1);ramp(duckNode.gain,v,info.ducked?.25:info.scene?2:.8)}
+function level(){if(!ac)return;const v=(info.scene&&info.forced!=='rise'?SCENE:1)*(info.menu?MENU:1)*(info.ducked?DUCK:1);ramp(duckNode.gain,v,info.ducked?.25:info.scene?2:.8)}
 
 // What should be playing now. ctx: {fight,hud,land,player,menu,film}.
 function want(dt,{fight,hud,land,player,film}){
@@ -96,7 +97,7 @@ setInterval(()=>{if(lastCtx&&!!lastCtx.menu?.open!==info.menu){info.menu=!!lastC
 // Lower the music under a voice line. duck(true) when it starts, duck(false) when it ends.
 export function duck(v){info.ducked=!!v;level()}
 // Force a state for a scripted scene: 'wander', 'battle', 'boss', 'title' or 'silent'. set(null) hands back.
-export function set(state){info.forced=state||null}
+export function set(state){info.forced=state||null;if(ac&&state==='rise')choose(state);level()}
 export function mute(v=on){on=!v;localStorage.setItem('music.mute',on?'0':'1');if(ac)ramp(out.gain,on?volume:0,.4);return !on}
 export function setVolume(v){volume=Math.max(0,Math.min(1,v));localStorage.setItem('music.volume',volume);if(ac&&on)ramp(out.gain,volume,.3)}
 // For tests: the live gains of every track.

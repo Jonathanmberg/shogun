@@ -26,12 +26,18 @@ body.bossfight #hint,body.bossfight #goal,body.bossfight #place,body.bossfight #
 body.infight #hint,body.bossfight #hint{visibility:hidden!important}
 /* The talk key over a person's head: the enemy mark, smaller and still, with the name under it. */
 .tag.talkmark .mark{scale:.6;top:-70px;animation:none}.tag.talkmark u{transform:translate(-50%,-14px);font:500 11px/1 Inter,sans-serif;letter-spacing:1px;color:#d8d2c2;text-shadow:0 1px 3px #000}.menu .tag.talkmark,.scene .tag.talkmark,.paused .tag.talkmark,body.dark .tag.talkmark{visibility:hidden}
-/* Round 3: no talk box. Spoken lines are subtitles (voice.js); a choice is a short list at the bottom, no frame, no name plate, no E corner. */
-#talk:not(.letter){background:none;border:0;padding:0;width:auto;max-width:70vw;bottom:max(62px,6.5vh);text-align:center;text-shadow:0 1px 5px #000,0 0 14px #000;font:500 15px/1.35 Inter,"Helvetica Neue",Arial,sans-serif;color:#efe9dc}
+/* Every question (his sketch, 2026-12-22): the answers stand alone at the left of the screen, middle height, plain text, no box.
+   What is said stays a subtitle at the bottom middle. */
+#talk:not(.letter){background:none;border:0;padding:0 15vw;box-sizing:border-box;left:0;right:0;width:auto;max-width:none;transform:none;pointer-events:none;bottom:max(62px,6.5vh);text-align:center;text-shadow:0 1px 5px #000,0 0 14px #000;font:500 15px/1.35 Inter,"Helvetica Neue",Arial,sans-serif;color:#efe9dc}
 #talk:not(.letter) #who{display:inline;font-weight:600;color:#b3282c}#talk:not(.letter) #who.you{color:#e4b65c}#talk:not(.letter) #who:not(:empty)::after{content:": ";color:#efe9dc;font-weight:500}
 #talk:not(.letter) #words{display:inline;margin:0}#talk:not(.letter) #words:empty{display:none}#talk #more{display:none}
-#talk:not(.letter) #options{margin-top:7px;display:flex;flex-direction:column;align-items:center;gap:1px}
-#talk:not(.letter) .option{padding:2px 10px;margin:0;font-size:14px;color:#a9a597;background:none}#talk:not(.letter) .option.on{background:none;color:#f4efe2}#talk:not(.letter) .option.on::before{content:"◆ ";color:#e4b65c;font-size:10px;vertical-align:2px}
+#talk:not(.letter) #options,#mercy,#refuse{position:fixed;left:13%;top:51%;transform:translateY(-50%);margin:0;display:flex;flex-direction:column;align-items:flex-start;gap:20px;max-width:30vw;text-align:left}
+#mercy[hidden]{display:none}
+#talk:not(.letter) .option,#mercy .option,#refuse{padding:0;border:0;background:none;font:500 17px/1.3 Inter,"Helvetica Neue",Arial,sans-serif;letter-spacing:.01em;color:#bdb8ab;text-shadow:0 0 3px #000,0 1px 5px #000,0 0 10px #000,0 0 18px #000;transition:color .12s,translate .12s;pointer-events:auto;cursor:pointer}
+#talk:not(.letter) .option.on,#mercy .option.on,#refuse{color:#f6f1e4;background:none}#talk:not(.letter) .option.on,#mercy .option.on{translate:8px 0}
+.option i,#refuse i{font-style:normal;font-size:12px;color:#bdb8ab;margin-right:12px}.option.on i,#refuse i{color:#e4b65c}
+#mercy{pointer-events:none;z-index:5}#mercy .option{pointer-events:none}
+body.menu #mercy,.paused #mercy{visibility:hidden}
 `}))
 export class Hud{
  constructor(){this.next=null;this.option=0;this.timers={};
@@ -54,7 +60,7 @@ export class Hud{
  select(i){this.option=i;this.choices.forEach((c,k)=>c.classList.toggle('on',k===i))}
  show(who,text,options,letter){
   const t=$('#talk');t.hidden=false;t.className=letter?'letter':'';$('#who').textContent=who||'';$('#words').textContent=text;const box=$('#options');box.replaceChildren();this.choices=null;this.shown=performance.now()
-  if(options){this.choices=options.map((o,i)=>{const b=el('div','option',this.free&&!onPad()?(i+1)+'  '+o:o);b.onclick=e=>{e.stopPropagation();this.done(i)};b.onmouseenter=()=>this.select(i);box.append(b);return b});this.select(0)}
+  if(options){this.choices=options.map((o,i)=>{const b=el('div','option',o);if(!onPad())b.prepend(el('i','',i+1));b.onclick=e=>{e.stopPropagation();this.done(i)};b.onmouseenter=()=>this.select(i);box.append(b);return b});this.select(0)}
   $('#more').textContent=options?'':onPad()?padName('ok'):'E';return new Promise(r=>this.next=r)
  }
  say(who,text){return this.show(who,text)}

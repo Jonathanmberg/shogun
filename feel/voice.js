@@ -5,7 +5,7 @@
 import {Hud} from './hud.js'
 import {Fight} from './fight.js'
 import {Enemy} from './enemy.js'
-import {Film} from './film.js'
+import {Film,startOf} from './film.js'
 import * as sfx from './sfx.js'
 import {lines,exchanges,kinds,voxOf,speakers,women,kuso,kusoFile} from './lines.js'
 
@@ -128,12 +128,13 @@ Hud.prototype.done=function(v){const was=this.next;done0.call(this,v);if(was&&!t
 // ---- The gold screens. The text is already on the picture; only the narrator is added.
 // A picture holds at least as long as its line (start + voice + 0.9 s), as gold.js asks.
 let told=null
+Film.prototype.sound=(name,o)=>sfx.play(name,o)
 const stage0=Film.prototype.stage,play0=Film.prototype.play
 Film.prototype.stage=function(picture){
  told?.stop();told=null;stage0.call(this,picture)
  const l=picture&&find(picture.text);if(!l||!have.has(fileFor(l)))return
- const start=l.at?.start??1.3,me=picture;setTimeout(()=>{if(this.picture!==me||!this.on)return
-  told=play(fileFor(l),{onLength:d=>{const need=start+d+(me.breath??.9);if(need>(me.seconds||8)){me.seconds=need}}})
+ const start=(picture.hold||0)+(picture.voice?startOf(picture):l.at?.start??1.3),me=picture;setTimeout(()=>{if(this.picture!==me||!this.on)return
+  told=play(fileFor(l),{onLength:d=>{const need=start-(me.hold||0)+d+(me.breath??.9);if(need>(me.seconds||8)){me.seconds=need}}})
   // If the file starts late (first load), the picture waits for the whole line: it holds until the voice ends plus the breath.
   const au=told.audio;au?.addEventListener('playing',()=>{if(this.picture!==me)return;const need=(this.age||0)+Math.max(0,(au.duration||0)-au.currentTime)+(me.breath??.9);if(need>(me.seconds||8))me.seconds=need},{once:true})},start*1000)
 }
