@@ -2,7 +2,7 @@
 import {dreadOf,NAMES,step} from './dread.js'
 import {lands,landAt,dead} from './territories.js'
 import {state,changed} from './state.js'
-import {drawPoints,underPoint} from './points.js'
+import {drawPoints,underPoint,drawCipher,DOT} from './points.js'
 const S=1.5 // letters per meter of drawing: the sheet is drawn at this many pixels per meter
 const rnd=(x,y)=>{const n=Math.sin(x*127.1+y*311.7)*43758.5453;return n-Math.floor(n)}
 const ramp=" .,:-~=+roxn%8#B"
@@ -47,7 +47,7 @@ export class Chart{
  under(p){const near=(x,z,r)=>{const s=this.screen(x,z);return Math.hypot(s[0]-p[0],s[1]-p[1])<r},way=state.way
   if(way&&near(way[0],way[1],13))return {way:true,text:'Your mark'}
   const told=underPoint(this,p)||this.land.informants?.under(this,p);if(told)return told
-  const q=this.land.goals().find(q=>q.at&&this.lit(...q.at)&&near(q.at[0],q.at[1],q.r?Math.max(14,q.r*this.view.k*.7):14));if(q)return {goal:q,text:q.text||q.name,color:q.color,at:q.at}
+  const q=this.land.goals().find(q=>q.at&&this.lit(...q.at)&&near(q.at[0],q.at[1],q.sin?DOT:q.r?Math.max(14,q.r*this.view.k*.7):14));if(q)return {goal:q,dot:!!q.sin,text:q.sin?q.sin.name+' last known location':q.text||q.name,color:q.color,at:q.at}
   const s=this.map.sites.find(s=>(state.found.includes(s.name)||['village','port'].includes(s.icon))&&this.lit(s.x,s.y)&&near(s.x,s.y,12));if(s)return {text:state.found.includes(s.name)?s.name:s.icon==='port'?'A harbor':'A village',at:[s.x,s.y]}
   return null
  }
@@ -97,11 +97,12 @@ export class Chart{
    g.globalAlpha=.55;g.fillStyle='#000';g.beginPath();g.arc(0,0,15,0,6.283);g.fill();g.globalAlpha=1;g.strokeStyle='#e4b65c';g.lineWidth=1.5;g.beginPath();g.arc(0,0,15,0,6.283);g.stroke()
    g.rotate(-a+Math.PI);g.shadowColor='#fff';g.shadowBlur=14;g.fillStyle='#fff';g.beginPath();g.moveTo(0,-12);g.lineTo(7.5,8.5);g.lineTo(0,4);g.lineTo(-7.5,8.5);g.closePath();g.fill();g.restore()}
   const u=this.mouse&&this.under(this.mouse)
-  // A point speaks alone: the land's own name steps aside while you read it.
-  if(!u?.sub)for(const l of lands){const a=this.glow.get(l.id)||0;if(a<.03||!this.seen(l))continue;const [x,y]=this.screen(...l.label);text(l.name,x,y,Math.min(34,20+v.k*8),'#ff5f4d',a,3+3*(1-a));const who=l.sin?(dead(l)?l.who+' is dead':l.who):'';if(who)text(who,x,y+28,13,'#e9e0cb',a*.8,1)
+  // A dot speaks alone: the land's own name steps aside while the mouse is on it.
+  if(!u?.dot)for(const l of lands){const a=this.glow.get(l.id)||0;if(a<.03||!this.seen(l))continue;const [x,y]=this.screen(...l.label);text(l.name,x,y,Math.min(34,20+v.k*8),'#ff5f4d',a,3+3*(1-a));const who=l.sin?(dead(l)?l.who+' is dead':l.who):'';if(who)text(who,x,y+28,13,'#e9e0cb',a*.8,1)
    // How afraid of you they are here.
    const n=dreadOf(l.id);if(n)text('▮'.repeat(Math.ceil(n/10))+'▯'.repeat(10-Math.ceil(n/10))+'  '+NAMES[step(l.id)],x,y+48,12,'#ff8a78',a*.85,1)}
-  if(u&&!u.way){const up=u.sub?44:24;if(u.sub){g.font='400 14px "Game Mono",Menlo,Consolas,monospace';const w=Math.max(g.measureText(u.text).width,g.measureText(u.sub).width*.88)/2+16,x=Math.max(w,Math.min(this.W-w,this.mouse[0]));g.globalAlpha=.86;g.fillStyle='#040606';g.fillRect(x-w,this.mouse[1]-up-15,w*2,48)}text(u.text,this.mouse[0],this.mouse[1]-up,14,u.color||'#fff4d8',1,.5);if(u.sub)text(u.sub,this.mouse[0],this.mouse[1]-up+19,12,'#efe6d0',.95)};this.el.style.cursor=this.down?.moved?'grabbing':u?'pointer':'crosshair'
+  if(u?.cipher)drawCipher(g,this.mouse[0],this.mouse[1]-26,t,this.W);else if(u&&!u.way)text(u.text,this.mouse[0],this.mouse[1]-24,14,u.color||'#fff4d8',1,.5)
+  this.el.style.cursor=this.down?.moved?'grabbing':u?'pointer':'crosshair'
   g.globalAlpha=1
  }
 }

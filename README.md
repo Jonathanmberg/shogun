@@ -24,7 +24,7 @@ Combat is close and deadly: you cut, block, lunge and dash. Soldiers come in ran
 
 Each commander waits in an arena of his own: a toll bridge, a graveyard gate, a sea torii, a snowy summit, a moonlit shrine. You can find the arena early, but he isn't there until you've earned the right to face him. Each one blocks, parries and has a signature attack of his own, and the last ones are hard.
 
-There are seven magics. Win one where it sleeps, find the thing it wants, and lay it on the black rock with a sword or an armor. Point at the small violet point on the map and it tells you the next step.
+There are seven magics. Win one where it sleeps, find the thing it wants, and lay it on the black rock with a sword or an armor. A small violet point on the map marks where to go next. It won't tell you what waits there.
 
 Skills you unlock with points are always on. One of them is the perfect counter: press block the moment its key flashes blue, and you cut back.
 
@@ -52,9 +52,9 @@ The main story takes about 5–7 hours, and about 20 hours if you explore everyt
 
 Get the file for your computer from the [latest release](../../releases/latest).
 
-- **Mac (Apple Silicon):** `Shogun-0.5.0-mac-arm64.dmg`. Open it and drag Shogun into Applications.
-- **Mac (Intel):** `Shogun-0.5.0-mac-x64.dmg`. Open it and drag Shogun into Applications.
-- **Windows:** `Shogun-Setup-0.5.0.exe`. Run it to install.
+- **Mac (Apple Silicon):** `Shogun-0.6.0-mac-arm64.dmg`. Open it and drag Shogun into Applications.
+- **Mac (Intel):** `Shogun-0.6.0-mac-x64.dmg`. Open it and drag Shogun into Applications.
+- **Windows:** `Shogun-Setup-0.6.0.exe`. Run it to install.
 
 The first time you open it, your computer may warn you about it.
 
