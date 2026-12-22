@@ -5,7 +5,7 @@ const STORE='keys.v1'
 export const ACTIONS=[
  ['up','Move forward','KeyW'],['down','Move back','KeyS'],['left','Move left','KeyA'],['right','Move right','KeyD'],
  ['dash','Dash','Space'],['block','Block','KeyF'],['sneak','Sneak','ShiftLeft'],['interact','Interact','KeyE'],
- ['finish','Finish him','KeyQ'],['magic','Sword magic','KeyR'],['rift','Humiliate or interrogate','KeyT'],
+ ['finish','Finish him','KeyQ'],['magic','Blood magic','KeyR'],['rift','Humiliate or interrogate','KeyT'],
  ['tech1','Combat art 1','Digit1'],['tech2','Combat art 2','Digit2'],['tech3','Combat art 3','Digit3'],['item','Use item','KeyX'],
  ['eagle','Eagle eye','KeyV'],['stance','Change stance','KeyG'],['hide','Hide your face','KeyH'],['camera','Camera near or far','KeyC'],
  ['gear','Gear','KeyI'],['map','Map','KeyM'],['menu','Menu','Tab'],['music','Music on or off','KeyN']]

@@ -3,11 +3,11 @@
 // and now and then a captain leads men to take back a village you freed.
 import * as THREE from 'three'
 import {state,save,changed,has,armorHas,now} from './state.js'
-import {lands,landAt,danger} from './territories.js'
+import {lands,landAt,danger,dead} from './territories.js'
 import {blows} from './enemy.js'
 import {dress} from './people.js'
 import {glyphs} from './ascii.js'
-import {unlocked,GATES} from './missions.js'
+import {unlocked,GATES,HELD} from './missions.js'
 import {village as plan} from './villages.js'
 import {tempo} from './tempo.js'
 import {special,heaven} from './heaven.js'
@@ -15,9 +15,11 @@ import {execLevel,TOLD} from './execution.js'
 import * as sfx from './sfx.js'
 const V=THREE.Vector3,{cutA,cutB,over,thrust}=blows,flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),pick=a=>a[Math.floor(Math.random()*a.length)],f=()=>state.flags
 export const DREAD={steps:[25,50,75],armor:1.5,
- kill:.7,captain:7,execution:2.5,free:18,rival:8,ran:1.5,died:-12,lost:-15,sin:30,
+ kill:.7,captain:7,execution:2.5,free:18,rival:8,ran:1.5,lost:-15,sin:30,
  flee:[0,.14,.32,.55],armorFlee:.12,                       // chance a plain soldier runs when he recognises you
- assassins:[660,960],siege:[1080,1620],siegeTime:780}      // seconds of play
+ assassins:[660,960],
+ // Taking villages back: this long since you were last near it, one at a time, this far apart. defend: how often you hear of it in time to come.
+ gone:[900,1260],apart:[360,600],defend:.4,siegeTime:780}      // seconds of play
 const NERVE={Recruit:1.3,Spearman:1,'Knife Thrower':1.1,Duelist:.65,Heavy:.35,Captain:.12,Hatamoto:.15,'Hatamoto Spear':.15}
 export const NAMES=['Unknown here','Whispered about','Feared','Dreaded']
 export const dreadOf=id=>Math.max(0,Math.min(100,state.dread?.[id]||0))
@@ -33,14 +35,14 @@ export function dread(land){
  const alert=land.onAlert,rolled=new WeakSet();land.onAlert=e=>{if(!live()||f().shogun)return alert?.(e)
   if(!human(e))return
   for(const o of fight.alive)if((o===e||o.group!=null&&o.group===e.group)&&human(o)&&!rolled.has(o)&&flat(o.pos,P.pos)<26){rolled.add(o);const s=step(landAt(o.pos.x,o.pos.z).id)
-   if(Math.random()<chance(o)){land.timers.push({t:.15+Math.random()*.9,r:()=>{if(o.dead===undefined&&!o.kneels)run(o)}});continue}
+   if(Math.random()<chance(o)){land.timers.push({t:.15+Math.random()*.9,r:()=>{if(o.dead===undefined&&!o.kneels&&!fight.stays(o))run(o)}});continue}
    // The ones who stay are slower to come at you.
    if(s&&!o.rank.captain)o.rank={...o.rank,rest:o.rank.rest.map(t=>t*(1+.18*s))}}}
  const kill=fight.onKill;fight.onKill=e=>{kill?.(e);if(!live()||!human(e)&&!e.bounty&&!e.rival)return;const ex=fight.doomed===e;add((e.rival||e.bounty?DREAD.rival:e.rank.captain?DREAD.captain:DREAD.kill)+(ex?DREAD.execution*TOLD(execLevel()):0),'kill')
   // Half of them dead and the rest have to think about it.
-  const g=e.owner_;if(g?.members){const left=g.members.filter(m=>m.dead===undefined&&!(m.fleeing>0));if(left.length&&left.length<=g.members.length/2)for(const o of left)if(human(o)&&!o.thought_){o.thought_=true;if(Math.random()<chance(o)*.8)run(o)}}}
+  const g=e.owner_;if(g?.members){const left=g.members.filter(m=>m.dead===undefined&&!(m.fleeing>0));if(left.length&&left.length<=g.members.length/2)for(const o of left)if(human(o)&&!o.thought_){o.thought_=true;if(Math.random()<chance(o)*.8&&!fight.stays(o))run(o)}}}
  const freed=land.freed;land.freed=(n,x,z)=>{freed?.(n,x,z);f()['freedAt:'+n]=state.played||0;f()['had:'+n]=true;add(DREAD.free,'free',landAt(x,z).id)}
- const fallen=land.fallen;land.fallen=e=>{fallen?.(e);add(DREAD.died,'died')}
+ const fallen=land.fallen;land.fallen=e=>{fallen?.(e);state.dread={};changed();save()}
  let sins=state.sins
  // ================= the Shogun's own =================
  const LOOK={robe:'#15161b',body:'#0c0c0f',accent:'#8e1f1a',hat:'#101014',rim:'#c23a30',steel:'#f3e9e6',trail:'#ff5a48',lite:true,bare:true,mask:'#1c1c22',weapon:'katana'}
@@ -50,7 +52,7 @@ export function dread(land){
   if(L.length)sfx.play('knife',{at:L[0]});return L}
  // ================= taking back what you freed =================
  const siegeOn=()=>state.siege&&f()['free:'+state.siege.v]?state.siege:null
- const able=()=>map.sites.filter(s=>['village','port'].includes(s.icon)&&f()['free:'+s.name]&&(f()['freedAt:'+s.name]!==undefined?(state.played||0)-f()['freedAt:'+s.name]>900:true)&&flat({x:s.x,z:s.y},P.pos)>150&&(()=>{const sin=Object.keys(GATES).find(k=>GATES[k]===s.name);return !sin||unlocked(sin)})())
+ const away=()=>(state.away||={}),able=()=>map.sites.filter(s=>HELD.includes(s.name)&&f()['free:'+s.name]&&away()[s.name]&&(state.played||0)-away()[s.name].at>away()[s.name].t*(dead(landAt(s.x,s.y))?1.6:1)&&flat({x:s.x,z:s.y},P.pos)>150&&(()=>{const sin=Object.keys(GATES).find(k=>GATES[k]===s.name);return !sin||unlocked(sin)})())
  const besiege=v=>{const s=map.site(v);state.siege={v,x:s.x,z:s.y,until:(state.played||0)+DREAD.siegeTime,who:null};sfx.play('bell',{volume:.35,rate:.7});hud.toast('Soldiers are marching on '+v.replace(/ (Village|Harbor)$/,'')+'.');save();changed();return state.siege}
  const lose=v=>{for(const k of ['free:'+v,'clear:hold '+v,'clear:raid fight '+v])delete f()[k];state.siege=null;add(DREAD.lost,'lost',landAt(map.site(v).x,map.site(v).y).id);hud.toast(v.replace(/ (Village|Harbor)$/,'')+' is theirs again.');if(land.live.has(v)&&flat(P.pos,{x:map.site(v).x,z:map.site(v).y})>60)land.refresh(v);changed();save()}
  const win=c=>{const v=state.siege.v;state.siege=null;state.coins+=60;hud.float('+60 coins');add(DREAD.captain*2,'held');hud.toast(v.replace(/ (Village|Harbor)$/,'')+' still stands.');f()['freedAt:'+v]=state.played||0;changed();save()}
@@ -78,8 +80,11 @@ export function dread(land){
   const s=state.siege;if(s&&!f()['free:'+s.v])state.siege=null
   else if(s&&played()>s.until&&flat(P.pos,s)>90)lose(s.v)
   else if(s&&!s.met&&land.live.has(s.v)&&flat(P.pos,s)<75){s.met=true;const c=land.live.get(s.v);if(!fight.alive.some(e=>e.siege_&&e.group==='siege '+s.v))attack(c,s.v)}
-  if(state.siegeAt===undefined)state.siegeAt=played()+between(DREAD.siege)
-  if(!s&&played()>state.siegeAt&&!land.busy&&!hud.foe){state.siegeAt=played()+between(DREAD.siege);const l=able();if(l.length)besiege(pick(l).name)}
+  // Every free village remembers when you were last near it. Stay away long enough and a patrol marches in: sometimes you hear of it
+  // in time, mostly it is simply theirs again when you come back.
+  let free=0;for(const q of map.sites){if(!['village','port'].includes(q.icon)||!f()['free:'+q.name])continue;free++;if(!away()[q.name]||flat({x:q.x,z:q.y},P.pos)<140)away()[q.name]={at:played(),t:between(DREAD.gone)}}
+  if(!(state.siegeAt<=played()+DREAD.gone[1]))state.siegeAt=played()
+  if(!s&&free>1&&played()>state.siegeAt&&!land.busy&&!hud.foe){const l=able();if(l.length){state.siegeAt=played()+between(DREAD.apart);const v=pick(l).name;if(Math.random()<DREAD.defend)besiege(v);else lose(v)}}
   if(state.assassinAt===undefined)state.assassinAt=played()+between(DREAD.assassins)
   const n=step(landAt(P.pos.x,P.pos.z).id);if(n&&played()>state.assassinAt&&!land.busy&&!hud.foe&&!P.boat&&!fight.near(P.pos,30)&&!land.bounty?.on&&!map.where(P.pos.x,P.pos.z)&&!map.villageAt?.(P.pos.x,P.pos.z)){if(send(n).length)state.assassinAt=played()+between(DREAD.assassins)/(1+.2*n)}})
  land.dread={add,step,of:dreadOf,run,send,besiege,lose,able,chance}

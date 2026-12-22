@@ -2,12 +2,13 @@
 // goes down (mercy.js). Q kills him. T makes him talk: where a captain sits and what is wrong with him, or a place nobody told
 // you about, goes on the map. Then he runs. Only a few of them know anything, and only one
 // chance every ten minutes of play, kept in the save, so it cannot be farmed (Jonathan, 2026-12-22).
+// While a Sin has to be found, every soldier can be made to talk, one at a time, with no waiting (Jonathan, same day).
 import * as THREE from 'three'
 import {state,save,changed} from './state.js'
 import {moves} from './player.js'
 import {now} from './state.js'
 import {landAt,turn,ISLES} from './territories.js'
-import {LETTERS,knows} from './letters.js'
+import {LETTERS,knows,placeOf} from './letters.js'
 import {nextSin} from './missions.js'
 import {sins} from './sins.js'
 import * as sfx from './sfx.js'
@@ -20,13 +21,15 @@ export function informants(land){
  const human=e=>!!e.owner_&&!e.fake&&!e.ally&&!e.rival&&!e.bounty&&!e.siege_&&!e.cursed_&&!['boss','captain','elite','ghost','spirit','shade','wet','jerks','echoes','wails'].some(k=>e.rank[k])
  const spawn=fight.spawn;fight.spawn=function(...a){const e=spawn.apply(this,a);if(!e.rank.captain&&!e.rank.boss)arm(e);return e}
  // The longer nobody has talked, the likelier the next one does.
- let missed=0
+ let missed=0;const due=()=>!!nextSin()
  const arm=e=>{
   const die=e.die;e.die=function(...a){
    // An execution, a silent kill or a string through several men leaves nobody to ask.
-   if(this.final||this.kneels||this.swallowed||this.asked_told||!human(this)||!this.aware||this.fleeing>0||land.quiet||land.staged||P.dead||fight.doomed===this&&P.move===moves.execute||P.move?.silent||land.multi?.on||flat(this.pos,P.pos)>6
-    ||soon()||Math.random()>=(land.askRoll_??(nextSin()?.55:ASK.chance)+ASK.more*missed++)||!(this.news_=news()))return die.apply(this,a)
+   if(this.final||this.kneels||this.swallowed||this.asked_told||!human(this)||!this.aware||this.fleeing>0&&!due()||land.quiet||land.staged||P.dead||fight.doomed===this&&P.move===moves.execute||P.move?.silent||land.multi?.on||flat(this.pos,P.pos)>(due()?9:6)
+    ||!due()&&(soon()||Math.random()>=(land.askRoll_??ASK.chance+ASK.more*missed++))||due()&&fight.alive.some(o=>o!==this&&o.kneels)||!(this.news_=news()))return die.apply(this,a)
    missed=0;state.askedAt=state.played||0;this.hp=.5;this.kneels=true;this.tells=true;this.kneelFor=ASK.seconds;this.grace=ASK.grace;this.pattern=null;this.rate=1;this.mode='';this.fx.flash.value=.6;land.knees.fall(this)}
+  // Q on him while a Sin has to be found: his knees first, like a captain (fight.js execute).
+  e.spares_=()=>due()&&human(e)&&e.dead===undefined&&!e.kneels&&!e.final&&!e.asked_told&&e.aware&&!land.quiet&&!land.staged&&!P.dead&&!fight.alive.some(o=>o!==e&&o.kneels)
   // On his knees he is yours to decide about (Q or T): a blow never takes the choice away.
   const struck=e.struck;e.struck=function(d,from,o={}){if(!this.tells||!this.kneels)return struck.call(this,d,from,o);return 'passed'}
   const up=e.update;e.update=function(dt,...a){if(this.tells&&this.kneels&&this.dead===undefined){this.wait=9;this.grace-=dt;if(this.move!==land.knees.still)this.play(land.knees.still)
@@ -45,7 +48,7 @@ export function informants(land){
  const news=()=>{const near=(a,b)=>flat(a,P.pos)-flat(b,P.pos),L=[]
   // The next Sin comes before anything else. After that: a magic that lies in this land, somebody worth finding, a captain, a place.
   const due=nextSin();if(due){const s=sins.find(s=>s.sin===due);return {id:'sin:'+due,x:s.at[0],z:s.at[1],kind:'sin',sin:due,text:s.name}}
-  const here=landAt(P.pos.x,P.pos.z)?.id,magic=Object.values(LETTERS).filter(l=>l.magic&&!knows(l.magic)).map(l=>({m:l.magic,s:map.site(l.site)})).filter(q=>q.s&&landAt(q.s.x,q.s.y)?.id===here)
+  const here=landAt(P.pos.x,P.pos.z)?.id,magic=Object.values(LETTERS).filter(l=>l.magic&&!knows(l.magic)).map(l=>({m:l.magic,s:placeOf(l,map)})).filter(q=>q.s&&landAt(q.s.x,q.s.y)?.id===here)
   if(magic.length&&Math.random()<.6){const q=pick(magic);return {id:'clue:'+q.m,x:q.s.x,z:q.s.y,kind:'clue',clue:q.m,text:q.m}}
   const who=['witch','master'].filter(k=>!knows(k));if(who.length&&Math.random()<.25){const k=pick(who);return {id:'clue:'+k,x:ISLES[k][2],z:ISLES[k][3],kind:'clue',clue:k,person:true,text:k}}
   const caps=[...land.encounters.camps,...(land.uprisings?.camps||[]).map(w=>w.cp)].filter(c=>c.captain&&!known(c.id)&&!(state.flags['clear:'+c.gid]>now()-2)&&flat(c,P.pos)>45).sort(near)

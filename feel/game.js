@@ -16,6 +16,7 @@ import {territories} from './wilds.js'
 import {commanders} from './scenes.js'
 import {settle} from './territories.js'
 import {dread} from './dread.js'
+import {riders} from './horse.js'
 import {knees} from './kneel.js'
 import {mercies} from './mercy.js'
 import {informants} from './informant.js'
@@ -43,14 +44,14 @@ import {Multikill} from './multikill.js'
 import {Techniques} from './techniques.js'
 import {conceal} from './stealth.js'
 import {takedown} from './takedown.js'
-import {state,has,count,onChange,swordMagic,nextMagic,FIRST,save,load,wipe,changed,now,current} from './state.js'
+import {state,has,count,onChange,swordMagic,calls,FIRST,save,load,wipe,changed,now,current} from './state.js'
 import {items,magics,swords} from './data.js'
 import './voice.js'
 import {Pause} from './pause.js'
 import {weather} from './weather.js'
 import './charms.js'
 import {title} from './title.js'
-import {K,is,held as down,name as keyName,onPad,padName} from './keys.js'
+import {K,is,held as down,name as keyName} from './keys.js'
 import {pad} from './pad.js'
 import {Cam,CAM} from './cam.js'
 import {Enemy} from './enemy.js'
@@ -76,11 +77,16 @@ async function boot(){
  const res={top:Math.min(2,devicePixelRatio),now:Math.min(2,devicePixelRatio),low:0,high:0,auto:localStorage.getItem('res.auto')!=='off'}
  // A crowded scene (the opening square) under 100 fps for 1.5 s steps straight to 1.5 (no MSAA there: lens.js) and stays at least 30 s,
  // doubling each time it has to come down again, so it never flips back and forth.
- const adapt=fps=>{if(!res.auto)return;const floor=Math.min(res.top,1.25),now=performance.now()
+ // Weak machines (Jonathan, 2026-12-22: "run on most pcs"): if that is not enough the picture goes below the screen's own pixels, then the moon's shadow is halved.
+ // Options > Display > Graphics: auto, high (never lowered) or low (light from the start). Read again whenever it changes.
+ const mode=()=>localStorage.getItem('gfx')||'auto';let shade=0
+ const shadow=n=>{if(n===shade)return;shade=n;const s=world.moon.shadow;s.mapSize.set(n,n);s.map?.dispose();s.map=null}
+ const graphics=()=>{const m=mode();res.auto=m!=='high'&&localStorage.getItem('res.auto')!=='off';res.top=Math.min(2,devicePixelRatio)*(m==='low'?.7:1);if(m==='low')res.top=Math.min(res.top,1);res.now=res.top;res.low=res.high=0;shadow(m==='low'?1024:2048);size()}
+ const adapt=fps=>{if(!res.auto)return;const floor=mode()==='low'?.55:fps<40?.7:Math.min(res.top,1.25),now=performance.now();if(fps<40&&res.now<=1)shadow(1024)
   if(fps<100&&fps>=48&&res.now>1.5){res.high=0;if(++res.mid>=3){res.mid=0;res.now=1.5;res.hold=(res.hold||15000)*2;res.until=now+res.hold;size()}return}res.mid=0
   if(fps<48){res.high=0;if(++res.low>=3&&res.now>floor){res.now=Math.max(floor,res.now-.25);res.low=0;size()}}else if(fps>=58){res.low=0;if(++res.high>=10&&res.now<res.top&&!(now<res.until)){res.now=Math.min(res.top,res.now+.25);res.high=0;size()}}else res.low=res.high=0}
- const size=()=>{res.top=Math.min(2,devicePixelRatio);res.now=Math.min(res.now,res.top);renderer.setPixelRatio(res.now);renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();lens.size(renderer.domElement.width,renderer.domElement.height);mirror_.size(renderer.domElement.width,renderer.domElement.height);effects.points.material.uniforms.scale.value=renderer.domElement.height*1.87}
- addEventListener('resize',size);size()
+ const size=()=>{if(mode()!=='low')res.top=Math.min(2,devicePixelRatio);res.now=Math.min(res.now,res.top);renderer.setPixelRatio(res.now);renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();lens.size(renderer.domElement.width,renderer.domElement.height);mirror_.size(renderer.domElement.width,renderer.domElement.height);effects.points.material.uniforms.scale.value=renderer.domElement.height*1.87}
+ addEventListener('resize',size);addEventListener('graphics',graphics);graphics()
  // Travel anywhere at once. Used for boats, saves and testing.
  function go(x,z,yaw=Math.PI){land.canoe?.drop();player.at(x,z,yaw);cam.behind(yaw);focus.copy(player.pos);world.stream(player.pos,true);land.stream(player.pos,true);const p={x,z};world.push(p,.4);player.at(p.x,p.z,yaw)}
  const land=new Land({scene,kit,world,map,player,fight,effects,hud,go,film})
@@ -146,8 +152,8 @@ async function boot(){
   // Q never lets the magic loose: that is R, so a missing Resolve never spends the power bar.
   // Q executes when the meter under your bars is full (fight.js EXEC). Nothing is said when it is not.
   if(is(c,'finish')&&land.mercy.press())return
-  if(is(c,'finish')&&!fight.execute()&&!land.takedown.start())multi.start()
-  if(is(c,'magic')){if(e.shiftKey){const m=nextMagic();if(m)hud.toast(m+'. '+magics[m].sword)}else if(fight.near(player.pos,11))fight.unleash()}
+  if(is(c,'finish')&&!fight.execute()&&!land.takedown.start()&&!multi.start())fight.wantQ=.55
+  if(is(c,'magic')&&fight.near(player.pos,11))fight.unleash()
   if(tech.key(e))return
   if(is(c,'item'))tech.useItem()
   if(is(c,'eagle'))eagle()
@@ -171,7 +177,7 @@ async function boot(){
   if(land.waking)return;land.waking=true;land.fallen(killer);const boss=killer?.rank?.boss&&killer.home;await hud.fade(1);const lost=boss?0:Math.floor(state.coins*.2),spared=boss&&killer.name;state.coins-=lost;
   // Half of the points you have not spent stay where you fell (Jonathan, 2026-12-22).
   const half=Math.floor((state.points||0)/2);state.points=(state.points||0)-half;land.clear()
-  const a=map.site('Aoba Village'),[x,z]=boss&&land.beside(boss)||state.pos||[a.x-9,a.y+7];player.reset();player.calmFor=9;player.draw(false);player.gone=0;go(x,z);for(const k of ['curseSpent','debtSpent','bloodSpent'])delete state.flags[k]
+  const a=map.site('Aoba Village'),[x,z]=boss&&land.beside(boss)||state.pos||[a.x-9,a.y+7];player.reset();player.calmFor=9;player.draw(false);player.gone=0;go(x,z);for(const k of ['debtSpent','bloodSpent'])delete state.flags[k]
   // Lost to a Sin: you are at his ground again, and the duel starts over from the phase you reached (stories.js land.retry).
   if(boss&&killer.sin_)land.retry={sin:killer.sin_,phase:killer.phase_||1}
   deadFor=0;killer=null;changed();save();await hud.fade(0);land.waking=false;if(lost)hud.toast('Somebody carried you back. '+lost+' coins are gone.');if(half)hud.toast('You died. '+half+(half>1?' skill points are':' skill point is')+' gone.')
@@ -180,7 +186,7 @@ async function boot(){
  const status=()=>{
   bar.innerHTML='<i></i>'.repeat(player.maxHp);stam.innerHTML='<i></i>'.repeat(player.maxStamina)
   tech.settle();tech.draw();stances.show()
-  const m=swordMagic();$('#power').hidden=!m;if(m){$('#power').style.setProperty('--c',magics[m].color);$('#power span').textContent=m+(state.sword===FIRST?' · '+(onPad()?'Hold '+padName('magic'):'Shift R'):'')}
+  $('#power').hidden=!calls();if(calls()){$('#power').style.setProperty('--c',magics.Blood.color);$('#power span').textContent='Blood'}
   player.straw=player.disguise||state.flags.painter==='bad';player.load=!!count('Box of Bones');land.goalNow()
  }
  land.systems.push(()=>news(land))
@@ -210,7 +216,7 @@ async function boot(){
    else if(now_!==shown){shown=now_;hud.hint([,'<b>Hold right click</b>, then click: stance cut · <b>F</b> Block','<b>Shift and click</b> Dash past and cut'][now_+1]||null)}
   }
   clocks(real)
-  const m=swordMagic();if(m&&player.drawn&&Math.random()<real*(fight.power>=1?26:7)){const g=player.sword.parent,p=new V(0,0,.3+.6*Math.random()).applyQuaternion(g.quaternion).add(g.position);effects.burst(p,{count:1,color:magics[m].color,speed:.5,fall:-.6,life:.7,size:.07,up:0})}
+  const m=swordMagic();if(m&&player.drawn&&Math.random()<real*(calls()&&fight.power>=1?26:7)){const g=player.sword.parent,p=new V(0,0,.3+.6*Math.random()).applyQuaternion(g.quaternion).add(g.position);effects.burst(p,{count:1,color:magics[m].color,speed:.5,fall:-.6,life:.7,size:.07,up:0})}
    // The blade collects light while the stance is held.
   if(player.gather>0&&player.inStance&&Math.random()<real*(player.gather>=1?45:18)){const g=player.sword.parent,p=new V(0,0,.15+.85*(player.gather>=1?Math.random():player.gather)).applyQuaternion(g.quaternion).add(g.position);effects.burst(p,{count:1,color:swords[state.sword].color,speed:.35,up:.2,fall:-.3,life:.45,size:player.gather>=1?.12:.08})}
   player.haunt?.(real,effects,time)
@@ -291,7 +297,7 @@ async function boot(){
  }
  // ---- title ----
  const a=map.site('Aoba Village'),opening=title=>{paused=false;$('#title').hidden=true;if(title)title()}
- $('#continue').hidden=!load()||!(state.flags.prologue||state.flags.grave)||!current(state);rivalry(land);dread(land);knees(land);mercies(land);takedown(land,()=>free()&&!hud.talking);informants(land);land.multi=multi
+ $('#continue').hidden=!load()||!(state.flags.prologue||state.flags.grave)||!current(state);rivalry(land);dread(land);riders(land);knees(land);mercies(land);takedown(land,()=>free()&&!hud.talking);informants(land);land.multi=multi
  const [x,z]=state.pos||[a.x-9,a.y+7];go(x,z);land.refreshLook();player.reset();status();hud.task('')
  $('#continue').onclick=()=>opening(()=>{if(!current(state)){wipe();land.clear();player.reset();land.refreshLook();land.begin();return}status();if(!state.flags.prologue)return land.grave();land.lastGoal=null;land.goalNow()})
  $('#new').onclick=()=>opening(()=>{wipe();land.clear();player.reset();land.refreshLook();land.begin()})

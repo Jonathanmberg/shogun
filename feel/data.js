@@ -47,16 +47,16 @@ export const swords={
  Utsushi:{damage:1.55,text:'Ren’s blade. Alternating cuts build toward a broken guard.',color:'#74f5b4'},
  Raimei:{damage:1.4,text:'Isamu’s blade. Three timed blocks charge a sweeping counter.',color:'#ffa336'},
  Onikiri:{damage:2.3,text:'Masanori’s blade. A perfect defense lets the next cut pass any guard.',color:'#ff2638'},
- 'First Shogun':{damage:2.6,text:'White steel with a little gold. The trait of every other blade and all seven sword powers.',color:'#ffffff'}
+ 'First Shogun':{damage:2.6,text:'White steel with a little gold. The trait of every other blade and all seven sword magics.',color:'#ffffff'}
 }
 export const magics={
- Death:{color:'#b7c4c9',site:'Ruined Castle',armor:'Two fallen warriors rise beside you when you drop to one health.',sword:'Strike up to five enemies at once.'},
- Darkness:{color:'#5b6b8c',site:'Blind Reef',armor:'Standing still hides you completely.',sword:'Close any distance and cut one enemy down.'},
- Blood:{color:'#c23b3b',site:'Red Basin',armor:'At one health, drain three nearby enemies.',sword:'Fifteen seconds of bloodlust. Hits heal and deal double.'},
- Fear:{color:'#cfc9b0',site:'White Bell',armor:'Enemies close to you are slower to strike.',sword:'Everyone nearby runs.'},
- Curse:{color:'#8a5bb0',site:'Split Lantern',armor:'Survive one fatal blow between rests.',sword:'For fifteen seconds one enemy cannot block.'},
- Torment:{color:'#8f9a4a',site:'Briar Isle',armor:'Whoever wounds you is wounded.',sword:'Your next cut drains its target for fifteen seconds.'},
- Possession:{color:'#59a89a',site:'Puppet Isle',armor:'Enemies close to death turn on each other.',sword:'Everyone you strike fights for you for fifteen seconds.'}
+ Death:{color:'#b7c4c9',site:'Ruined Castle',armor:'You have one more health.',sword:'Now and then a cut does triple damage.'},
+ Darkness:{color:'#5b6b8c',site:'Blind Reef',armor:'Enemies need twice as long to notice you.',sword:'Your first cut on every enemy does double damage.'},
+ Blood:{color:'#c23b3b',site:'Red Basin',armor:'At one health, drain three nearby enemies.',sword:'Fifteen seconds of bloodlust when its bar is full. Hits heal and deal double.'},
+ Fear:{color:'#cfc9b0',site:'White Bell',armor:'Enemies close to you are slower to strike.',sword:'Now and then a cut makes him freeze in fear.'},
+ Curse:{color:'#8a5bb0',site:'Split Lantern',armor:'Every wound you take is smaller.',sword:'Many of your cuts go straight through a block.'},
+ Torment:{color:'#8f9a4a',site:'Briar Isle',armor:'Whoever wounds you is wounded.',sword:'Everyone you cut keeps bleeding.'},
+ Possession:{color:'#59a89a',site:'Puppet Isle',armor:'Your stamina comes back faster.',sword:'You cut faster.'}
 }
 export const items={
  'Linen Bandage':{text:'Restores one health. Being hit stops it.',use:'heal',price:12},
@@ -86,15 +86,15 @@ export const items={
 export const offerings={
  Blood:{item:'Warm Heart',how:'The man at the red post carries it.',where:''},
  Death:{item:'Loose Jaw',how:'The dead in the old castle leave it.',where:''},
- Darkness:{item:'Black Wick',how:'The dead in the old castle leave it, when the bell rings.',where:''},
+ Darkness:{item:'Black Wick',how:'The dead leave it, when you put out the last of the old lamps.',where:''},
  Fear:{item:'Cut Tongue',how:'They leave it at the silent bell.',where:''},
  Curse:{item:'Nailed Doll',how:'They leave it at the black gate.',where:''},
  Torment:{item:'Wet Rope',how:'They leave it at the drowned well.',where:''},
  Possession:{item:'Cut Face',how:'The man in the empty armor wears it.',where:''}
 }
 export const pairs=[
- {sword:'Blood',armor:'Curse',text:'Surviving the fatal blow starts bloodlust.'},
- {sword:'Possession',armor:'Death',text:'The risen stay ten seconds longer.'},
- {sword:'Darkness',armor:'Fear',text:'Striking from shadow scatters everyone who saw it.'},
- {sword:'Torment',armor:'Blood',text:'Health drained by Torment returns to you.'}
+ {sword:'Blood',armor:'Curse',text:'Bloodlust lasts ten seconds longer.'},
+ {sword:'Possession',armor:'Death',text:'You cut even faster.'},
+ {sword:'Darkness',armor:'Fear',text:'When your first cut kills, the others run.'},
+ {sword:'Torment',armor:'Blood',text:'Their bleeding heals you.'}
 ]

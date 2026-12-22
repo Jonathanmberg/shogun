@@ -143,7 +143,7 @@ export class Land{
  }
  async rest(text='You sleep badly, but you sleep.'){
   await this.hud.fade(1);const p=this.player;state.clock=(state.clock+.33);if(state.clock>=1){state.clock-=1;state.days++}
-  for(const k of ['curseSpent','debtSpent','bloodSpent'])delete state.flags[k];p.hp=p.maxHp;p.stamina=p.maxStamina
+  for(const k of ['debtSpent','bloodSpent'])delete state.flags[k];p.hp=p.maxHp;p.stamina=p.maxStamina
   state.pos=[p.pos.x,p.pos.z];save();this.hud.toast(text+' Progress saved.');await new Promise(r=>setTimeout(r,this.hud.fast?1:1600));await this.hud.fade(0)
  }
  // A dry, open place near a landmark.
@@ -236,7 +236,7 @@ export class Land{
   const p=this.player.pos,l=landAt(p.x,p.z);if(l&&!state.flags['seen:'+l.id]&&!this.quiet){state.flags['seen:'+l.id]=true;changed()}// Where you wake (a new game or Continue) needs no banner: the first land is taken silently, and so is the place you stand in.
   if(!this.in_&&l){this.in_=l;this.next_=null;this.visited=this.map.where(p.x,p.z)?.name||null;this.lastGoal=null;this.goalNow();return}
   if(l===this.in_){this.next_=null;return}if(this.in_&&this.next_!==l){this.next_=l;return}
-  if(this.hud.foe||this.busy||this.fight.near(p,12))return;this.in_=l;this.next_=null;this.crossed=4.6;this.visited=null;this.lastGoal=null;this.goalNow();this.hud.land(l.name,l.sin?(dead(l)?l.who+' is dead':state.track===l.sin?l.who:''):'',l.color)
+  if(this.hud.foe||this.busy||this.fight.near(p,12))return;this.in_=l;this.next_=null;this.crossed=4.6;this.visited=null;this.lastGoal=null;this.goalNow();this.hud.land(l.name,l.sin?(dead(l)?l.who+' is dead':state.track===l.sin?l.who:''):'',l.color,Math.max(0,Math.min(100,state.dread?.[l.id]||0)))
  }
  // Bitter root grows away from the roads. The same patch comes back two days after it is picked.
  forage(dt){

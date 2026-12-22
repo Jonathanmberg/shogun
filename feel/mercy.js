@@ -33,7 +33,7 @@ export function mercies(land){
  const go=(e,shamed,up)=>{
   if(!e.kneels||e.dead!==undefined)return;e.kneels=false;const off=()=>{e.draw(false);e.aware=true;e.fleeing=1;e.routed=.01};if(up)off();else{e.rising=true;land.knees.flee(e,()=>{e.rising=false;off()})}
   if(e.rival){const r=e.rival;r.scars=(r.scars||0)+1;r.shame=(r.shame||0)+(shamed?1:0);fate(r,shamed);save();return}
-  for(const o of fight.alive)if(o!==e&&o.group!=null&&o.group===e.group&&!o.rank.boss&&!o.rank.captain&&shamed&&Math.random()<.6){o.pattern=null;o.stop?.(.1);o.fleeing=1;o.routed=.01}
+  for(const o of fight.alive)if(o!==e&&o.group!=null&&o.group===e.group&&!o.rank.boss&&!o.rank.captain&&shamed&&!fight.stays(o)&&Math.random()<.6){o.pattern=null;o.stop?.(.1);o.fleeing=1;o.routed=.01}
   if(e.owner_)land.beaten(Object.assign(e,{ally:true}));e.ally=false;const fall=e.onFall;e.onFall=null;fall?.()
   state.coins+=12;hud.float('+12 coins');land.dread?.add(shamed?12:4,'shame')
   if(e.bounty){land.bounty?.spared(e,shamed);save();return}

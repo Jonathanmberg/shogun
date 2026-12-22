@@ -1,5 +1,5 @@
 // Everything that is remembered between sessions.
-import {skillOf,items,armors,pairs,magics} from './data.js'
+import {skillOf,items,armors,pairs} from './data.js'
 // Four save slots. Slot 1 is the old single save, so saved games from before the slots keep working.
 // The active slot is the one save(), load() and wipe() use. Options > Save slots changes it.
 const BASE='broken-oath-save-1'
@@ -45,12 +45,15 @@ export function learn(name,ritual){if(!ritual){if(blocked(name))return false;sta
 // why: shown as a toast with the count. Returns the new total.
 export function grantPoint(n=1,why=''){state.points=(state.points||0)+n;changed();const h=globalThis.window?.feel?.hud;if(h&&n)h.toast((why?why+' ':'')+(n>1?n+' skill points.':'One skill point.'));return state.points}
 export const note=(title,text)=>{if(state.journal.some(j=>j.title===title&&j.text===text))return;state.journal.unshift({title,text,day:state.days+1});changed()}
-// The last set holds everything: all armor magics at once, and any sword magic you choose.
+// The last set holds everything: all armor magics and all sword magics at once.
 export const FIRST='First Shogun'
-export const swordMagic=()=>state.sword===FIRST?state.chosen||'Death':state.onSword[state.sword],armorMagic=()=>state.onArmor[state.armor]
+export const swordMagic=()=>state.sword===FIRST?'Blood':state.onSword[state.sword],armorMagic=()=>state.onArmor[state.armor]
 export const armorHas=m=>!!m&&(state.armor===FIRST||armorMagic()===m)
 export const blade=n=>state.sword===n||state.sword===FIRST
-export const nextMagic=()=>{if(state.sword!==FIRST)return null;const l=Object.keys(magics);state.chosen=l[(l.indexOf(swordMagic())+1)%l.length];changed();return state.chosen}
+// Magic on a sword works by itself (Jonathan, 2026-12-22). Only Blood is called with a key. The final form makes it stronger.
+export const bladeHas=m=>!!m&&(state.sword===FIRST||state.onSword[state.sword]===m)
+export const final=m=>state.sword===FIRST||!!state.flags['final:'+m]
+export const calls=()=>bladeHas('Blood')
 // armor: the armor magic the caller is asking about.
 export const pair=armor=>(state.armor===FIRST&&state.sword===FIRST)||!!state.flags.twin&&pairs.some(p=>p.sword===swordMagic()&&p.armor===armor&&armorHas(armor))
 export const armorTier=()=>armors[state.armor].tier

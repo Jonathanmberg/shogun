@@ -79,7 +79,10 @@ export class Hud{
  // The big name card (#name, e.g. SHOGUN at world start) holds every other title back until it is gone.
  naming(){const n=$('#name');return !!n&&!n.hidden}
  wait(f){clearTimeout(this.timers.naming);this.timers.naming=setTimeout(f,500)}
- land(name,who,color){if(this.naming())return this.wait(()=>this.land(name,who,color));if(this.cardOn){this.pendingTitle=[name,who,'land',color];return}this.title(name,who,'land');$('#place').style.setProperty('--land','#ff5f4d')}
+ // fear: how much of it you have there, 0 to 100, as a bar under the name.
+ land(name,who,color,fear){if(this.naming())return this.wait(()=>this.land(name,who,color,fear));if(this.cardOn){this.pendingTitle=[name,who,'land',color,fear];return}this.title(name,who,'land')
+  let q=$('#place .fear');if(!q){q=el('div','fear');$('#place').append(q)}q.hidden=fear===undefined;if(fear!==undefined){const n=Math.round(fear/5);q.replaceChildren(el('i','','Fear'),el('u','','|'.repeat(n)),el('s','','·'.repeat(20-n)))}
+  $('#place').style.setProperty('--land','#ff5f4d')}
  sin(name,text){this.title(name,text,'sin')}
  // One big title at a time: a village name waits while a land banner (or one queued behind the goal card) is up, and for 6 s after it.
  titleBusy(){const t=performance.now();return !!(this.cardOn||this.pendingTitle||this.naming()||this.talking||t-(this.landShown??-1e9)<6000||t-(this.sinShown??-1e9)<6000)}
@@ -96,7 +99,7 @@ export class Hud{
  // The goal, top left: what to do, and under it, smaller, where or why.
  task(text,sub,color){const t=$('#task');if(this.carding&&this.carding!==text){clearTimeout(this.timers.card);this.carding=null;const c=$('#goalcard');if(c)c.className='';this.cardDone()}t.replaceChildren();t.classList.toggle('on',!!text);if(!text)return;const b=el('b','',text);if(color)t.style.setProperty('--c',color);else t.style.removeProperty('--c');t.append(b);if(sub)t.append(el('span','',sub))}
  // A banner held back while the card showed comes once the card has gone.
- cardDone(){if(!this.cardOn)return;this.cardOn=false;const q=this.pendingTitle;this.pendingTitle=null;if(q)setTimeout(()=>{if(q[2]==='land')this.land(q[0],q[1],q[3]);else this.title(q[0],q[1],q[2])},this.fast?1:1000)}
+ cardDone(){if(!this.cardOn)return;this.cardOn=false;const q=this.pendingTitle;this.pendingTitle=null;if(q)setTimeout(()=>{if(q[2]==='land')this.land(q[0],q[1],q[3],q[4]);else this.title(q[0],q[1],q[2])},this.fast?1:1000)}
  // A new target: who he is, what he holds, where. Shown under the goal for a few seconds, never over a scene or a talk.
  card(c){
   if(!c)return;clearTimeout(this.timers.card);this.carding=c.goal||null;const box=$('#goalcard')||document.body.appendChild(el('div','',''));box.id='goalcard'

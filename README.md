@@ -11,7 +11,7 @@ You are Sanada Yukimura. You were one of the Shogun's men, and when he said kill
 The country is split into seven lands, each ruled by one of the Shogun's commanders. It's an open world: you go wherever you like. The commanders themselves come in order. Free a village, beat one of their soldiers to his knees and make him talk: that's the only way to find out where the next one sits.
 
 - **The map:** each land starts dark and opens up only once you've walked into it. Small points show where magic waits and who can teach you something.
-- **Villages:** you can free them from the soldiers holding them, and their people trade with you, talk to you and remember what you did.
+- **Villages:** you can free them from the soldiers holding them, and their people trade with you, talk to you and remember what you did. A man with a horse takes you from one free village to another. Stay away too long and the soldiers may take one back.
 - **The wild:** forests, mountain passes, snowfields, rivers and coastline, with roadside shrines you can break open for their magic.
 - **Being hunted:** the more you kill, the more famous you get. Wanted posters with your face and a growing reward go up on village walls, and samurai start tracking you.
 - **The Lone Pine:** a campfire under a lone tree in the middle of the country, where you can sit, heal and let the night pass.
@@ -25,7 +25,7 @@ Combat is close and deadly: you cut, block, lunge and dash. Soldiers come in ran
 
 Each commander waits in an arena of his own: a toll bridge, a graveyard gate, a sea torii, a snowy summit, a moonlit shrine. You can find the arena early, but he isn't there until you've earned the right to face him. Each one blocks, parries and has a signature attack of his own, and the last ones are hard.
 
-There are seven magics. You only hear about one in the land it belongs to. Win what's kept on its island, take it to the place that glows, beat what comes for it, and lay what's left on the black rock with a sword or an armor. The rock asks a different price for each. Each has its own color on the map, and the next one has a bright ring around it. It won't tell you what waits there.
+There are seven magics. You only hear about one in the land it belongs to. Win what's kept on its island, take it to the place that glows, beat what comes for it, and lay what's left on the black rock with a sword or an armor. From then on it works by itself; only Blood has a button. The rock asks a different price for each. Each has its own color on the map, and the next one has a bright ring around it. It won't tell you what waits there.
 
 Skills you unlock with points are always on. One of them is the perfect counter: press block the moment its key flashes blue, and you cut back.
 
@@ -53,9 +53,9 @@ The main story takes about 5–7 hours, and about 20 hours if you explore everyt
 
 Get the file for your computer from the [latest release](../../releases/latest).
 
-- **Mac (Apple Silicon):** `Shogun-0.8.0-mac-arm64.dmg`. Open it and drag Shogun into Applications.
-- **Mac (Intel):** `Shogun-0.8.0-mac-x64.dmg`. Open it and drag Shogun into Applications.
-- **Windows:** `Shogun-Setup-0.8.0.exe`. Run it to install.
+- **Mac (Apple Silicon):** `Shogun-0.9.0-mac-arm64.dmg`. Open it and drag Shogun into Applications.
+- **Mac (Intel):** `Shogun-0.9.0-mac-x64.dmg`. Open it and drag Shogun into Applications.
+- **Windows:** `Shogun-Setup-0.9.0.exe`. Run it to install.
 
 The first time you open it, your computer may warn you about it.
 

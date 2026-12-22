@@ -206,7 +206,7 @@ export function stories(land){
   c.use({r:2.4,...o,label:()=>state.magics.includes(m)?'Begin the ritual':o.label,when:()=>!c.running&&(!o.only||state.magics.includes(m))&&(!o.also||o.also())&&ready(),act:async t=>{
    const hard=state.magics.includes(m);if(hard){if(await t.ask(s?s.name:m,s?s.rite:'The final form of '+m+'. You begin with one health.',['Begin','Not yet']))return;if(m==='Death'&&!take('Old Name Tag',5))return t.say('','You need five Old Name Tags. The Hollow Guard carry them.')}
    c.running=true;c.hard=hard;state.flags['tried:'+m]=true;const hp=P.hp;if(hard)P.hp=1;fight.noDebt=true
-   c.win=async()=>{if(!c.running)return;c.running=false;land.trial(null);fight.noDebt=false;P.hp=P.maxHp;hud.timer(null);fight.charm=null;if(hard){if(s){learn(s.name,true);land.point(s.name+' is yours. '+s.text,0)}else{state.flags['final:'+m]=true;hud.toast(m+' has reached its final form. Its sword power now lasts twenty-five seconds.')}changed();save()}else if(SECOND[m]?.at){state.flags['thing:'+m]=true;hud.float(SECOND[m].thing);changed();save();land.lastGoal=null;land.goalNow()}else learned(m)}
+   c.win=async()=>{if(!c.running)return;c.running=false;land.trial(null);fight.noDebt=false;P.hp=P.maxHp;hud.timer(null);fight.charm=null;if(hard){if(s){learn(s.name,true);land.point(s.name+' is yours. '+s.text,0)}else{state.flags['final:'+m]=true;hud.toast(m+' has reached its final form. On a sword it is stronger now.')}changed();save()}else if(SECOND[m]?.at){state.flags['thing:'+m]=true;hud.float(SECOND[m].thing);changed();save();land.lastGoal=null;land.goalNow()}else learned(m)}
    c.lose=text=>{if(!c.running)return;c.running=false;land.trial(null);fight.noDebt=false;fight.charm=null;hud.timer(null);P.hp=Math.max(P.hp,hp);if(P.hp<=0)P.hp=1;hud.toast(text||'The trial ends. Try again when you are ready.');for(const e of c.actors||[])if(fight.enemies.includes(e)&&e.dead===undefined){fight.puff(e,30);e.hp=0;e.dead=3;e.play(move([[1,'Death01',2,2.39]],{stay:true,grip:0}))}}
    c.actors=[];await run(c,t,hard)
   }})
@@ -221,31 +221,30 @@ export function stories(land){
   const was=c.onLeave;c.onLeave=()=>{was?.();for(const s of lit){land.scene.remove(s);s.material.dispose()}}}
  const MAN={robe:'#26323a',body:'#12181c',accent:'#6f8fb8',hat:'#2b3a46',rim:'#7fb0ff',steel:'#e6f0ff',trail:'#7fb0ff',weapon:'katana',size:1.12,cape:'#161d22',lite:true}
  // The old castle. First the dead in the yard, and their tags on the armor. Then the reef. Then his letter sends you back to the bell: it rings,
- // they come; it rings, more come; the third time nobody does. Then Death and Darkness are yours, and what the black rock wants for them.
+ // they come; it rings, more come; the third time nobody does. Then Death is yours, and what the black rock wants for it. Darkness has its own road (lamps.js).
  const stage=()=>chain()?.stage,TOLLS=[['Hollow Guard','Hollow Guard','grass','grass'],['grass','Hollow Guard','grass','Hollow Guard','Hollow Captain']],POINTS=5
- const yard=c=>{const F=state.flags,at=(x,y,z)=>new V(c.X+x,land.world.height(c.X+x,c.Z+z)+y,c.Z+z);let told=null,men=null,last=false,again=false
+ const yard=c=>{const F=state.flags,at=(x,y,z)=>new V(c.X+x,land.world.height(c.X+x,c.Z+z)+y,c.Z+z);let told=null,men=null,last=false
   const tell=(k,...a)=>{if(told===k)return;told=k;land.trial(k?a[0]:null,a[1])},calm=()=>!fight.hostile.some(e=>e.aware&&far2(e,c)<30)
   glow(c,()=>stage()==='tags'&&!!F.deadTags)
   c.use({dx:12,dz:11,r:3.4,label:()=>'Hang the name tags',when:()=>stage()==='tags'&&!!F.deadTags&&calm(),act:async()=>{
    F['thing:Death']=F['tried:Death']=true;delete F.deadTags;fx.ring(at(12,.1,13),'#b7c4c9',14,1.4);sfx.play('bell',{volume:.3,rate:.6});tell(null);if(!F.point&&!state.track)land.choose?.('Death');changed();save();land.lastGoal=null;land.goalNow()}})
-  const clear=()=>{for(const e of men||[]){const i=fight.enemies.indexOf(e);if(i>=0&&e.dead===undefined){e.remove();fight.enemies.splice(i,1)}}men=null;again=false}
-  const more=()=>!chain()&&state.magics.includes('Darkness')&&!count('Black Wick')
+  const clear=()=>{for(const e of men||[]){const i=fight.enemies.indexOf(e);if(i>=0&&e.dead===undefined){e.remove();fight.enemies.splice(i,1)}}men=null}
   beckon(land,c,c.X,at(0,0,1).y+1.6,c.Z+.6,'#8fb4ff',()=>stage()==='toll'&&!men&&!last,3,3.8)
-  c.use({dx:0,dz:1,r:2.8,label:()=>stage()==='toll'&&!F.tolls||more()?'Ring the bell':'Ring it again',when:()=>!men&&!last&&!c.running&&(stage()==='toll'||more())&&calm(),act:async()=>{
-   const n=F.tolls||0;again=more();fx.ring(at(0,.1,1),'#b7c4c9',18,1.8);sfx.play('bell',{volume:.6,rate:.78});fight.shake=Math.max(fight.shake||0,.05)
+  c.use({dx:0,dz:1,r:2.8,label:()=>stage()==='toll'&&!F.tolls?'Ring the bell':'Ring it again',when:()=>!men&&!last&&!c.running&&stage()==='toll'&&calm(),act:async()=>{
+   const n=F.tolls||0;fx.ring(at(0,.1,1),'#b7c4c9',18,1.8);sfx.play('bell',{volume:.6,rate:.78});fight.shake=Math.max(fight.shake||0,.05)
    // Nobody.
-   if(!again&&n>=2){last=true;tell(null);land.after(4,()=>won());return}
-   tell('fight'+n,'Put them back down',again||!n?'They heard it.':'There are more.')
-   men=(again?TOLLS[0]:TOLLS[n]).map((k,i,l)=>{const a=i/l.length*6.283+.5,p=c.free(c.X+Math.sin(a)*7.5,c.Z+1+Math.cos(a)*7.5),e=fight.spawn(k==='grass'?{...standing(),name:'Castle Dead',hp:3}:k,p.x,p.z,{aware:true});if(!e.rank.captain)e.damage=()=>.8;e.wait=1.2+i*.7;e.emerge?.();return e})}})
+   if(n>=2){last=true;tell(null);land.after(4,()=>won());return}
+   tell('fight'+n,'Put them back down',!n?'They heard it.':'There are more.')
+   men=TOLLS[n].map((k,i,l)=>{const a=i/l.length*6.283+.5,p=c.free(c.X+Math.sin(a)*7.5,c.Z+1+Math.cos(a)*7.5),e=fight.spawn(k==='grass'?{...standing(),name:'Castle Dead',hp:3}:k,p.x,p.z,{aware:true});if(!e.rank.captain)e.damage=()=>.8;e.wait=1.2+i*.7;e.emerge?.();return e})}})
   const keep=m=>{const it=offerings[m].item;if(!count(it)&&!bound_(m)){state.bag[it]=1;hud.float(it)}}
-  const won=()=>{if(F.tolled)return;F.tolled=true;delete F.tolls;const fresh=['Death','Darkness'].filter(m=>!state.magics.includes(m))
+  const won=()=>{if(F.tolled)return;F.tolled=true;delete F.tolls;const fresh=['Death'].filter(m=>!state.magics.includes(m))
    for(const m of fresh){state.magics.push(m);F['paper:rite:'+m]=state.days+1;note('The ritual of '+m,'Bring a '+offerings[m].item+' to the black rock on Mizu island. On armor: '+magics[m].armor+' On a sword: '+magics[m].sword)}
-   keep('Death');keep('Darkness');last=false;if(!F.point)land.choose?.(fresh[0]);changed();save()
+   keep('Death');last=false;if(!F.point)land.choose?.(fresh[0]);changed();save()
    fx.ring(at(0,.1,1),'#b7c4c9',22,2.4);hud.land('The dead fear you','Nobody answers the bell any more');land.after(1.2,()=>grantPoint(POINTS,'The dead fear you.'));land.after(5.2,()=>{land.lastGoal=null;land.goalNow();if(fresh[0])land.ritual?.(fresh[0])})}
   c.tick(()=>{
    if(P.dead){tell(null);clear();return}
    if(men){if(men.some(e=>e.dead===undefined&&fight.enemies.includes(e)))return
-    men=null;if(again){again=false;tell(null);keep('Darkness');changed();save();return}
+    men=null
     F.tolls=(F.tolls||0)+1;tell('ring'+F.tolls,'Ring the bell again',F.tolls>1?'One more time.':'It is not over.');changed();save();return}
    if(stage()!=='tags')return
    if(F.deadTags)return tell('tags','Hang their tags','On the armor that glows.')
@@ -267,7 +266,7 @@ export function stories(land){
   c.at(0,-15).lighthouse(6);for(const [x,z,a] of [[-13,4,.4],[12.5,2,1.9],[-12,-8,2.6],[11.5,-10,.9]]){c.at(x,z,a).boat(3.6,'#5b4636');c.b.box(0,.4,0,2.6,1.5,.3,'#6a5642')}
   const F=state.flags,done=()=>!chain()||chain().word;let man=null
   const stand=(o={})=>{const e=land.bounty.wait(c.X,c.Z,{damage:o.hard?1:.6,rank:{name:'The Last Ferryman',hp:o.hard?11:7,look:MAN},own:q=>{man=null;if(o.own)return o.own(q);F.reefDead=[q.pos.x,q.pos.z];changed();save();lay(...F.reefDead)}});if(e){e.yaw=e.goal=0;man=e}return e}
-  const lay=(x,z)=>{beckon(land,c,x,land.world.height(x,z)+.9,z,'#4f86ff',()=>!done(),2.4,2.6);return c.use({x,z,r:2.6,label:()=>'Take the letter from his coat',when:()=>!done()&&!land.fight.hostile.length,act:async()=>{await land.paper('toll');if(!F.point&&!state.track)land.choose?.('Darkness');changed();save();land.lastGoal=null;land.goalNow()}})}
+  const lay=(x,z)=>{beckon(land,c,x,land.world.height(x,z)+.9,z,'#4f86ff',()=>!done(),2.4,2.6);return c.use({x,z,r:2.6,label:()=>'Take the letter from his coat',when:()=>!done()&&!land.fight.hostile.length,act:async()=>{await land.paper('toll');if(!F.point&&!state.track)land.choose?.('Death');changed();save();land.lastGoal=null;land.goalNow()}})}
   if(F.reefDead&&!done())lay(...F.reefDead)
   let due=0;c.tick(dt=>{if((due-=dt)>0)return;due=.5;if(man&&(man.dead!==undefined||!fight.enemies.includes(man)))man=null;if(!man&&!done()&&!F.reefDead&&!c.running&&!P.dead&&!land.quiet)stand()})
   const was=c.onLeave;c.onLeave=()=>{was?.();if(man&&man.dead===undefined){const i=fight.enemies.indexOf(man);if(i>=0){man.remove();fight.enemies.splice(i,1)}}man=null}

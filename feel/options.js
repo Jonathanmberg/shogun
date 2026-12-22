@@ -81,6 +81,7 @@ export class Options{
   if(name==='display')return {title:'Display',rows:[
    {label:'Fullscreen',kind:'toggle',get:()=>localStorage.getItem('fullscreen')==='1',set:v=>{localStorage.setItem('fullscreen',v?'1':'0')}},
    {label:/Mac/.test(navigator.platform)?'Cmd + F also switches fullscreen':'F11 also switches fullscreen',kind:'info'},
+   {label:'Graphics',kind:'pick',values:[['auto','Auto'],['high','High'],['low','Low (weak computers)']],get:()=>localStorage.getItem('gfx')||'auto',set:v=>{localStorage.setItem('gfx',v);dispatchEvent(new Event('graphics'))}},
    {label:'Text size',kind:'pick',values:[['normal','Normal'],['large','Large (TV)']],get:()=>localStorage.getItem('ui.text')==='large'?'large':'normal',set:v=>{localStorage.setItem('ui.text',v);apply()}},
    {label:'Back',back:true}]}
   if(name==='keys'&&onPad())return {title:(device.family==='ps'?'PlayStation':'Xbox')+' buttons',cls:'keys pad',rows:[

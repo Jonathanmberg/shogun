@@ -214,6 +214,15 @@ export function knees(land){
   fight.doomed=e;const b=drive(e);b.corpse=true;e.final=true;e.kneels=false;e.die(r.clone(),false);sfx.execute(e,'stab');fight.doomed=null
   // He goes over backwards off his knees.
   e.slide=null;e.play(slump);e.goal=e.yaw;act(e,[{t:.2,held:.6,lean:-.1,bow:-.2,down:.7,wl:.3,wr:.3,sh:0},{t:.5,held:0,wl:0,wr:0,legs:0,down:.3}],[[.9,()=>{dust(e,[0,0,-.5],24);sfx.play('body_fall',{at:e,volume:.7})}]])}})
+ // ---- nobody touches you while you decide, or while you do it (Jonathan, 2026-12-22) ----
+ // The others stand back with their blades up. Cut at one of them and that is over for three seconds.
+ let broken=0;const deciding=()=>!P.dead&&(cast.has(P)||broken<=0&&!!land.mercy?.nearest?.())
+ land.systems.push(dt=>{if(broken>0)broken-=dt;if(P.move?.contact!==undefined&&!cast.has(P)&&P.move.sweep&&fight.alive.some(o=>!o.kneels&&!o.ally&&o.aware&&flat(o.pos,P.pos)<3.2))broken=3
+  const on=land.knees.truce=deciding();if(!on)return
+  for(const o of fight.alive){if(o.kneels||o.ally||o.foe||o.held_by||o.rank.boss||flat(o.pos,P.pos)>24)continue;if(o.attacking){o.stop?.(.25);o.pattern=null}o.wait=Math.max(o.wait||0,.8+Math.random()*.5)
+   const d=flat(o.pos,P.pos);if(o.aware&&!o.move&&d<3.4&&d>.1){const v=new V(o.pos.x-P.pos.x,0,o.pos.z-P.pos.z).multiplyScalar(dt*1.3/d),q={x:o.pos.x+v.x,z:o.pos.z+v.z};if(world.open(q.x,q.z)){o.pos.x=q.x;o.pos.z=q.z}}}
+  for(const s of fight.shots)if(s.from==='foe')s.life=0})
+ for(const k of ['strike','hurt']){const was=fight[k];fight[k]=function(e,...a){if(land.knees.truce&&!e?.foe&&!e?.rank?.boss)return;return was.call(this,e,...a)}}
  // Q on a captain: the same start, but the hilt instead of the point. It puts him on his knees, and then it waits for you (mercy.js).
  fight.topple=e=>{pierce(e,{down:true});return true}
  // Q on a man who still stands (fight.js execute).
@@ -222,7 +231,7 @@ export function knees(land){
  // Round behind him, low. A hand over his mouth, the blade through his back, and you let him down so nobody hears it.
  const shadow=e=>{
   const z=e.size,yaw=e.yaw,r=new V(Math.sin(yaw),0,Math.cos(yaw)),c=P.pos.clone().sub(e.pos).setY(0),d0=c.length(),D=.56*(.5+.5*z),from=Math.atan2(c.x,c.z),sweep=wrap(yaw+Math.PI-from)
-  const W=Math.max(.34,Math.min(1.15,.2+Math.abs(sweep)*.26+d0*.1)),captain=!!e.spares_,S=W+(captain?1.5:3.1);let t=0
+  const W=Math.max(.34,Math.min(1.15,.2+Math.abs(sweep)*.26+d0*.1)),captain=!!(e.rank.captain&&e.spares_),S=W+(captain?1.5:3.1);let t=0
   hold(e,S);P.hidden=Math.max(P.hidden||0,S+.3);P.play(creep);e.pattern=null;e.goal=yaw;e.staged_=true;if(!e.move)e.play(still)
   near(e,{g:yaw,out:1.4,far:P.inGrass?5.4:4.7,pitch:P.inGrass?17:8})
   // The way there bends round him, at arm's length until he is in front of you.

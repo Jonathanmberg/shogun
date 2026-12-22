@@ -19,9 +19,9 @@ export const LETTERS={
  castle:{magic:'Death',site:'Ruined Castle',title:'Orders, never sent',to:'To the garrison of the old castle',
   text:'You are struck from the rolls. No rice will come. No relief will come.\n\nIf the courtyard bell rings, do not answer it. It has no clapper.\n\nThe castle stands south of Hinata, where the road gives up before the black sand. Nobody will look for you there. That is the point.',
   sign:'K., for the Commander',find:'the old castle',line:'Search south of Hinata for the old castle'},
- reef:{magic:'Darkness',site:'Blind Reef',title:'A ferryman to his son',to:'Kenta,',
-  text:'If I am not home by the new moon, do not row after me.\n\nThe reef southwest of the harbor has no lamp. Men go out there to hide, and come back unable to see their own hands.\n\nI went to bring back your uncle. Sell the boat. Do not sell it to',
-  sign:'[the rest is torn away]',find:'the unlit reef',line:'Row southwest of Sazanami to the unlit reef'},
+ reef:{magic:'Darkness',site:'Blind Reef',title:'A lamp keeper to his son',to:'Kenta,',
+  text:'Three stone lamps stand out in the fields of the west. Nobody lights them. They burn.\n\nI put out the first one. It was quiet for a moment. Then I heard them get up.\n\nThe light is not there so that we can see. It is there so that they stay down. If you find this, do not touch the other two. If you already',
+  sign:'[the rest is torn away]',find:'the old lamp',line:'Look for the stone lamps that burn by themselves'},
  basin:{magic:'Blood',site:'Red Basin',title:'A widow’s letter',to:'To whoever takes my husband’s body',
   text:'He went to the red water south of the Tsukimi gates, a little west, where the rocks make a bowl. He said the sea there was warm. He said it tasted of iron.\n\nHe came back once. He would not let the children near him.\n\nIf you go, do not bleed in it.',
   sign:'Haru, of the nets',find:'the red water',line:'Search the sea south of the Tsukimi gates for the red water'},
@@ -48,10 +48,10 @@ export const LETTERS={
 export const HUNT={Blood:[1320,830,'the war camps','Captains, at the war camps east of Mizu'],Death:[570,750,'the ruined castle','A Hollow Captain, in the ruined castle'],Darkness:[582,763,'the old castle','From the ones in the old castle. Ring the bell again'],Fear:[709,83,'Snowfield Pass','A mourner, at Snowfield Pass'],
  Curse:[1275,175,'Kanzan Range','A puppet, on Kanzan Range'],Torment:[826,343,'the still water','A drowned one, in the Kirisawa Marshes'],Possession:[1628,357,'the fortress','A Hatamoto, at Higashi Fortress']}
 export const CASTLE=[582,763]
-// Death and Darkness are one road (Jonathan, 2026-12-22): the dead in the castle yard and their tags on the armor, then the man on the reef,
+// The road to Death (Jonathan, 2026-12-22; Darkness has its own since the same evening, lamps.js): the dead in the castle yard and their tags on the armor, then the man on the reef,
 // then his letter sends you back to ring the bell three times (stories.js). Where you are on it, or null once it is done.
-export const chain=()=>{const F=f(),D=state.magics.includes('Death'),K=state.magics.includes('Darkness');if(F.tolled||D&&K)return null
- const tags=!!F['thing:Death']||D,word=!!F['paper:toll']||!!F.helm||K,stage=!tags?'tags':word?'toll':'reef',s=stage==='reef'&&landRef?.map.site('Blind Reef')
+export const chain=()=>{const F=f();if(F.tolled||state.magics.includes('Death'))return null
+ const tags=!!F['thing:Death'],word=!!F['paper:toll']||!!F.helm,stage=!tags?'tags':word?'toll':'reef',s=stage==='reef'&&landRef?.map.site('Blind Reef')
  return {stage,word,at:s?[s.x,s.y]:[...CASTLE],find:stage==='reef'?'the unlit reef':'the old castle'}}
 // The second place of each magic (seconds.js sets at). thing: what you win at the first. find: as the letter would say it.
 export const SECOND={
@@ -64,7 +64,9 @@ const riteText={Death:'It wants a jaw that still tries to say its name.',Darknes
 const bound=m=>Object.values(state.onSword).includes(m)||Object.values(state.onArmor).includes(m)
 // You know of a magic (or a person who can teach) only from its letter, from somebody you made talk, or because you stood there yourself.
 export const idOf=m=>Object.keys(LETTERS).find(k=>LETTERS[k].magic===m)
-export const knows=m=>{const F=f();if(ISLES[m])return !!(F['clue:'+m]||F['paper:isle_'+m]||state.found.includes(ISLES[m][0]));const id=idOf(m);return state.magics.includes(m)||(m==='Darkness'&&!!F['thing:Death']||m==='Death'&&!!F['paper:toll'])||!!F['clue:'+m]||!!F['paper:'+id]||state.found.includes(LETTERS[id].site)}
+export const knows=m=>{const F=f();if(ISLES[m])return !!(F['clue:'+m]||F['paper:isle_'+m]||state.found.includes(ISLES[m][0]));const id=idOf(m);return state.magics.includes(m)||m==='Death'&&!!F['paper:toll']||m==='Darkness'&&!!F.lamps||!!F['clue:'+m]||!!F['paper:'+id]||!LETTERS[id].where&&state.found.includes(LETTERS[id].site)}
+// Where a magic begins, or goes on: a place of its own (where), else its site.
+export const placeOf=(L,map)=>{if(L.where)return {x:L.where()[0],y:L.where()[1]};return map.site(L.site)}
 // Written orders the Sins send to their officers (missions.js fills this): taking one unlocks that Sin.
 export const ORDERS={}
 export function letter(id){
@@ -78,9 +80,9 @@ function step(id){
  const L=letter(id);if(L.verse)return {done:'A circle on your map',find:'it'};if(L.order)return state.flags['sin:'+L.order]?{done:'Dead'}:{find:L.find,at:L.at}
  if(L.rite){const m=L.rite,o=offerings[m];if(bound(m)||f()['final:'+m])return {done:'Done'};if(!count(o.item)){const h=HUNT[m];return {find:h[2],at:[h[0],h[1]]}}return {find:'the black rock',at:[...ROCK]}}
  if(L.rock)return f().rockSeen?{done:'Found'}:{find:'the black rock',at:[...ROCK]}
- {const C=chain();if(L.toll)return C?{find:C.find,at:C.at}:{done:'Done'};if(C&&(L.magic==='Death'&&C.stage!=='tags'||L.magic==='Darkness'&&(C.word||C.stage!=='tags')))return {find:C.find,at:C.at}}
+ {const C=chain();if(L.toll)return C?{find:C.find,at:C.at}:{done:'Done'};if(C&&L.magic==='Death'&&C.stage!=='tags')return {find:C.find,at:C.at}}
  if(L.magic&&SECOND[L.magic]?.at&&f()['thing:'+L.magic]&&!state.magics.includes(L.magic))return {find:SECOND[L.magic].find,at:[...SECOND[L.magic].at]}
- if(L.magic?state.magics.includes(L.magic):state.found.includes(L.site))return {done:'Found'};const s=landRef.map.site(L.site);return s?{find:L.find,at:[s.x,s.y]}:{done:'Read'}
+ if(L.magic?state.magics.includes(L.magic):state.found.includes(L.site))return {done:'Found'};const s=placeOf(L,landRef.map);return s?{find:L.find,at:[s.x,s.y]}:{done:'Read'}
 }
 // ---------------- the reading view ----------------
 let view=null,closing=null,landRef=null
@@ -184,7 +186,7 @@ export function read(id){
 }
 // An order makes its Sin the task. Any other letter only sends the wind: its place is a point on the map (points.js), not a task.
 export function seek(id){const o=letter(id).order;if(o){landRef?.unchoose?.();state.track=state.picked=o;state.pickedSin=true;if(landRef)landRef.lastGoal=null;changed();save();return}
- const L=letter(id),m=L.toll?['Death','Darkness'].find(q=>!bound(q)&&!(state.magics.includes(q)&&count(offerings[q].item))):L.rite||L.magic||L.rock&&'rock';if(m){landRef?.choose?.(m);state.track=state.picked=null;if(landRef)landRef.lastGoal=null}
+ const L=letter(id),m=L.toll?'Death':L.rite||L.magic||L.rock&&'rock';if(m){landRef?.choose?.(m);state.track=state.picked=null;if(landRef)landRef.lastGoal=null}
  const s=step(id),w=landRef?.way;if(s.at&&w?.set(s.at[0],s.at[1],true)){w.plan(landRef.player.pos);landRef.hud.toast('The wind blows to '+s.find+'.')}}
 // ---------------- the golden bird ----------------
 // Sometimes, near something worth finding, a small gold bird flies past toward it.
@@ -236,7 +238,7 @@ export function letters(land){
  // A body with a letter on it, a little away from the place itself.
  const onBody=(id,name,angle,dist,kind,label,how)=>{const s=land.map.site(name),x=s.x+Math.cos(angle)*dist,z=s.y+Math.sin(angle)*dist;lying_.push([id,x+.9,z+.5]);land.add('letter:'+id,x,z,6,c=>{
   body(c,kind,3);glowing(c,c.X+.9,c.Z+.5,id);c.use({dx:.9,dz:.5,r:2.2,label:()=>label,when:()=>!f()['paper:'+id]&&calm(c.X,c.Z),act:()=>land.paper(id,how)})})}
- onBody('reef','Sazanami Harbor',2.3,38,'man','Take the letter from his sleeve','A drowned man in a ferryman’s coat. Something folded in oilcloth, under his arm.')
+ onBody('reef','Sazanami Harbor',2.3,38,'man','Take the letter from his sleeve','A man with soot on his hands. Something folded in oilcloth, under his arm.')
  onBody('bell','Lantern Field',2.6,24,'old','Take the letter from his robe','A monk. His lantern is still in his hand. The letter has no seal and no road written on it.')
  // At the Shrine of the Thousand, under the offering bowl, once nobody is fighting there.
  {const s=land.map.site('Shrine of the Thousand');lying_.push(['puppet',s.x+8.9,s.y+6.7]);land.add('letter:puppet',s.x+8,s.y+6,5,c=>{c.at(0,0).stoneLamp(false);glowing(c,c.X+.9,c.Z+.7,'puppet');c.use({dx:.9,dz:.7,r:2.2,label:()=>'Lift the offering bowl',when:()=>!f()['paper:puppet']&&calm(c.X,c.Z,22),act:()=>land.paper('puppet','Under the bowl, a letter folded very small. The hand that wrote it shook, then stopped shaking.')})})}

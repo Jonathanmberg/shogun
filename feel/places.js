@@ -8,6 +8,7 @@ import {magics,items,skills,skillOf,armors,swords} from './data.js'
 import {buildVillage,villageStages} from './vkit.js'
 import {village as plan} from './villages.js'
 import {HELD} from './missions.js'
+import {landAt} from './territories.js'
 import {voiced} from './voice.js'
 const pick=a=>a[Math.floor(Math.random()*a.length)],PI=Math.PI
 // Village talk changes with trust and with what you have done.
@@ -28,10 +29,11 @@ export function places(land){
  const home=(c,s,label='Sleep here')=>s&&c.use({x:s.x,z:s.z,r:2.2,label:()=>label,act:()=>land.rest()})
  const door=(c,s,lines)=>s&&c.use({x:s.door[0],z:s.door[1],r:1.3,label:()=>'Knock',when:()=>state.clock>.8||state.clock<.25,act:async t=>{await t.say('',fresh(null,lines||['Someone inside puts out the lamp.','A child asks who it is. Nobody answers.','The door opens the width of one eye, then closes.']))}})
  const dock=(c,dx,dz,here)=>async t=>{
-  const list=[['Sazanami Harbor',S('Sazanami Harbor')],['Kiyomi Harbor',S('Kiyomi Harbor')],['Tsukimi Islands',S('Tsukimi Islands')],['Enoshima Island',S('Enoshima Island')]]
-  if(state.flags.boats)list.push(...['Blind Reef','Red Basin','White Bell','Split Lantern','Briar Isle','Puppet Isle'].filter(n=>knows(Object.keys(magics).find(m=>magics[m].site===n))).map(n=>[n,S(n)]))
+  // Land by land, and only where a harbor is free (Jonathan, 2026-12-22), like the man with the horse; then the islands you have heard of.
+  const ports=['Sazanami Harbor','Kiyomi Harbor','Tsukimi Islands','Enoshima Island'].filter(n=>land.riders.open(n)),list=ports.map(n=>[n,S(n)])
+  if(state.flags.boats)list.push(...['Blind Reef','Red Basin','White Bell','Split Lantern','Briar Isle','Puppet Isle'].filter(n=>n==='Blind Reef'?chain()?.stage==='reef'||state.flags.reefDead||state.magics.includes('Darkness'):knows(Object.keys(magics).find(m=>magics[m].site===n))).map(n=>[n,S(n)]))
   if(state.flags.moonwell)list.push(['Moonwell Grotto',S('Moonwell Grotto')]);if(state.flags.skiff)list.push(['Empty Graves',S('Empty Graves')])
-  const open=list.filter(l=>l[0]!==here&&(!l[2]||l[2]())),free=trust('Sazanami Harbor')==='Sheltered',i=await t.ask(here?'Ferryman':'',here?'Where to? '+(free?'No charge for you.':'Four coins. I do not ask and you do not tell.'):'The boat is still tied where you left it.',[...open.map(l=>l[0]),'Stay'])
+  const open=list.filter(l=>l[0]!==here&&(!l[2]||l[2]())),free=trust('Sazanami Harbor')==='Sheltered';if(!open.length){land.hud.toast('Nowhere to go from here yet.');return}const i=await t.ask(here?'Ferryman':'',here?'Where to? '+(free?'No charge for you.':'Four coins. I do not ask and you do not tell.'):'The boat is still tied where you left it.',[...open.map(l=>ports.includes(l[0])?landAt(l[1].x,l[1].y).name+' · '+l[0]:l[0]),'Stay'])
   if(i>=open.length)return;if(here&&!free){if(state.coins<4&&take('Sake')){await t.say('Ferryman','Sake. That also floats.')}else if(state.coins<4){await t.say('Ferryman','Four. I can count too.');return}else state.coins-=4}
   const s=open[i][1],p=land.landing(s);await land.sail(open[i][0],p[0],p[1])
  }
@@ -153,9 +155,9 @@ export function places(land){
  site('Higashi Fortress',c=>{
   for(let i=0;i<8;i++){const a=i/8*6.283+.39,b=(i+1)/8*6.283+.39,R=27,x1=Math.cos(a)*R,z1=Math.sin(a)*R,x2=Math.cos(b)*R,z2=Math.sin(b)*R;wall(c,x1,z1,x2,z2,(...p)=>c.at(0,0).palisade(...p))}
   for(const a of [.6,2.2,3.9,5.4]){c.at(Math.cos(a)*20,Math.sin(a)*20).tower(5);c.reserve(Math.cos(a)*20,Math.sin(a)*20,2.6)}c.at(0,0,.3).platform(6,5,.5);c.reserve(0,0,5);camp(c,{at:[-9,9]});const s=c.spot(8,6,3.1,15);if(s)c.b.house({w:8,d:6,wall:'#8d4038'})
-  c.group('higashi',[['Recruit',8,8,{route:[[8,8],[-8,9]]}],['Recruit',-9,-6,{route:[[-9,-6],[9,-8]]}],['Spearman',12,0,{route:[[12,0],[4,13],[-12,2]]}],['Hatamoto',2,-9],['Heavy',-3,6],['Knife Thrower',14,10],['Hatamoto',0,1]],{again:8,reward:raised('Higashi Fortress',70)})
+  c.group('higashi',[['Recruit',8,8,{route:[[8,8],[-8,9]]}],['Recruit',-9,-6,{route:[[-9,-6],[9,-8]]}],['Spearman',12,0,{route:[[12,0],[4,13],[-12,2]]}],['Hatamoto',2,-9],['Heavy',-3,6],['Knife Thrower',14,10],['Hatamoto',0,1]],{again:1.5,reward:raised('Higashi Fortress',70)})
  })
- site('River Outpost',c=>{camp(c);c.at(9,9).tower(4.5);wall(c,-12,-10,-4,-13,(...p)=>c.at(0,0).palisade(...p));wall(c,12,-9,5,-13,(...p)=>c.at(0,0).palisade(...p));c.group('river outpost',[['Recruit',6,4,{route:guardRoute}],['Recruit',-7,-3,{route:[[-7,-3],[7,-6]]}],['Spearman',3,-6],['Knife Thrower',10,6],['Duelist',-2,2]],{again:5,reward:raised('River Outpost',40)})})
+ site('River Outpost',c=>{camp(c);c.at(9,9).tower(4.5);wall(c,-12,-10,-4,-13,(...p)=>c.at(0,0).palisade(...p));wall(c,12,-9,5,-13,(...p)=>c.at(0,0).palisade(...p));c.group('river outpost',[['Recruit',6,4,{route:guardRoute}],['Recruit',-7,-3,{route:[[-7,-3],[7,-6]]}],['Spearman',3,-6],['Knife Thrower',10,6],['Duelist',-2,2]],{again:1,reward:raised('River Outpost',40)})})
  site('Ruined Castle',c=>{
   const R=24;for(const [a,b,br] of [[[-R,-R],[-6,-R],.5],[[6,-R],[R,-R],.8],[[R,-R],[R,-5],.4],[[R,7],[R,R],.7],[[-R,R],[-R,-R],.55]]){wall(c,...a,...b,(...p)=>c.at(0,0).rampart(...p,3.8,br))}
   const k=c.spot(13,13,-1.9,15);if(k)c.b.keep(11,3,.6)

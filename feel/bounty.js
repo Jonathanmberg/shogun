@@ -1,5 +1,5 @@
 // Bounty hunters. One man, alone, on the road ahead of you. He stops, and you both take a stance.
-// His blade lights up once. Press attack within half a second and he is cut open clean. Too early or too late and steel
+// His blade lights up once. Press attack within a third of a second and he is cut open clean. Too early or too late and steel
 // meets steel, and it is an ordinary fight against somebody better than a captain.
 // What he carried points to one of the islands (isles.js, letters.js).
 import * as THREE from 'three'
@@ -15,7 +15,7 @@ import {ISLE_LETTERS} from './isles.js'
 import * as sfx from './sfx.js'
 const V=THREE.Vector3,{cutA,cutB,over,thrust}=blows,flat=v=>v.clone().setY(0),rnd=(a,b)=>a+(b-a)*Math.random(),pick=a=>a[Math.floor(Math.random()*a.length)]
 export const BOUNTY={
- window:.5,          // seconds after the light in which attack kills him
+ window:.32,         // seconds after the light in which attack kills him
  wait:[1.9,5.2],     // seconds of standing still before it
  first:420,every:[540,840], // seconds of play before the first one, and between them
  meet:7.2            // meters: where he stops
@@ -77,18 +77,16 @@ export function bounties(land){
  const press=()=>{if(!duel||duel.over)return;const now=performance.now()/1000
   if(duel.lit!==null&&now-duel.lit<=BOUNTY.window)win();else lose(duel.lit===null)}
  const release_=()=>{star.visible=false;P.refuse=P.rooted=P.noDraw=false;P.onRefuse=null;P.stop(.06);document.body.classList.remove('standoff')}
- // Both cross. For a moment nobody has fallen.
- const cross=(e,then)=>{const d=flat(e.pos.clone().sub(P.pos)),l=d.length();d.normalize();P.ready();P.play(moves.draw);P.goal=Math.atan2(d.x,d.z);P.safe=3;P.reach(l+2.2,d,0,.16);P.lean=1;P.freeze(d.clone().multiplyScalar(l*.8),4);e.goal=Math.atan2(-d.x,-d.z);e.play(moves.draw);e.reach(1.6,d.clone().negate(),0,.16);then(d,l)}
  const win=()=>{
   const {e}=duel,D=duel;D.over=true;release_();D.won=true;
   // You go through him and past him. The picture goes to where the two of you meet and stays there, so the cut and the fall are both in it.
   {const d=flat(e.pos.clone().sub(P.pos)).normalize(),s=D.shot;s.at=e.pos.clone().addScaledVector(d,.35).setY(e.pos.y+.4);s.pull=.09;s.distance=8.8}
-  const keep=e.struck;e.struck=()=>'hit'
-  cross(e,()=>{fight.slow=.5;fight.shake=.1;fight.freeze=.1;const at=fight.chest(e);fx.slash(at,.15,{length:7,width:.16,color:'#ffffff',life:.35});sfx.play('cut_deep',{at:e})})
-  e.struck=keep;e.patrol=function(dt){this.speed=0;this.tick(dt)};e.wait=99
-  // Then he comes apart.
-  fight.later(1.15,()=>{if(e.dead!==undefined)return;const at=fight.chest(e);fx.burst(at,{count:60,color:'#ff3b2e',speed:5.5,up:.6});fx.slash(at,.9,{length:3,width:.14,color:'#ff6a50',life:.3});e.hp=0;e.aware=true;e.die(new V(Math.sin(e.yaw),0,Math.cos(e.yaw)));sfx.play('body_fall',{at:e,delay:.6})})
-  fight.later(2.3,()=>end())
+  // He never gets to swing: he stands as he stood, and your blade is already through him (Jonathan, 2026-12-22: "he doesnt die straight away").
+  const d=flat(e.pos.clone().sub(P.pos)),l=d.length();d.normalize();P.ready();P.play(moves.draw);P.goal=Math.atan2(d.x,d.z);P.safe=3;P.reach(l+2.2,d,0,.16);P.lean=1;P.freeze(d.clone().multiplyScalar(l*.8),4)
+  e.patrol=function(dt){this.speed=0;this.tick(dt)};e.wait=99
+  fight.later(.1,()=>{if(e.dead!==undefined)return;const at=fight.chest(e);fight.slow=.6;fight.shake=.12;fight.freeze=.12;fx.slash(at,.15,{length:7,width:.16,color:'#ffffff',life:.35});sfx.play('cut_deep',{at:e})
+   fx.burst(at,{count:70,color:'#ff3b2e',speed:5.5,up:.6,dir:d});fx.slash(at,.9,{length:3,width:.14,color:'#ff6a50',life:.3});e.hp=0;e.aware=true;e.die(d.clone());fight.gore.apart(e,Math.random()<.4?'head':'waist',P.pos,1.2);sfx.play('body_fall',{at:e,delay:.6})})
+  fight.later(1.9,()=>end())
  }
  // Too early, or too late: the blades meet in the middle and nobody is cut.
  const lose=early=>{

@@ -3,7 +3,7 @@
 // you as an arrow in the middle, the goal as a gold diamond (on the rim when it is farther), and enemies who have
 // noticed you as red dots. Hidden in boss fights, menus, scenes and the pause (style below, and #hud's own rules).
 import {points,shape} from './points.js'
-const SIZE=150,CELL=6.8,METERS=5,N=Math.ceil(SIZE/CELL)+1
+const SIZE=150,CELL=6.8,METERS=10,N=Math.ceil(SIZE/CELL)+1
 document.head.append(Object.assign(document.createElement('style'),{textContent:`
 #minimap{position:relative;width:${SIZE}px;height:${SIZE}px;margin:0 0 12px 2px;pointer-events:none;opacity:1}
 #minimap canvas{width:100%;height:100%;display:block}

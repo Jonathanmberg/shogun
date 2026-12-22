@@ -8,7 +8,8 @@ import {swords,magics} from './data.js'
 import {state,swordMagic,FIRST} from './state.js'
 import {sign} from './icons.js'
 import {Rehearsal} from './rehearse.js'
-const V=THREE.Vector3,signs=['侍','図','技','記']
+import {pose as stancePose} from './stances.js'
+const V=THREE.Vector3,signs=['侍','図','技','記','術','構']
 export class Stage{
  constructor(renderer,kit,lens){
   Object.assign(this,{renderer,kit,lens,time:0,shown:0,turn:-.35,spin:0,wind:new V(),page:0})
@@ -38,7 +39,7 @@ export class Stage{
  open(){this.shown=0;this.gather=1;this.spin=0;this.turn=-.35;this.wear(state.armor,state.sword,true)}
  wear(a,s,quiet){
   const key=a+'|'+s;if(key===this.worn)return;const blade=this.worn&&this.worn.split('|')[1]!==s;this.worn=key;const l=this.dressed(a,s)
-  if(!this.man){const q=this.man=new Fighter(this.scene,this.kit,l);q.away=true;q.at(0,0,0);q.trail.mesh.visible=false;q.draw(false)}else this.man.redress(l)
+  if(!this.man){const q=this.man=new Fighter(this.scene,this.kit,l);q.away=true;q.at(0,0,0);q.trail.mesh.visible=false;q.form=(dt,up,mv)=>stancePose(q,dt,up,mv,this.page===5?this.guard||'normal':'normal');q.draw(false)}else this.man.redress(l)
   this.tint=new THREE.Color(l.trail);if(!quiet){this.surge=1;this.gather=Math.max(this.gather||0,.55);if(blade)this.hand(3.2)}
  }
  hand(t){this.holding=t}
@@ -49,16 +50,16 @@ export class Stage{
   this.shown+=(1-this.shown)*follow(.35,dt);this.gather=(this.gather||0)*(1-follow(.28,dt));this.surge=(this.surge||0)*(1-follow(.6,dt))
   this.wind.set(1.7,0,-.5).multiplyScalar(.5+.5*Math.sin(t*.5)*Math.sin(t*.23+1)+.6*this.surge)
   if(!this.grab)this.spin*=1-follow(.8,dt);this.turn+=this.spin*dt
-  if(page===0&&q){this.holding=(this.holding||0)-dt;const out=this.holding>0;if(q.drawn!==out)q.draw(out);q.guard+=((out?1:0)-q.guard)*follow(.18,dt);q.yaw=q.headYaw=q.goal=this.turn+.06*Math.sin(t*.3);q.animate(Math.min(dt,1/30),this.wind,t);q.haunt?.(dt,{burst(){},ring(){}},t);q.fx.gone.value=Math.min(1,this.gather)}
+  if((page===0||page===5)&&q){this.holding=(this.holding||0)-dt;const out=page===5||this.holding>0;if(q.drawn!==out)q.draw(out);q.guard+=((out?1:0)-q.guard)*follow(.18,dt);q.yaw=q.headYaw=q.goal=this.turn+.06*Math.sin(t*.3);q.animate(Math.min(dt,1/30),this.wind,t);q.haunt?.(dt,{burst(){},ring(){}},t);q.fx.gone.value=Math.min(1,this.gather)}
   if(page===2||page===4)this.play?.on&&this.play.step(Math.min(dt,1/30));else if(this.play?.on)this.rehearse(null)
-  const c=this.tint||new THREE.Color('#fff');this.air.color.value.lerp(page===0?c:new THREE.Color('#b9b09c'),follow(.4,dt));this.rim.color.copy(this.air.color.value).lerp(new THREE.Color('#fff'),.35);this.rim.intensity=3+5*this.surge
-  this.air.time.value=t;this.air.near.value+=((page===0?1:0)-this.air.near.value)*follow(.3,dt);this.air.surge.value=this.surge
+  const c=this.tint||new THREE.Color('#fff');this.air.color.value.lerp(page===0||page===5?c:new THREE.Color('#b9b09c'),follow(.4,dt));this.rim.color.copy(this.air.color.value).lerp(new THREE.Color('#fff'),.35);this.rim.intensity=3+5*this.surge
+  this.air.time.value=t;this.air.near.value+=((page===0||page===5?1:0)-this.air.near.value)*follow(.3,dt);this.air.surge.value=this.surge
   this.fadeWall=(this.fadeWall||0)+(1-(this.fadeWall||0))*follow(.9,dt);this.wall.material.opacity=this.fadeWall*(.013+.004*Math.sin(t*.7))*(page===1?0:1)
  }
  // at: middle of the figure and height of its frame, in css pixels.
  draw(at,dt=0){
   this.scene.fog.near=14;this.scene.fog.far=30;this.camera.near=.5;this.camera.far=60
-  const r=this.renderer,w=innerWidth,h=innerHeight,c=this.camera,on=this.page===0
+  const r=this.renderer,w=innerWidth,h=innerHeight,c=this.camera,on=this.page===0||this.page===5
   if(this.man){const o=[this.man.root,...this.man.props,...this.man.cloths.map(c=>c.mesh)];if(this.up!==on){this.up=on;for(const m of o)m.visible=on}else if(on)for(const m of o)m.visible=true;this.man.trail.mesh.visible=false}this.floor.visible=on
   // The frame decides how far away you stand.
   const tall=at?at.h:h*.7,unit=2.62/tall*h,d=unit/(2*Math.tan(c.fov*Math.PI/360));c.aspect=w/h;c.position.set(0,1.45,d);c.lookAt(0,1.12,0);c.setViewOffset(w,h,at?w/2-at.x:0,at?h/2-at.y:0,w,h);c.updateProjectionMatrix();c.updateMatrixWorld()

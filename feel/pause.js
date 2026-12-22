@@ -8,7 +8,7 @@ const $=s=>document.querySelector(s)
 const CONTROLS=[
  ['Move','W A S D'],['Cut','Click, four in a row'],['Lunge','Hold click'],['Guard breaker','Click, then hold click'],['Cut through','Space, then click'],['Point, after a block','F in time, then click'],['Step back cut','S and click, mid-string'],['Block','F, just before the blow'],['Dash','Space'],
  ['Stance','Hold right click, then click'],['Dash cut','Shift and click'],
- ['Finish him','Q'],['A man on his knees','Q kill, T humiliate or interrogate'],['Sword magic','R, when the bar is full'],['Choose sword magic','Shift and R'],
+ ['Finish him','Q'],['A man on his knees','Q kill, T humiliate or interrogate'],['Blood magic','R, when the bar is full'],
  ['Combat arts','1  2  3'],['Items','Wheel to choose, X to use'],['Sneak','Shift'],['Interact','E'],
  ['Eagle eye','V'],['Hide your face','H'],['Gear','I'],['Map','M'],['Menu','Tab'],['Camera','C'],['Music','N'],['Pause','Esc']]
 // The controls as they are bound now (keys.js), so a changed key shows here too.
@@ -27,7 +27,7 @@ const HOW=[
  ['Sneaking','Shift to crouch. In tall grass you are hard to see. Come up behind a man who has not seen you, or wait for him in the grass, and Q kills him without a sound. A captain only loses half his health, and then he fights you.'],
  ['People','Press E to talk. You are never held there: walk away whenever you like. Whoever you save is not gone.'],
  ['Growing','Points from kills and freed villages buy skills in the menu, and a skill always works. Combat arts are taught by people out in the land. Choose three for 1, 2 and 3 on the Arts page. Die, and you lose half the points you have not spent.'],
- ['Magic','Bring what you find to the Black Rock on the lake and kneel. Each ritual asks for something different.'],
+ ['Magic','Bring what you find to the Black Rock on the lake and kneel. Each ritual asks for something different. Then it works by itself. Only Blood on a sword is called with a key.'],
  ['The way','Press M, click a place to mark it, and follow the trail. Press V to see what is hidden.']]
 export class Pause{
  constructor({onExit,toast,saving}){

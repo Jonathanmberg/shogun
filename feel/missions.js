@@ -24,7 +24,7 @@ export const GATES={Greed:'Karasawa',Wrath:'Yuzen Village',Envy:'Sugimori',Glutt
 const RED='#ff5f4d',short=v=>v.replace(/ (Village|Harbor)$/,'')
 // Unlocked once the order has been read to the end (the unread flag drops when the page is put down).
 export const unlocked=sin=>!!(state.flags['sin:'+sin]||state.flags['named:'+sin]||state.flags['paper:order:'+sin]&&!state.flags['unread:order:'+sin])
-export const nextSin=()=>{const l=lands.find(l=>l.sin&&!dead(l));return l&&!unlocked(l.sin)&&Object.keys(state.flags).filter(k=>k.startsWith('free:')&&state.flags[k]).length>state.sins?l.sin:null}
+export const nextSin=()=>{const l=lands.find(l=>l.sin&&!dead(l));return l&&!unlocked(l.sin)&&new Set(Object.keys(state.flags).filter(k=>/^(free|had):/.test(k)&&state.flags[k]).map(k=>k.slice(k.indexOf(':')+1))).size>state.sins?l.sin:null}
 // Why he will not face you yet.
 export const notYet=sin=>{const n=lands.find(l=>l.sin&&!dead(l));return !turn(sin)?n.who+' comes first.':nextSin()===sin?'Make one of his men talk first.':'Free a village first. Then make one of his men talk.'}
 // What a locked Sin says when you find him early. Text only.

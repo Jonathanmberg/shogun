@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import {glyphs} from './ascii.js'
 import {move,wrap,follow} from './fighter.js'
 import {state,save} from './state.js'
-const V=THREE.Vector3,SPEED=8.2
+const V=THREE.Vector3,SPEED=11.5
 export const sit=move([[9,'Crouch_Idle_Loop',.4,.4]],{stay:true,grip:0,fade:.25,loop:false})
 let parts=null
 // A narrow hull hollowed from one log, with both ends turned up.

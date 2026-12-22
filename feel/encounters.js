@@ -20,7 +20,7 @@ import {sins} from './sins.js'
 import {rand} from './world.js'
 import {paint} from './nature.js'
 import {glow,solidMaterial} from './structures.js'
-import {LETTERS,carry} from './letters.js'
+import {LETTERS,carry,placeOf} from './letters.js'
 import {GATES,unlocked} from './missions.js'
 import {files as voiced,say as voice} from './voice.js'
 const V=THREE.Vector3,PI=Math.PI,f=()=>state.flags,pick=a=>a[Math.floor(Math.random()*a.length)]
@@ -104,6 +104,8 @@ export function encounters(land){
  }
  function world(){return land.world}
  land.wildCamps=camps
+ // How long a camp stays empty, in days of 25 minutes: 11 to 20 minutes, its own for each camp. Then there are men at the fire again.
+ const refill=cp=>.45+.35*rand(cp.x|0,cp.z|0,13)
  for(const cp of camps)land.add(cp.id,cp.x,cp.z,9,c=>camp(c,cp))
 
  function fireAt(c,x,z,{embers=false,size=1}={}){
@@ -134,7 +136,7 @@ export function encounters(land){
 
  function camp(c,cp){
   const {X,Z}=c,b=c.b,r=k=>rand(X|0,Z|0,k),lid=cp.land,col=lands.find(l=>l.id===lid)?.color||'#888'
-  const cleared=f()['clear:'+cp.gid]>now()-2,fire=fireAt(c,X,Z,{embers:cleared})
+  const cleared=f()['clear:'+cp.gid]>now()-refill(cp),fire=fireAt(c,X,Z,{embers:cleared})
   // Logs to sit on, a tent or a lean-to behind them, crates, rolled bedding, a rack of spears, his banner.
   const q0=cp.a+r(1)*6.283,n=cp.n,seat=i=>{const a=q0+i/n*6.283+(r(20+i)-.5)*.3;return [Math.cos(a)*2.35,Math.sin(a)*2.35,a]}
   for(let i=0;i<n;i++){const [x,z,a]=seat(i);c.at(x*1.08,z*1.08,-a-PI/2).add(new THREE.CylinderGeometry(.2,.23,1.15,8).rotateZ(PI/2),'#5e4835',0,.2,0,[0,0,0],.4)}
@@ -147,14 +149,14 @@ export function encounters(land){
   {const [x,z]=ring(2.6,6.8);c.at(x,z,0).banner(new THREE.Color(col).multiplyScalar(.6).getStyle(),3.6)}
   if(r(6)<.5){const [x,z,a]=ring(.9,3.6);c.at(x,z,-a).bags?.()}
   // Loot, once the camp is yours.
-  let g=null,looted=!!f()['loot:'+cp.id]&&f()['loot:'+cp.id]>now()-2
+  let g=null,looted=!!f()['loot:'+cp.id]&&f()['loot:'+cp.id]>now()-refill(cp)
   {const [x,z]=ring(0,4.6);c.use({dx:x,dz:z,r:2.2,label:()=>'Search the camp',when:()=>(cleared||g?.done)&&!looted,act:async t=>{looted=true;f()['loot:'+cp.id]=now();const k=10+Math.floor(Math.random()*18)+(cp.captain?10:0);state.coins+=k;t.float('+'+k+' coins');const it=pick(['Rice Ball','Linen Bandage','Whetstone','Ash Powder','Rice Ball']);if(give(it))t.float(it);if(cp.captain&&Math.random()<.5){const m=Math.random()<.5?'Lacquer Plate':'Star Iron';if(give(m))t.float(m)}changed();save()}})}
   if(cleared)return
   // The men. Seated round the fire, each at something: eating, warming his hands, talking, laughing, sharpening.
   const kinds=pool(X,Z),acts=['Sitting_Idle_Loop','Sitting_Talking_Loop','Consume','Crouch_Idle_Loop','Sitting_Talking_Loop','Interact']
   const list=[];for(let i=0;i<n;i++){const [x,z,a]=seat(i);list.push([kinds[(i+Math.floor(r(7)*9))%kinds.length],x*1.06,z*1.06,{yaw:Math.atan2(-x,-z),facing:Math.atan2(-x,-z)}])}
   if(cp.captain){const [x,z,a]=ring(0,4.2);list.push(['Captain',x,z,{yaw:Math.atan2(-x,-z),facing:Math.atan2(-x,-z)}])}
-  g=c.group(cp.gid,list,{again:2,reward:()=>{g.done=true;fire.out();f()['embers:'+cp.id]=now();save()}})
+  g=c.group(cp.gid,list,{again:refill(cp),reward:()=>{g.done=true;fire.out();f()['embers:'+cp.id]=now();save()}})
   if(!g)return
   const men=g.members;land.weakness?.(cp,men)
   men.forEach((e,i)=>{const cap=e.rank.captain;if(cap)harden(e,1.15,1.12);e.draw(false);e.patrol=still
@@ -346,7 +348,7 @@ export function encounters(land){
  const MAGIC=['castle','bell','reef','puppet','briar','lantern','basin','rock']
  function nextLetter(){
   // Only what lies in the land you are in. Nothing here ever says where a Sin sits: that you have to make somebody tell you (informant.js).
-  const here=landAt(P.pos.x,P.pos.z)?.id;return MAGIC.find(id=>{const L=LETTERS[id],s=L&&map.site(L.site);return s&&!f()['paper:'+id]&&!state.magics.includes(L.magic)&&landAt(s.x,s.y)?.id===here})
+  const here=landAt(P.pos.x,P.pos.z)?.id;return MAGIC.find(id=>{const L=LETTERS[id],s=L&&placeOf(L,map);return s&&!f()['paper:'+id]&&!state.magics.includes(L.magic)&&landAt(s.x,s.y)?.id===here})
  }
  const ghostLook=i=>({...dress('old',i),robe:'#a9bab4',body:'#6d7c78',accent:'#cfdcd6',hat:'#8fa19b',rim:'#d8e4df',hair:'#dfe6e2',ghost:true,lite:true})
  function stranger(c,ev,first){

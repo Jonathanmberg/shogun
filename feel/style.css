@@ -177,3 +177,7 @@ div.scene .over .tag u{font-size:14px}
 .close #tags,.close #goal,.close #use,.close #marks,.close #charms,.close #mercy{visibility:hidden}
 /* The hurt red at the edges never lies over the gold screens. */
 body.gold #pain{visibility:hidden}
+/* How much they fear you, under the name of the land you walk into. */
+#place .fear{display:none}#place.land .fear:not([hidden]){display:flex;justify-content:center;align-items:center;gap:12px;margin-top:10px;font:400 14px/1 "Game Mono",Menlo,monospace;letter-spacing:3px;color:#ff5f4d;text-shadow:0 1px 8px #000}
+#place .fear i{font-style:normal;font-size:12px;letter-spacing:4px;text-transform:uppercase;color:#c9b8a4}#place .fear u{text-decoration:none}#place .fear u:empty{display:none}#place .fear s{text-decoration:none;color:#6d5a52;margin-left:-12px}#place .fear u:empty+s{margin-left:0}
+#menu .stand h2{margin-top:34px}#menu .stand .figure{justify-self:center;width:min(30vw,420px);height:min(68vh,640px)}

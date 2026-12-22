@@ -2,14 +2,16 @@ import * as THREE from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {glyphs} from './ascii.js'
 import {Fighter,move,follow,wrap,smooth} from './fighter.js'
-import {has,state,blade} from './state.js'
+import {has,state,blade,armorHas} from './state.js'
 import {pose as stancePose,meterGain} from './stances.js'
 const V=THREE.Vector3
 
 // Measured from the reference clips. Distances in meters, times in seconds.
 export const tune={
  // runAfter: walk this long before the run (was 1.5 s: "a little slow to start the sprint"). crouch: crouch-walk speed times the clip's own (was 1: "wayy to slow in grass").
- runAfter:.45,runRise:.13,crouch:1.65,combatPace:.25,
+ runAfter:.45,runRise:.13,
+ // stride: with nobody near, after a second and a half of running he opens up to this times his running speed (2026-12-22: "a little too big", "a little slow").
+ stride:1.5,strideAfter:1.4,strideRise:1.1,crouch:1.65,combatPace:.25,
  dash:6.5,dashTime:.05,dashCooldown:.4,stamina:4,recover:2.2,breath:.7,ghostLife:.8,ghosts:8,
  health:4,holdForLunge:.17,lungeAim:.4,lungeAimMax:1.3
 }
@@ -34,16 +36,29 @@ export const moves={
  silent:move([[.16,'Sword_Dash_RM',.2,.427],[.3,'Sword_Dash_RM',.427,.7],[.35,'Sword_Dash_RM',.9,1.53]],{contact:.13,free:.5,chain:.36,sweep:null,grip:.4,fade:.04,lethal:true,silent:true,angle:.4}),
  // ---- the strings (cut() below picks them). breaks: goes through a raised guard and leaves the man open. wide: everyone around you.
  // Fourth cut of a string: you turn on your heel with the blade out.
- spin:move([[.13,'Sword_Regular_B',0,.14],[.3,'Sword_Regular_B',.14,.35],[.1,'Sword_Regular_B',.35,.5],[.55,'Sword_Regular_B_Rec',.2,.98]],{contact:.3,chain:.58,free:.7,sweep:[.1,.46],angle:.05,spin:[.08,.46],wide:2.7,force:1.1,style:'over',snd:'swing_heavy'}),
+ spin:move([[.13,'Sword_Regular_B',0,.14],[.3,'Sword_Regular_B',.14,.35],[.1,'Sword_Regular_B',.35,.5],[.55,'Sword_Regular_B_Rec',.2,.98]],{contact:.3,chain:.58,free:.7,sweep:[.1,.46],angle:.05,spin:[.08,.46],wide:2.7,force:1.1,style:'over',snd:'swing_heavy',gore:'waist',often:.4}),
  // Second or third cut held: the sword goes up and waits, then comes down through his guard.
  load:move([[.16,'Sword_Regular_C',.12,.5],[9,'Sword_Regular_C',.5,.545]],{stay:true,fade:.08}),
- breaker:move([[.05,'Sword_Regular_C',.545,.57],[.13,'Sword_Regular_C',.57,.75],[.17,'Sword_Regular_C',.75,1],[.5,'Sword_Regular_C',1.1,1.9]],{contact:.14,chain:.46,free:.58,sweep:[.03,.27],fade:.04,smash:true,breaks:true,force:1.8,angle:1.4,style:'stance',snd:'swing_heavy'}),
+ breaker:move([[.05,'Sword_Regular_C',.545,.57],[.13,'Sword_Regular_C',.57,.75],[.17,'Sword_Regular_C',.75,1],[.5,'Sword_Regular_C',1.1,1.9]],{contact:.14,chain:.46,free:.58,sweep:[.03,.27],fade:.04,smash:true,breaks:true,force:1.8,angle:1.4,style:'stance',snd:'swing_heavy',gore:'split',often:.4}),
  // A cut straight out of a dash: through him and out the other side.
  draw:move([[.05,'Sword_Regular_B',.14,.22],[.14,'Sword_Regular_B',.22,.44],[.12,'Sword_Regular_B',.44,.5],[.45,'Sword_Regular_B_Rec',.2,.98]],{contact:.11,chain:.32,free:.42,sweep:[.02,.22],fade:.03,pass:true,force:1.1,angle:.1,style:'low',snd:'swing_light'}),
  // After a perfect block: the point, at once, before he has his blade back.
  riposte:move([[.05,'Sword_Dash_RM',.13,.2],[.08,'Sword_Dash_RM',.2,.427],[.22,'Sword_Dash_RM',.427,.62],[.4,'Sword_Dash_RM',.9,1.5]],{contact:.11,chain:.3,free:.4,sweep:null,grip:.4,fade:.03,breaks:true,force:1.2,angle:0,style:'lunge',snd:'thrust'}),
  // After the stance cut: the same blade comes back up.
  rising:move([[.07,'Sword_Regular_A',.04,.13],[.2,'Sword_Regular_A',.13,.34],[.08,'Sword_Regular_A',.34,.433],[.5,'Sword_Regular_A_Rec',.1,.9]],{contact:.16,chain:.34,free:.5,sweep:[.05,.29],fade:.05,force:1.2,angle:-1.2,style:'rise',snd:'swing_light'}),
+ // ---- finishers (Jonathan, 2026-12-22: "more brutal combos"). One more click after the right cut. They end the string, and they take a man apart.
+ // Guard broken with a held cut, then click: the point goes in, and comes out through his side.
+ skewer:move([[.07,'Sword_Dash_RM',.142,.3],[.09,'Sword_Dash_RM',.3,.427],[.24,'Sword_Dash_RM',.427,.6],[.14,'Sword_Regular_B',.1,.35],[.1,'Sword_Regular_B',.35,.5],[.42,'Sword_Regular_B_Rec',.2,.98]],{contact:.14,chain:.74,free:.8,sweep:[.38,.64],grip:.3,fade:.04,breaks:true,force:.9,angle:0,style:'lunge',snd:'thrust',second:{at:.36,force:1.7,gore:'split',angle:.25},gore:'split'}),
+ // After the turning cut, click: the blade comes back at neck height.
+ sever:move([[.1,'Sword_Regular_A',.02,.13],[.2,'Sword_Regular_A',.13,.34],[.1,'Sword_Regular_A',.34,.433],[.55,'Sword_Regular_A_Rec',.1,.9]],{contact:.18,chain:.56,free:.66,sweep:[.06,.32],fade:.05,wide:2.45,breaks:true,force:1.8,angle:-.08,style:'rise',snd:'swing_heavy',gore:'head'}),
+ // Through him with a dash cut, click: you turn on your heel behind him and cut him across the back.
+ about:move([[.05,'Sword_Regular_B',.04,.14],[.2,'Sword_Regular_B',.14,.35],[.08,'Sword_Regular_B',.35,.5],[.5,'Sword_Regular_B_Rec',.2,.98]],{contact:.17,chain:.44,free:.54,sweep:[.04,.28],fade:.03,wide:2.6,breaks:true,force:1.5,angle:.05,style:'over',snd:'swing_heavy',gore:'waist'}),
+ // The handle in his face, click: straight down from the top.
+ cleave:move([[.1,'Sword_Regular_C',.36,.545],[.14,'Sword_Regular_C',.545,.75],[.17,'Sword_Regular_C',.75,1],[.55,'Sword_Regular_C',1.1,1.9]],{contact:.2,chain:.56,free:.66,sweep:[.1,.34],fade:.05,smash:true,breaks:true,force:2,angle:1.45,style:'stance',snd:'swing_heavy',gore:'split'}),
+ // The point after a perfect block, click: a fist sends him back into the man behind him.
+ shove:move([[.08,'Melee_Hook',.05,.2],[.12,'Melee_Hook',.2,.4],[.3,'Melee_Hook_Rec',.05,.5]],{contact:.15,chain:.27,free:.36,sweep:null,grip:0,fade:.04,breaks:true,force:.35,shove:2.6,angle:0,style:'down',snd:'swing_light'}),
+ // And click again: you are through him before he has his feet under him.
+ reave:move([[.05,'Sword_Regular_B',.14,.22],[.14,'Sword_Regular_B',.22,.44],[.12,'Sword_Regular_B',.44,.5],[.5,'Sword_Regular_B_Rec',.2,.98]],{contact:.11,chain:.5,free:.6,sweep:[.02,.22],fade:.03,pass:true,breaks:true,force:1.8,angle:.1,style:'low',snd:'swing_heavy',gore:'any'}),
  // Backing off with the blade still working.
  back:move([[.08,'Sword_Regular_B',.04,.14],[.2,'Sword_Regular_B',.14,.35],[.08,'Sword_Regular_B',.35,.5],[.4,'Sword_Regular_B_Rec',.2,.98]],{contact:.17,chain:.34,free:.46,sweep:[.06,.3],fade:.05,back:true,force:.9,angle:.2,style:'down',snd:'swing_light'}),
  // Two cuts on a raised guard, and the third is the handle in his face.
@@ -55,6 +70,8 @@ export const moves={
  hurt:move([[.36,'Hit_Chest',0,.33]],{grip:0,fade:.03}),
  death:move([[1.5,'Death01',.1,2.39]],{stay:true,grip:0,fade:.1})
 }
+// Which cut opens the way to which finisher.
+const NEXT=new Map([[moves.breaker,{go:'skewer'}],[moves.spin,{go:'sever'}],[moves.draw,{go:'about'}],[moves.pommel,{go:'cleave'}],[moves.riposte,{go:'shove'}],[moves.shove,{go:'reave',pass:true}]])
 export const executions=[{...moves.execute,spin:undefined},{...move([[.12,'Crouch_Idle_Loop',.2,.3],[.14,'Crouch_Idle_Loop',.3,.4],[.07,'Sword_Regular_C',.2,.4],[.07,'Sword_Regular_C',.4,.545],[.35,'Sword_Regular_C',.545,.56],[.5,'Sword_Regular_A_Rec',.2,.98]],{contact:.38,beats:[],sweep:[.26,.42],grip:.3,fade:.05,lethal:true,angle:1.3,kind:'head'}),spin:undefined},
  // Turned on the heel with the blade out: he comes apart across the middle.
  {...move([[.16,'Sword_Regular_B',0,.14],[.24,'Sword_Regular_B',.14,.35],[.1,'Sword_Regular_B',.35,.5],[.3,'Sword_Regular_B',.5,.52],[.5,'Sword_Regular_B_Rec',.2,.98]],{contact:.34,beats:[],sweep:[.14,.46],grip:.3,fade:.05,lethal:true,angle:.05,spin:[.1,.46],kind:'waist'})}]
@@ -72,7 +89,7 @@ export class Player extends Fighter{
   this.poised=false;this.raised=this.gather=this.tear=0;this.tearKey=false;this.reeds=0;this.reedT=0
   this.combo=0;this.comboTime=0;this.walled=0;this.dashedAt=9;this.flow=0;this.queued=null;this.pressed=null;this.calmFor=9;this.dead=false
  }
- get maxHp(){return tune.health+(has('Hard Living')?1:0)+(state.plated?.[state.armor]?1:0)}
+ get maxHp(){return tune.health+(has('Hard Living')?1:0)+(state.plated?.[state.armor]?1:0)+(armorHas('Death')?1:0)}
  get maxStamina(){return tune.stamina+(has('Deep Breath')?1:0)}
  get dashLength(){return tune.dash+(has('Long Step')?2:0)}
  // The execution meter (fight.js EXEC ticks): blocks, perfect parries, hits and kills fill it. Full, Q executes.
@@ -95,6 +112,8 @@ export class Player extends Fighter{
   // What came just before decides the cut: a perfect block, a dash, the stance cut, a guard that held twice, or your feet going back.
   const near=fight.aim(this,aim,3.4).target,keen=fight.keen>0&&near
   if(keen&&m!==moves.riposte){this.combo=1;return this.strike(moves.riposte,fight,aim)}
+  // One more click after the right cut: the string ends in blood.
+  const then=this.comboTime>0&&!this.crouch&&NEXT.get(this.last_);if(then&&fight.aim(this,aim,then.pass?6:4).target){this.combo=0;this.dashedAt=9;return this.strike(moves[then.go],fight,aim)}
   if(this.dashedAt<.42&&!this.crouch){const {target}=fight.aim(this,aim,5);if(target&&target.aware){this.dashedAt=9;this.combo=1;return this.strike(moves.draw,fight,aim)}}
   if(m===moves.fall){this.combo=1;return this.strike(moves.rising,fight,aim)}
   if(this.walled>=2&&near&&!near.rank?.boss&&near.solid&&near.pos.distanceTo(this.pos)<2.3*near.size){this.walled=0;return this.strike(moves.pommel,fight,aim)}
@@ -123,7 +142,7 @@ export class Player extends Fighter{
   if(!e.rank.boss&&!e.duel)e.stun?.(.6);return true
  }
  strike(m,fight,aim){
-  this.ready();this.play(m);this.comboTime=m.length+.25;this.queued=null
+  this.last_=m;this.ready();this.play(m);this.comboTime=m.length+.25;this.queued=null
   const {dir,target}=fight.aim(this,aim,m.heavy?(blade('Tsukikage')&&fight.dodged>0?8:5.5):m.pass||this.flow>0?5:3.4);this.target=target
   this.goal=Math.atan2(dir.x,dir.z)
   const far=blade('Tsukikage')&&fight.dodged>0?2.5:0;if(m.heavy)fight.dodged=0
@@ -179,11 +198,11 @@ export class Player extends Fighter{
   const up=this.inStance,slow=up&&this.crouch?this.tearing?.()||0:0;if(slow){this.ready();const was=this.tear;this.tear=Math.min(1,this.tear+dt/slow);if(was<1&&this.tear>=1){this.onTorn?.();this.tear=0;this.tearKey=false;this.poised=false;this.onRift(aim||new V(Math.sin(this.yaw),0,Math.cos(this.yaw)))}}else{this.tear=0;if(up){this.ready();if(this.raised>.6&&this.gather<1){this.gather=Math.min(1,this.gather+dt/this.poiseTime);if(this.gather>=1)this.onGathered?.()}}}
   this.raised=(this.raised||0)+((up?1:0)-(this.raised||0))*follow(up?.09:.07,dt)
   const moving=input.lengthSq()>0&&!this.dead,danger=fight.near(this.pos,9)
-  this.cooldown-=dt;this.safe-=dt;this.comboTime-=dt;this.breath=(this.breath||0)-dt;if(this.breath<=0)this.stamina=Math.min(this.maxStamina,this.stamina+dt*(this.rest||1)/(this.bitter>0?tune.recover*2:tune.recover));this.bitter-=dt;this.hidden-=dt;this.resolveAge=(this.resolveAge||0)+dt;this.execAge=(this.execAge||0)+dt
+  this.cooldown-=dt;this.safe-=dt;this.comboTime-=dt;this.breath=(this.breath||0)-dt;if(this.breath<=0)this.stamina=Math.min(this.maxStamina,this.stamina+dt*(this.rest||1)*(armorHas('Possession')?1.4:1)/(this.bitter>0?tune.recover*2:tune.recover));this.bitter-=dt;this.hidden-=dt;this.resolveAge=(this.resolveAge||0)+dt;this.execAge=(this.execAge||0)+dt
   // A yellow blow took the sword out of your hand: it comes back after a moment.
   if(this.disarmed>0){this.disarmed-=dt;this.sword.visible=false;if(this.disarmed<=0){this.disarmed=0;this.sword.visible=this.drawn}}
-  // The meter keeps through a fight and empties slowly once it is over.
-  if(this.execAge>10&&!danger&&this.exec>0){this.exec=Math.max(0,this.exec-dt*.5)}
+  // The meter keeps through a fight and empties slowly once it is over. Full, it stays full until you use it.
+  if(this.execAge>10&&!danger&&this.exec>0&&this.exec<8-1e-6){this.exec=Math.max(0,this.exec-dt*.5)}
   if(this.resolveAge>7&&!danger&&this.resolve>0){this.resolve--;this.resolveAge=5}if(this.resolveAge>4)this.streak=0
   this.stillFor=this.speed<.1&&!this.move?(this.stillFor||0)+dt:0
   if(this.healing>0){this.healing-=dt;if(moving&&!has('Field Dressing'))this.healing=0;else if(this.healing<=0){this.hp=Math.min(this.maxHp,this.hp+1);this.onHealed?.()}}
@@ -216,7 +235,7 @@ export class Player extends Fighter{
   if(this.move&&moving&&this.move.free&&this.t>this.move.free)this.stop(.2)
   if(this.move){
    this.speed=0;this.run*=1-follow(.1,dt);this.vel.set(0,0,0)
-   const s=this.move.spin;this.look(dt,this.move===moves.aim||this.move===moves.load?.09:.035);this.tick(dt)
+   const s=this.move.spin;this.look(dt,this.move===moves.aim||this.move===moves.load?.09:.035);this.tick(this.move.contact&&this.move.segments&&fight.quick_?dt*fight.quick_:dt)
    if(s&&(this.t<=s[0]||this.spun===undefined))this.spun=this.goal
    if(s&&this.move?.spin&&this.t>s[0]&&this.t<s[1]){const k=smooth((this.t-s[0])/(s[1]-s[0]));this.yaw=this.headYaw=wrap(this.spun+k*Math.PI*2)}else if(s&&this.t>=s[1]&&this.t<s[1]+dt*1.5)this.yaw=this.headYaw=this.spun
   }else{
@@ -225,9 +244,10 @@ export class Player extends Fighter{
    this.away=from&&(input.x*ax+input.z*az)/il/(Math.hypot(ax,az)||1)<-.25?(this.away||0)+dt:0
    const t=this.tilt??1,run=danger&&!(this.away>.25)?tune.combatPace*Math.min(1,t/.7):this.load||this.hooded||t<.7?0:this.walking>tune.runAfter?1:0,pace=this.pace
    const gait=THREE.MathUtils.lerp(THREE.MathUtils.lerp(pace.walk,pace.run,this.run),pace.sneak*tune.crouch,this.sneak)
+   this.open_=Math.max(0,Math.min(1,(this.open_||0)+(run===1&&!danger&&this.walking>tune.strideAfter&&!this.load?dt/tune.strideRise:-dt*3)))
    const w=Fighter.world?.map,hard=w&&!has('Mountain Lungs')&&(w.type(this.pos.x,this.pos.z)==='snow'&&w.road(this.pos.x,this.pos.z)<.3||this.pos.y<.1||w.ford?.(this.pos.x,this.pos.z))?.78:this.load?.8:this.spent?.68:1
    const foe=!moving&&danger&&fight.nearest(this.pos)
-   this.locomote(dt,{dir:moving?input.clone().normalize():this.dir,speed:moving?up?1.05:gait*hard*(t<.7?.55+.45*t/.7:1):0,run:up?0:run,sneak:sneak?1:up?.35:0,rise:tune.runRise},
+   this.locomote(dt,{dir:moving?input.clone().normalize():this.dir,speed:moving?up?1.05:gait*hard*(t<.7?.55+.45*t/.7:1)*(1+(tune.stride-1)*this.open_):0,run:up?0:run,sneak:sneak?1:up?.35:0,rise:tune.runRise},
     up&&aim.lengthSq()>.05?Math.atan2(aim.x,aim.z):foe?Math.atan2(foe.pos.x-this.pos.x,foe.pos.z-this.pos.z):undefined,this.dashing>0?.02:.12)
   }
   let blink=0

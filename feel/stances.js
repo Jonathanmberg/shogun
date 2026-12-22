@@ -1,4 +1,4 @@
-// Stances. You learn them by killing Sins and wear one at a time (Pause > Stances, or the stance key).
+// Stances. You learn them by killing Sins and wear one at a time (Menu > Stances, or the stance key).
 // Every bonus a stance gives is read through stanceMul(): fight.js, duel.js and player.js ask it, nothing else knows the numbers.
 //  Normal: nothing.   Sun: +5% damage.   Moon: the perfect block window is 10% longer and their blows wind up 10% slower.
 //  Ox: Resolve (Finish him, techniques) and the sword magic bar need 10% less to fill.
@@ -11,7 +11,7 @@ export const STANCES=[
  {id:'normal',name:'Normal',sign:'',need:0,text:'No bonus.'},
  {id:'sun',name:'Sun',sign:'日',need:1,text:'Your cuts do 5% more damage.',how:'Kill the first Sin.'},
  {id:'moon',name:'Moon',sign:'月',need:3,text:'The perfect block lasts 10% longer, and their blows come 10% slower.',how:'Kill three Sins.'},
- {id:'ox',name:'Ox',sign:'牛',need:5,text:'Resolve and sword magic fill with 10% less.',how:'Kill five Sins.'}]
+ {id:'ox',name:'Ox',sign:'牛',need:5,text:'Resolve and Blood magic fill with 10% less.',how:'Kill five Sins.'}]
 const byId=Object.fromEntries(STANCES.map(s=>[s.id,s]))
 // damage: times what a cut does. perfect: times the perfect-block window (and the guard-up window). windup: times how long their blows take. meter: times what a full meter needs.
 export const MUL={normal:{},sun:{damage:1.05},moon:{perfect:1.1,windup:1.1},ox:{meter:.9}}
@@ -53,8 +53,8 @@ export function tick(dt,hud){
 }
 export function announce(s,hud){
  const k=keyName('stance')
- hud.sin(s.name+' Stance',s.text+'  ·  '+k+' or Pause > Stances')
- note(s.name+' Stance',s.text+' Press '+k+' to change stance, or choose one under Pause > Stances.')
+ hud.sin(s.name+' Stance',s.text+'  ·  '+k+' or Menu > Stances')
+ note(s.name+' Stance',s.text+' Press '+k+' to change stance, or choose one in the menu under Stances.')
 }
 // ---- the small label beside the stamina ----
 document.head.append(Object.assign(document.createElement('style'),{textContent:`
@@ -108,8 +108,8 @@ export function form(f,w,legs,spec){
  const now=B.handR.getWorldQuaternion(new Q()).slerp(q,w);B.handR.quaternion.copy(B.handR.parent.getWorldQuaternion(new Q()).invert().multiply(now));B.handR.updateMatrixWorld(true)
 }
 // Blend the stances you are leaving and entering: each has a weight that follows where it should be.
-export function pose(f,dt,up,mv){
- const want=current(),ok=f.drawn&&!f.move&&!f.dead&&!(f.dashing>0)&&!f.boat,k=dt?1-Math.exp(-dt/.12):0,W=f.forms_||(f.forms_={sun:0,moon:0,ox:0})
+export function pose(f,dt,up,mv,id){
+ const want=id||current(),ok=f.drawn&&!f.move&&!f.dead&&!(f.dashing>0)&&!f.boat,k=dt?1-Math.exp(-dt/.12):0,W=f.forms_||(f.forms_={sun:0,moon:0,ox:0})
  let sum=0;for(const id in W){W[id]+=((ok&&id===want?1:0)-W[id])*k;if(W[id]<1e-3)W[id]=0;sum+=W[id]}
  if(!ok||sum<.01)return
  const spec={},keys=['drop','lean','turn','roll'],vecs=['feet','knee','hand','dir']

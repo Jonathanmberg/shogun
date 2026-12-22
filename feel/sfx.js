@@ -176,7 +176,7 @@ function player(P){
  // The canoe: one stroke for every couple of meters it moves.
  if(P.boat){const q=s.boatAt||=P.pos.clone();if(q.distanceTo(P.pos)>2.4){play('paddle',{at:P});q.copy(P.pos)}}else s.boatAt=null
  if(P.dead&&!s.dead){play('body_fall',{at:P,delay:.4});play('player_death')}s.dead=P.dead
- if(P.hidden>0&&!(s.hidden>0)&&armorHas('Darkness'))play('armor_darkness',{at:P,volume:.7});s.hidden=P.hidden
+ s.hidden=P.hidden
 }
 function foe(e,P,fight){
  const s=memo(e);if(!s.init){s.init=1;s.dead=e.dead;s.move=e.move;s.unseen=e.unseen_;s.turned=e.turned;s.fleeing=e.fleeing}
@@ -205,7 +205,7 @@ function foe(e,P,fight){
   // Men who break and run: mostly the panicked scream, now and then the older man's cry or ragged breath.
   if(clock-(flags.screamAt||-9)>.45&&Math.random()<.8){flags.screamAt=clock;const r=Math.random();play(r<.7?'flee_scream':r<.9?'fear_scream':'fear_breath',{at:e,delay:rnd(.05,.35)})}};s.fleeing=e.fleeing
  if(e.unseen_!==s.unseen&&s.unseen!==undefined)play(e.unseen_?'vanish':'appear',{at:e});s.unseen=e.unseen_
- if(e.turned>0&&!(s.turned>0))play(fight.possess>0?'power_possession':'armor_possession',{at:e,volume:.5});s.turned=e.turned
+ if(e.turned>0&&!(s.turned>0))play('armor_possession',{at:e,volume:.5});s.turned=e.turned
 }
 // The people of the land. Fear makes them scream and run; doors bang shut behind them.
 function people(list,fight){
@@ -284,8 +284,8 @@ function chores(ctx){
  if(L?.way&&!L.way.sfx_){L.way.sfx_=true;const f=L.way.onArrive;L.way.onArrive=(...a)=>{play('waypoint');return f?.(...a)}}
  if(menu&&!!menu.open!==ui){ui=!!menu.open;play(ui?'ui_open':'ui_close')}
  // Armor powers that answer by themselves.
- for(const [k,name] of [['curseSpent','armor_curse'],['bloodSpent','armor_blood'],['debtSpent','appear']]){const v=!!state.flags[k];if(v&&!flags[k])play(name,{volume:.9});flags[k]=v}
- if(fight){if(fight.risen&&!flags.risen)play('armor_death');flags.risen=fight.risen
+ for(const [k,name] of [['bloodSpent','armor_blood'],['debtSpent','appear']]){const v=!!state.flags[k];if(v&&!flags[k])play(name,{volume:.9});flags[k]=v}
+ if(fight){
   const close=armorHas('Fear')&&fight.near(ctx.player.pos,4);if(close&&!fearShown)play('armor_fear',{volume:.8});fearShown=close?true:fight.hostile.length?fearShown:false}
 }
 export function update(dt,ctx){

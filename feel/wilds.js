@@ -22,6 +22,8 @@ import {buildVillage} from './vkit.js'
 import {encounters} from './encounters.js'
 import {shades} from './shades.js'
 import {seconds} from './seconds.js'
+import {lore} from './lore.js'
+import {lamps} from './lamps.js'
 import {kin} from './kin.js'
 const PI=Math.PI,pick=a=>a[Math.floor(Math.random()*a.length)],f=()=>state.flags
 const lying=move([[900,'Death01',2.38,2.39]],{stay:true,grip:0,fade:0})
@@ -242,7 +244,7 @@ export function territories(land){
    was?.();f()[key]=true;f()['clear:hold '+name]=1e9;land.freed?.(name,o.pos.x,o.pos.z)
    // His men break and run only once you have Cold Stare (owner, round 3: fear is earned). Before that they fight on.
    const fear=has('Cold Stare')
-   for(const e of g.members)if(e.dead===undefined&&e!==o){if(fear){e.pattern=null;e.stop(.1);e.fleeing=99;e.ran=true}e.aware=true}
+   for(const e of g.members)if(e.dead===undefined&&e!==o){if(fear&&!fight.stays(e)){e.pattern=null;e.stop(.1);e.fleeing=99;e.ran=true}e.aware=true}
    // The village is free once his men are gone too: dead, or run far enough to be out of the fight (QA r2b: it was called free with three still standing).
    // Game time: this is polled once per running frame, so a pause (no frames) does not count; each step is capped at .1 s.
    let waited=0,last=performance.now();const gone=()=>g.members.every(e=>e===o||e.dead!==undefined||!fight.enemies.includes(e))
@@ -474,7 +476,7 @@ export function territories(land){
  graves(land)
  encounters(land)
  shades(land)
- seconds(land)
+ seconds(land);lamps(land);lore(land)
  kin(land)
  isles(land);uprisings(land);gibbets(land);wayside(land);bounties(land);life(land)
 }
