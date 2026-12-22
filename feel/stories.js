@@ -10,7 +10,7 @@ import {move} from './fighter.js'
 import {state,save,note,give,take,count,befriend,has,changed,now,tier,learn,armorTier} from './state.js'
 import {magics,skills,offerings} from './data.js'
 import {sins,rankOf,rouse} from './sins.js'
-import {unlocked,LOCKED,GATES} from './missions.js'
+import {unlocked,LOCKED,notYet} from './missions.js'
 import {kind,ranks,blows,bow} from './enemy.js'
 import {ARENAS,standoff,idleAt,dress as arenaDress,arenas} from './arenas/index.js'
 const V=THREE.Vector3,PI=Math.PI
@@ -149,7 +149,7 @@ export function stories(land){
     return true
    }
    // Locked (missions.js GATES): he will not fight you until his order has been found in his village.
-   const locked=async t=>{const l=LOCKED[s.sin]||'',i=l.indexOf(': ');await t.say(i>0?l.slice(0,i):'',i>0?l.slice(i+2):l);hud.toast('Free '+GATES[s.sin].replace(/ (Village|Harbor)$/,'')+' first. His orders are there.')}
+   const locked=async t=>{const l=LOCKED[s.sin]||'',i=l.indexOf(': ');await t.say(i>0?l.slice(0,i):'',i>0?l.slice(i+2):l);hud.toast(notYet(s.sin))}
    const A=ARENA[s.sin],AX=c.X+A[0],AZ=c.Z+A[1],SO=standoff(s.sin,c.X,c.Z),IDLE=idleAt(s.sin,c.X,c.Z)
    const begin=()=>{begun=true;e.stop(.3);e.aware=true;e.fixed=false;e.wait=.8;e.arena={x:AX,z:AZ,r:9};hud.boss(e,s);land.trail_=P.pos.clone()}
    // The standoff, under a short fade: both on open ground, 4.5 m apart, facing each other.

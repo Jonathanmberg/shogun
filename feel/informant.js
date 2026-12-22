@@ -6,7 +6,8 @@ import * as THREE from 'three'
 import {state,save,changed} from './state.js'
 import {moves} from './player.js'
 import {now} from './state.js'
-import {landAt} from './territories.js'
+import {landAt,turn} from './territories.js'
+import {sins} from './sins.js'
 import * as sfx from './sfx.js'
 const V=THREE.Vector3,flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),pick=a=>a[Math.floor(Math.random()*a.length)]
 export const ASK={chance:.125,apart:600,seconds:12,grace:.7}
@@ -38,7 +39,7 @@ export function informants(land){
  const news=()=>{const near=(a,b)=>flat(a,P.pos)-flat(b,P.pos),L=[]
   const caps=[...land.encounters.camps,...(land.uprisings?.camps||[]).map(w=>w.cp)].filter(c=>c.captain&&!known(c.id)&&!(state.flags['clear:'+c.gid]>now()-2)&&flat(c,P.pos)>45).sort(near)
   if(caps[0]){const c=caps[0],w=pick(Object.keys(WEAK));L.push({id:c.id,x:c.x,z:c.z,kind:'captain',weak:w,text:'A captain · '+WEAK[w]})}
-  const places=map.sites.filter(s=>!state.found.includes(s.name)&&!['village','port'].includes(s.icon)&&!known(s.name)&&flat({x:s.x,z:s.y},P.pos)>40&&landAt(s.x,s.y).id!=='shogun').map(s=>({s,x:s.x,z:s.y})).sort(near)
+  const places=map.sites.filter(s=>!state.found.includes(s.name)&&!['village','port'].includes(s.icon)&&!known(s.name)&&flat({x:s.x,z:s.y},P.pos)>40&&landAt(s.x,s.y).id!=='shogun'&&!sins.some(q=>!turn(q.sin)&&Math.hypot(q.at[0]-s.x,q.at[1]-s.y)<90)).map(s=>({s,x:s.x,z:s.y})).sort(near)
   if(places[0]){const s=places[0].s;L.push({id:s.name,x:s.x,z:s.y,kind:'place',text:'Something they stay away from'})}
   const graves=land.graves?.fields.filter(g=>!known('grave '+g.n)&&flat(g,P.pos)>50).sort(near)[0];if(graves&&Math.random()<.35)L.push({id:'grave '+graves.n,x:graves.x,z:graves.z,kind:'place',text:'Where they put the dead'})
   return L.length?L[Math.random()<.6?0:Math.floor(Math.random()*L.length)]:null}

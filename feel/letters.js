@@ -1,6 +1,5 @@
 // Letters: written by people, found on the dead, at shrines, or handed over. Each one points somewhere a magic waits.
-// Reading pauses the game. A letter carries a hand-drawn sketch: Find lets you lay it on the map yourself, then its square is the tracked lead.
-// Only one lead is tracked at a time.
+// Reading pauses the game. Where it leads is a small point on the map (points.js); a Sin's order makes him the task.
 // A ritual, once learned at its trial, is a letter too: first find what it wants, then carry it to the black rock.
 import * as THREE from 'three'
 import {state,note,changed,save,count} from './state.js'
@@ -9,6 +8,7 @@ import {magics,offerings} from './data.js'
 import {dress,Person} from './people.js'
 import {move} from './fighter.js'
 import {ROCK} from './rock.js'
+import {turn} from './territories.js'
 import {glyphs} from './ascii.js'
 import {Hud} from './hud.js'
 import {letterArt} from './letterart.js'
@@ -42,7 +42,7 @@ export const LETTERS={
   sign:'Your master, who did not come back',find:'the black rock',line:'Search the lake island for the black rock'}
 }
 // Where the ones a ritual wants are found. The region is drawn around this, never on the enemy.
-const HUNT={Blood:[1320,830,'the war camps','Captains, at the war camps east of Mizu'],Death:[570,750,'the ruined castle','A Hollow Captain, in the small hours, in the ruined castle'],Darkness:[709,83,'Snowfield Pass','A masked one, at Snowfield Pass'],Fear:[709,83,'Snowfield Pass','A mourner, at Snowfield Pass'],
+export const HUNT={Blood:[1320,830,'the war camps','Captains, at the war camps east of Mizu'],Death:[570,750,'the ruined castle','A Hollow Captain, in the small hours, in the ruined castle'],Darkness:[709,83,'Snowfield Pass','A masked one, at Snowfield Pass'],Fear:[709,83,'Snowfield Pass','A mourner, at Snowfield Pass'],
  Curse:[1275,175,'Kanzan Range','A puppet, on Kanzan Range'],Torment:[826,343,'the still water','A drowned one, in the Kirisawa Marshes'],Possession:[1628,357,'the fortress','A Hatamoto, at Higashi Fortress']}
 const riteText={Death:'It wants a jaw that still tries to say its name.',Darkness:'It wants a wick that burns dark.',Blood:'It wants a heart that has not stopped.',Fear:'It wants a tongue that moves when somebody lies.',Curse:'It wants the doll that lives inside a puppet.',Torment:'It wants a rope that never dries.',Possession:'It wants a face. Not yours. Not yet.'}
 const bound=m=>Object.values(state.onSword).includes(m)||Object.values(state.onArmor).includes(m)
@@ -54,37 +54,15 @@ export function letter(id){
 }
 const ROCKC='#a89fb5',color=id=>{const L=letter(id);return L.color?L.color:L.order?'#ff5f4d':L.rock?ROCKC:magics[L.rite||L.magic].color}
 const hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return ()=>{h=Math.imul(h^h>>>15,2246822507);h=Math.imul(h^h>>>13,3266489909);return ((h^=h>>>16)>>>0)/4294967296}}
-const seenRock=()=>!!f().rockSeen||state.found.includes('Mizu Shrine')
-// What the button does now. {find, line, key, target:[x,z]} needs a sketch placed (key) and then tracks its square;
-// {find, line, at} tracks an exact place; {done} is finished.
+// Where a letter leads. {find, at}: the button sends the wind there; {done}: nothing left to do.
 function step(id){
- const L=letter(id);if(L.verse)return {done:'A circle on your map',find:'it'};if(L.order)return state.flags['sin:'+L.order]?{done:'Dead'}:{find:L.find,line:L.line,at:L.at}
- const rockStep=line=>seenRock()?{find:'the Black Rock',line,at:[...ROCK]}:{find:'the Black Rock',line,key:'rock',target:[...ROCK]}
- if(L.rite){const m=L.rite,o=offerings[m];if(bound(m)||f()['final:'+m])return {done:'Done'};if(!count(o.item)){const h=HUNT[m];return {find:h[2],line:'Take a '+o.item+'. '+h[3],key:'hunt:'+m,target:[h[0],h[1]]}}
-  return rockStep('Bring the '+o.item+' to the Black Rock')}
- if(L.rock)return seenRock()?{done:'Found'}:rockStep(L.line)
- if(state.found.includes(L.site))return {done:'Found'};const s=landRef.map.site(L.site);return {find:L.find,line:L.line,key:id,target:[s.x,s.y]}
-}
-const placed=key=>!!f()['sketch:'+key]
-// ---------------- sketch maps ----------------
-// A square of the land drawn by hand: coast, water, roads, high ground and trees, with an ink cross near the place.
-const H=150,sketches={}
-function sketch(key,target,id){
- if(sketches[key])return sketches[key];const map=landRef.map,rnd=hash('sketch:'+key),a=rnd()*PI*2,d=H*(.22+.2*rnd()),cx=target[0]+Math.cos(a)*d,cz=target[1]+Math.sin(a)*d
- const px=256,cv=document.createElement('canvas');cv.width=cv.height=px;const g=cv.getContext('2d'),m=px/(2*H),X=x=>(x-cx+H)*m,Z=z=>(z-cz+H)*m
- g.fillStyle='#bfa77c';g.fillRect(0,0,px,px);const grad=g.createRadialGradient(px/2,px/2,px*.2,px/2,px/2,px*.75);grad.addColorStop(0,'#0000');grad.addColorStop(1,'#4a32186b');g.fillStyle=grad;g.fillRect(0,0,px,px)
- g.textAlign='center';g.textBaseline='middle';g.font='bold 9px "Game Mono",Menlo,monospace';const cell=7.5
- for(let j=cell/2;j<px;j+=cell)for(let i=cell/2;i<px;i+=cell){const x=cx-H+i/m,z=cz-H+j/m,h=map.height(x,z),r=rnd()
-  let ch='',al=.8;if(h<-.1){let coast=false;for(const [u,v] of [[6,0],[-6,0],[0,6],[0,-6]])if(map.height(x+u,z+v)>0)coast=true;if(coast){ch='~';al=.95}else if(r<.18){ch='-';al=.35}}
-  else if(map.road(x,z)>.22){ch='•';al=1}else{const s=map.slope(x,z),t=map.type(x,z);if(s>.85||h>32)ch=r<.5?'^':'';else if(t==='forest'||t==='bamboo')ch=r<.4?'♣':'';else if(r<.05)ch=',';al=.7}
-  if(ch){g.globalAlpha=al;g.fillStyle='#2e2213';g.fillText(ch,i+(r-.5)*1.5,j)}}
- // The cross is drawn from memory: close, not exact.
- const jx=target[0]+(rnd()-.5)*30,jz=target[1]+(rnd()-.5)*30,x0=X(jx),z0=Z(jz);g.globalAlpha=.9;g.strokeStyle='#6d1712';g.lineWidth=2.6;g.lineCap='round';g.beginPath();g.moveTo(x0-7,z0-6);g.lineTo(x0+7,z0+7);g.moveTo(x0+7,z0-7);g.lineTo(x0-6,z0+7);g.stroke()
- g.globalAlpha=.7;g.strokeStyle='#2e2213';g.lineWidth=1.5;g.strokeRect(3,3,px-6,px-6);g.globalAlpha=.8;g.font='italic 11px Spectral,Georgia,serif';g.fillStyle='#2e2213';g.textAlign='left';g.fillText('N ↑',10,14)
- return sketches[key]={cx,cz,canvas:cv,color:color(id)}
+ const L=letter(id);if(L.verse)return {done:'A circle on your map',find:'it'};if(L.order)return state.flags['sin:'+L.order]?{done:'Dead'}:{find:L.find,at:L.at}
+ if(L.rite){const m=L.rite,o=offerings[m];if(bound(m)||f()['final:'+m])return {done:'Done'};if(!count(o.item)){const h=HUNT[m];return {find:h[2],at:[h[0],h[1]]}}return {find:'the black rock',at:[...ROCK]}}
+ if(L.rock)return f().rockSeen?{done:'Found'}:{find:'the black rock',at:[...ROCK]}
+ if(L.magic?state.magics.includes(L.magic):state.found.includes(L.site))return {done:'Found'};const s=landRef.map.site(L.site);return s?{find:L.find,at:[s.x,s.y]}:{done:'Read'}
 }
 // ---------------- the reading view ----------------
-let view=null,closing=null,landRef=null,placing=null
+let view=null,closing=null,landRef=null
 function css(){
  const s=document.createElement('style');s.textContent=`
 #letter{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:radial-gradient(ellipse at center,#000c 0,#000f 75%);animation:letterIn .35s}
@@ -99,13 +77,11 @@ function css(){
 #letter .sign{position:relative;margin:16px 0 0;padding-right:4px;text-align:right;color:#4a2e16;min-height:44px}
 #letter .seal{position:absolute;left:-14px;bottom:-40px;width:104px;height:104px;transform:rotate(-9deg);mix-blend-mode:multiply;opacity:.9;pointer-events:none}
 #letter .seal.faded{opacity:.42;transform:rotate(14deg)}
-#letter .sketch{display:block;width:170px;height:170px;margin:16px auto 0;transform:rotate(-2.2deg);filter:sepia(.75) contrast(1.15) brightness(.9);mix-blend-mode:multiply}
 #letter .bar{display:flex;justify-content:space-between;align-items:center;gap:20px;margin-top:22px;padding-top:12px;border-top:1px dashed #6b432070;font:500 11px/1.2 "Game Mono",Menlo,monospace;letter-spacing:2px;color:#6b4320;text-shadow:none}
 #letter button.find{font:700 12.5px/1.2 "Game Mono",Menlo,monospace;letter-spacing:2px;text-transform:uppercase;color:#8e1d12;background:none;border:0;padding:6px 2px;cursor:pointer;text-align:right}
 #letter button.find:hover{text-decoration:underline;text-underline-offset:4px}
 #letter button.find:disabled{color:#7a6448;cursor:default;text-decoration:none}
 #letter button.find kbd{font:inherit;color:#23170e;margin-right:8px}#letter button.find kbd::before{content:"["}#letter button.find kbd::after{content:"]"}
-#placing{position:fixed;left:0;right:0;top:10vh;z-index:5;text-align:center;font:400 11px/1.4 "Game Mono",Menlo,monospace;letter-spacing:2px;opacity:.8;color:#e9d9b2;text-shadow:0 0 10px #000,0 0 4px #000;pointer-events:none}
 body.reading #place,body.reading #toasts,body.reading #gains{visibility:hidden}
 @keyframes letterIn{from{opacity:0}to{opacity:1}}`
  document.head.append(s)
@@ -156,19 +132,14 @@ export function sheetNote(title,text){
 }
 Hud.prototype.letter=function(title,text){return sheetNote(title,text)}
 function close(choice){if(!closing)return;const r=closing;closing=null;view.hidden=true;r(choice)}
-// Registered when the module loads, before the menu and the dialogue boxes, so nothing else hears keys while a letter is open or a sketch is being laid.
+// Registered when the module loads, before the menu and the dialogue boxes, so nothing else hears keys while a letter is open.
 addEventListener('keydown',e=>{
- // The sketch only takes keys while the map is open in front of you. Closed any other way, placing ends and W A S D walk again (round 3 bug).
- if(placing&&!closing){const M=menu();if(!M?.open||M.tab!==1){if(placing.shown)stopPlacing('');return}
-  const k=e.code,d={KeyA:[-1,0],ArrowLeft:[-1,0],KeyD:[1,0],ArrowRight:[1,0],KeyW:[0,-1],ArrowUp:[0,-1],KeyS:[0,1],ArrowDown:[0,1]}[k]
-  if(k==='Escape'){stopPlacing('');e.preventDefault();e.stopImmediatePropagation()}else if(d){const v=e.shiftKey?24:8;placing.x+=d[0]*v;placing.z+=d[1]*v;placing.keyed=true;e.preventDefault();e.stopImmediatePropagation()}return}
  if(!closing)return;e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return
  if(['KeyF','Enter','NumpadEnter'].includes(e.code)){const b=view.querySelector('button.find');if(b&&!b.disabled)b.click()}
  else if(['KeyE','Escape','Space'].includes(e.code))close()},true)
 export const reading=()=>!!closing
-export const isPlacing=()=>!!placing
 // For scripted tests only.
-export const _test={get placing(){return placing},sketch:key=>sketches[key]||rebuild(key),step:id=>step(id)}
+export const _test={step:id=>step(id)}
 // What he says to himself when he puts it down. Once for each, in his own voice, and nothing at all without a recording.
 const THOUGHT={castle:'Nobody came for them either.',reef:'He never sold the boat.',basin:'I will bleed in it anyway.',bell:'He was afraid.',lantern:'They strike out men like numbers.',briar:'I will cut him loose.',puppet:'Not his hands. Then whose?',isle_master:'Eleven men. Sitting down.',isle_witch:'Then she can tell me what I am carrying.',isle_ring:'Let somebody come.',order:'I know that hand. I used to take its orders.',poster:'Dead, it says. They already did that.'}
 export function thought(id){const k=String(id).startsWith('order')?'order':id,t=THOUGHT[k],F=f();if(!t||F['thought:'+k])return;
@@ -178,62 +149,18 @@ export function thought(id){const k=String(id).startsWith('order')?'order':id,t=
 export function read(id){
  if(!view)css();const L=letter(id),s=step(id),E=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}
  const p=E('div','paper'),body=E('div','body');for(const para of L.text.split('\n\n'))body.append(E('p','',para))
- const btn=E('button','find'),on=f().seek===id&&!s.done,verb=s.done?'':s.key&&!placed(s.key)?'Find':'Track'
- if(s.done){btn.disabled=true;btn.textContent=s.done}else if(on){btn.disabled=true;btn.textContent='Tracking · '+s.find}else btn.append(E('kbd','','F'),document.createTextNode(verb+' '+s.find))
- btn.onclick=e=>{e.stopPropagation();close(verb==='Find'?'find':'track')}
+ const btn=E('button','find'),on=!s.done&&(L.order?state.track===L.order:!!state.way&&Math.hypot(state.way[0]-s.at[0],state.way[1]-s.at[1])<12)
+ if(s.done){btn.disabled=true;btn.textContent=s.done}else if(on){btn.disabled=true;btn.textContent='The wind blows to '+s.find}else btn.append(E('kbd','','F'),document.createTextNode('Go to '+s.find))
+ btn.onclick=e=>{e.stopPropagation();close('track')}
  const bar=E('div','bar');bar.append(E('span','','E · Esc   put it down'),btn)
  const torn=L.sign.startsWith('['),sg=E('div','sign',torn?L.sign:'— '+L.sign);sg.append(seal(L.order?'令':torn?'封':'印',id,torn))
  p.append(letterArt(id,Math.min(620,innerWidth*.9-140),L.order?'#a3241b':'#8e1d12'),E('h1','',L.title),E('div','to',L.to),body,sg)
- if(s.key){const k=sketch(s.key,s.target,id),c=document.createElement('canvas');c.className='sketch';c.width=c.height=256;c.getContext('2d').drawImage(k.canvas,0,0);p.append(c)}
  p.append(bar);view.replaceChildren(p);view.hidden=false;dress_(p,id,torn);document.body.classList.add('reading');if(landRef)landRef.reading=true
- return new Promise(r=>{closing=v=>{document.body.classList.remove('reading');if(landRef)landRef.reading=false;r(v)}}).then(v=>{if(v==='track')seek(id);else if(v==='find')startPlacing(id);thought(id);return v})
+ return new Promise(r=>{closing=v=>{document.body.classList.remove('reading');if(landRef)landRef.reading=false;r(v)}}).then(v=>{if(v==='track')seek(id);thought(id);return v})
 }
-// One lead at a time: tracking another letter replaces the last.
-export function seek(id){if(letter(id).order){state.track=letter(id).order;f().seek=null;if(landRef)landRef.lastGoal=null;changed();save();return}const s=step(id);f().seek=id;state.track='letter:'+id;if(landRef){trail(id);landRef.lastGoal=null;landRef.hud.toast('Tracking: '+s.find+'.')}changed();save()}
-// The gold trail: to the edge of a laid sketch, or to an exact place.
-function trail(id){const L=landRef,w=L.way,g=goals(L).find(g=>g.id==='letter:'+id);if(!w)return;if(!g)return w.clear();const P=L.player.pos,pt=g.edge?g.edge(P):g.at;if(w.set(pt[0],pt[1]))w.plan(P)}
-// ---------------- laying a sketch on the map ----------------
-const menu=()=>landRef?.menu
-function startPlacing(id){
- const s=step(id);if(!s.key)return;placing={id,key:s.key,target:s.target,t0:performance.now(),x:null,z:null}
- // The letter may be open inside a scene: wait until the menu can open.
- const go=()=>{const M=menu();if(!placing||!M)return;if(performance.now()-placing.t0>8000)return stopPlacing('');if(M.open){if(M.tab!==1)M.go(1)}else if(!landRef.busy)M.toggle(true,1);if(!M.open||M.tab!==1)return setTimeout(go,120);const ch=M.chart;placing.x??=ch.view?.x??1000;placing.z??=ch.view?.y??650;placing.t0=performance.now();placing.shown=true;tip()}
- go()
-}
-function tip(){let t=document.querySelector('#placing');if(!placing){t?.remove();return}if(!t){t=document.createElement('div');t.id='placing';document.body.append(t)}t.textContent='Lay the sketch where it belongs · Esc'}
-function stopPlacing(msg){placing=null;tip();if(msg)landRef.hud.toast(msg)}
-// Hooks for the map (chart.js): draws laid sketches and the one being placed, and swallows clicks while placing.
-const hooks={
- click(){return !!placing},
- draw(g,chart,t){
-  const F=f(),M=menu();if(placing&&(!M?.open||M.tab!==1)&&placing.t0<performance.now()-500)stopPlacing('')
-  const tracked=F.seek&&step(F.seek),put=(k,x,z,alpha,glow)=>{const [sx,sy]=chart.screen(x-H,z-H),w=2*H*chart.view.k;g.save();g.globalAlpha=alpha;g.drawImage(k.canvas,sx,sy,w,w);if(glow){g.globalAlpha=.55+.3*Math.sin(t*2.6);g.strokeStyle='#f0b43c';g.lineWidth=1.6;g.shadowColor='#f0b43c';g.shadowBlur=12;g.strokeRect(sx,sy,w,w)}g.restore()}
-  // Every sketch laid down stays part of the map; only the tracked one is bright.
-  for(const k of Object.keys(F))if(k.startsWith('sketch:')){const key=k.slice(7),sk=sketches[key]||rebuild(key);if(!sk)continue;const on=!!tracked&&tracked.key===key;put(sk,sk.cx,sk.cz,on?.72:.28,on)}
-  if(!placing)return;const p=placing,sk=sketch(p.key,p.target,p.id)
-  if(chart.mouse&&p.lastMouse&&(p.lastMouse[0]!==chart.mouse[0]||p.lastMouse[1]!==chart.mouse[1]))p.keyed=false
-  if(chart.mouse&&!p.keyed){const [x,z]=chart.world(chart.mouse);p.x=x;p.z=z}p.lastMouse=chart.mouse&&[...chart.mouse]
-  // Lost for too long: the right square shows itself, faintly.
-  if(performance.now()-p.t0>35000){const [sx,sy]=chart.screen(sk.cx-H,sk.cz-H),w=2*H*chart.view.k;g.save();g.globalAlpha=.35+.25*Math.sin(t*3);g.strokeStyle='#ffffff';g.lineWidth=2;g.shadowColor='#ffffff';g.shadowBlur=18;g.strokeRect(sx,sy,w,w);g.restore()}
-  put(sk,p.x,p.z,.62,false)
-  if(Math.hypot(p.x-sk.cx,p.z-sk.cz)<40){f()['sketch:'+p.key]=true;const id=p.id;stopPlacing('');sfx.play('ui_close',{force:true});seek(id);chart.onPick?.();landRef.hud.toast('The sketch fits. It is part of your map now.')}
- }
-}
-// A sketch laid down in an earlier session: draw it again from what the letters know.
-function rebuild(key){
- if(key==='rock')return sketch('rock',[...ROCK],'rock');if(key.startsWith('hunt:')){const m=key.slice(5),h=HUNT[m];return h&&sketch(key,[h[0],h[1]],'rite:'+m)}
- const L=LETTERS[key];if(!L?.site)return null;const s=landRef.map.site(L.site);return sketch(key,[s.x,s.y],key)
-}
-// Where the gold trail stops: the edge of the square on the side the player comes from.
-const edge=sk=>p=>{const dx=p.x-sk.cx,dz=p.z-sk.cz,k=Math.max(Math.abs(dx),Math.abs(dz));if(k<H*.95)return [p.x,p.z];const s=H*.97/k;return [sk.cx+dx*s,sk.cz+dz*s]}
-// ---------------- goals (land.goals adds these) ----------------
-export function goals(land){
- const out=[],map=land.map,F=f(),id=F.seek
- if(id&&(F['paper:'+id]||id.startsWith('rite:'))){const s=step(id),c=color(id);if(s.done);else if(s.at)out.push({id:'letter:'+id,text:s.line,at:s.at,color:c,name:s.find});else if(placed(s.key)){const sk=sketch(s.key,s.target,id);out.push({id:'letter:'+id,text:s.line,at:[sk.cx,sk.cz],r:H,color:c,name:s.find,paint:()=>{},edge:edge(sk)})}}
- // A trial place you have walked into stays a goal until its ritual is known.
- for(const [lid,L] of Object.entries(LETTERS)){if(L.rock||!L.magic)continue;const m=L.magic;if(!state.magics.includes(m)&&state.found.includes(L.site)&&F['paper:'+lid]){const s=map.site(L.site);out.push({id:'trial:'+m,text:'Face the trial at '+L.site,at:[s.x,s.y],color:magics[m].color,name:L.site})}}
- return out
-}
+// An order makes its Sin the task. Any other letter only sends the wind: its place is a point on the map (points.js), not a task.
+export function seek(id){const o=letter(id).order;if(o){state.track=o;if(landRef)landRef.lastGoal=null;changed();save();return}
+ const s=step(id),w=landRef?.way;if(s.at&&w?.set(s.at[0],s.at[1],true)){w.plan(landRef.player.pos);landRef.hud.toast('The wind blows to '+s.find+'.')}}
 // ---------------- the golden bird ----------------
 // Sometimes, near something worth finding, a small gold bird flies past toward it.
 function bird(land,from,to){
@@ -250,8 +177,9 @@ function bird(land,from,to){
 export function carry(id,how){if(!CARRIERS.some(c=>c.id===id))CARRIERS.push({id,how,group:'(order) '+id})}
 const CARRIERS=[{id:'lantern',group:'camp Granary Camp',how:'A lacquered tube inside his armor. The seal is Daigo’s.'},{id:'basin',group:'camp Shore Camp',how:'Folded inside his armor. Not his. He took it from somebody.'}]
 export function letters(land){
+ const seenOrder=c=>{const o=ORDERS[c.id]?.order;return !o||turn(o)}
  for(const id of Object.keys(LETTERS))if(id.startsWith('isle_'))carry(id,'Folded inside his sleeve.')
- landRef=land;land.letters=hooks;const {hud,fight,effects:fx}=land
+ landRef=land;const {hud,fight,effects:fx}=land
  // Hands the letter over and opens it at once. Kept in the journal, where it can be read again.
  land.paper=async(id,how)=>{
   if(String(id).startsWith('order:'))land.orderRead_=Date.now()
@@ -260,7 +188,7 @@ export function letters(land){
   if(first){if(!L.rite)note(L.title,L.to+' '+L.text.replace(/\n+/g,' ')+' '+(L.sign.startsWith('[')?L.sign:'— '+L.sign));const j=state.journal.find(j=>j.title===L.title);if(j)j.paper=id;hud.float(L.title);changed();save()}
   // Until it has been opened, it is unread: quitting on its line shows it again next time (QA r1 #17).
   if(!id.startsWith('rite:')){f()['unread:'+id]=true;save()}
-  if(how)await hud.say('',how);hud.close();await read(id);delete f()['unread:'+id];save()
+  if(how)await hud.say('',how);hud.close();await read(id);delete f()['unread:'+id];if(first&&!L.order&&!L.verse&&!step(id).done)hud.toast('There is a new point on your map.');save()
  }
  land.readLetter=id=>read(id)
  // Called when a ritual is learned for the first time (stories.js learned): its name, then its page.
@@ -292,10 +220,10 @@ export function letters(land){
   if(f()['paper:briar'])return t.say(q.name,'He is still out there. I hear them on the water at night.')
   await t.say(q.name,'You cut the officer down. Then you are the kind who goes where people do not come back from.');await t.say(q.name,'My son wrote this. I cannot read it any more. Take it.');await land.paper('briar')}})})}
  // A carrier's death leaves the letter where he fell. It is kept in the save, so walking away never loses it.
- const killed=fight.onKill;fight.onKill=e=>{killed?.(e);if(land.staged||e.fake)return;const c=CARRIERS.find(c=>e.owner_?.id===c.group&&e.rank.captain&&!f()['paper:'+c.id]);if(c){f()['drop:'+c.id]=[e.pos.x,e.pos.z];e.keep=1e9;corpse_[c.id]=e;drops.get(c.id)?.remove();drops.delete(c.id);save()}}
+ const killed=fight.onKill;fight.onKill=e=>{killed?.(e);if(land.staged||e.fake)return;const c=CARRIERS.find(c=>e.owner_?.id===c.group&&e.rank.captain&&!f()['paper:'+c.id]&&seenOrder(c));if(c){f()['drop:'+c.id]=[e.pos.x,e.pos.z];e.keep=1e9;corpse_[c.id]=e;drops.get(c.id)?.remove();drops.delete(c.id);save()}}
  const drops=new Map(),corpse_={},LYING=move([[900,'Death01',2.38,2.39]],{stay:true,grip:0,fade:0})
  const dropTick=dt=>{const F=f(),P=land.player.pos
-  for(const c of CARRIERS){const at=F['drop:'+c.id],taken=F['paper:'+c.id],have=drops.get(c.id);if(!at||taken||!near(at[0],at[1],60)){if(have){have.remove();drops.delete(c.id)}continue}
+  for(const c of CARRIERS){const at=F['drop:'+c.id],taken=F['paper:'+c.id],have=drops.get(c.id);if(!at||taken||!seenOrder(c)||!near(at[0],at[1],60)){if(have){have.remove();drops.delete(c.id)}continue}
    if(!have){
     // The letter lies on the body: his own corpse while it is still here, else (you came back later) a body in its place.
     const e=corpse_[c.id];let stand=null
@@ -308,14 +236,11 @@ export function letters(land){
   dropTick(dt)
   if(land.quiet||!f().prologue)return;flight-=dt;wait-=dt;if(wait>0)return;wait=.5;const F=f(),P=land.player.pos
   if(Math.hypot(P.x-ROCK[0],P.z-ROCK[1])<18&&!F.rockSeen){F.rockSeen=true;changed();save()}
-  // A found place lets go of its square; the exact goal takes over.
-  if(F.seek&&!F.seek.startsWith('rite:')&&step(F.seek).done){const L=letter(F.seek);if(state.track==='letter:'+F.seek)state.track=L.magic&&!state.magics.includes(L.magic)?'trial:'+L.magic:null;F.seek=null;land.lastGoal=null;changed()}
-  if(F.seek?.startsWith('rite:')&&step(F.seek).done){F.seek=null;changed()}
   // The offering is in the bag: the ritual's page now points at the rock.
-  for(const m of state.magics){const it=offerings[m].item,n=count(it);if(carried[m]!==undefined&&n>carried[m]&&!bound(m)){hud.toast(it+'. The black rock wants it.'+(seenRock()||placed('rock')?'':' Read the ritual again.'));if(F.seek==='rite:'+m){state.track='letter:rite:'+m;land.lastGoal=null;trail('rite:'+m)}changed()}carried[m]=n}
+  for(const m of state.magics){const it=offerings[m].item,n=count(it);if(carried[m]!==undefined&&n>carried[m]&&!bound(m)){hud.toast(it+'. The black rock wants it. It is on your map.');changed()}carried[m]=n}
   if(land.busy||land.hud.talking||fight.near(P,14))return
-  // The golden bird: toward a letter lying near, or the place a tracked sketch points at.
-  if(flight<=0){flight=18+Math.random()*20;const s=F.seek&&step(F.seek),aims=[...lying_.filter(([id])=>!F['paper:'+id]).map(l=>[l[1],l[2]]),...CARRIERS.filter(c=>F['drop:'+c.id]&&!F['paper:'+c.id]).map(c=>F['drop:'+c.id]),...(s&&s.key&&placed(s.key)?[s.target]:[])].filter(a=>{const d=Math.hypot(a[0]-P.x,a[1]-P.z);return d<150&&d>14})
+  // The golden bird: toward a letter lying near.
+  if(flight<=0){flight=18+Math.random()*20;const aims=[...lying_.filter(([id])=>!F['paper:'+id]).map(l=>[l[1],l[2]]),...CARRIERS.filter(c=>F['drop:'+c.id]&&!F['paper:'+c.id]).map(c=>F['drop:'+c.id])].filter(a=>{const d=Math.hypot(a[0]-P.x,a[1]-P.z);return d<150&&d>14})
    if(aims.length&&!land.player.boat)bird(land,P.clone(),aims[Math.floor(Math.random()*aims.length)])}
   // A letter taken but never opened (the game was closed on its line) opens again, once.
   if(!land.unreadShown&&!land.isles?.school){const u=Object.keys(F).find(k=>k.startsWith('unread:'));if(u&&!land.staged&&!hud.foe){land.unreadShown=true;land.after(2,()=>land.staged||hud.foe||land.isles?.school?(land.unreadShown=false):land.paper(u.slice(7)))}}

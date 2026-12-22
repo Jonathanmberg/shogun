@@ -15,7 +15,7 @@ import {Enemy,kind as KIND} from './enemy.js'
 import {perceive,spot,calm} from './awareness.js'
 import {sense} from './stealth.js'
 import {state,save,changed,give,has,now} from './state.js'
-import {lands,landAt,danger} from './territories.js'
+import {lands,landAt,danger,turn} from './territories.js'
 import {sins} from './sins.js'
 import {rand} from './world.js'
 import {paint} from './nature.js'
@@ -197,7 +197,6 @@ export function encounters(land){
  land.encounters={events,camps,types:TYPES,build:BUILD_,ground,clear_:clear,fireAt,clear:()=>{for(const ev of [...events])drop(ev)},spawn:(type,x,z)=>spawnEvent(type,x!=null?[x,z,P.yaw]:spotAhead()||[P.pos.x+20,P.pos.z+20,0])}
  let tick=0
  land.systems.push(dt=>{
-  hook()
   if(!live()||P.dead)return
   const p=P.pos;if(last){const m=Math.hypot(p.x-last.x,p.z-last.z);if(m<8&&!P.boat)walked+=m}last=p.clone()
   if((tick-=dt)>0)return;tick=.5
@@ -349,7 +348,7 @@ export function encounters(land){
   if(!f()['paper:castle'])return 'castle'
   const m=MAGIC.find(id=>!f()['paper:'+id]&&LETTERS[id]);if(m)return m
   // Every magic letter held: a Sin's written order, for one whose village you have already freed.
-  for(const s of sins){const v=GATES[s.sin];if(v&&f()['free:'+v]&&!unlocked(s.sin)&&!f()['paper:order:'+s.sin])return 'order:'+s.sin}
+  for(const s of sins){const v=GATES[s.sin];if(v&&turn(s.sin)&&f()['free:'+v]&&!unlocked(s.sin)&&!f()['paper:order:'+s.sin])return 'order:'+s.sin}
   return undefined
  }
  const ghostLook=i=>({...dress('old',i),robe:'#a9bab4',body:'#6d7c78',accent:'#cfdcd6',hat:'#8fa19b',rim:'#d8e4df',hair:'#dfe6e2',ghost:true,lite:true})
@@ -385,9 +384,4 @@ export function encounters(land){
   return null})()
  land.firstStranger=FIRST
  if(FIRST){const [x,z,a]=FIRST;world().clearings.push({x,y:z,r:5});land.add('the waiting man',x,z,5,c=>{if(f().strangerMet||f()['paper:castle'])return;stranger(c,{a:a+PI,slot:0},true)})}
- const clueOn=()=>FIRST&&f().prologue&&!f().strangerMet&&!f()['paper:castle']
- const goals0=land.goals;land.goals=function(){const out=goals0.call(this);if(clueOn())out.push({id:'stranger',text:'Find the man who waits in the field',why:'Somebody has been standing there a long time. He knows where the first magic sleeps.',where:'A field near Aoba',at:[FIRST[0],FIRST[1]],color:'#bfe6f2',name:'A waiting man'});return out}
- // The map: a pale "?" over his field. Drawn with the letters' sketches (land.letters.draw), so chart.js is not touched.
- function hook(){const L=land.letters;if(!L||L.clue_)return;L.clue_=true;const d0=L.draw;L.draw=function(g,ch,t){d0.call(this,g,ch,t);if(!clueOn())return;const [x,y]=ch.screen(FIRST[0],FIRST[1]),a=.75+.25*Math.sin(t*2.2)
-  g.save();g.globalAlpha=a;g.font='700 22px "Game Mono",Menlo,Consolas,monospace';g.textAlign='center';g.textBaseline='middle';g.shadowColor='#bfe6f2';g.shadowBlur=14;g.fillStyle='#e4f4ef';g.fillText('?',x,y-22);g.restore()}}
 }

@@ -2,10 +2,9 @@
 // land.goals() builds the list; explain() gives each goal its why and where, sideGoals() adds the side stories
 // that are under way, and begin() is the one call that starts the story once the opening is over.
 import {state,changed,note,count} from './state.js'
-import {lands,landAt,dead,wilds,scenes} from './territories.js'
+import {lands,landAt,dead,turn,wilds,scenes} from './territories.js'
 import {sins} from './sins.js'
-import {letter,_test as letterSteps,ORDERS,carry} from './letters.js'
-import {magics} from './data.js'
+import {ORDERS,carry} from './letters.js'
 
 // The seven, as the player comes to know them. line: what his land looks like. lands order: nearest first.
 export const SEVEN={
@@ -24,6 +23,8 @@ export const GATES={Greed:'Karasawa',Wrath:'Yuzen Village',Envy:'Sugimori',Glutt
 const RED='#ff5f4d',short=v=>v.replace(/ (Village|Harbor)$/,'')
 // Unlocked once the order has been read to the end (the unread flag drops when the page is put down).
 export const unlocked=sin=>!!(state.flags['sin:'+sin]||state.flags['paper:order:'+sin]&&!state.flags['unread:order:'+sin])
+// Why he will not face you yet.
+export const notYet=sin=>{const n=lands.find(l=>l.sin&&!dead(l));return !turn(sin)?n.who+' comes first.':state.flags['free:'+GATES[sin]]?'Somebody is on the way with his orders.':'Free '+short(GATES[sin])+' first. His orders are there.'}
 // What a locked Sin says when you find him early. Text only.
 export const LOCKED={
  Greed:'Genzō: Nobody has paid me to see you. Off my bridge.',
@@ -48,7 +49,7 @@ for(const s of sins){const o=ORDER[s.sin];if(!o)continue;const id='order:'+s.sin
  carry(id,'Folded inside his armor, under the seal of '+s.name+'.')}
 // The goal while a Sin is locked: free his village, then take the order from where the officer fell.
 function gateGoal(land,l){
- const v=GATES[l.sin],f=state.flags;if(!v)return null;const site=land.map.site(v);if(!site)return null
+ const v=GATES[l.sin],f=state.flags;if(!v||!turn(l.sin))return null;const site=land.map.site(v);if(!site)return null
  const at=f['drop:order:'+l.sin];if(at)return {id:'order:'+l.sin,text:'Take the order from the officer',at:[...at],color:RED,name:'The officer'}
  return null
 }
@@ -61,7 +62,7 @@ function rescueGoals(land){const out=[];for(const v of HELD){if(!raided(v))conti
 // Wires the village side once: a freed gate village leaves the order on its officer; an old save with the village already free gets it handed over.
 function wire(land){
  if(land.gates_)return;land.gates_=true
- land.freed=(name,x,z)=>{const sin=Object.keys(GATES).find(k=>GATES[k]===name);if(state.track==='free:'+name)state.track=null;if(!sin||unlocked(sin)){land.lastGoal=null;changed();return}state.flags['drop:order:'+sin]=[x,z];state.track='order:'+sin;land.lastGoal=null;land.goalNow?.();land.after(4,()=>land.hud.toast('He carried something. Search the officer.'));changed()}
+ land.freed=(name,x,z)=>{const sin=Object.keys(GATES).find(k=>GATES[k]===name);if(state.track==='free:'+name)state.track=null;if(!sin||unlocked(sin)||!turn(sin)){land.lastGoal=null;changed();return}state.flags['drop:order:'+sin]=[x,z];state.track='order:'+sin;land.lastGoal=null;land.goalNow?.();land.after(4,()=>land.hud.toast('He carried something. Search the officer.'));changed()}
  let t=0
  land.systems.push(dt=>{if((t-=dt)>0)return;t=1;const f=state.flags;if(!f.prologue||land.quiet||land.staged)return
   // Coming upon a village under attack: within 60 m, it becomes the task (even mid-fight or mid-banner; the card waits).
@@ -73,8 +74,8 @@ function wire(land){
   for(const sin of Object.keys(GATES)){
    // Taken: the Sin is unlocked. Track him unless you are following something else.
    if(unlocked(sin)&&!f['sin:'+sin]&&!f['opened:'+sin]){f['opened:'+sin]=true;const g=state.track;if(!g||g==='free:'+GATES[sin]||g==='order:'+sin||!land.goals().some(q=>q.id===g))state.track=sin;land.lastGoal=null;land.hud.toast(sinOf(sin).place+' is on your map now.');land.refresh?.('sin:'+sin);changed();land.goalNow();return}
-   // A save from before the gates: the village was freed, nobody dropped an order. Someone brings it.
-   if(f['free:'+GATES[sin]]&&!unlocked(sin)&&!land.isles?.school&&!f['drop:order:'+sin]&&!f['brought:'+sin]){f['brought:'+sin]=true;land.paper('order:'+sin,'Someone from '+short(GATES[sin])+' has followed you. “It was on the officer. We cannot read it.”');return}
+   // His village was freed before it was his turn (or in an old save): the order is brought to you once the Sin before him is dead.
+   if(turn(sin)&&f['free:'+GATES[sin]]&&!unlocked(sin)&&!land.isles?.school&&!f['drop:order:'+sin]&&!f['brought:'+sin]){f['brought:'+sin]=true;land.paper('order:'+sin,'Someone from '+short(GATES[sin])+' has followed you. “It was on the officer. We cannot read it.”');return}
   }})
 }
 
@@ -100,16 +101,10 @@ export function explain(list,land){
   if(id.startsWith('order:')){const s=sinOf(id.slice(6));Object.assign(g,{why:'He was carrying orders. Somebody sent him.',where:GATES[s.sin]?short(GATES[s.sin]):''});continue}
   const s=sinOf(id);if(s){const l=landOfSin(id);Object.assign(g,{sin:s,color:RED,text:'Kill '+s.name+', Sin of '+s.sin,why:(state.flags['paper:order:'+id]?'The order came from '+(/’s /.test(s.place)?'':'the ')+s.place+'. ':'')+SEVEN[id],where:s.place+' · '+l.name,big:s.name,small:s.title+' · Sin of '+s.sin});continue}
   if(id.startsWith('armor:'))g.why=ARMOR[id.slice(6)]
-  else if(id==='master')g.why='He could not be cut. The old man on the eastern island knows more than he has shown.'
-  else if(id==='woods')g.why='He could not be cut. The dead in the wild woods know how.'
   else if(id==='curse')g.why='You know the Rift now. He is still waiting where he won.'
   else if(id==='shogun')g.why=state.sins>6?'All seven are dead. The wall on the steps is open.':''
-  else if(id.startsWith('letter:')){const L=letter(id.slice(7));g.why=L.rock?'Tetsu’s master found it. It binds magic to steel.':L.rite?'The black rock wants it. Then '+L.rite+' is yours.':'From “'+L.title+'”. Whatever is there gives '+L.magic+'.'}
-  else if(id.startsWith('trial:')){const m=id.slice(6);g.why='The letter led here. Survive it and '+m+' is yours.'}
   if(!g.where&&g.name&&g.why)g.where=g.name
  }
- // A letter you chose to follow whose sketch is not on the map yet: say so, instead of quietly following something else.
- const seek=state.flags.seek;if(seek&&state.track==='letter:'+seek&&!list.some(g=>g.id==='letter:'+seek)){const st=letterSteps.step(seek);if(st&&!st.done&&!st.at){const L=letter(seek);list.unshift({id:'letter:'+seek,text:st.line,why:'Lay the sketch from “'+L.title+'” on the map, where it belongs.',color:'#e4c88a',name:st.find})}}
  return list
 }
 // Side stories that are under way. Each one only shows while it waits for you.

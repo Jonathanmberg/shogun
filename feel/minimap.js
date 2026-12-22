@@ -2,6 +2,7 @@
 // It turns with the camera (up is where you look). Water, roads and the lie of the land from the baked map (map.js),
 // you as an arrow in the middle, the goal as a gold diamond (on the rim when it is farther), and enemies who have
 // noticed you as red dots. Hidden in boss fights, menus, scenes and the pause (style below, and #hud's own rules).
+import {points,shape} from './points.js'
 const SIZE=150,CELL=6.8,METERS=5,N=Math.ceil(SIZE/CELL)+1
 document.head.append(Object.assign(document.createElement('style'),{textContent:`
 #minimap{position:relative;width:${SIZE}px;height:${SIZE}px;margin:0 0 12px 2px;pointer-events:none;opacity:1}
@@ -44,6 +45,9 @@ export class Minimap{
   const reach=m*S
   for(const e of fight.alive||[]){if(!(e.aware||e.mark))continue;const [u,v]=screen(e.pos.x,e.pos.z);if(Math.hypot(u,v)>reach*.94)continue
    g.fillStyle='#ff3a2c';g.shadowColor='#ff3a2c';g.shadowBlur=6;g.beginPath();g.arc(m+u/S,m+v/S,2.4,0,Math.PI*2);g.fill();g.shadowBlur=0}
+  // Magic and people close by: the same small points as on the map.
+  if(now-(this.t2||0)>700){this.t2=now;this.near=points(land)}
+  for(const p of this.near||[]){const [u,v]=screen(...p.at);if(Math.hypot(u,v)>reach*.9)continue;g.fillStyle=g.shadowColor=p.color;g.shadowBlur=6;shape(g,p.kind,m+u/S,m+v/S);g.shadowBlur=0}
   // The goal: gold diamond, on the rim when it is out of reach.
   const q=land.goalPlace?.();if(q){let [u,v]=screen(q[0],q[1]),d=Math.hypot(u,v);const lim=reach*.86;if(d>lim){u*=lim/d;v*=lim/d}
    g.fillStyle='#e4b65c';g.shadowColor='#e4b65c';g.shadowBlur=8;g.font='bold 12px "Game Mono",Menlo,monospace';g.fillText('◆',m+u/S,m+v/S);g.shadowBlur=0}

@@ -41,3 +41,5 @@ export const scenes=[['The Salt Gate','plains',950,545,22],['The Two Banners','w
 export const ISLES={master:['The Old Man’s Island','west',1886,926,15],witch:['The Island of Seven Flames','shore',22,1102,13],ring:['The Nine Stones','cedar',1618,26,14],spring:['The Black Water','shore',582,1102,12],bells:['The Three Bells','shore',1050,1166,14]}
 const isles=Object.values(ISLES).map(([name,land,x,y,r])=>({name,kind:'isle',land,x,y,r,icon:'site',wild:true,isle:true}))
 export const settle=map=>{for(const w of [...wilds,...scenes,...isles])if(!map.site(w.name))map.sites.push(w);return digGraves(map,landAt)}
+// The Sins fall in order. It is a Sin's turn once every one before him is dead; until then nothing tells you where he sits.
+export const turn=sin=>{for(const l of lands){if(l.sin===sin)return true;if(l.sin&&!dead(l))return false}return true}

@@ -16,7 +16,7 @@
 //  at(x,z,a,y) Builder.frame relative to RC. Without y the object stands on the ground; with y, y is a height above RC ground.
 //  sign(dx,dz,label) an E-point at RC+(dx,dz) that plays his LOCKED line and the "free the village first" toast while closed.
 import {state} from '../state.js'
-import {unlocked,LOCKED,GATES} from '../missions.js'
+import {unlocked,LOCKED,notYet} from '../missions.js'
 import './props.js'
 import {sky} from '../sky.js'
 import {sins} from '../sins.js'
@@ -62,7 +62,7 @@ export function dress(c,sin,old){
   at:(x,z,a=0,h)=>c.b.frame(X+x,Z+z,a,h===undefined?undefined:y+h),
   sign:(dx,dz,label)=>c.use({x:X+dx,z:Z+dz,r:2,label:()=>label,when:()=>arenaState(sin)==='closed',act:async t=>{
    const l=LOCKED[sin]||'',i=l.indexOf(': ');if(l)await t.say(i>0?l.slice(0,i):'',i>0?l.slice(i+2):l)
-   land.hud.toast('Free '+GATES[sin].replace(/ (Village|Harbor)$/,'')+' first. His orders are there.')}})}
+   land.hud.toast(notYet(sin))}})}
  try{m.build(c,k)}catch(e){console.error('Arena '+sin+' failed to build:',e)}
 }
 // Once, from stories.js: the sky over the arenas and the landing overrides.

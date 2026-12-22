@@ -1,5 +1,4 @@
 // Builds places as the player comes near, keeps their people alive and offers things to do with E.
-import {WOODS} from './rift.js'
 import * as THREE from 'three'
 import {glyphs} from './ascii.js'
 import {Builder} from './structures.js'
@@ -10,13 +9,10 @@ import {items} from './data.js'
 import {Fighter} from './fighter.js'
 import {moves} from './player.js'
 import {rand} from './world.js'
-import {lands,landAt,danger,dead,ISLES} from './territories.js'
-import {readyForRift} from './arts.js'
-import {ORDER} from './forms.js'
+import {lands,landAt,danger,dead} from './territories.js'
 import {sins} from './sins.js'
 // voice.js imports the fight and the hud, which lead back here: loaded once the modules are in place.
 let talkable=()=>true;import('./voice.js').then(m=>{talkable=m.talkable}).catch(()=>{})
-import {goals as letterGoals} from './letters.js'
 import {explain,sideGoals,placeLine,begin,tell,via,unlocked,gateGoals} from './missions.js'
 const V=THREE.Vector3,LEAVE=4.2
 export class Land{
@@ -164,11 +160,8 @@ export class Land{
   hunt('Tsukikage',[[f.tsuki2,'Sail to the split rock south of Tsukimi','Moonwell Grotto'],[f.tsuki1,'Find the blue prayer on Tsukimi Islands','Tsukimi Islands'],[1,'Ask about blue glass in Sazanami Harbor','Sazanami Harbor']])
   hunt('Shisha',[[f.shisha2,'Row to the island of empty graves','Empty Graves'],[f.shisha1,'Find the grave without a name on Enoshima','Enoshima Island'],[1,'Ask the bell keeper in Kurohama','Kurohama Village']])
   hunt('Onikiri',[[f.oni3,'Open the vault in the Black Bell Forge','Black Bell Forge'],[f.oni2,'Climb the north vent in Tensui Cave and strike the silent iron','Tensui Cave'],[f.oni1,'Find the bell mold in Tensui Cave','Tensui Cave'],[1,'Ask Tetsu in Aoba about the broken mold','Aoba Village']])
-  // The Rift is the last art: first what the old man still has to teach (the eye needs five Sins dead), then the woods.
-  const more=(f.cursed1||state.sins>6)&&!f.rift&&!readyForRift();if(more&&(state.sins>=5||ORDER.some(n=>!has(n))))out.push({id:'master',text:'Learn what the old man still has to teach',at:[ISLES.master[2],ISLES.master[3]],color:'#e8d9a8',name:'The old man'})
-  if((f.cursed1||state.sins>6)&&!f.rift&&!more)out.push({id:'woods',text:'Go into the wild woods after dark',at:WOODS,color:'#bfe6f2',name:'The wild woods'})
   if(f.cursedAt&&f.rift&&!f.cursed2)out.push({id:'curse',text:'Go back to where he beat you',at:f.cursedAt,color:'#e4dfce',name:'Him'})
-  out.push(...letterGoals(this),...sideGoals(this))
+  out.push(...sideGoals(this))
   if(state.sins>6&&!f.shogun)out.unshift({id:'shogun',text:f.rift?'Climb the temple steps':'Climb the temple steps. Learn to cut the air first',at:S('Shogun’s Temple'),color:'#ffffff',name:'The Shogun'})
   return explain(out,this)
  }
@@ -177,7 +170,7 @@ export class Land{
   // Round 3: the goal at the top left is the one for the land you stand in. A Sin's goal shows once you are inside his
   // land; another land's goal only when you picked it on the map (state.picked) or follow a letter's lead. The map lists everything.
   const all=this.goals(),P=this.player.pos,here=landAt(P.x,P.z)?.id||this.in_?.id,local=g=>!g.at||!here||landAt(g.at[0],g.at[1])?.id===here
-  const ok=g=>local(g)||g.id===state.picked&&!g.sin||g.id===state.picked&&g.sin&&state.pickedSin||String(g.id).startsWith('letter:')&&g.id===state.track
+  const ok=g=>local(g)||g.id===state.picked&&!g.sin||g.id===state.picked&&g.sin&&state.pickedSin
   const g=all.find(g=>g.id===state.track&&ok(g))||all.find(local);return g?[g.text,g.at,g]:[state.flags.shogun?'Without him, the war comes back':'',null]
  }
  goalText(){return this.goalStep()[0]}
