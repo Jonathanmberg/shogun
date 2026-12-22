@@ -81,7 +81,7 @@ export class Land{
   // Skill points come only from people and things worth fearing (Jonathan, 2026-12-22): captains, bounty hunters, men who
   // killed you before, a ghost captain, the seven (stories.js), and every fifth ghost.
   if(!e.fake){const r=e.rank,ghost=r.ghost||r.spirit
-   if(e.rival||e.bounty||r.captain&&(!ghost||r.name==='Hollow Captain'||r.shade))grantPoint(1,e.waits_?'He is dead.':e.bounty?'The hunter is dead.':ghost?'It is quiet now.':r.captain?'The captain is dead.':'He is dead.')
+   if(e.rival||e.bounty||r.captain&&(!ghost||r.name==='Hollow Captain'||r.shade))grantPoint(1,e.waits_?'He is dead.':e.bounty?'The samurai is dead.':ghost?'It is quiet now.':r.captain?'The captain is dead.':'He is dead.')
    else if(ghost&&!r.boss){state.flags.ghosts=(state.flags.ghosts||0)+1;if(state.flags.ghosts%5===0)grantPoint(1,'Five of the dead lie down again.')}}
   this.beaten(e);e.onFall?.();changed()
  }
@@ -266,7 +266,7 @@ export class Land{
   const route=[0,4,8,12].map(k=>best.r.points[i-dir*k]).filter(Boolean),hard=danger(p.x,p.z),n=war?5+Math.floor(Math.random()*3):high?3+Math.floor(Math.random()*2):2+Math.round(hard*2)+Math.floor(Math.random()*2),pool={plains:['Recruit','Recruit','Spearman'],war:['Recruit','Recruit','Spearman','Duelist'],cedar:['Duelist','Duelist','Knife Thrower'],blossom:['Recruit','Heavy','Spearman'],shore:['Spearman','Duelist','Recruit'],snow:['Knife Thrower','Spearman','Duelist'],shogun:['Hatamoto','Hatamoto Spear','Duelist']}[here.id],id='patrol'+Math.floor(now()*1e5)
   for(let k=0;k<n;k++){const x=q[0]+(k%2?1.1:-1.1),z=q[1]+dir*Math.floor(k/2)*1.8;if(!this.world.open(x,z))continue;const e=this.fight.spawn(war&&!k?'Captain':high&&!k?'Hatamoto':pool[Math.floor(Math.random()*pool.length)],x,z,{aware:false,group:id});e.posts=route.map(r=>new V(r[0]+(k%2?1:-1),0,r[1]+Math.floor(k/2)*1.4))}
   // Sometimes the man who killed you walks with them.
-  const r=this.rival?.strong();if(r&&!(r.rests>now())&&Math.random()<.35){const e=this.rival.spawn(r,q[0],q[1]+2,{group:id});e.posts=route.map(r=>new V(r[0],0,r[1]+2))}
+  const r=this.rival?.strong();if(r&&!r.back&&!(r.rests>now())&&Math.random()<.35){const e=this.rival.spawn(r,q[0],q[1]+2,{group:id});e.posts=route.map(r=>new V(r[0],0,r[1]+2))}
  }
 }
 export {dress}

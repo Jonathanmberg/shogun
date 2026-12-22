@@ -78,15 +78,12 @@ export function knees(land){
    // It lies down flat, whichever way it was going.
    const d=new V(0,0,1).applyQuaternion(c.quaternion).setY(0).normalize(),lie=new Q().setFromUnitVectors(new V(0,0,1),d).multiply(new Q().setFromAxisAngle(new V(0,0,1),Math.PI/2));c.quaternion.slerp(lie,1-Math.exp(-dt*11));if(o.hits>3)o.rest=true}
   return true}
- // ---- the camera comes down to them ----
- let aimed=null
- // The lens stays on the middle of the two, wherever they step.
- const frame=()=>{const s=land.shot;if(!aimed||!s)return;s.ahead=[(aimed.pos.x-P.pos.x)*.55,.12*aimed.size,(aimed.pos.z-P.pos.z)*.55]}
+ // ---- the camera stays where it is (Jonathan, 2026-12-22: "its too close. camera can stay the same"). near() only says which side is free. ----
  const near=(e,{side,far=4.7,pitch=5,out=1.15,cut=false,g=Math.atan2(e.pos.x-P.pos.x,e.pos.z-P.pos.z)}={})=>{const mid=e.pos.clone().add(P.pos).multiplyScalar(.5),D=180/Math.PI
   // His sword side, where the blade shows, unless something stands in the way.
   const free=s=>{const y=g+Math.PI+s*out;let n=0;for(let i=1;i<=6;i++){const x=mid.x+Math.sin(y)*far*i/6,z=mid.z+Math.cos(y)*far*i/6;if(!world.open(x,z))n+=2;n+=Math.max(0,ground(x,z)-mid.y-.5);for(const o of fight.alive)if(o!==e&&Math.hypot(o.pos.x-x,o.pos.z-z)<.9)n++}return n}
-  const s=side||(free(1)<=free(-1)+2.5?1:-1);aimed=e;land.shot={keep:true,pitch,yaw:(g+Math.PI+s*out)*D,distance:far*(.55+.45*e.size),ahead:[mid.x-P.pos.x,.12,mid.z-P.pos.z],ease:.22,cut};return s}
- const free=()=>{land.shot=aimed=null;P.locked=false;P.paired_=false;document.body.classList.remove('close')}
+  return side||(free(1)<=free(-1)+2.5?1:-1)}
+ const free=()=>{P.locked=false;P.paired_=false;document.body.classList.remove('close')}
  // The two of them, and everyone else stands back.
  const hold=(e,s)=>{P.release();P.poise(false);P.pressed=P.queued=null;P.draw(true);P.locked=true;P.safe=Math.max(P.safe||0,s+.4);P.play(poised);P.paired_=e.paired_=true;document.body.classList.add('close')
   for(const o of fight.alive)if(o!==e&&!o.kneels&&flat(o.pos,P.pos)<14){if(o.attacking)o.stop?.(.3);o.pattern=null;o.wait=Math.max(o.wait||0,s+Math.random()*.6)}}
@@ -170,36 +167,57 @@ export function knees(land){
    e.staged_=e.held_by=false;e.stop(.16);done?.();e.empty_&&e.hilt?.forEach(h=>h.visible=false)
    act(e,[{t:.16,down:.12,lean:.66,legs:0,wl:0,wr:0,bow:-.15,tl:0,tr:0},{t:.55,down:0,lean:.42,side:.1*s},{t:.95,lean:.26,side:-.06*s,look:0},{t:1.35,lean:.2,turn:.5*s,look:1.1*s},{t:1.8,turn:.45*s,look:1.0*s},{t:2.3,lean:.06,turn:0,look:0,side:0,held:1},{t:2.6,lean:0,br:0,held:0}],[],()=>cast.get(e)?.off())})}
  // ================= he dies there =================
- // You step round beside him. He puts his head down. One cut.
- const kill=(e,{onCut}={})=>{
-  const S=2.75,z=e.size;hold(e,S);const r=new V(Math.sin(e.yaw),0,Math.cos(e.yaw)),l=new V(r.z,0,-r.x),c=P.pos.clone().sub(e.pos),s=c.dot(l)<0?-1:1
-  // Beside him and half a step back, blade side free. The way there is an arc, not a line through him.
-  const from=Math.atan2(c.x,c.z),end=Math.atan2(l.x*s+r.x*.12,l.z*s+r.z*.12),sweep=wrap(end-from),d0=c.length(),d1=.98*(.4+.6*z),walk=.62;let t=0
-  const go=dt=>{t+=dt;const k=smooth(t/walk),an=from+sweep*k,d=mix(d0,d1,k);P.pos.x=e.pos.x+Math.sin(an)*d;P.pos.z=e.pos.z+Math.cos(an)*d;P.goal=Math.atan2(e.pos.x-P.pos.x,e.pos.z-P.pos.z);if(t>=walk)land.systems=land.systems.filter(q=>q!==go)}
-  land.systems.unshift(go)
-  const g=Math.atan2(e.pos.x-P.pos.x,e.pos.z-P.pos.z);land.shot={pitch:4,yaw:(e.yaw+s*-.72)*180/Math.PI,distance:4.9*(.55+.45*z),ahead:[e.pos.x-P.pos.x,.18,e.pos.z-P.pos.z],ease:.2}
-  aimed=e
-  act(P,[
-   {t:.16,fl:[.14,.17,.2],fr:[-.15,.09,-.2],wb:1,two:0,bh:[-.4,.9,.22],bd:[-.4,-.4,.8],bb:[-.1,.9,.4],lean:.06,bow:.3},{t:.32,fl:[.14,.09,.12],fr:[-.15,.16,.05]},{t:.48,fl:[.15,.15,.1],fr:[-.16,.09,-.1]},
-   {t:.64,hard:true,fl:[.18,.09,.26],fr:[-.2,.09,-.3],down:.08},
-   // Up, both hands, and he waits a moment.
-   {t:1.05,bh:[-.13,1.72,.12],bd:[.05,.72,-.66],bb:[0,-.66,-.72],two:1,lean:-.08,bow:.45,down:.05,er:[-1,.1,.2]},
-   {t:1.42,bh:[-.12,1.8,.06],bd:[.05,.6,-.8],bb:[0,-.8,-.6],lean:-.14,down:.02},
-   {t:1.52,hard:true,bh:[-.06,.98,.46],bd:[.02,-.1,1],bb:[0,1,.1],lean:.34,down:.32,bow:.3,er:[-.8,-.5,-.2]},
-   {t:1.62,hard:true,bh:[-.02,.62,.42],bd:[.06,-.5,.86],bb:[0,.86,.5],lean:.5,down:.42},
-   {t:2.0,bh:[-.03,.62,.4],lean:.46,down:.4},
-   // The blood goes off the blade.
-   {t:2.28,two:0,bh:[-.46,1.05,.3],bd:[-.5,.35,.75],bb:[-.2,.9,-.3],lean:.1,down:.12},{t:2.38,hard:true,bh:[-.56,.82,.16],bd:[-.75,-.55,.35],bb:[-.5,.8,.2]},{t:S,down:0,wb:0,held:0,lean:0,bow:0}
-  ],[[.1,()=>sfx.play('step_dirt',{at:P,volume:.5})],[.42,()=>sfx.play('step_dirt',{at:P,volume:.5})],[1.0,()=>sfx.play('sword_draw',{at:P,volume:.3})],[1.44,()=>sfx.play('swing_heavy',{at:P,volume:.8})],
-   [1.51,()=>{
-    const N=neck(e);fight.doomed=e;drive(e).corpse=true;onCut?.();e.final=true;e.kneels=false;e.die(r.clone(),false);fight.gore.behead(e,P.pos);sfx.execute(e,'head');fight.doomed=null
-    fx.slash(N,0,{length:2.6,width:.07,color:'#ffffff',life:.22});fx.burst(N,{count:70,color:'#e0382c',speed:4.5,dir:new V(0,1,0),up:1.6,fall:4});fight.freeze=.14;fight.shake=.14;fight.slow=Math.max(fight.slow||0,.3)
-    // What is left of him stays up for a breath, and then it does not.
-    e.slide=null;e.play(still);e.goal=e.yaw;act(e,[{t:.06,lean:.3,sh:0,br:0},{t:.55,hard:true,lean:.24,down:1,wl:1,wr:1,hl:[.26,.42,.16],hr:[-.26,.4,.16]},{t:.95,lean:.72,side:.12*s,down:1.12,hl:[.3,.2,.4],hr:[-.3,.16,.4]},{t:1.22,hard:true,lean:1.42,side:.3*s,down:1.42,hl:[.42,.06,.62],hr:[-.34,.06,.3],fl:[.18,.075,-.5],fr:[-.16,.075,-.52]},{t:1.34,lean:1.36,down:1.38}],
-     [[1.22,()=>{dust(e,[0,0,.6],30);sfx.play('body_fall',{at:e,volume:.8})}]])}],
-   [2.36,()=>sfx.play('swing_light',{at:P,volume:.45})],[2.3,free]],()=>{cast.get(P)?.off();P.stop(.25)})
-  act(e,[{t:.5,lean:.3,bow:.1,look:s*.25,br:.8,sh:.6},{t:1.0,lean:.5,bow:.72,look:0,hl:[.16,.5,.22],hr:[-.16,.5,.22],wl:1,wr:1,br:.5,sh:.5},{t:1.5,lean:.56,bow:.8,br:.2}])
+ // One thrust through the chest (Jonathan, 2026-12-22: "a simple driving through his chest. but you can kinda see it is an execution").
+ // In, out of his back, held, pulled free. You step a little round him first, so it is seen from the side and not behind your own back.
+ const pierce=(e,{low=false,down=false,hit,out}={})=>{
+  const G=low?.12:.5,S=down?1.45:1.85+G,z=e.size,D=(down?1.12:.92)*(.5+.5*z),y=(low?.84:1.2)*z,k=low?1:0;hold(e,S);const c=P.pos.clone().sub(e.pos).setY(0),d0=c.length(),from=Math.atan2(c.x,c.z);let sweep=0,t=0
+  {const cam=land.camera?.position;if(cam){const v=Math.atan2(e.pos.x-cam.x,e.pos.z-cam.z),a=wrap(v+Math.PI/2-from),b=wrap(v-Math.PI/2-from);sweep=Math.max(-1,Math.min(1,Math.abs(a)<Math.abs(b)?a:b));if(!world.open(e.pos.x+Math.sin(from+sweep)*D,e.pos.z+Math.cos(from+sweep)*D))sweep=0}}
+  const go=dt=>{t+=dt;const u=smooth(Math.min(1,t/.3)),an=from+sweep*u,d=mix(d0,D,u);P.pos.x=e.pos.x+Math.sin(an)*d;P.pos.z=e.pos.z+Math.cos(an)*d;P.goal=Math.atan2(-Math.sin(an),-Math.cos(an));e.goal=an;if(t>=.34||P.dead)land.systems=land.systems.filter(q=>q!==go)};land.systems.unshift(go)
+  const r=new V(-Math.sin(from+sweep),0,-Math.cos(from+sweep)),chest=()=>new V(e.pos.x,e.pos.y+y,e.pos.z),blood=e.rank.ghost||e.rank.spirit?'#bfe6f2':'#e0382c'
+  e.pattern=null;e.mode='';e.staged_=true;e.slide=null;e.play(still)
+  const meet=()=>{const at=e.pos.clone().add(P.pos).multiplyScalar(.5);at.y+=1.45*z;sfx.play('clash',{at:e,volume:1.1});fight.freeze=.05;fight.shake=.08;fx.burst(at,{count:26,color:'#ffe2a8',speed:5,up:.4,fall:6,size:.06})}
+  const swung=[{t:.17,wb:1,bh:[-.16,1.86,.02],bd:[.05,.5,-.85],bb:[0,-.85,-.5],er:[-1,.1,.2],lean:-.12,down:.06,fl:[.16,.13,.3],fr:[-.16,.09,-.22]},{t:.35,hard:true,bh:[-.02,1.42,.5],bd:[-.55,.55,.62],bb:[0,.6,.8],lean:.22,down:.12,fl:[.16,.09,.34],bow:.1},
+    // His sword is thrown wide and he goes back on his heels.
+    {t:.52,hard:true,bh:[-.68,1.36,-.02],bd:[-.75,.55,-.35],bb:[-.4,.6,.5],lean:-.2,side:-.16,turn:-.55,bow:-.2,down:.06,hl:[.5,1.2,.24],wl:.9,fl:[.17,.09,.12],fr:[-.2,.09,-.4]},{t:.86,bh:[-.62,1.1,.12],lean:-.1,turn:-.35,hl:[.22,1.2,.4]}]
+  // A standing man swings at you first. You beat it aside, and it is open for the length of a step.
+  const parried=low?[]:[{t:.2,wb:1,two:0,bh:[-.3,1.12*z,.34],bd:[.5,.7,.35],bb:[0,.4,.9],er:[-.8,-.3,-.3],lean:.02,down:.1,turn:-.15,fl:[.16,.09,.22],fr:[-.18,.09,-.24]},
+   {t:.36,hard:true,bh:[-.02,1.42*z,.5],bd:[.75,.5,.3],bb:[0,.5,.85],turn:.3,lean:.1,down:.14},{t:.43,hard:true,bh:[.08,1.36*z,.46],bd:[.9,.25,.3],turn:.42,down:.16}]
+  if(down){
+   act(P,[...parried,{t:.58,bh:[-.4,1.18*z,-.2],bd:[-.2,.75,.6],bb:[0,.6,-.8],turn:-.6,lean:.02,down:.18,fl:[.16,.12,.3],fr:[-.18,.09,-.3],hl:[.2,1.2,.35],wl:.6},
+    {t:.68,hard:true,bh:[-.03,1.38*z,.62],bd:[-.35,.55,-.75],bb:[0,-.8,-.6],turn:.4,lean:.34,down:.24,fl:[.18,.09,.46],fr:[-.2,.09,-.5],tr:.7},{t:.84,hard:true,bh:[-.05,1.32*z,.56],lean:.3},
+    {t:1.15,wl:0,tr:0,bh:[-.4,1.0,.4],bd:[.1,.1,1],bb:[0,1,0],turn:-.1,lean:.06,down:.1},{t:S,held:0,wb:0,down:0,lean:0,turn:0}],
+    [[.18,()=>sfx.play('swing_light',{at:e,volume:.6})],[.35,()=>meet()],[.6,()=>sfx.play('swing_light',{at:P,volume:.5})],
+     [.67,()=>{if(!e.spares_?.())return;fight.freeze=.09;fight.shake=.12;sfx.play('stab_in',{at:e,volume:.5});fx.burst(fight.chest(e),{count:30,color:'#ff6a50',speed:5,dir:r});e.staged_=false;e.die(r.clone(),true)}],[1.25,free]],()=>{cast.get(P)?.off();P.stop(.2)})
+   act(e,swung.map(q=>({...q})));return}
+  const a=act(P,[...parried,...[
+   {t:.18,wb:1,two:0,bh:[-.4,y-.12,-.22],bd:[.1,.02,1],bb:[0,1,0],er:[-.8,.1,-.8],turn:-.5,lean:.06,down:.14+.12*k,fl:[.16,.1,.34],fr:[-.18,.09,-.32],hl:[.12,y+.12,.5],wl:.8},
+   {t:.36,bh:[-.38,y-.06,-.5],turn:-.75,down:.2+.12*k,lean:.02},
+   {t:.45,hard:true,bh:[-.06,y,.4],bd:[.03,-.06*k,1],turn:.32,lean:.36+.12*k,down:.3+.12*k,fl:[.18,.09,.5],fr:[-.2,.09,-.58],tr:.8,wl:1},
+   {t:.62,hard:true,bh:[-.05,y+.05,.5],bd:[.03,.1,1],lean:.32+.12*k,down:.24+.12*k},{t:1.0,bh:[-.05,y+.02,.48],lean:.36+.12*k},
+   {t:1.12,hard:true,wl:.2,bh:[-.42,y-.06,-.36],bd:[.05,.04,1],turn:-.6,lean:.02,down:.16,tr:0},
+   {t:1.36,wl:0,bh:[-.46,1.05,.25],bd:[-.4,.35,.8],turn:-.1,down:.08},{t:1.46,hard:true,bh:[-.58,.8,.16],bd:[-.8,-.5,.35]},{t:1.85,held:0,wb:0,down:0,lean:0,turn:0}].map(q=>({...q,t:q.t+G}))
+  ],[...low?[]:[[.18,()=>sfx.play('swing_light',{at:e,volume:.6})],[.35,meet]],...[[.05,()=>sfx.play('step_dirt',{at:P,volume:.5})],[.38,()=>sfx.play('swing_heavy',{at:P,volume:.55})],
+   [.44,()=>{sfx.play('stab_in',{at:e});fight.freeze=.1;fight.shake=.12;e.fx.flash.value=.6;hit?.();fx.burst(chest().addScaledVector(r,.3*z),{count:46,color:blood,speed:4.2,up:.5,dir:r,fall:4.5,size:.1});drop(e)}],
+   [.62,()=>{sfx.play('stab_in',{at:e,volume:.35});fx.burst(chest().addScaledVector(r,.35*z),{count:16,color:blood,speed:2,up:.2,dir:r,fall:5,size:.09})}],
+   [1.1,()=>{a.left=null;sfx.play('stab_out',{at:e,volume:.6});fx.burst(chest().addScaledVector(r,-.25*z),{count:44,color:blood,speed:3.4,up:.6,dir:r.clone().negate(),fall:4.5,size:.1});fight.shake=Math.max(fight.shake||0,.08);out?.(r)}],
+   [1.42,()=>sfx.play('swing_light',{at:P,volume:.4})],[1.62,free]].map(([t,f])=>[t+G,f])],()=>{cast.get(P)?.off();P.stop(.2)})
+  // Your other hand holds him on it by the shoulder.
+  a.left=()=>e.bone.upper_armL?e.bone.upper_armL.getWorldPosition(new V()):neck(e).add(new V(0,-.1*z,0))
+  const base=low?DOWN:{down:0}
+  // On his knees he sees it coming: up off his heels, a hand out in front of him, away from it.
+  const before=low?[{t:.2,...base,lean:-.2,bow:-.4,hl:[.1,1.02,.46],hr:[-.3,.62,.3],wl:1,wr:.9,sh:1.2,br:1},{t:.42,...base,down:.93,lean:-.3,side:.12,bow:-.5,hl:[.06,1.06,.42],sh:1.6}]
+   :swung
+  act(e,[...before,...[{t:.46,hard:true,...base,wb:0,side:0,turn:0,down:low?1:.16,lean:.5,bow:.55,hl:[.12,y*.96/z,.26],hr:[-.12,y*.92/z,.26],wl:1,wr:1,sh:1.4},
+   {t:.63,hard:true,...base,down:low?.96:.05,lean:.12,bow:-.5},{t:.8,...base,down:low?1:.3,lean:.36,bow:.2,look:.3,sh:1.2},{t:1.0,...base,down:low?1:.46,lean:.34,bow:.55,look:0,sh:.6},{t:1.1,...base,down:low?1:.5,lean:.16,bow:.2}].map(q=>({...q,t:q.t+G}))])
  }
+ const kill=(e,{onCut}={})=>pierce(e,{low:true,hit:onCut,out:r=>{
+  fight.doomed=e;const b=drive(e);b.corpse=true;e.final=true;e.kneels=false;e.die(r.clone(),false);sfx.execute(e,'stab');fight.doomed=null
+  // He goes over backwards off his knees.
+  e.slide=null;e.play(slump);e.goal=e.yaw;act(e,[{t:.2,held:.6,lean:-.1,bow:-.2,down:.7,wl:.3,wr:.3,sh:0},{t:.5,held:0,wl:0,wr:0,legs:0,down:.3}],[[.9,()=>{dust(e,[0,0,-.5],24);sfx.play('body_fall',{at:e,volume:.7})}]])}})
+ // Q on a captain: the same start, but the hilt instead of the point. It puts him on his knees, and then it waits for you (mercy.js).
+ fight.topple=e=>{pierce(e,{down:true});return true}
+ // Q on a man who still stands (fight.js execute).
+ fight.pierce=e=>{pierce(e,{out:()=>{e.staged_=false;fight.doomed=e;fight.finishExecution()}});return true}
  // ================= he never saw you =================
  // Round behind him, low. A hand over his mouth, the blade through his back, and you let him down so nobody hears it.
  const shadow=e=>{
@@ -270,7 +288,7 @@ export function knees(land){
    [1.75,()=>{dust(e,[0,0,.6],24);sfx.play('body_fall',{at:e,volume:.6})}],[2.4,free]],()=>{cast.get(P)?.off();P.stop(.25)})
   act(e,[{t:.6,bow:-.3,lean:.1,sh:.8},{t:.85,hard:true,bow:.25,lean:.24,hl:[.24,.62,.2],hr:[-.24,.6,.2],wl:1,wr:1,sh:1.2},{t:1.3,bow:.3},{t:1.75,hard:true,lean:1.3,down:1.18,bow:.95,hl:[.34,.07,.62],hr:[-.34,.07,.6],el:[.9,.1,-.3],er:[-.9,.1,-.3],sh:.6},{t:2.9,lean:1.24,bow:.9,br:.9,sh:1.2}],[],()=>flee(e,done))
  }
- const last=land.systems;last.push(dt=>{frame();for(let i=loose.length;i--;)if(!fall(loose[i],dt))loose.splice(i,1)
+ const last=land.systems;last.push(dt=>{for(let i=loose.length;i--;)if(!fall(loose[i],dt))loose.splice(i,1)
   for(const [f,a] of cast)if(f!==P&&(!fight.enemies.includes(f)||f.gone>=1))a.off()
   // Something else took hold of one of them (a scene, a death): let go of the camera.
   if(P.dead&&cast.has(P)){cast.get(P).off();free()}})

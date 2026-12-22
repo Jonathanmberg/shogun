@@ -29,6 +29,13 @@ export const AWARE={
  join:[.3,.6],     // s, turn and draw for those who join a fight already going
  joinHear:12,      // m, a fight this close is heard
  joinSee:25,       // m, ...and seen this far with a clear look
+ // Losing you (Jonathan, 2026-12-22: "you cant run away", "hiding in grass, they still go straight to you").
+ keen:1.5,         // sight while he looks for you: times this
+ feel:1.7,         // m, this close he has you even in the grass
+ hide:[.5,1.3],    // s after you go down in the grass until he has lost you: far off, and within 4 m
+ wall:2.4,         // s behind a house or a wall
+ far:19,           // m, this far ahead of him he stops
+ tired:4.5,          // s of running after you without getting close
  fightNear:10      // m, an aware enemy this close to you on screen means a fight is going
 }
 
@@ -75,8 +82,10 @@ export function perceive(e,dt,player,far,fight,time,world,sense,has){
  let see=grass?AWARE.grassSee:sneaking?AWARE.sneakSee:AWARE.see
  if(player.hooded)see*=.35;else if(player.straw)see*=.65
  if(player.stillFor>.5&&!sneaking)see*=AWARE.still
+ // Already looking for you: he sees further and believes it sooner.
+ if(e.search_)see*=AWARE.keen
  let hear=(sneaking?AWARE.hear.sneak:player.run>.5?AWARE.hear.run:AWARE.hear.walk)*(has('Soft Step')?.5:1)*(world?.deckAt(player.pos.x,player.pos.z)?has('Rope Walker')?.4:1.5:1)
- const k=sense(e,player,world,see,hear);see=k.see;hear=k.hear
+ const k=sense(e,player,world,see,hear);see=k.see;hear=k.hear;if(e.search_)k.rate=player.concealed?.7:1.6
  const vis=onScreen(e,time)
  const eyes=vis&&ahead>AWARE.cone&&far<see&&clear(e,player,dt)
  // For a breath after a silent kill nobody understands what they saw. That breath is for the next one.
@@ -104,7 +113,7 @@ const OWN={
  Hunter:[['Nothing personal.','x_hunter_1_a.elite'],['Dead or alive, the poster says.','x_hunter_2_a.elite']],
  'Hunter Knives':[['Nothing personal.','x_hunter_1_a.elite']]
 }
-const LABEL={Recruit:'Soldier',Duelist:'Samurai',Spearman:'Spearman',Heavy:'Brute',Captain:'Captain',Hunter:'Bounty hunter','Hunter Knives':'Bounty hunter','Knife Thrower':'Knife thrower',Hatamoto:'Hatamoto','Hatamoto Spear':'Hatamoto'}
+const LABEL={Recruit:'Soldier',Duelist:'Samurai',Spearman:'Spearman',Heavy:'Brute',Captain:'Captain',Hunter:'Samurai','Hunter Knives':'Samurai','Knife Thrower':'Knife thrower',Hatamoto:'Hatamoto','Hatamoto Spear':'Hatamoto'}
 const ELITES=new Set(['Captain','Hunter','Hunter Knives','Hatamoto','Hatamoto Spear'])
 export const said=[]   // for tests: {t,who,text,e}
 let lastLine=-1e9
@@ -163,7 +172,7 @@ export function fighting(fight,player,time,not){
 }
 // An unaware enemy near a fight that is going joins it at once. True when he did.
 export function join(e,dt,player,fight,time,plain){
- if(!plain||e.spot_||!regular(e,fight)||player.dead||!fighting(fight,player,time))return false
+ if(!plain||e.spot_||player.concealed||!regular(e,fight)||player.dead||!fighting(fight,player,time))return false
  const d=flat(e.pos,player.pos);if(d>AWARE.joinSee||(d>AWARE.joinHear&&!clear(e,player,dt)))return false
  fight.alert(e);e.aware=true;e.alarm=1;e.awareSeen_=true;e.join_=rnd(...AWARE.join);e.wait=Math.max(e.wait,e.join_+.2)
  return true
@@ -191,3 +200,36 @@ export function gate(e,dt,player,fight,face,target,time){
 }
 // Unaware again (a campfire, a script): the next waking gets its turn and draw again.
 export function calm(e){e.awareSeen_=false;e.join_=0}
+
+// ---- losing you ----
+// One step of an aware man. True when he has just lost you: he is no longer in the fight, and goes to look (search).
+const CHASERS=e=>!e.bounty&&!e.waits_&&!e.arena&&!e.fixed&&!e.cursed_&&!String(e.group||'').startsWith('siege ')
+export function lose(e,dt,player,far,fight){
+ e.search_=null
+ if(!regular(e,fight)&&!(e.rival&&!e.fixed&&state.flags?.prologue&&!feel().land?.staged)||!CHASERS(e)||player.dead||e.move||e.join_>0)return false
+ const s=e.trail_||(e.trail_={at:player.pos.clone(),blind:0,chase:0}),hid=player.concealed||player.hidden>0
+ if(far<AWARE.feel||(!hid&&clear(e,player,dt))){s.at.copy(player.pos);s.blind=0}else s.blind+=dt
+ s.chase=far>Math.max(5.5,(e.ring||0)+2.5)&&player.speed>1.5?s.chase+dt:Math.max(0,s.chase-dt*(far<5?6:1))
+ const tired=far>AWARE.far||s.chase>AWARE.tired&&far>7
+ if(!tired&&s.blind<(hid?AWARE.hide[far<4?1:0]:AWARE.wall))return false
+ // He goes to where he last saw you, not to where you are.
+ const a=Math.random()*6.283,r=tired?0:.6+Math.random()*1.8
+ e.trail_=null;e.aware=false;e.pattern=null;e.spot_=null;e.engaged_=false;e.alarm=.5;if(Object.hasOwn(e,'patrol'))delete e.patrol
+ e.search_={mid:s.at.clone(),at:s.at.clone().add(new THREE.Vector3(Math.sin(a)*r,0,Math.cos(a)*r)),t:0,look:0,left:tired?0:2+Math.floor(Math.random()*2),tired,face:e.yaw}
+ return true
+}
+// Looking for you. True while it handles the step.
+export function search(e,dt,player,far,fight,time,world,sense,has){
+ const s=e.search_;if(!s)return false
+ e.alarm=perceive(e,dt,player,far,fight,time,world,sense,has);s.t+=dt
+ if(e.alarm>=1&&!player.dead){e.search_=null;fight.alert(e);e.aware=true;e.awareSeen_=true;e.engaged_=true;e.wait=.35+Math.random()*.4;return false}
+ const to=new THREE.Vector3(s.at.x-e.pos.x,0,s.at.z-e.pos.z),D=to.length()
+ if(!s.tired&&D>1&&!(e.blockedFor>.8)&&s.look<=0&&s.t<16){to.normalize();const speed=D>5?e.pace.run*.7:1.45;e.locomote(dt,{dir:to,speed,run:speed>1.5?.7:0,sneak:0},undefined,.2);s.face=e.yaw;return true}
+ // There, and you are not. He turns his head one way and the other, then tries the next spot.
+ s.look+=dt;e.locomote(dt,{dir:e.dir,speed:0,run:0,sneak:0},s.tired?Math.atan2(player.pos.x-e.pos.x,player.pos.z-e.pos.z):s.face+Math.sin(s.look*2.6)*1.1,.28)
+ if(s.look>1.7){
+  if(s.left-->0&&s.t<16){const a=Math.random()*6.283,r=2.5+Math.random()*3;s.at.set(s.mid.x+Math.sin(a)*r,0,s.mid.z+Math.cos(a)*r);s.look=0;e.blockedFor=0}
+  else{e.search_=null;e.alarm=0;if(human(e))e.draw(false)}
+ }
+ return true
+}

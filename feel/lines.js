@@ -172,6 +172,7 @@ export const lines=[
  L('rival_4','elite','rival','I kept the flag clean for you.','旗は綺麗にしておいたぞ。貴様のためにな。','Your armor is on his banner.'),
  L('rival_5','elite','rival','Finish it this time.','今度こそ、とどめを刺せ。','On his knees.'),
  L('rival_6','elite','rival','Do it.','やれ。','On his knees.'),
+ L('rival_back','elite','rival','Remember me?','俺を、覚えているか。','He was humiliated and let go. Now he has men with him. Low, slow, certain.'),
  L('rival_7','elite','rival','You will wish you had.','殺しておけばよかったと、思うことになるぞ。','Spared, walking away.'),
 
  // ---- Being hunted.

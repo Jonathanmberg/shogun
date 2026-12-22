@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import {state,save,changed,now} from './state.js'
 import {moves} from './player.js'
 import {name as keyName,is} from './keys.js'
-import {rivals,naming} from './rival.js'
+import {rivals,naming,BACK} from './rival.js'
 const V=THREE.Vector3,flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 export const MERCY={seconds:25,reach:4.6,leave:30,returns:.7,rest:[.35,.9]}
 export function mercies(land){
@@ -41,14 +41,17 @@ export function mercies(land){
  const fate=(r,shamed)=>{
   if(shamed&&Math.random()>=(land.mercyRoll_??MERCY.returns)){r.broken=true;r.rests=1e9;(state.brokenMen||=[]).push({name:r.name+' '+r.title,color:r.color,at:now()+.25});state.rivals=rivals().filter(o=>o!==r);return}
   // Shame is a better teacher than losing.
-  if(shamed)r.wins=Math.min(7,(r.wins||0)+2);r.rests=now()+MERCY.rest[0]+Math.random()*(MERCY.rest[1]-MERCY.rest[0])}
+  if(shamed){r.wins=Math.min(7,(r.wins||0)+1);r.back=true;r.due=(state.played||0)+BACK.after[0]+Math.random()*(BACK.after[1]-BACK.after[0])}r.rests=now()+MERCY.rest[0]+Math.random()*(MERCY.rest[1]-MERCY.rest[0])}
  // Where the other kind stopped: his banner, his sword laid straight, his hat, and him under a cloth.
  land.encounters.build.broken=(c,ev)=>{const m=(state.brokenMen||[]).shift();save();const b=c.b;c.at(1.1,-.9,ev.a).banner?.(m?.color||'#5a2a27',2.9);c.at(0,0,ev.a)
   b.add(new THREE.CapsuleGeometry(.3,1.15,4,12).rotateZ(Math.PI/2).scale(1,.62,1),'#b9b3a2',0,.16,0,[0,0,0],.35);b.box(0,.02,.75,1.05,.03,.05,'#cfd8dc');b.add(new THREE.ConeGeometry(.36,.2,14),'#6d6046',-.95,.12,.5);b.lamp(.95,.16,.55,'#ffb070')
   c.use({dx:0,dz:0,r:2.2,label:()=>'Look',when:()=>!ev.done,act:async()=>{ev.done=true;hud.toast((m?.name||'A captain')+'. You let him live. He did not.')}})}
  const types=land.encounters.types,row=['broken',0];types.push(row)
  let look=0;land.systems.push(dt=>{if((look-=dt)>0)return;look=4;row[1]=(state.brokenMen||[]).some(m=>m.at<now())?.3:0})
- land.mercy={kill,shame,nearest,go,ask:e=>e.kneels&&flat(e.pos,P.pos)<14?{key:keyName('finish'),kill:true}:null}
+ let shown=0;const early=()=>!shown||performance.now()-shown<450
+ // Q pressed again too soon does not answer for you: the two answers must have been on screen first.
+ const press=()=>nearest()&&early()?true:kill()
+ land.mercy={press,kill,shame,nearest,go,ask:e=>e.kneels&&flat(e.pos,P.pos)<14?{key:keyName('finish'),kill:true}:null}
  // The two answers, at the left like every other question. Their own keys work at once; or pick one (arrows, the wheel, the d-pad) and take it with E.
  const el=document.createElement('div');el.id='mercy';el.hidden=true;document.body.append(el)
  let at=0,who=null;const paint=()=>[...el.children].forEach((c,i)=>c.classList.toggle('on',i===at))
@@ -56,8 +59,8 @@ export function mercies(land){
  const eat=e=>{e.preventDefault?.();e.stopImmediatePropagation()}
  addEventListener('keydown',e=>{if(!open())return
   if(e.code==='ArrowUp'||e.code==='ArrowDown'){at=1-at;paint();eat(e)}
-  else if(e.code==='Enter'||is(e.code,'interact')){eat(e);if(!e.repeat)at?shame()||land.informants.ask():kill()}},true)
+  else if(e.code==='Enter'||is(e.code,'interact')){eat(e);if(!e.repeat&&!early())at?shame()||land.informants.ask():kill()}},true)
  let wheelAt=0;addEventListener('wheel',e=>{if(!open())return;e.stopImmediatePropagation();const n=performance.now();if(n-wheelAt<140)return;wheelAt=n;at=1-at;paint()},{passive:true,capture:true})
- land.mercyDraw=()=>{const e=nearest(),on=!!e&&!e.shamed_&&!e.talking&&!hud.next;el.hidden=!on;if(!on)return;if(e!==who){who=e;at=0;el.dataset.t=''}
+ land.mercyDraw=()=>{const e=nearest(),on=!!e&&!e.shamed_&&!e.talking&&!hud.next;el.hidden=!on;if(!on){shown=0;return}shown||=performance.now();if(e!==who){who=e;at=0;el.dataset.t=''}
   const t='<div class="option"><i>'+keyName('finish')+'</i>Kill</div><div class="option"><i>'+keyName('rift')+'</i>'+(e.tells?'Interrogate':'Humiliate')+'</div>';if(el.dataset.t!==t){el.dataset.t=t;el.innerHTML=t;paint()}}
 }

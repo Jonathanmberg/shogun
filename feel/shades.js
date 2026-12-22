@@ -7,7 +7,7 @@ import {state} from './state.js'
 import {grassAt,STEALTH} from './stealth.js'
 import {landAt} from './territories.js'
 const {cutA,cutB}=blows,flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
-export const SHADES={first:90,every:[130,220],ahead:[40,52,34,60],wake:6.5,gone:95,most:2}
+export const SHADES={first:90,every:[110,190],ahead:[40,48,34,56,62],wake:6.5,gone:95,most:2}
 const LOOK={robe:'#c3cde0',body:'#8a94ab',accent:'#e6ecf8',hat:'#aeb9d0',rim:'#e2eaf8',steel:'#f2f6ff',trail:'#cfdcff',hair:'#dfe6f4',helmet:false,bare:true,ghost:true,lite:true,weapon:'katana',size:1.08}
 export const standing=()=>({name:'Grass Dead',field:true,hp:4,rest:[.9,1.7],pace:1.8,ghost:true,blinks:true,skilled:true,patterns:[[cutB(.6,{next:.3}),cutA(.48)],[cutA(.58)],[cutA(.56,{next:.3}),cutB(.5)]],look:LOOK})
 export function shades(land){
@@ -17,13 +17,17 @@ export function shades(land){
  const spot=()=>{const v=P.vel&&Math.hypot(P.vel.x,P.vel.z)>.5?Math.atan2(P.vel.x,P.vel.z):P.yaw
   for(const d of SHADES.ahead)for(const o of [0,.3,-.3,.6,-.6,.95,-.95]){const x=P.pos.x+Math.sin(v+o)*d,z=P.pos.z+Math.cos(v+o)*d
    if(grassAt(land.world,x,z)<STEALTH.tall||!E().ground(x,z,5,.3)||!E().clear_(x,z,5)||groups.some(g=>Math.hypot(g.x-x,g.z-z)<70))continue
-   return [x,z]}
+   // In the middle of a field, with tall grass all the way round, never at its edge or by the road.
+   let all=true;for(const [r,n] of [[4,8],[8,8],[12,8]])for(let k=0;k<n&&all;k++)if(grassAt(land.world,x+Math.sin(k*.785)*r,z+Math.cos(k*.785)*r)<STEALTH.tall*(r>10?.6:.85))all=false
+   if(all)return [x,z]}
   return null}
- const stand=function(dt){this.sway=(this.sway??Math.random()*6)+dt;this.locomote(dt,{dir:this.dir,speed:0,run:0,sneak:0},this.facing+.12*Math.sin(this.sway*.4),.6)}
- const wake=g=>{if(g.up)return;g.up=true;g.men.forEach((e,i)=>{if(e.dead!==undefined)return;delete e.patrol;e.aware=e.awareSeen_=true;e.alarm=1;e.wait=.35+i*.6;fight.puff(e,14)})}
- const put=(x,z,n=1+Math.floor(Math.random()*3))=>{const g={x,z,men:[],up:false},way=Math.random()*6.283
+ const stand=function(dt){this.lift=.55;this.locomote(dt,{dir:this.dir,speed:0,run:0,sneak:0},this.facing,.6)}
+ // Awake, he comes down to the ground.
+ const sink=e=>{const up=e.update;e.update=function(dt,...a){if(this.lift>0&&this.lift<=.56)this.lift=Math.max(0,this.lift-dt*1.4);up.call(this,dt,...a)}}
+ const wake=g=>{if(g.up)return;g.up=true;g.men.forEach((e,i)=>{if(e.dead!==undefined)return;delete e.patrol;e.regal=false;e.draw(true);sink(e);e.aware=e.awareSeen_=true;e.alarm=1;e.wait=.35+i*.6;fight.puff(e,14)})}
+ const put=(x,z,n=1)=>{const g={x,z,men:[],up:false},way=Math.random()*6.283
   for(let i=0;i<n;i++){const a=way+i*2.3,r=i?1.8+Math.random()*2.2:0,p={x:x+Math.sin(a)*r,z:z+Math.cos(a)*r};land.world.push(p,.5)
-   const e=fight.spawn(standing(),p.x,p.z,{aware:false,group:'grass '+Math.round(x)+' '+Math.round(z),yaw:way+(Math.random()-.5)*.7});e.facing=e.goal=e.yaw;e.patrol=stand;e.damage=()=>1.15;e.mode='mist';g.men.push(e)}
+   const e=fight.spawn({...standing(),look:{...LOOK,size:1.2}},p.x,p.z,{aware:false,group:'grass '+Math.round(x)+' '+Math.round(z),yaw:way+(Math.random()-.5)*.7});e.facing=e.goal=e.yaw;e.patrol=stand;e.regal=true;e.draw(false);e.damage=()=>1.15;e.mode='mist';g.men.push(e)}
   groups.push(g);return g}
  const drop=g=>{for(const e of g.men){const i=fight.enemies.indexOf(e);if(i>=0&&e.dead===undefined){e.remove();fight.enemies.splice(i,1)}}groups.splice(groups.indexOf(g),1)}
  land.shades={put,groups,spot,drop}

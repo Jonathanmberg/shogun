@@ -150,8 +150,9 @@ export class Fight{
   const p=this.player,c=this.kneeler?{e:this.kneeler,cost:0}:this.canExecute();if(!c)return false
   const {e,cost}=c;this.byMeter=!!c.meter;if(c.meter)p.exec=0;else if(cost){p.resolve-=cost;if(has('No Witnesses'))p.resolve=Math.max(2,p.resolve)}
   // A captain is not killed by it: the hilt puts him on his knees, and then you choose (mercy.js).
-  if(!this.kneeler&&e.spares_?.()){const v=flat(e.pos.clone().sub(p.pos)),l=v.length();v.normalize();this.clash=null;p.ready();p.play(moves.pommel);p.safe=.6;p.pressed=p.queued=null;p.goal=Math.atan2(v.x,v.z);p.reach(Math.max(0,l-1.25*e.size),v,0,.13);this.later(.16,()=>{if(!e.spares_())return;this.freeze=.09;this.shake=.12;sfx.play('stab_in',{at:e,volume:.5});this.effects.burst(this.chest(e),{count:30,color:'#ff6a50',speed:5,dir:v});e.die(v,true)});return true}
+  if(!this.kneeler&&e.spares_?.()){if(this.topple){this.clash=null;for(const o of this.hostile)if(o!==e&&(o.attacking||o.wait<1.5)){if(o.attacking)o.stop(.3);o.pattern=null;o.wait=1.4+Math.random()}this.cooldown=1.6;return this.topple(e)}const v=flat(e.pos.clone().sub(p.pos)),l=v.length();v.normalize();this.clash=null;p.ready();p.play(moves.pommel);p.safe=.6;p.pressed=p.queued=null;p.goal=Math.atan2(v.x,v.z);p.reach(Math.max(0,l-1.25*e.size),v,0,.13);this.later(.16,()=>{if(!e.spares_())return;this.freeze=.09;this.shake=.12;sfx.play('stab_in',{at:e,volume:.5});this.effects.burst(this.chest(e),{count:30,color:'#ff6a50',speed:5,dir:v});e.die(v,true)});return true}
   const lvl=execLevel(),kind=e.rank.boss||!this.gore.can(e)?'stab':KINDS[lvl][Math.floor(Math.random()*KINDS[lvl].length)]
+  if(this.pierce&&!e.rank.boss){moves.execute.kind='stab';this.clash=null;this.doomed=e;for(const o of this.hostile)if(o!==e&&(o.attacking||o.wait<1.5)){if(o.attacking)o.stop(.3);o.pattern=null;o.wait=1.4+Math.random()}this.cooldown=1.6;return this.pierce(e)}
   Object.assign(moves.execute,executions[kind==='head'?1:kind==='waist'?2:0],{kind});p.spun=Math.atan2(e.pos.x-p.pos.x,e.pos.z-p.pos.z)
   this.clash=null;this.doomed=e;p.ready();p.play(moves.execute);p.safe=1.5;p.pressed=p.queued=null
   const d=flat(e.pos.clone().sub(p.pos)),far=d.length();d.normalize();p.goal=Math.atan2(d.x,d.z);p.freeze(d.clone().multiplyScalar(Math.max(.5,far-.8)),5)
@@ -165,7 +166,7 @@ export class Fight{
   // A boss loses less than a fifth of his life to it, and only dies to it once he has no more than that left.
   if(e.rank.boss){const cut=e.max*BOSS_CUT;e.fx.flash.value=1;if(e.hp<=cut+1e-6){e.hp=0;e.die()}else if(this.byMeter&&e.duel){e.stun(1.6);e.strain?.(1/(e.segs||4)+.001)}else{e.hp-=cut;e.stun(1.6)}}else{e.die(flat(e.pos.clone().sub(p.pos)).normalize(),false);this.gore.apart(e,moves.execute.kind,p.pos,BLOOD[execLevel()])}
   sfx.execute(e,e.rank.boss?'boss':moves.execute.kind)
-  this.effects.slash(at,.25,{length:5,width:.062,life:.4});this.effects.burst(at,{count:80,color:e.rank.ghost||e.rank.spirit?'#bfe6f2':'#ff4a38',speed:7})
+  if(!this.pierce||e.rank.boss)this.effects.slash(at,.25,{length:5,width:.062,life:.4});this.effects.burst(at,{count:this.pierce&&!e.rank.boss?40:80,color:e.rank.ghost||e.rank.spirit?'#bfe6f2':'#ff4a38',speed:7})
   const around=this.alive.filter(o=>o!==e&&o.pos.distanceTo(p.pos)<6).sort((a,b)=>a.pos.distanceTo(p.pos)-b.pos.distanceTo(p.pos))
   if(has('Clean Hands'))p.hp=Math.min(p.maxHp,p.hp+1)
   if(has('Brutal Execution'))for(const o of around)if(o.pos.distanceTo(p.pos)<4&&!o.rank.boss)o.stun()
@@ -377,7 +378,7 @@ export class Fight{
   const alive=this.hostile,onMe=alive.filter(e=>!e.foe),busy=onMe.filter(e=>e.attacking||e.mode==='blink'||(e.pattern&&e.beat<e.pattern.length-1));this.cooldown-=dt
   const wail=onMe.some(e=>e.rank.wails&&e.pos.distanceTo(p.pos)<14);this.wail=wail
   if(!p.dead&&!c&&!(p.hidden>0)&&!this.hold&&!p.grabbed&&this.cooldown<=0&&busy.length<(onMe.length>2?2:1)&&!busy.some(e=>e.mode==='blink'||(e.attacking&&e.left>.35)||e.pattern?.length>1)){
-   const ok=e=>!e.move&&e.mode!=='blink'&&e.wait<=0&&e.rank.patterns.length&&e.pos.distanceTo(p.pos)<(e.rank.near||4.4)*(e.rank.ghost?1.6:1)
+   const ok=e=>!e.move&&!(e.trail_?.blind>.25)&&e.mode!=='blink'&&e.wait<=0&&e.rank.patterns.length&&e.pos.distanceTo(p.pos)<(e.rank.near||4.4)*(e.rank.ghost?1.6:1)
    const e=onMe.filter(ok).sort((a,b)=>a.wait-b.wait)[0]
    if(e){
     e.choose?e.choose(p,this):e.begin();const [a,b]=e.rank.rest;e.wait=a+Math.random()*(b-a);this.cooldown=onMe.length>3?.35:.15

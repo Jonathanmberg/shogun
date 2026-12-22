@@ -71,7 +71,7 @@ export class Hud{
  close(){if(!this.next)$('#talk').hidden=true}
  // Short lines over the action that do not stop the game.
  sub(who,text,seconds=3.6){const s=$('#sub');s.textContent=(who?who+': ':'')+text;s.classList.add('on');clearTimeout(this.timers.sub);this.timers.sub=setTimeout(()=>s.classList.remove('on'),seconds*1000)}
- toast(text){const t=el('div','toast',text);$('#toasts').append(t);setTimeout(()=>t.classList.add('off'),4200);setTimeout(()=>t.remove(),5000);while($('#toasts').children.length>4)$('#toasts').firstChild.remove()}
+ toast(text){const t=el('div','toast',text);$('#toasts').append(t);setTimeout(()=>t.classList.add('off'),7500);setTimeout(()=>t.remove(),8200);while($('#toasts').children.length>4)$('#toasts').firstChild.remove()}
  float(text){const t=el('div','gain','+ '+text.replace(/^\+/,''));$('#gains').append(t);setTimeout(()=>t.remove(),2400)}
  title(big,small,cls=''){if(cls!=='sin'&&this.naming())return this.wait(()=>this.title(big,small,cls));if(this.cardOn&&cls==='sin'){clearTimeout(this.timers.card);$('#goalcard').className='';this.carding=null;this.cardOn=false}if(this.cardOn){this.pendingTitle=[big,small,cls,$('#place').style.getPropertyValue('--land')];return}this.titleAt=performance.now();document.body.classList.add('titled');clearTimeout(this.timers.titled);this.timers.titled=setTimeout(()=>document.body.classList.remove('titled'),this.fast?1:5000);if(cls==='land')this.landShown=this.titleAt;if(cls==='sin')this.sinShown=this.titleAt;const p=$('#place');p.className='';void p.offsetWidth;$('#place b').textContent=big;$('#place span').textContent=small;p.className='on '+cls}
  // A place name is dropped during a boss fight and just after it, and when it was shown in the last three minutes.

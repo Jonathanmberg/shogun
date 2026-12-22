@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import {dress} from './people.js'
 import {models as trees,material as treeMaterial} from './nature.js'
-import {knows} from './letters.js'
+import {knows,chain} from './letters.js'
 import {state,save,note,give,take,count,befriend,has,changed,trust,now,tier,learn,FIRST} from './state.js'
 import {magics,items,skills,skillOf,armors,swords} from './data.js'
 import {buildVillage,villageStages} from './vkit.js'
@@ -162,12 +162,13 @@ export function places(land){
   for(let i=0;i<5;i++)c.at(9+i*1.5,13,PI).armorStand(i%2?'#4d5a62':'#5d646a','#8fa4ad');put(c,-12,14,0,.8).stoneLamp(false);put(c,13,-10,0,.8).stoneLamp(false);for(let i=0;i<6;i++)c.at(-17+i*2.3,17+i%2).grave(.8,'#70726c',.07*(i-3))
   const s=c.spot(6,5,2.7,17);if(s){c.b.house({w:6,d:5,ruin:1,lit:false});c.use({x:s.x,z:s.z,r:2.4,label:()=>'Turn over the nameplates',when:()=>!state.flags.boats,act:async t=>{await t.say('','Six boards, six names, worn smooth where a thumb goes. On the back of each is a bearing cut with a knife.');state.flags.boats=true;note('Six bearings','Six boats that never came back. A ferryman can read the bearings, once I know which one I am looking for.');t.toast('The ferrymen can take you to the islands you have heard of.')}})}
   c.at(0,1).bell(3.4,'#4f5a58')
-  land.trials.Death(c);land.trials.Helm(c)
-  c.group('hollow',[['Hollow Guard',8,9],['Hollow Guard',-9,7],['Hollow Guard',-6,-10],['Hollow Guard',11,-7]],{again:0,aware:false}) // back every time you come back
+  land.trials.Yard(c);land.trials.Death(c)
+  // Once the letter has sent you back, nobody is in the yard until the bell rings.
+  if(chain()?.stage!=='toll')c.yard=c.group('hollow',[['Hollow Guard',8,9],['Hollow Guard',-9,7],['Hollow Guard',-6,-10],['Hollow Guard',11,-7]],{again:0,aware:false}) // back every time you come back
   // Their captain. While Death magic still wants his jaw he always comes, also right after the trial; otherwise now and then.
-  const wants=()=>state.magics.includes('Death')&&!count('Loose Jaw')&&![...Object.values(state.onSword),...Object.values(state.onArmor)].includes('Death')
+  const wants=()=>!chain()&&state.magics.includes('Death')&&!count('Loose Jaw')&&![...Object.values(state.onSword),...Object.values(state.onArmor)].includes('Death')
   let cap=null,due=9;const rise=(o={})=>{cap=c.group('hollow captain',[['Hollow Captain',-3,-5]],{again:.7,...o});return cap}
-  if(wants())rise({again:0});else if(tier('Execution')>=2||state.sins>1)rise()
+  if(wants())rise({again:0});else if(!chain()&&(tier('Execution')>=2||state.sins>1))rise()
   c.tick(dt=>{if(!wants()||c.running||cap&&!cap.done||land.busy||land.reading||land.quiet)return;if((due-=dt)>0)return;due=9;const e=rise({again:0})?.members[0];if(e){e.emerge?.();e.aware=true;land.fight.shake=.06;land.glance?.(e.pos,1.4)}})
  })
  site('Shogun’s Temple',c=>{

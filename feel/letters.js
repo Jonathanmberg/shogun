@@ -37,14 +37,22 @@ export const LETTERS={
  puppet:{magic:'Possession',site:'Puppet Isle',title:'Pinned under a bowl',to:'To the next one who carves for them',
   text:'Do not go to the island south of the River Outpost, past the coast. The theatre there has no audience. The masks wear the players.\n\nI gave them my face so they would let me row home. I am writing this with someone else’s hands.\n\nIf the strings go slack, run.',
   sign:'[no name. The ink is not ink.]',find:'the theatre island',line:'Sail south of the River Outpost to the theatre island'},
+ toll:{toll:true,color:'#4f86ff',title:'What the ferryman carried',to:'To whoever is left in the castle,',
+  text:'I rowed your brothers out here. All of them. They paid me with their names and I let them drown.\n\nThe bell in your yard has no clapper. It rings anyway, if somebody pulls it who has put you down before.\n\nThree times. They come. They come. Then nobody does.',
+  sign:'[wet, and never sent]',find:'the old castle',line:'Go back to the old castle and ring the bell'},
  rock:{rock:true,title:'My master’s letter',to:'Tetsu,',
   text:'The anvil only hardens what is already there. What you saw me bring back was not forged.\n\nThere is a black rock on the island in the middle of the lake, behind the shrine with the red gate. It takes what you give it. Then it takes a little more.\n\nDo not follow me. Look after the forge.',
   sign:'Your master, who did not come back',find:'the black rock',line:'Search the lake island for the black rock'}
 }
 // Where the ones a ritual wants are found. The region is drawn around this, never on the enemy.
-export const HUNT={Blood:[1320,830,'the war camps','Captains, at the war camps east of Mizu'],Death:[570,750,'the ruined castle','A Hollow Captain, in the ruined castle'],Darkness:[582,763,'the old castle','From the ones in the old castle. Touch his helmet again'],Fear:[709,83,'Snowfield Pass','A mourner, at Snowfield Pass'],
+export const HUNT={Blood:[1320,830,'the war camps','Captains, at the war camps east of Mizu'],Death:[570,750,'the ruined castle','A Hollow Captain, in the ruined castle'],Darkness:[582,763,'the old castle','From the ones in the old castle. Ring the bell again'],Fear:[709,83,'Snowfield Pass','A mourner, at Snowfield Pass'],
  Curse:[1275,175,'Kanzan Range','A puppet, on Kanzan Range'],Torment:[826,343,'the still water','A drowned one, in the Kirisawa Marshes'],Possession:[1628,357,'the fortress','A Hatamoto, at Higashi Fortress']}
 export const CASTLE=[582,763]
+// Death and Darkness are one road (Jonathan, 2026-12-22): the dead in the castle yard and their tags on the armor, then the man on the reef,
+// then his letter sends you back to ring the bell three times (stories.js). Where you are on it, or null once it is done.
+export const chain=()=>{const F=f(),D=state.magics.includes('Death'),K=state.magics.includes('Darkness');if(F.tolled||D&&K)return null
+ const tags=!!F['thing:Death']||D,word=!!F['paper:toll']||!!F.helm||K,stage=!tags?'tags':word?'toll':'reef',s=stage==='reef'&&landRef?.map.site('Blind Reef')
+ return {stage,word,at:s?[s.x,s.y]:[...CASTLE],find:stage==='reef'?'the unlit reef':'the old castle'}}
 // The second place of each magic (seconds.js sets at). thing: what you win at the first. find: as the letter would say it.
 export const SECOND={
  Blood:{thing:'The red cloth',find:'the red post',go:'Tie the red cloth to the old post',verb:'Tie the red cloth',fight:['Beat the man in red','He has come for his cloth.'],again:'From the man at the red post. Call him again.'},
@@ -56,7 +64,7 @@ const riteText={Death:'It wants a jaw that still tries to say its name.',Darknes
 const bound=m=>Object.values(state.onSword).includes(m)||Object.values(state.onArmor).includes(m)
 // You know of a magic (or a person who can teach) only from its letter, from somebody you made talk, or because you stood there yourself.
 export const idOf=m=>Object.keys(LETTERS).find(k=>LETTERS[k].magic===m)
-export const knows=m=>{const F=f();if(ISLES[m])return !!(F['clue:'+m]||F['paper:isle_'+m]||state.found.includes(ISLES[m][0]));const id=idOf(m);return state.magics.includes(m)||!!F['clue:'+m]||!!F['paper:'+id]||state.found.includes(LETTERS[id].site)}
+export const knows=m=>{const F=f();if(ISLES[m])return !!(F['clue:'+m]||F['paper:isle_'+m]||state.found.includes(ISLES[m][0]));const id=idOf(m);return state.magics.includes(m)||(m==='Darkness'&&!!F['thing:Death']||m==='Death'&&!!F['paper:toll'])||!!F['clue:'+m]||!!F['paper:'+id]||state.found.includes(LETTERS[id].site)}
 // Written orders the Sins send to their officers (missions.js fills this): taking one unlocks that Sin.
 export const ORDERS={}
 export function letter(id){
@@ -70,7 +78,7 @@ function step(id){
  const L=letter(id);if(L.verse)return {done:'A circle on your map',find:'it'};if(L.order)return state.flags['sin:'+L.order]?{done:'Dead'}:{find:L.find,at:L.at}
  if(L.rite){const m=L.rite,o=offerings[m];if(bound(m)||f()['final:'+m])return {done:'Done'};if(!count(o.item)){const h=HUNT[m];return {find:h[2],at:[h[0],h[1]]}}return {find:'the black rock',at:[...ROCK]}}
  if(L.rock)return f().rockSeen?{done:'Found'}:{find:'the black rock',at:[...ROCK]}
- if(L.magic==='Darkness'&&f().helm&&!state.magics.includes('Darkness'))return {find:'the old castle',at:[...CASTLE]}
+ {const C=chain();if(L.toll)return C?{find:C.find,at:C.at}:{done:'Done'};if(C&&(L.magic==='Death'&&C.stage!=='tags'||L.magic==='Darkness'&&(C.word||C.stage!=='tags')))return {find:C.find,at:C.at}}
  if(L.magic&&SECOND[L.magic]?.at&&f()['thing:'+L.magic]&&!state.magics.includes(L.magic))return {find:SECOND[L.magic].find,at:[...SECOND[L.magic].at]}
  if(L.magic?state.magics.includes(L.magic):state.found.includes(L.site))return {done:'Found'};const s=landRef.map.site(L.site);return s?{find:L.find,at:[s.x,s.y]}:{done:'Read'}
 }
@@ -176,7 +184,7 @@ export function read(id){
 }
 // An order makes its Sin the task. Any other letter only sends the wind: its place is a point on the map (points.js), not a task.
 export function seek(id){const o=letter(id).order;if(o){landRef?.unchoose?.();state.track=state.picked=o;state.pickedSin=true;if(landRef)landRef.lastGoal=null;changed();save();return}
- const L=letter(id),m=L.rite||L.magic||L.rock&&'rock';if(m){landRef?.choose?.(m);state.track=state.picked=null;if(landRef)landRef.lastGoal=null}
+ const L=letter(id),m=L.toll?['Death','Darkness'].find(q=>!bound(q)&&!(state.magics.includes(q)&&count(offerings[q].item))):L.rite||L.magic||L.rock&&'rock';if(m){landRef?.choose?.(m);state.track=state.picked=null;if(landRef)landRef.lastGoal=null}
  const s=step(id),w=landRef?.way;if(s.at&&w?.set(s.at[0],s.at[1],true)){w.plan(landRef.player.pos);landRef.hud.toast('The wind blows to '+s.find+'.')}}
 // ---------------- the golden bird ----------------
 // Sometimes, near something worth finding, a small gold bird flies past toward it.

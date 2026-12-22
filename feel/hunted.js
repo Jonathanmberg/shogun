@@ -13,7 +13,7 @@ const V=THREE.Vector3,f=()=>state.flags,pick=a=>a[Math.floor(Math.random()*a.len
 export const fame=()=>{let n=state.sins*6+Math.min(10,Math.floor(state.kills/25));for(const k in f())if(f()[k]){if(k.startsWith('free:'))n+=2;else if(k.startsWith('avenged:'))n+=2;else if(k.startsWith('shrine:'))n++}return n+(f().hunters||0)}
 const steps=[4,10,20,36]
 export const level=()=>{if(f().shogun)return 0;const n=fame();return steps.filter(s=>n>=s).length}
-const told=[null,['They are talking about you',''],['There is a price on your head',''],['They have sent hunters',''],['Soldiers have started to run','']]
+const told=[null,['They are talking about you',''],['There is a price on your head',''],['They have sent samurai',''],['Soldiers have started to run','']]
 const rumor=['They say a dead man walks the roads.','They say he came out of the ground with the sword in his hand.','A whole camp. One man. My cousin counted.','They say you cannot kill him twice.']
 const seen=['Is that him?','Do not turn around. White robe.','That hat…','He is on the board.']
 const HUNTER={robe:'#4f4740',body:'#211d1a',accent:'#7a5a34',hat:'#2c2824',rim:'#b98a4a',steel:'#d7dde0',trail:'#ffb27a',lite:true,set:'Hunter'}
@@ -87,7 +87,7 @@ export function hunted(land){
  const hunt=()=>{
   const n=level()>3?4:3,a=Math.random()*6.283,id='hunters'+Math.floor(now()*1e5)
   for(let i=0;i<n;i++){const b=a+i*.22,x=P.pos.x+Math.sin(b)*17,z=P.pos.z+Math.cos(b)*17;if(!world.open(x,z))continue;const e=fight.spawn(i===1?'Hunter Knives':'Hunter',x,z,{aware:true,group:id});e.wait=1.5+i*.7;e.fadeIn=.8;e.onFall=()=>{if(!fight.alive.some(o=>o!==e&&o.group===id)){f().hunters=Math.min(6,(f().hunters||0)+1);state.coins+=25;hud.float('+25 coins')}}}
-  hud.sub('A hunter',pick(['White robe. Straw hat. That is the one.','Keep the head whole.','Nobody told us he was alone.']),3)
+  hud.sub('Samurai',pick(['White robe. Straw hat. That is the one.','Keep the head whole.','Nobody told us he was alone.']),3)
  }
  land.hunt=hunt
  land.systems.push(dt=>{

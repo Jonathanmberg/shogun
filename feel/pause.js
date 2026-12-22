@@ -26,7 +26,7 @@ const HOW=[
  ['Bosses','They strike in quick strings, then tire. Watch the ground: red marks where they will land. Hit them when they are winded.'],
  ['Sneaking','Shift to crouch. In tall grass you are hard to see. Come up behind a man who has not seen you, or wait for him in the grass, and Q kills him without a sound. A captain only loses half his health, and then he fights you.'],
  ['People','Press E to talk. You are never held there: walk away whenever you like. Whoever you save is not gone.'],
- ['Growing','Points from kills and freed villages buy skills in the menu, and a skill always works. Combat arts are taught by people out in the land. Choose three for 1, 2 and 3 on the Arts page.'],
+ ['Growing','Points from kills and freed villages buy skills in the menu, and a skill always works. Combat arts are taught by people out in the land. Choose three for 1, 2 and 3 on the Arts page. Die, and you lose half the points you have not spent.'],
  ['Magic','Bring what you find to the Black Rock on the lake and kneel. Each ritual asks for something different.'],
  ['The way','Press M, click a place to mark it, and follow the trail. Press V to see what is hidden.']]
 export class Pause{

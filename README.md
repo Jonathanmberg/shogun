@@ -13,7 +13,7 @@ The country is split into seven lands, each ruled by one of the Shogun's command
 - **The map:** each land starts dark and opens up only once you've walked into it. Small points show where magic waits and who can teach you something.
 - **Villages:** you can free them from the soldiers holding them, and their people trade with you, talk to you and remember what you did.
 - **The wild:** forests, mountain passes, snowfields, rivers and coastline, with roadside shrines you can break open for their magic.
-- **Being hunted:** the more you kill, the more famous you get. Wanted posters with your face and a growing reward go up on village walls, and hunters start tracking you.
+- **Being hunted:** the more you kill, the more famous you get. Wanted posters with your face and a growing reward go up on village walls, and samurai start tracking you.
 - **The Lone Pine:** a campfire under a lone tree in the middle of the country, where you can sit, heal and let the night pass.
 
 Combat is close and deadly: you cut, block, lunge and dash. Soldiers come in ranks:
@@ -53,9 +53,9 @@ The main story takes about 5–7 hours, and about 20 hours if you explore everyt
 
 Get the file for your computer from the [latest release](../../releases/latest).
 
-- **Mac (Apple Silicon):** `Shogun-0.7.0-mac-arm64.dmg`. Open it and drag Shogun into Applications.
-- **Mac (Intel):** `Shogun-0.7.0-mac-x64.dmg`. Open it and drag Shogun into Applications.
-- **Windows:** `Shogun-Setup-0.7.0.exe`. Run it to install.
+- **Mac (Apple Silicon):** `Shogun-0.8.0-mac-arm64.dmg`. Open it and drag Shogun into Applications.
+- **Mac (Intel):** `Shogun-0.8.0-mac-x64.dmg`. Open it and drag Shogun into Applications.
+- **Windows:** `Shogun-Setup-0.8.0.exe`. Run it to install.
 
 The first time you open it, your computer may warn you about it.
 

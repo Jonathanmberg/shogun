@@ -220,7 +220,10 @@ export class Player extends Fighter{
    if(s&&(this.t<=s[0]||this.spun===undefined))this.spun=this.goal
    if(s&&this.move?.spin&&this.t>s[0]&&this.t<s[1]){const k=smooth((this.t-s[0])/(s[1]-s[0]));this.yaw=this.headYaw=wrap(this.spun+k*Math.PI*2)}else if(s&&this.t>=s[1]&&this.t<s[1]+dt*1.5)this.yaw=this.headYaw=this.spun
   }else{
-   const t=this.tilt??1,run=danger?tune.combatPace*Math.min(1,t/.7):this.load||this.hooded||t<.7?0:this.walking>tune.runAfter?1:0,pace=this.pace
+   // Turning your back on them is running away: full speed again (Jonathan, 2026-12-22: "you cant run away").
+   const from=danger&&moving&&!sneak&&fight.nearest(this.pos),ax=from?from.pos.x-this.pos.x:0,az=from?from.pos.z-this.pos.z:0,il=Math.hypot(input.x,input.z)||1
+   this.away=from&&(input.x*ax+input.z*az)/il/(Math.hypot(ax,az)||1)<-.25?(this.away||0)+dt:0
+   const t=this.tilt??1,run=danger&&!(this.away>.25)?tune.combatPace*Math.min(1,t/.7):this.load||this.hooded||t<.7?0:this.walking>tune.runAfter?1:0,pace=this.pace
    const gait=THREE.MathUtils.lerp(THREE.MathUtils.lerp(pace.walk,pace.run,this.run),pace.sneak*tune.crouch,this.sneak)
    const w=Fighter.world?.map,hard=w&&!has('Mountain Lungs')&&(w.type(this.pos.x,this.pos.z)==='snow'&&w.road(this.pos.x,this.pos.z)<.3||this.pos.y<.1||w.ford?.(this.pos.x,this.pos.z))?.78:this.load?.8:this.spent?.68:1
    const foe=!moving&&danger&&fight.nearest(this.pos)

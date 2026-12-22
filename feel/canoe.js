@@ -23,6 +23,10 @@ export function canoes(land){
  // A tied canoe lies in water along its whole length, never with its stern up the bank.
  const afloat=m=>{if(m.at_)return m.at_;const f=[Math.sin(m.yaw),Math.cos(m.yaw)],r=[f[1],-f[0]],deep=(t,w)=>{let worst=-9;for(let u=-2.8;u<=2.8;u+=.4)for(const v of [-.5,0,.5])worst=Math.max(worst,map.height(m.x+f[0]*(t+u)+r[0]*v,m.z+f[1]*(t+u)+r[1]*v));return worst}
   let best=0,low=9;for(let t=0;t<9;t+=.3){const h=deep(t);if(h<low){low=h;best=t}if(h<-.3){best=t;break}}return m.at_=[m.x+f[0]*best,m.z+f[1]*best]}
+ // How far off you can take it: from the last place you can still stand, whatever the shore looks like there.
+ const foot=(x,z)=>world.deckAt(x,z)||map.height(x,z)>-.4&&map.open(x,z)&&!map.stop?.(x,z)
+ // Real shore counts, not a ledge you cannot walk out to.
+ const grab=(x,z)=>{for(const deep of [[0,1.5,3],[0]])for(let d=.5;d<13;d+=.5)for(let k=0;k<24;k++){const a=k*.2618;if(deep.every(o=>foot(x+Math.sin(a)*(d+o),z+Math.cos(a)*(d+o))))return Math.max(5.5,d+3.2)}return 5.5}
  const own=()=>state.canoe&&{x:state.canoe[0],z:state.canoe[1],yaw:state.canoe[2],own:true}
  const board=m=>async()=>{
   const k=key(m),b=near.get(k);if(!b)return;near.delete(k);land.uses=land.uses.filter(u=>u!==b.use);if(m.own)state.canoe=null;else near.set(k,{gone:true})
@@ -34,7 +38,7 @@ export function canoes(land){
  const end=at=>{const r=ride;ride=null;P.boat=null;P.noDraw=P.rooted=P.away=false;P.after=null;P.lift=0;P.stop(.25);P.safe=.4;hud.hint(null);land.scene.remove(r.mesh.oar);if(near.get(r.moor)?.gone&&r.moor!=='own')near.delete(r.moor);if(at){land.scene.remove(r.mesh);const o=near.get('own');if(o){land.scene.remove(o.mesh);land.uses=land.uses.filter(u=>u!==o.use);near.delete('own')}state.canoe=[r.x,r.z,r.yaw];P.at(at[0],at[1],Math.atan2(at[0]-r.x,at[1]-r.z));save()}else land.scene.remove(r.mesh)}
  const step={boat:true,label:()=>'Step ashore',act:async()=>{const b=ride&&bank();if(b)end(b)}}
  const place=()=>{const r=ride,y=world.u.tide.value-.16+.045*Math.sin(time*1.5)+.02*Math.sin(time*2.7);r.mesh.position.set(r.x,y,r.z);r.mesh.rotation.set(.018*Math.sin(time*1.3)-.02*r.v/SPEED,r.yaw,.03*Math.sin(time*1.1)-r.turn*.07);P.pos.set(r.x-Math.sin(r.yaw)*.35,y+.02,r.z-Math.cos(r.yaw)*.35);P.goal=r.yaw}
- land.canoe={afloat,get on(){return !!ride},get ride(){return ride},drop(){if(ride)end(null)},ashore(){return ride&&Math.abs(ride.v)<6&&bank()?step:null}}
+ land.canoe={afloat,grab,foot,get on(){return !!ride},get ride(){return ride},drop(){if(ride)end(null)},ashore(){return ride&&Math.abs(ride.v)<6&&bank()?step:null}}
  // The paddle goes in, pulls back and comes out. Both hands follow it.
  P.paddle=()=>{
   const r=ride;if(!r)return;const c=r.beat%1,pull=c<.55,q=pull?c/.55:(c-.55)/.45,k=r.on,s=r.side,fwd=(pull?.75-1.25*q:-.5+1.25*q)*k+.25*(1-k),dip=(pull?Math.sin(q*Math.PI)**.5:-.0)*k,f=new V(Math.sin(r.yaw),0,Math.cos(r.yaw)),x=new V(Math.cos(r.yaw),0,-Math.sin(r.yaw)),o=P.pos.clone().addScaledVector(f,.35)
@@ -45,7 +49,7 @@ export function canoes(land){
   time+=dt;const p=P.pos
   // Put out the canoes that are close enough to see.
   land.canoeT=(land.canoeT||0)-dt;if(land.canoeT<=0){land.canoeT=.5;const list=way.moor.map(m=>m);const o=own();if(o)list.push(o)
-   for(const m of list){const k=key(m),d=Math.hypot(m.x-p.x,m.z-p.z),b=near.get(k);if(!b&&d<62){const mesh=canoe(),at=m.own?[m.x,m.z]:afloat(m);mesh.position.set(at[0],-.13,at[1]);mesh.rotation.y=m.yaw;land.scene.add(mesh);const use={x:m.x,z:m.z,r:4.2,label:()=>'Take the canoe',when:()=>!ride&&!land.quiet,act:board(m)};land.uses.push(use);near.set(k,{mesh,use})}else if(b&&d>80){near.delete(k);if(b.mesh){land.scene.remove(b.mesh);land.uses=land.uses.filter(u=>u!==b.use)}}}}
+   for(const m of list){const k=key(m),d=Math.hypot(m.x-p.x,m.z-p.z),b=near.get(k);if(!b&&d<62){const mesh=canoe(),at=m.own?[m.x,m.z]:afloat(m);mesh.position.set(at[0],-.13,at[1]);mesh.rotation.y=m.yaw;land.scene.add(mesh);const use={x:at[0],z:at[1],r:grab(at[0],at[1]),label:()=>'Take the canoe',when:()=>!ride&&!land.quiet,act:board(m)};land.uses.push(use);near.set(k,{mesh,use})}else if(b&&d>80){near.delete(k);if(b.mesh){land.scene.remove(b.mesh);land.uses=land.uses.filter(u=>u!==b.use)}}}}
   for(const b of near.values())if(b.mesh&&b.mesh.position.distanceToSquared(p)<900){b.mesh.position.y=-.13+world.u.tide.value+.035*Math.sin(time*1.4+b.mesh.position.x);b.mesh.rotation.z=.025*Math.sin(time*1.1+b.mesh.position.z)}
   if(!ride){if(P.after){P.after=null}return}
   if(P.dead)return end(null)

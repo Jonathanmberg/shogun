@@ -65,7 +65,7 @@ function show(who,text,seconds){
  const s=box();if(!s)return {gone(){}}
  if(!text){s.replaceChildren();s.classList.remove('on');return {gone(){}}}
  const p=document.createElement('p'),you=who==='You'
- if(who){const b=document.createElement('b');b.className=you?'you':'them';b.textContent=who;p.append(b,document.createTextNode(': '))}
+ if(who){const b=document.createElement('b');b.className=you?'you':'them';b.textContent=/^bounty hunter$/i.test(who)?'Samurai':who;p.append(b,document.createTextNode(': '))}
  p.append(document.createTextNode(text));s.append(p);s.classList.add('on')
  while(s.children.length>2)s.firstChild.remove()
  let t=setTimeout(()=>gone(),seconds*1000)
@@ -80,7 +80,7 @@ export function say(x,o={}){
  const who=q.who===undefined?(l?.who||''):q.who,base=q.seconds||reading(q.text)
  // No voice, no words: nothing is shown, and the scene waits only a breath.
  if(!o.force&&!(file&&have.has(file)))return new Promise(r=>setTimeout(r,Math.min(base,1)*1000))
- const sub=o.silent?{gone(){},hold(){}}:show(who,q.text,base+.9)
+ const sub=o.silent?{gone(){},hold(){}}:show(q.label||who,q.text,base+.9)
  const p=play(file,{onLength:d=>sub.hold?.(Math.max(base*.6,d)+1.2)})
  return p.done.then(d=>new Promise(r=>{const left=d?.25:base;setTimeout(()=>{if(d)sub.hold?.(.9);r()},left*1000)}))
 }

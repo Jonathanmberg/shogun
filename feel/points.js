@@ -8,7 +8,7 @@ import {ROCK} from './rock.js'
 import {WOODS} from './rift.js'
 import {ORDER as TAUGHT} from './forms.js'
 import {readyForRift} from './arts.js'
-import {LETTERS,HUNT,CASTLE,SECOND,idOf,knows} from './letters.js'
+import {LETTERS,HUNT,chain,SECOND,idOf,knows} from './letters.js'
 export const DOT=11 // how close the mouse has to be, in pixels
 export const MAGIC='#c79bff'
 // The order the magics are pointed out in: one at a time, until you find more yourself.
@@ -24,9 +24,12 @@ function every(land){
  // The first step is a man in a field. Until you have met him, he is the only point there is.
  const F=land.firstStranger;if(F&&!f.strangerMet&&!TURN.some(id=>knows(LETTERS[id].magic))){add('stranger','person',[F[0],F[1]],'A man in the field');out[0].next=true;return out}
  // Magic: first the place that gives it, then the thing it wants, then the black rock that puts it in your steel.
- const carry=[]
+ const carry=[],C=chain()
  for(const id of TURN){const L=LETTERS[id],m=L.magic,s=land.map.site(L.site);if(bound(m))continue
-  if(m==='Darkness'&&f.helm&&!state.magics.includes(m)){add('helm','magic',[...CASTLE],m+' magic',[m]);continue}
+  // Death and Darkness are one road, so one point (letters.js chain).
+  if(C&&(m==='Death'||m==='Darkness')&&!(state.magics.includes(m)&&count(offerings[m].item))){
+   if(C.stage==='tags'&&!C.word){if(s&&knows(m))add('magic:'+m,'magic',[s.x,s.y],m+' magic',[m]);continue}
+   const id='chain:'+C.stage,o=out.find(p=>p.id===id);if(o)o.of.push(m);else add(id,'magic',[...C.at],m+' magic',[m]);continue}
   if(SECOND[m]?.at&&f['thing:'+m]&&!state.magics.includes(m)){add('second:'+m,'magic',[...SECOND[m].at],m+' magic',[m]);continue}
   if(!state.magics.includes(m)){if(s&&knows(m))add('magic:'+m,'magic',[s.x,s.y],m+' magic',[m]);continue}
   if(count(offerings[m].item)){carry.push(m);continue}
@@ -45,7 +48,7 @@ function every(land){
 // A magic you turned away from (flags.left) before doing anything for it is off the map: its letter brings it back. One you had begun stays,
 // small and faint, so you can press it and go on where you were.
 export function points(land){
- const f=state.flags,all=every(land),magic=all.filter(p=>p.kind==='magic'),left=f.left||[],begun=m=>state.magics.includes(m)||!!f['tried:'+m]||!!f['thing:'+m]||m==='Darkness'&&!!(f.reefDead||f.helm);let on=magic.filter(p=>p.of.some(m=>!left.includes(m)));if(!on.length)on=magic
+ const f=state.flags,all=every(land),magic=all.filter(p=>p.kind==='magic'),left=f.left||[],begun=m=>state.magics.includes(m)||!!f['tried:'+m]||!!f['thing:'+m]||m==='Darkness'&&!!(f.reefDead||f.helm||f['paper:toll']||f['thing:Death']);let on=magic.filter(p=>p.of.some(m=>!left.includes(m)));if(!on.length)on=magic
  for(const p of magic)if(!on.includes(p)&&p.of.some(begun))p.off=true
  const next=on.find(p=>p.of.includes(f.point))||on.find(p=>p.id==='rock')||on.find(p=>p.id.startsWith('hunt:'))||on[0];if(next)next.next=true
  return all.filter(p=>p.kind!=='magic'||p.off||on.includes(p))
@@ -58,7 +61,9 @@ export function unchoose(){leave();changed()}
 export function mission(land){
  const m=state.flags.point,p=m&&every(land).find(p=>p.kind==='magic'&&p.of.includes(m));if(!p)return null
  const L=LETTERS[idOf(m)],it=offerings[m]?.item,g=o=>({id:p.id,at:p.at,color:p.color,...o})
- if(p.id==='helm')return g({text:'Hang the helmet in the old castle',why:'On the armor that glows.'})
+ if(p.id==='chain:tags')return g({text:'Go back to the old castle',why:'Put down the dead in the yard. Hang up their tags.'})
+ if(p.id==='chain:reef')return g({text:'Row to the unlit reef',why:'Southwest of Sazanami. Somebody is waiting there.'})
+ if(p.id==='chain:toll')return g({text:'Ring the bell in the old castle',why:'Three times.'})
  if(p.id.startsWith('second:'))return g({text:SECOND[m].go,why:'It glows when you are close.'})
  return p.id==='rock'?g({text:'Go to the black rock',why:it?'Lay the '+it+' on it, with a sword or an armor.':'It is on the island in the lake.'}):p.id.startsWith('hunt:')?g({text:'Get the '+it,why:HUNT[m][3].replace(/\.?$/,'.')}):g({text:'Find '+L.find,why:L.line+'.'})
 }

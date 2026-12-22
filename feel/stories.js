@@ -12,7 +12,8 @@ import {magics,skills,offerings} from './data.js'
 import {sins,rankOf,rouse} from './sins.js'
 import {unlocked,LOCKED,notYet} from './missions.js'
 import * as sfx from './sfx.js'
-import {SECOND} from './letters.js'
+import {SECOND,chain} from './letters.js'
+import {beckon} from './ritelight.js'
 import {standing} from './shades.js'
 import {kind,ranks,blows,bow} from './enemy.js'
 import {ARENAS,standoff,idleAt,dress as arenaDress,arenas} from './arenas/index.js'
@@ -97,7 +98,7 @@ export function stories(land){
  })
  const rename=(name,extra)=>({name,...extra})
  const s1=site('Red Thread Falls'),s2=site('Moonwell Grotto'),s3=site('Empty Graves')
- guardian('Red Thread Falls',s1.x,s1.y,11,'shinku2','Shinku',[0,-5],[['Captain',1,-1,{onFall:()=>hud.toast('The Bounty Captain is dead. Cut down the crate.')}],['Spearman',-3,2]],c=>{for(let i=0;i<3;i++)c.at(6-i*3,7).post(0,0,3,.1,'#4a3a31');{// The falls: a rock face, a ribbon of letters pouring down it, a dark pool and mist where it lands.
+ guardian('Red Thread Falls',s1.x,s1.y,11,'shinku2','Shinku',[0,-5],[['Captain',1,-1,{onFall:()=>hud.toast('The captain is dead. Cut down the crate.')}],['Spearman',-3,2]],c=>{for(let i=0;i<3;i++)c.at(6-i*3,7).post(0,0,3,.1,'#4a3a31');{// The falls: a rock face, a ribbon of letters pouring down it, a dark pool and mist where it lands.
    const b=c.b;c.at(0,-7.4);b.settle(5,1.2,.6);const y0=b.origin.y
    for(let i=0;i<7;i++){const x=-6+i*2,h=6.4+.9*Math.sin(i*1.9);b.add(new THREE.DodecahedronGeometry(1.5,1).scale(1,h/3,.9),['#4a4d50','#545759','#3f4245'][i%3],x+(i===3?0:0),h/2-.3,-.6-.3*Math.sin(i*2.3),[0,i*.7,0],.35)}
    b.wall(0,-.6,6.5,1)
@@ -202,7 +203,7 @@ export function stories(land){
  // Runs a trial once for the magic, and again as the ritual of the sealed skill.
  const rite=(c,m,o,run)=>{
   const s=skills.find(s=>s.kind==='sealed'&&s.magic===m),ready=()=>!state.magics.includes(m)&&!state.flags['thing:'+m]||(s&&!has(s.name)&&has(s.needs))||(!s&&!state.flags['final:'+m])
-  c.use({r:2.4,...o,label:()=>state.magics.includes(m)?'Begin the ritual':o.label,when:()=>!c.running&&(!o.only||state.magics.includes(m))&&ready(),act:async t=>{
+  c.use({r:2.4,...o,label:()=>state.magics.includes(m)?'Begin the ritual':o.label,when:()=>!c.running&&(!o.only||state.magics.includes(m))&&(!o.also||o.also())&&ready(),act:async t=>{
    const hard=state.magics.includes(m);if(hard){if(await t.ask(s?s.name:m,s?s.rite:'The final form of '+m+'. You begin with one health.',['Begin','Not yet']))return;if(m==='Death'&&!take('Old Name Tag',5))return t.say('','You need five Old Name Tags. The Hollow Guard carry them.')}
    c.running=true;c.hard=hard;state.flags['tried:'+m]=true;const hp=P.hp;if(hard)P.hp=1;fight.noDebt=true
    c.win=async()=>{if(!c.running)return;c.running=false;land.trial(null);fight.noDebt=false;P.hp=P.maxHp;hud.timer(null);fight.charm=null;if(hard){if(s){learn(s.name,true);land.point(s.name+' is yours. '+s.text,0)}else{state.flags['final:'+m]=true;hud.toast(m+' has reached its final form. Its sword power now lasts twenty-five seconds.')}changed();save()}else if(SECOND[m]?.at){state.flags['thing:'+m]=true;hud.float(SECOND[m].thing);changed();save();land.lastGoal=null;land.goalNow()}else learned(m)}
@@ -215,37 +216,58 @@ export function stories(land){
  const actor=(c,k,dx,dz,o)=>{const p=c.free(c.X+dx,c.Z+dz),e=fight.spawn(k,p.x,p.z,{aware:true,...o});c.actors.push(e);return e}
  const gone=c=>c.actors.every(e=>e.dead!==undefined||e.ally)
  // The empty stands breathe a little light while you have something to hang on them.
- const helmet=()=>!!state.flags.helm&&(!state.magics.includes('Darkness')||!count('Black Wick')&&![...Object.values(state.onSword),...Object.values(state.onArmor)].includes('Darkness')),glow=c=>{if(c.lit_)return;c.lit_=true;const lit=[0,1,2,3,4].map(i=>{const m=new THREE.SpriteMaterial({map:haze(),color:'#cfe2ea',transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:0}),s=new THREE.Sprite(m),x=c.X+9+i*1.5,z=c.Z+13;s.scale.set(2.6,3.4,1);s.position.set(x,land.world.height(x,z)+1.05,z);s.visible=false;land.scene.add(s);return s});let lt=0
-  c.tick(dt=>{const on=!!c.tags&&c.running||helmet()&&!c.guests;lt+=dt;lit.forEach((s,i)=>{const w=on?.34+.14*Math.sin(lt*2.2-i*.5):0,m=s.material;m.opacity+=(w-m.opacity)*Math.min(1,dt*2.5);s.visible=m.opacity>.01})})
+ const glow=(c,want)=>{const lit=[0,1,2,3,4].map(i=>{const m=new THREE.SpriteMaterial({map:haze(),color:'#cfe2ea',transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:0}),s=new THREE.Sprite(m),x=c.X+9+i*1.5,z=c.Z+13;s.scale.set(2.6,3.4,1);s.position.set(x,land.world.height(x,z)+1.05,z);s.visible=false;land.scene.add(s);return s});let lt=0
+  c.tick(dt=>{const on=want();lt+=dt;lit.forEach((s,i)=>{const w=on?.34+.14*Math.sin(lt*2.2-i*.5):0,m=s.material;m.opacity+=(w-m.opacity)*Math.min(1,dt*2.5);s.visible=m.opacity>.01})})
   const was=c.onLeave;c.onLeave=()=>{was?.();for(const s of lit){land.scene.remove(s);s.material.dispose()}}}
  const MAN={robe:'#26323a',body:'#12181c',accent:'#6f8fb8',hat:'#2b3a46',rim:'#7fb0ff',steel:'#e6f0ff',trail:'#7fb0ff',weapon:'katana',size:1.12,cape:'#161d22',lite:true}
- // His helmet, on the armor in the castle. The ones who served under it get up out of the yard: gone, behind you, two cuts. Put them down and
- // Darkness is yours, with the wick the black rock wants for it.
- const helm=c=>{glow(c);const F=state.flags
-  c.use({dx:12,dz:11,r:3.4,label:()=>state.magics.includes('Darkness')?'Touch his helmet':'Hang his helmet',when:()=>(helmet()||state.magics.includes('Darkness')&&!count('Black Wick'))&&!c.guests&&!c.running,act:async()=>{
-   c.guests=[];fx.ring(new V(c.X+12,land.world.height(c.X+12,c.Z+13)+.1,c.Z+13),'#7fb0ff',14,1.4);sfx.play('bell',{volume:.35,rate:.7});land.trial('Put them back down','They served under that helmet.')
-   for(let i=0;i<4;i++){const a=i*1.57+.5,p=c.free(c.X+6+Math.sin(a)*6,c.Z+5+Math.cos(a)*6),e=fight.spawn({...standing(),name:'Castle Dead',hp:3},p.x,p.z,{aware:true});e.damage=()=>.8;e.wait=1+i*.7;e.emerge?.();c.guests.push(e)}}})
-  c.tick(()=>{const g=c.guests;if(!g?.length)return
-   if(P.dead){land.trial(null);for(const e of g){const i=fight.enemies.indexOf(e);if(i>=0&&e.dead===undefined){e.remove();fight.enemies.splice(i,1)}}c.guests=null;return}
-   if(g.some(e=>e.dead===undefined&&fight.enemies.includes(e)))return
-   c.guests=null;land.trial(null);give('Black Wick');hud.float('Black Wick');learned('Darkness')})
-  const was=c.onLeave;c.onLeave=()=>{was?.();if(c.guests){land.trial(null);for(const e of c.guests){const i=fight.enemies.indexOf(e);if(i>=0&&e.dead===undefined){e.remove();fight.enemies.splice(i,1)}}c.guests=null}}}
- land.trials={Helm:helm,Death:c=>rite(c,'Death',{dx:0,dz:1,label:'Ring the courtyard bell'},async(c,t,hard)=>{
-  fx.ring(new V(c.X,land.world.height(c.X,c.Z)+.1,c.Z+1),'#b7c4c9',16,1.6);await t.say('','It should not ring. It has no clapper. Somewhere a roll call begins.')
-  for(let i=0;i<(hard?4:2);i++){const e=actor(c,'Hollow Guard',Math.cos(i*2)*6,Math.sin(i*2)*6);e.emerge()}
-  land.trial('Kill them before the bell stops');let time=hard?70:50;c.every=dt=>{time-=dt;hud.timer('The bell',time/50);if(gone(c)){c.every=null;hud.timer(null);land.trial('Hang their tags','On the armor that glows.');c.tags=2}else if(time<=0)c.lose('The bell goes quiet before they do.')}
-  // While you hold their tags, the empty stands breathe a little light.
-  glow(c)
-  c.use({dx:12,dz:11,r:3.4,label:()=>'Hang the name tags',when:()=>c.tags&&c.running,act:async t=>{c.tags=0;await t.say('','The plates straighten. Two men who are not there kneel beside you.');c.win()}})
+ // The old castle. First the dead in the yard, and their tags on the armor. Then the reef. Then his letter sends you back to the bell: it rings,
+ // they come; it rings, more come; the third time nobody does. Then Death and Darkness are yours, and what the black rock wants for them.
+ const stage=()=>chain()?.stage,TOLLS=[['Hollow Guard','Hollow Guard','grass','grass'],['grass','Hollow Guard','grass','Hollow Guard','Hollow Captain']],POINTS=5
+ const yard=c=>{const F=state.flags,at=(x,y,z)=>new V(c.X+x,land.world.height(c.X+x,c.Z+z)+y,c.Z+z);let told=null,men=null,last=false,again=false
+  const tell=(k,...a)=>{if(told===k)return;told=k;land.trial(k?a[0]:null,a[1])},calm=()=>!fight.hostile.some(e=>e.aware&&far2(e,c)<30)
+  glow(c,()=>stage()==='tags'&&!!F.deadTags)
+  c.use({dx:12,dz:11,r:3.4,label:()=>'Hang the name tags',when:()=>stage()==='tags'&&!!F.deadTags&&calm(),act:async()=>{
+   F['thing:Death']=F['tried:Death']=true;delete F.deadTags;fx.ring(at(12,.1,13),'#b7c4c9',14,1.4);sfx.play('bell',{volume:.3,rate:.6});tell(null);if(!F.point&&!state.track)land.choose?.('Death');changed();save();land.lastGoal=null;land.goalNow()}})
+  const clear=()=>{for(const e of men||[]){const i=fight.enemies.indexOf(e);if(i>=0&&e.dead===undefined){e.remove();fight.enemies.splice(i,1)}}men=null;again=false}
+  const more=()=>!chain()&&state.magics.includes('Darkness')&&!count('Black Wick')
+  beckon(land,c,c.X,at(0,0,1).y+1.6,c.Z+.6,'#8fb4ff',()=>stage()==='toll'&&!men&&!last,3,3.8)
+  c.use({dx:0,dz:1,r:2.8,label:()=>stage()==='toll'&&!F.tolls||more()?'Ring the bell':'Ring it again',when:()=>!men&&!last&&!c.running&&(stage()==='toll'||more())&&calm(),act:async()=>{
+   const n=F.tolls||0;again=more();fx.ring(at(0,.1,1),'#b7c4c9',18,1.8);sfx.play('bell',{volume:.6,rate:.78});fight.shake=Math.max(fight.shake||0,.05)
+   // Nobody.
+   if(!again&&n>=2){last=true;tell(null);land.after(4,()=>won());return}
+   tell('fight'+n,'Put them back down',again||!n?'They heard it.':'There are more.')
+   men=(again?TOLLS[0]:TOLLS[n]).map((k,i,l)=>{const a=i/l.length*6.283+.5,p=c.free(c.X+Math.sin(a)*7.5,c.Z+1+Math.cos(a)*7.5),e=fight.spawn(k==='grass'?{...standing(),name:'Castle Dead',hp:3}:k,p.x,p.z,{aware:true});if(!e.rank.captain)e.damage=()=>.8;e.wait=1.2+i*.7;e.emerge?.();return e})}})
+  const keep=m=>{const it=offerings[m].item;if(!count(it)&&!bound_(m)){state.bag[it]=1;hud.float(it)}}
+  const won=()=>{if(F.tolled)return;F.tolled=true;delete F.tolls;const fresh=['Death','Darkness'].filter(m=>!state.magics.includes(m))
+   for(const m of fresh){state.magics.push(m);F['paper:rite:'+m]=state.days+1;note('The ritual of '+m,'Bring a '+offerings[m].item+' to the black rock on Mizu island. On armor: '+magics[m].armor+' On a sword: '+magics[m].sword)}
+   keep('Death');keep('Darkness');last=false;if(!F.point)land.choose?.(fresh[0]);changed();save()
+   fx.ring(at(0,.1,1),'#b7c4c9',22,2.4);hud.land('The dead fear you','Nobody answers the bell any more');land.after(1.2,()=>grantPoint(POINTS,'The dead fear you.'));land.after(5.2,()=>{land.lastGoal=null;land.goalNow();if(fresh[0])land.ritual?.(fresh[0])})}
+  c.tick(()=>{
+   if(P.dead){tell(null);clear();return}
+   if(men){if(men.some(e=>e.dead===undefined&&fight.enemies.includes(e)))return
+    men=null;if(again){again=false;tell(null);keep('Darkness');changed();save();return}
+    F.tolls=(F.tolls||0)+1;tell('ring'+F.tolls,'Ring the bell again',F.tolls>1?'One more time.':'It is not over.');changed();save();return}
+   if(stage()!=='tags')return
+   if(F.deadTags)return tell('tags','Hang their tags','On the armor that glows.')
+   const g=c.yard?.members;if(!g)return
+   if(!g.some(e=>e.dead===undefined&&fight.enemies.includes(e))){F.deadTags=true;hud.float('Their name tags');changed();save()}
+   else if(g.some(e=>e.aware||e.dead!==undefined))tell('yard','Put down the dead in the yard','Then take their name tags.')})
+  const was=c.onLeave;c.onLeave=()=>{was?.();tell(null);clear()}}
+ const far2=(e,c)=>Math.hypot(e.pos.x-c.X,e.pos.z-c.Z),bound_=m=>[...Object.values(state.onSword),...Object.values(state.onArmor)].includes(m)||!!state.flags['final:'+m]
+ // The sealed skill: five tags, laid before the empty armor.
+ land.trials={Yard:yard,Death:c=>rite(c,'Death',{dx:12,dz:11,r:3.4,label:'',only:true,also:()=>!chain()},async(c,t,hard)=>{
+  fx.ring(new V(c.X,land.world.height(c.X,c.Z)+.1,c.Z+1),'#b7c4c9',16,1.6)
+  for(let i=0;i<4;i++){const e=actor(c,'Hollow Guard',Math.cos(i*2)*6,Math.sin(i*2)*6);e.emerge()}
+  land.trial('Kill them before the bell stops');let time=70;c.every=dt=>{time-=dt;hud.timer('The bell',time/70);if(gone(c)){c.every=null;hud.timer(null);c.win()}else if(time<=0)c.lose('The bell goes quiet before they do.')}
  })}
  const isle=(name,m,build)=>{const s=site(name);land.add(name,s.x,s.y,14,c=>{c.village=name;c.at(-7,6,.5).boat();c.use({dx:-7,dz:6,r:2.6,label:()=>'Take the boat',when:()=>!c.running,act:async t=>{const home={'Blind Reef':'Sazanami Harbor','Red Basin':'Tsukimi Islands','White Bell':'Kiyomi Harbor','Split Lantern':'Kiyomi Harbor','Briar Isle':'Kiyomi Harbor','Puppet Isle':'Kiyomi Harbor'}[name];await land.sail(home,...land.landing(site(home)))}});build(c)})}
- // The reef: one man in the middle of it, waiting. Fought like a bounty hunter, only easier. What he wore belongs on the armor in the old
- // castle; hang it there and the ones who served under it get up (land.trials.Helm). Jonathan, 2026-12-22, instead of hiding from a light.
+ // The reef: one man in the middle of it, waiting. Fought like a bounty hunter, only easier. The letter on him
+ // sends you back to the old castle, to its bell (land.trials.Yard). Jonathan, 2026-12-22, instead of hiding from a light.
  isle('Blind Reef','Darkness',c=>{
   c.at(0,-15).lighthouse(6);for(const [x,z,a] of [[-13,4,.4],[12.5,2,1.9],[-12,-8,2.6],[11.5,-10,.9]]){c.at(x,z,a).boat(3.6,'#5b4636');c.b.box(0,.4,0,2.6,1.5,.3,'#6a5642')}
-  const F=state.flags,done=()=>state.magics.includes('Darkness')||F.helm;let man=null
+  const F=state.flags,done=()=>!chain()||chain().word;let man=null
   const stand=(o={})=>{const e=land.bounty.wait(c.X,c.Z,{damage:o.hard?1:.6,rank:{name:'The Last Ferryman',hp:o.hard?11:7,look:MAN},own:q=>{man=null;if(o.own)return o.own(q);F.reefDead=[q.pos.x,q.pos.z];changed();save();lay(...F.reefDead)}});if(e){e.yaw=e.goal=0;man=e}return e}
-  const lay=(x,z)=>c.use({x,z,r:2.6,label:()=>'Take his helmet',when:()=>!done()&&!land.fight.hostile.length,act:async()=>{F.helm=true;hud.float('His helmet');changed();save();land.lastGoal=null;land.goalNow()}})
+  const lay=(x,z)=>{beckon(land,c,x,land.world.height(x,z)+.9,z,'#4f86ff',()=>!done(),2.4,2.6);return c.use({x,z,r:2.6,label:()=>'Take the letter from his coat',when:()=>!done()&&!land.fight.hostile.length,act:async()=>{await land.paper('toll');if(!F.point&&!state.track)land.choose?.('Darkness');changed();save();land.lastGoal=null;land.goalNow()}})}
   if(F.reefDead&&!done())lay(...F.reefDead)
   let due=0;c.tick(dt=>{if((due-=dt)>0)return;due=.5;if(man&&(man.dead!==undefined||!fight.enemies.includes(man)))man=null;if(!man&&!done()&&!F.reefDead&&!c.running&&!P.dead&&!land.quiet)stand()})
   const was=c.onLeave;c.onLeave=()=>{was?.();if(man&&man.dead===undefined){const i=fight.enemies.indexOf(man);if(i>=0){man.remove();fight.enemies.splice(i,1)}}man=null}

@@ -3,7 +3,7 @@ import {Fighter,move,follow,wrap} from './fighter.js'
 import {sense} from './stealth.js'
 import {has,armorHas} from './state.js'
 import {ARMY} from './army.js'
-import {perceive,spot,beat,join,gate,calm} from './awareness.js'
+import {perceive,spot,beat,join,gate,calm,lose,search} from './awareness.js'
 const V=THREE.Vector3
 const common={rim:'#8d8676',steel:'#d7dde0',trail:'#ff8c70',lite:true}
 // One blow: clip segments, when it lands and who it reaches.
@@ -142,7 +142,7 @@ export class Enemy extends Fighter{
   if(r.skilled&&!lethal&&!pierce&&!opened&&!this.slowed&&(!heavy||r.boss)&&(!r.armored||r.boss)&&this.aware){
    if(!this.blow&&!(this.eager&&this.move===guard)){this.rate=1;this.play(guard)}this.reach?.(.25,away,0,.15);this.wait=Math.min(this.wait,this.eager?0:.35);return 'blocked'}
   if(r.armored&&!r.boss&&!opened&&!pierce&&!lethal&&!heavy&&!third)damage*=.5
-  this.hp=lethal?0:this.hp-damage;this.fx.flash.value=.9;this.aware=true
+  this.hp=lethal?0:this.hp-damage;this.fx.flash.value=.9;this.aware=true;this.search_=this.trail_=null
   if(this.hp<=0.01){this.die(away,heavy);return 'killed'}
   if((!r.armored||this.move?.open)&&!r.boss){if(!this.move?.open){this.play(hurt);this.pattern=null;this.wait=Math.max(this.wait,.5)}if(!this.slide||this.move===hurt)this.reach(.35,away,this.t,this.t+.15)}
   return 'hit'
@@ -204,7 +204,10 @@ export class Enemy extends Fighter{
   }else if(!this.aware){
    if(this.awareSeen_)calm(this);this.time_=time
    // A fight going near him: he joins at once (awareness.js). Scripted watchers (their own patrol) are left alone.
-   if(!join(this,dt,player,fight,time,this.patrol===Enemy.prototype.patrol))this.patrol(dt,player,far,fight)
+   if(this.search_){if(!search(this,dt,player,far,fight,time,Fighter.world,sense,has)&&!this.aware)this.patrol(dt,player,far,fight)}
+   else if(!join(this,dt,player,fight,time,this.patrol===Enemy.prototype.patrol))this.patrol(dt,player,far,fight)
+  }else if(target===player&&lose(this,dt,player,far,fight)){
+   // You got away from him (awareness.js).
   }else if(gate(this,dt,player,fight,face,target,time)){
    // Turning to a fight he just joined, or not yet in the frame (awareness.js).
   }else{

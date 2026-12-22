@@ -145,7 +145,7 @@ async function boot(){
   // Q is the big moment: finish him if you can, otherwise let the sword loose.
   // Q never lets the magic loose: that is R, so a missing Resolve never spends the power bar.
   // Q executes when the meter under your bars is full (fight.js EXEC). Nothing is said when it is not.
-  if(is(c,'finish')&&land.mercy.kill())return
+  if(is(c,'finish')&&land.mercy.press())return
   if(is(c,'finish')&&!fight.execute()&&!land.takedown.start())multi.start()
   if(is(c,'magic')){if(e.shiftKey){const m=nextMagic();if(m)hud.toast(m+'. '+magics[m].sword)}else if(fight.near(player.pos,11))fight.unleash()}
   if(tech.key(e))return
@@ -168,11 +168,13 @@ async function boot(){
  addEventListener('contextmenu',e=>e.preventDefault())
  // After a defeat you wake where you last slept.
  async function wake(){
-  if(land.waking)return;land.waking=true;land.fallen(killer);const boss=killer?.rank?.boss&&killer.home;await hud.fade(1);const lost=boss?0:Math.floor(state.coins*.2),spared=boss&&killer.name;state.coins-=lost;land.clear()
+  if(land.waking)return;land.waking=true;land.fallen(killer);const boss=killer?.rank?.boss&&killer.home;await hud.fade(1);const lost=boss?0:Math.floor(state.coins*.2),spared=boss&&killer.name;state.coins-=lost;
+  // Half of the points you have not spent stay where you fell (Jonathan, 2026-12-22).
+  const half=Math.floor((state.points||0)/2);state.points=(state.points||0)-half;land.clear()
   const a=map.site('Aoba Village'),[x,z]=boss&&land.beside(boss)||state.pos||[a.x-9,a.y+7];player.reset();player.calmFor=9;player.draw(false);player.gone=0;go(x,z);for(const k of ['curseSpent','debtSpent','bloodSpent'])delete state.flags[k]
   // Lost to a Sin: you are at his ground again, and the duel starts over from the phase you reached (stories.js land.retry).
   if(boss&&killer.sin_)land.retry={sin:killer.sin_,phase:killer.phase_||1}
-  deadFor=0;killer=null;changed();save();await hud.fade(0);land.waking=false;if(lost)hud.toast('Somebody carried you back. '+lost+' coins are gone.')
+  deadFor=0;killer=null;changed();save();await hud.fade(0);land.waking=false;if(lost)hud.toast('Somebody carried you back. '+lost+' coins are gone.');if(half)hud.toast('You died. '+half+(half>1?' skill points are':' skill point is')+' gone.')
  }
  const bar=$('#health'),stam=$('#stamina'),quick=$('#quick'),V4=new V()
  const status=()=>{

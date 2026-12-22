@@ -6,8 +6,11 @@ import {blows,ranks,kind,bow} from './enemy.js'
 import {special,heaven} from './heaven.js'
 import {move} from './fighter.js'
 import {danger,landAt} from './territories.js'
+import {say} from './voice.js'
 const knee=move([[900,'Fixing_Kneeling',0,900]],{loop:true,stay:true,grip:0,fade:.3,open:true})
 const V=THREE.Vector3,{cutA,cutB,over,thrust}=blows,pick=a=>a[Math.floor(Math.random()*a.length)]
+// The humiliated (Jonathan, 2026-12-22, after Shadow of War): out of nowhere, five soldiers with him, a little stronger. Seconds of play.
+export const BACK={after:[260,620],again:240,men:5,stop:7.5}
 const names=['Goro','Shiro','Hanzo','Kenta','Jubei','Saburo','Denzo','Kiku'],titles=['the Widowmaker','of the Torn Ear','the Patient','Two Coins','the Grinning','of the Long Road']
 // What he takes, one thing for every win. Read from far away: a flag, then your hat, then shoulders, then men.
 const gifts=['string','guard','weapon','men','rush','second']
@@ -65,8 +68,42 @@ export function rivalry(land){
  land.comes=come
  land.systems.push(dt=>{
   if(land.quiet||land.busy||P.dead||hud.foe)return;wait-=dt;if(wait>0)return;wait=12
-  const r=strong();if(!r||r.rests>now()||fight.alive.some(e=>e.rival))return
+  const r=[...rivals()].filter(r=>!r.back).sort((a,b)=>b.wins-a.wins||b.met-a.met)[0];if(!r||r.rests>now()||fight.alive.some(e=>e.rival))return
   const mid=fight.hostile.length>1&&fight.hostile.length<5,at=map.where(P.pos.x,P.pos.z),home=at&&state.flags['free:'+at.name],road=map.road(P.pos.x,P.pos.z)>.3&&!at&&!fight.alive.length
   if((mid&&Math.random()<.12)||(home&&!fight.alive.length&&Math.random()<.14)||(road&&Math.random()<.1)){if(come(r,mid))wait=260}
+ })
+ // ---- the one you humiliated ----
+ let back=null,look=4
+ const open=(x,z)=>world.open(x,z)&&Math.abs(world.height(x,z)-P.pos.y)<2.6
+ const returns=r=>{
+  const v=P.vel&&Math.hypot(P.vel.x,P.vel.z)>.5?Math.atan2(P.vel.x,P.vel.z):P.yaw;let x,z,a
+  for(const d of [22,19,26])for(const o of [0,.3,-.3,.6,-.6,1,-1,1.6,-1.6]){a=v+o;const X=P.pos.x+Math.sin(a)*d,Z=P.pos.z+Math.cos(a)*d;if(x==null&&open(X,Z)&&[[2.4,1],[-2.4,1],[0,3]].every(([p,q])=>open(X+Math.cos(a)*p+Math.sin(a)*q,Z-Math.sin(a)*p+Math.cos(a)*q))){x=X;z=Z}}
+  if(x==null)return false
+  const lead=spawn(r,x,z,{group:'rival'}),d0=P.pos.clone().sub(lead.pos).setY(0).normalize(),kinds=r.wins>4?['Duelist','Spearman','Duelist','Heavy','Duelist']:r.wins>2?['Duelist','Spearman','Recruit','Duelist','Recruit']:['Recruit','Spearman','Recruit','Duelist','Recruit'],men=[]
+  // He walks at you in front. The five come behind him, spread like a hand.
+  for(let i=0;i<BACK.men;i++){const s=[-1.7,1.7,-3.4,3.4,0][i],b=[1.3,1.3,2.4,2.4,2.8][i],p={x:x-d0.x*b+d0.z*s,z:z-d0.z*b-d0.x*s};world.push(p,.45);const m=fight.spawn(kinds[i],p.x,p.z,{aware:false,group:'rival'});m.side_=s;m.back_n=b;men.push(m)}
+  const all=[lead,...men];for(const e of all){e.goal=e.yaw=Math.atan2(d0.x,d0.z);e.draw?.(false);e.fadeIn=.8;e.still_=false}
+  const face=e=>Math.atan2(P.pos.x-e.pos.x,P.pos.z-e.pos.z)
+  lead.patrol=function(dt){const d=P.pos.clone().sub(this.pos).setY(0),l=d.length();this.locomote(dt,{dir:d.normalize(),speed:l>BACK.stop&&!back?.said?1.9:0,run:0,sneak:0},face(this),.22)}
+  for(const m of men)m.patrol=function(dt){const f=lead.yaw,to=new V(lead.pos.x-Math.sin(f)*this.back_n+Math.cos(f)*this.side_-this.pos.x,0,lead.pos.z-Math.cos(f)*this.back_n-Math.sin(f)*this.side_-this.pos.z),l=to.length();this.locomote(dt,{dir:l>.01?to.normalize():this.dir,speed:l>.5?Math.min(2.6,1.2+l*.6):0,run:0,sneak:0},face(this),.22)}
+  back={r,lead,men,all,said:false,t:0,on:false};hud.sin('He is back',r.name+' '+r.title);land.glance(lead.pos,1.8);return back}
+ const strike=()=>{if(back.on)return;back.on=true;back.all.forEach((e,i)=>{if(e.dead!==undefined)return;delete e.patrol;if(!e.drawn)e.draw(true);e.aware=e.awareSeen_=e.engaged_=true;e.alarm=1;e.wait=i?.8+i*.35:.5})}
+ land.returns=r=>back?null:returns(r)
+ land.systems.push(dt=>{
+  if(back){
+   const {lead,all,r}=back,left=all.filter(e=>e.dead===undefined&&fight.enemies.includes(e))
+   // Over: he is dead, on his knees and answered, or you got away. Whoever is alive waits for another day.
+   if(!fight.enemies.includes(lead)||lead.dead!==undefined||lead.fleeing>0){if(rivals().includes(r)&&r.back&&!(r.due>(state.played||0)))r.due=(state.played||0)+BACK.again;back=null;return}
+   if(lead.pos.distanceTo(P.pos)>62&&!lead.kneels){for(const e of left){const i=fight.enemies.indexOf(e);e.remove();fight.enemies.splice(i,1)}r.due=(state.played||0)+BACK.again;back=null;return}
+   if(back.on||P.dead)return
+   if(all.some(e=>e.hp<e.max-.01||e.dead!==undefined||e.aware)){strike();return}
+   if(!back.said&&lead.pos.distanceTo(P.pos)<BACK.stop+1.2){back.said=true;for(const e of all)e.draw?.(true);say({who:'rival',label:r.name,text:'Remember me?'})}
+   if(back.said&&(back.t+=dt)>2.1)strike()
+   return}
+  if((look-=dt)>0)return;look=3
+  if(!state.flags.prologue||land.quiet||land.busy||land.chat||land.staged||P.dead||P.boat||hud.foe||land.bounty?.on||fight.near(P.pos,30))return
+  if(map.where(P.pos.x,P.pos.z)||map.villageAt?.(P.pos.x,P.pos.z))return
+  const r=rivals().find(r=>r.back&&!(r.due>(state.played||0)));if(!r)return
+  if(returns(r)&&state.flags.bountyAt)state.flags.bountyAt=Math.max(state.flags.bountyAt,(state.played||0)+150)
  })
 }

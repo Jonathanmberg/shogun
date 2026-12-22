@@ -34,7 +34,7 @@ const LINES=['There is a price on you, Sanada.','They pay for the head. Not the 
 export function bounties(land){
  const {fight,player:P,effects:fx,hud,world,map}=land,E=land.encounters
  let on=null,duel=null
- const rank=(n,b)=>({name:b?'Scarred Hunter':'Bounty Hunter',hp:9+Math.min(6,n)+(b?3*b.scars:0),rest:[.55,1.1],pace:2.9,skilled:true,armored:true,captain:true,elite:true,
+ const rank=(n,b)=>({name:b?'Scarred Samurai':'Samurai',hp:9+Math.min(6,n)+(b?3*b.scars:0),rest:[.55,1.1],pace:2.9,skilled:true,armored:true,captain:true,elite:true,
   patterns:[[cutA(.48,{next:.22}),cutB(.42,{next:.22}),cutA(.44)],[cutB(.5,{next:.3}),thrust(.66,{red:false,parry:true,reach:3.6})],[cutA(.46,{next:.2}),over(.7,{red:true,big:true})],[thrust(.8,{next:.25}),cutB(.46)]],
   look:{...LOOKS[(b?b.look:n)%LOOKS.length],scars:b?.scars||0,weapon:'katana',size:1.08,cape:n%2?'#1f1d22':undefined,lite:true}})
  // ---- he comes ----
@@ -49,7 +49,7 @@ export function bounties(land){
   // What he carries: the next island you do not know about.
   const id=ISLE_LETTERS.find(i=>!F['paper:'+i]&&!F['drop:'+i]);e.owner_={id:id?'(order) '+id:'bounty',key:'clear:bounty',members:[e],reward(){}}
   on={e,n,t:0,said:false,id};walk(e)
-  hud.sin(b?'He is back':'A bounty hunter','');land.glance(e.pos,1.6);return e
+  hud.sin(b?'He is back':'Samurai','');land.glance(e.pos,1.6);return e
  }
  // He walks up to you, sword in its sheath, and never hurries.
  const walk=e=>{e.patrol=function(dt){const d=flat(P.pos.clone().sub(this.pos)),l=d.length();this.locomote(dt,{dir:d.normalize(),speed:l>BOUNTY.meet?1.75:0,run:0,sneak:0},Math.atan2(d.x,d.z),.25)}}
@@ -59,7 +59,7 @@ export function bounties(land){
   const e=fight.spawn({...rank(0),captain:false,...o.rank},x,z,{aware:false,danger:0});e.bounty=e.waits_=true;e.noCounter=true;e.draw(false);e.guard=0;e.damage=()=>o.damage||.6;e.owner_={id:'waits',key:'clear:waits',members:[e],reward(){}}
   e.patrol=function(dt){const d=flat(P.pos.clone().sub(this.pos)),near=d.length()<26;this.locomote(dt,{dir:this.dir,speed:0,run:0,sneak:0},near?Math.atan2(d.x,d.z):this.yaw,.12)}
   on={e,n:0,t:0,said:true,id:null,own:o.own};return e}
- const speak=text=>voiced(text,'Bounty Hunter')?voice({who:'Bounty Hunter',text}):Promise.resolve()
+ const speak=text=>voiced(text,'Bounty Hunter')?voice({who:'Bounty Hunter',label:'Samurai',text}):Promise.resolve()
  // ---- the two of you ----
  const start=o=>{
   const {e}=o,d=flat(e.pos.clone().sub(P.pos)).normalize(),yaw=Math.atan2(d.x,d.z)
@@ -105,7 +105,7 @@ export function bounties(land){
   // Cut down is not always dead. Only an execution is sure.
   if(!(fight.doomed===e&&P.move===moves.execute)&&Math.random()<.35)scar(e);changed();save()}
  const scar=(e,more=0)=>{(state.scarred||=[]).push({look:e.look_||0,scars:Math.min(3,(e.back_?.scars||0)+1+more),at:(state.played||0)+rnd(600,1300)});while(state.scarred.length>4)state.scarred.shift()}
- const spared=(e,shamed)=>{const F=state.flags;F.bounties=(F.bounties||0)+1;F.bountyAt=(state.played||0)+rnd(...BOUNTY.every);on=null;if(!shamed||Math.random()<.7)scar(e,shamed?1:0);else (state.brokenMen||=[]).push({name:'The hunter',color:'#5a4a2a',at:0})
+ const spared=(e,shamed)=>{const F=state.flags;F.bounties=(F.bounties||0)+1;F.bountyAt=(state.played||0)+rnd(...BOUNTY.every);on=null;if(!shamed||Math.random()<.7)scar(e,shamed?1:0);else (state.brokenMen||=[]).push({name:'The samurai',color:'#5a4a2a',at:0})
   if(e.owner_?.id?.startsWith('(order)'))land.paper?.(e.owner_.id.slice(8),'He drops what he carried and goes.')}
  land.bounty={come,wait,spared,scar,get on(){return on},get duel(){return duel},press,BOUNTY}
  let look=3

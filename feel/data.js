@@ -85,8 +85,8 @@ export const items={
 // What each magic wants carried to the black rock, and the only way to get it.
 export const offerings={
  Blood:{item:'Warm Heart',how:'The man at the red post carries it.',where:''},
- Death:{item:'Loose Jaw',how:'From a Hollow Captain.',where:'One walks the Ruined Castle.'},
- Darkness:{item:'Black Wick',how:'The dead in the old castle leave it, once the helmet hangs there.',where:''},
+ Death:{item:'Loose Jaw',how:'The dead in the old castle leave it.',where:''},
+ Darkness:{item:'Black Wick',how:'The dead in the old castle leave it, when the bell rings.',where:''},
  Fear:{item:'Cut Tongue',how:'They leave it at the silent bell.',where:''},
  Curse:{item:'Nailed Doll',how:'They leave it at the black gate.',where:''},
  Torment:{item:'Wet Rope',how:'They leave it at the drowned well.',where:''},
