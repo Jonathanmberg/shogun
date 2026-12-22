@@ -8,7 +8,7 @@
 
 You are Sanada Yukimura. You were one of the Shogun's men, and when he said kill, you killed. Then they came for your son. They told you to kill your own wife and boy, and you refused. They killed them in front of you, and because you had been one of them, they let you go. Now all seven of the Shogun's commanders hunt you, and you hunt them.
 
-The country is split into seven lands, each ruled by one of the Shogun's commanders. It's an open world: you go wherever you like. The commanders themselves come in order, and the letter that tells you where the next one sits only reaches you once the one before him is dead.
+The country is split into seven lands, each ruled by one of the Shogun's commanders. It's an open world: you go wherever you like. The commanders themselves come in order. Free a village, beat one of their soldiers to his knees and make him talk: that's the only way to find out where the next one sits.
 
 - **The map:** each land starts dark and opens up only once you've walked into it. Small points show where magic waits and who can teach you something.
 - **Villages:** you can free them from the soldiers holding them, and their people trade with you, talk to you and remember what you did.
@@ -25,7 +25,7 @@ Combat is close and deadly: you cut, block, lunge and dash. Soldiers come in ran
 
 Each commander waits in an arena of his own: a toll bridge, a graveyard gate, a sea torii, a snowy summit, a moonlit shrine. You can find the arena early, but he isn't there until you've earned the right to face him. Each one blocks, parries and has a signature attack of his own, and the last ones are hard.
 
-There are seven magics. Win one where it sleeps, find the thing it wants, and lay it on the black rock with a sword or an armor. Each has its own color on the map, and the next one has a bright ring around it. It won't tell you what waits there.
+There are seven magics. You only hear about one in the land it belongs to. Win what's kept on its island, take it to the place that glows, beat what comes for it, and lay what's left on the black rock with a sword or an armor. The rock asks a different price for each. Each has its own color on the map, and the next one has a bright ring around it. It won't tell you what waits there.
 
 Skills you unlock with points are always on. One of them is the perfect counter: press block the moment its key flashes blue, and you cut back.
 

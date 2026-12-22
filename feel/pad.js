@@ -3,7 +3,7 @@
 // every system that asks "was dash pressed, is block held" works unchanged (keys.js names, game.js handlers). Two things
 // are analog and go straight in: the left stick (game.js read(): walk at a small tilt, run at full) and the right stick
 // (cam.turn, the mouse's own path, so every camera clamp still holds).
-// Layout, RDR2-like: R2 cut, ✕ dash, △ block (hold: raise the stance), R3 crouch, R1 finish, L1 sword magic, L2 a man on his knees.
+// Layout: □ cut, R2 dash, ✕ use, △ block (hold: raise the stance), R3 crouch, R1 finish, L1 sword magic, L2 a man on his knees.
 import {K,device,setFamily,onPad,padName,name as keyName} from './keys.js'
 
 const DZ=.15,TRIG_ON=.2,TRIG_OFF=.12,HOLD=.45,REPEAT0=.34,REPEAT=.085
@@ -55,16 +55,16 @@ const plain=code=>({start(){key('keydown',code)},up(){key('keyup',code)}})
 function gameButton(i){
  const f=window.feel
  switch(i){
-  case B.cross:return plain(K.dash)
-  case B.square:return plain(K.interact)
+  case B.r2:return plain(K.dash)
+  case B.cross:return plain(K.interact)
   case B.r1:return plain(K.finish)
   case B.l2:return plain(K.rift)
   case B.l3:return plain(K.eagle)
-  // A choice in a talk you can walk out of: the d-pad picks, □ takes it, the stick still walks.
+  // A choice in a talk you can walk out of: the d-pad picks, ✕ takes it, the stick still walks.
   case B.up:return f?.hud?.free&&f.hud.choices||vis('#mercy')?{start(){tap('ArrowUp')}}:plain(K.tech2)
   case B.left:return plain(K.tech1)
   case B.right:return plain(K.tech3)
-  case B.r2:return {start(){mouse('mousedown',0)},up(){mouse('mouseup',0)}}
+  case B.square:return {start(){mouse('mousedown',0)},up(){mouse('mouseup',0)}}
   // △: block at once; still held after a moment, the sword rises (the right mouse button's stance). Letting go then is not a second block.
   case B.triangle:return {start(){key('keydown',K.block)},held(dt,t){if(!this.poised&&t>.18){this.poised=true;mouse('mousedown',2)}},up(){if(this.poised){const p=window.feel?.player;if(p&&p.poisedAt<.18)p.poisedAt=.18;mouse('mouseup',2)}key('keyup',K.block)}}
   case B.circle:return tapHold(()=>tap(K.stance),()=>tap(K.hide))

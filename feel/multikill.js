@@ -89,7 +89,7 @@ export class Multikill{
  }
  update(real){
   const p=this.player,F=this.fight,M=MULTI;this.cool-=real;this.red-=real
-  if(!this.phase){const n=this.targets().length;this.tip.hidden=n<M.least;if(n>=M.least){this.tip.firstChild.textContent=keyName('finish');this.tip.lastChild.textContent='Multikill ×'+n}return}
+  if(!this.phase){const n=this.land?.takedown?.target()?0:this.targets().length;this.tip.hidden=n<M.least;if(n>=M.least){this.tip.firstChild.textContent=keyName('finish');this.tip.lastChild.textContent='Multikill ×'+n}return}
   this.tip.hidden=true
   if(p.dead||p.grabbed||this.land?.staged)return this.end()
   p.hidden=Math.max(p.hidden||0,.25)

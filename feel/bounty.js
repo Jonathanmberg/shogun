@@ -53,6 +53,12 @@ export function bounties(land){
  }
  // He walks up to you, sword in its sheath, and never hurries.
  const walk=e=>{e.patrol=function(dt){const d=flat(P.pos.clone().sub(this.pos)),l=d.length();this.locomote(dt,{dir:d.normalize(),speed:l>BOUNTY.meet?1.75:0,run:0,sneak:0},Math.atan2(d.x,d.z),.25)}}
+ // A man who waits at one spot and is fought exactly like a hunter. No price, no scars, no next one: own() is called when he falls.
+ const wait=(x,z,o)=>{
+  if(on){if(on.e.aware||on.own||duel)return null;const i=fight.enemies.indexOf(on.e);if(i>=0){on.e.remove();fight.enemies.splice(i,1)}state.flags.bountyAt=(state.played||0)+120;on=null}
+  const e=fight.spawn({...rank(0),captain:false,...o.rank},x,z,{aware:false,danger:0});e.bounty=e.waits_=true;e.noCounter=true;e.draw(false);e.guard=0;e.damage=()=>o.damage||.6;e.owner_={id:'waits',key:'clear:waits',members:[e],reward(){}}
+  e.patrol=function(dt){const d=flat(P.pos.clone().sub(this.pos)),near=d.length()<26;this.locomote(dt,{dir:this.dir,speed:0,run:0,sneak:0},near?Math.atan2(d.x,d.z):this.yaw,.12)}
+  on={e,n:0,t:0,said:true,id:null,own:o.own};return e}
  const speak=text=>voiced(text,'Bounty Hunter')?voice({who:'Bounty Hunter',text}):Promise.resolve()
  // ---- the two of you ----
  const start=o=>{
@@ -61,7 +67,7 @@ export function bounties(land){
   P.release();P.poise(false);P.pressed=P.queued=null;P.draw(false);P.noDraw=true;P.locked=false;P.rooted=true;P.refuse=true;P.onRefuse=press;P.stop(.1);P.speed=0;P.goal=yaw;P.play(low)
   e.draw(true);e.goal=yaw+PI_;e.play(high);e.patrol=function(dt){this.speed=0;this.goal=yaw+PI_;this.look(dt,.1);this.tick(dt)}
   // From the side, low, both of them in the picture and nothing else.
-  const mid=P.pos.clone().lerp(e.pos,.5),f=()=>land.shot;land.shot={pitch:7,yaw:yaw*180/Math.PI+90,distance:9.2,ahead:[mid.x-P.pos.x,.45,mid.z-P.pos.z],at:new V(mid.x,P.pos.y+.45,mid.z),ease:.35,fog:[16,44]};duel.shot=f()
+  const mid=P.pos.clone().lerp(e.pos,.5),f=()=>land.shot;land.shot={pitch:7,yaw:yaw*180/Math.PI+90,distance:10.6,ahead:[mid.x-P.pos.x,.45,mid.z-P.pos.z],at:new V(mid.x,P.pos.y+.45,mid.z),ease:.35,fog:[16,44]};duel.shot=f()
   document.body.classList.add('standoff');sfx.play('sword_draw',{at:e,volume:.6})
  }
  const PI_=Math.PI
@@ -76,7 +82,7 @@ export function bounties(land){
  const win=()=>{
   const {e}=duel,D=duel;D.over=true;release_();D.won=true;
   // You go through him and past him. The picture goes to where the two of you meet and stays there, so the cut and the fall are both in it.
-  {const d=flat(e.pos.clone().sub(P.pos)).normalize(),s=D.shot;s.at=e.pos.clone().addScaledVector(d,.35).setY(e.pos.y+.4);s.pull=.09;s.distance=8.4}
+  {const d=flat(e.pos.clone().sub(P.pos)).normalize(),s=D.shot;s.at=e.pos.clone().addScaledVector(d,.35).setY(e.pos.y+.4);s.pull=.09;s.distance=8.8}
   const keep=e.struck;e.struck=()=>'hit'
   cross(e,()=>{fight.slow=.5;fight.shake=.1;fight.freeze=.1;const at=fight.chest(e);fx.slash(at,.15,{length:7,width:.16,color:'#ffffff',life:.35});sfx.play('cut_deep',{at:e})})
   e.struck=keep;e.patrol=function(dt){this.speed=0;this.tick(dt)};e.wait=99
@@ -95,13 +101,13 @@ export function bounties(land){
   if(!e.armed_){e.armed_=true;heaven(e,fight);tempo(e,fight,{haste:1.14,strings:[2,3],tired:1.5,rest:[.1,.4]});let k=0;const base=e.begin.bind(e),more=e.back_?LEARNED.slice(0,1+e.back_.scars):[];e.choose=()=>{k++;if(more.length&&k%3===0){const s=special[more[(k/3|0)%more.length]];if(s)return base(s())}base(k%5===0?special.charge(1):k%7===0?special.ring(1):undefined)}}}
  const end=()=>{if(land.shot===duel?.shot)land.shot=null;duel=null;star.visible=false}
  // ---- his death ----
- const kill=fight.onKill;fight.onKill=e=>{kill?.(e);if(!e.bounty)return;const F=state.flags;F.bounties=(F.bounties||0)+1;F.bountyAt=(state.played||0)+rnd(...BOUNTY.every);const c=30+10*F.bounties;state.coins+=c;hud.float('+'+c+' coins');if(!on?.id&&give('Star Iron'))hud.float('Star Iron');on=null
+ const kill=fight.onKill;fight.onKill=e=>{kill?.(e);if(!e.bounty)return;if(e.waits_){const o=on;if(o?.e===e){on=null;o.own?.(e)}return}const F=state.flags;F.bounties=(F.bounties||0)+1;F.bountyAt=(state.played||0)+rnd(...BOUNTY.every);const c=30+10*F.bounties;state.coins+=c;hud.float('+'+c+' coins');if(!on?.id&&give('Star Iron'))hud.float('Star Iron');on=null
   // Cut down is not always dead. Only an execution is sure.
   if(!(fight.doomed===e&&P.move===moves.execute)&&Math.random()<.35)scar(e);changed();save()}
  const scar=(e,more=0)=>{(state.scarred||=[]).push({look:e.look_||0,scars:Math.min(3,(e.back_?.scars||0)+1+more),at:(state.played||0)+rnd(600,1300)});while(state.scarred.length>4)state.scarred.shift()}
  const spared=(e,shamed)=>{const F=state.flags;F.bounties=(F.bounties||0)+1;F.bountyAt=(state.played||0)+rnd(...BOUNTY.every);on=null;if(!shamed||Math.random()<.7)scar(e,shamed?1:0);else (state.brokenMen||=[]).push({name:'The hunter',color:'#5a4a2a',at:0})
   if(e.owner_?.id?.startsWith('(order)'))land.paper?.(e.owner_.id.slice(8),'He drops what he carried and goes.')}
- land.bounty={come,spared,scar,get on(){return on},get duel(){return duel},press,BOUNTY}
+ land.bounty={come,wait,spared,scar,get on(){return on},get duel(){return duel},press,BOUNTY}
  let look=3
  land.systems.push(dt=>{
   if(duel&&(P.dead||duel.e.dead!==undefined&&!duel.over)){release_();end()}
@@ -115,7 +121,7 @@ export function bounties(land){
    return}
   if(on){
    const {e}=on;if(e.dead!==undefined||!fight.enemies.includes(e)){on=null;return}
-   const d=e.pos.distanceTo(P.pos);if(d>75&&!e.aware){const i=fight.enemies.indexOf(e);e.remove();fight.enemies.splice(i,1);on=null;state.flags.bountyAt=(state.played||0)+120;return}
+   const d=e.pos.distanceTo(P.pos);if(d>75&&!e.aware){const i=fight.enemies.indexOf(e);e.remove();fight.enemies.splice(i,1);if(!on.own)state.flags.bountyAt=(state.played||0)+120;on=null;return}
    if(e.aware){if(!e.armed_)stand(e);return}
    if(e.hp<e.max-.01){e.aware=true;return}
    if(!on.said&&d<13){on.said=true;speak(LINES[on.n%LINES.length])}

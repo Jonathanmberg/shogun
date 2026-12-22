@@ -3,18 +3,17 @@
 // dot: a person has a name, magic answers in signs nobody can read. Click it and the wind goes that way (chart.js under/click). The land around a point stays as dark as it was.
 import {state,count,has,changed} from './state.js'
 import {offerings} from './data.js'
-import {landAt,ISLES} from './territories.js'
+import {ISLES} from './territories.js'
 import {ROCK} from './rock.js'
 import {WOODS} from './rift.js'
 import {ORDER as TAUGHT} from './forms.js'
 import {readyForRift} from './arts.js'
-import {LETTERS,HUNT} from './letters.js'
+import {LETTERS,HUNT,CASTLE,SECOND,idOf,knows} from './letters.js'
 export const DOT=11 // how close the mouse has to be, in pixels
 export const MAGIC='#c79bff'
 // The order the magics are pointed out in: one at a time, until you find more yourself.
 const TURN=['castle','bell','reef','puppet','briar','lantern','basin']
 const bound=m=>Object.values(state.onSword).includes(m)||Object.values(state.onArmor).includes(m)||!!state.flags['final:'+m]
-const been=(x,z)=>{const l=landAt(x,z);return !!l&&!!state.flags['seen:'+l.id]}
 // Every kind of point has its own color (Jonathan, 2026-12-22), on the big map and the small one.
 export const COLORS={Death:'#eef3f6',Darkness:'#4f86ff',Blood:'#ff4fa0',Fear:'#ffe45e',Curse:'#b266ff',Torment:'#9fdc3a',Possession:'#2fe0b5',rock:'#ff9a3c',stranger:'#bfeaf6',witch:'#ff9ed2',master:'#d9b083',woods:'#7fd0ff'}
 // Everything there is to go to, also what you turned away from.
@@ -23,41 +22,58 @@ function every(land){
  // of: which magics the step belongs to.
  const add=(id,kind,at,text,of)=>out.push({id,kind,at,text,of:of||[],next:false,color:COLORS[kind==='person'?id:id==='rock'?'rock':of[0]]})
  // The first step is a man in a field. Until you have met him, he is the only point there is.
- const F=land.firstStranger;if(F&&!f.strangerMet&&!f['paper:castle']&&!state.magics.length){add('stranger','person',[F[0],F[1]],'A man in the field');out[0].next=true;return out}
+ const F=land.firstStranger;if(F&&!f.strangerMet&&!TURN.some(id=>knows(LETTERS[id].magic))){add('stranger','person',[F[0],F[1]],'A man in the field');out[0].next=true;return out}
  // Magic: first the place that gives it, then the thing it wants, then the black rock that puts it in your steel.
- let first=true;const carry=[]
+ const carry=[]
  for(const id of TURN){const L=LETTERS[id],m=L.magic,s=land.map.site(L.site);if(bound(m))continue
-  if(!state.magics.includes(m)){if(!s)continue;const lead=first;first=false;if(lead||f['paper:'+id]||state.found.includes(L.site)||been(s.x,s.y))add('magic:'+m,'magic',[s.x,s.y],m+' magic',[m]);continue}
+  if(m==='Darkness'&&f.helm&&!state.magics.includes(m)){add('helm','magic',[...CASTLE],m+' magic',[m]);continue}
+  if(SECOND[m]?.at&&f['thing:'+m]&&!state.magics.includes(m)){add('second:'+m,'magic',[...SECOND[m].at],m+' magic',[m]);continue}
+  if(!state.magics.includes(m)){if(s&&knows(m))add('magic:'+m,'magic',[s.x,s.y],m+' magic',[m]);continue}
   if(count(offerings[m].item)){carry.push(m);continue}
   const h=HUNT[m];add('hunt:'+m,'magic',[h[0],h[1]],m+' magic',[m])}
  if(carry.length)add('rock','magic',[...ROCK],'The black rock',carry)
  else if(f['paper:rock']&&!f.rockSeen)add('rock','magic',[...ROCK],'The black rock',['rock'])
  // People.
  const at=k=>[ISLES[k][2],ISLES[k][3]]
- if(TURN.some(id=>!state.magics.includes(LETTERS[id].magic)))add('witch','person',at('witch'),'The woman of the seven flames')
- if(!f.rift&&TAUGHT.some(n=>!has(n)))add('master','person',at('master'),'The old man')
+ if(knows('witch')&&TURN.some(id=>!state.magics.includes(LETTERS[id].magic)))add('witch','person',at('witch'),'The woman of the seven flames')
+ if(!knows('master'));else if(!f.rift&&TAUGHT.some(n=>!has(n)))add('master','person',at('master'),'The old man')
  else if(!f.rift&&!readyForRift()&&state.sins>=5)add('master','person',at('master'),'The old man')
  if(!f.rift&&readyForRift())add('woods','person',[...WOODS],'The dead in the wild woods')
  return out
 }
 // What the map shows. Exactly one magic is the next one: the one you chose, else the step you are deepest into.
-// A magic you turned away from (flags.left) is off the map until the one you chose is done, or its letter sends you there again.
+// A magic you turned away from (flags.left) before doing anything for it is off the map: its letter brings it back. One you had begun stays,
+// small and faint, so you can press it and go on where you were.
 export function points(land){
- const f=state.flags,all=every(land),magic=all.filter(p=>p.kind==='magic'),left=f.left||[];let on=magic.filter(p=>p.of.some(m=>!left.includes(m)));if(!on.length)on=magic
+ const f=state.flags,all=every(land),magic=all.filter(p=>p.kind==='magic'),left=f.left||[],begun=m=>state.magics.includes(m)||!!f['tried:'+m]||!!f['thing:'+m]||m==='Darkness'&&!!(f.reefDead||f.helm);let on=magic.filter(p=>p.of.some(m=>!left.includes(m)));if(!on.length)on=magic
+ for(const p of magic)if(!on.includes(p)&&p.of.some(begun))p.off=true
  const next=on.find(p=>p.of.includes(f.point))||on.find(p=>p.id==='rock')||on.find(p=>p.id.startsWith('hunt:'))||on[0];if(next)next.next=true
- return all.filter(p=>p.kind!=='magic'||on.includes(p))
+ return all.filter(p=>p.kind!=='magic'||p.off||on.includes(p))
 }
-// You go for this magic now. The one you were on the way to leaves the map.
+// The one you were on the way to leaves the map. Its letter brings it back; if you never had a letter for it, it stays.
+const leave=()=>{const f=state.flags,m=f.point;if(m&&(f['paper:'+idOf(m)]||f['paper:rite:'+m]))f.left=[...new Set([...(f.left||[]),m])];f.leftAt=state.sins;delete f.point}
+// Something else is the mission now (a Sin).
+export function unchoose(){leave();changed()}
+// The magic you are after, as the one mission at the top left. It says as much as its letter does, and it stays through every step to the rock.
+export function mission(land){
+ const m=state.flags.point,p=m&&every(land).find(p=>p.kind==='magic'&&p.of.includes(m));if(!p)return null
+ const L=LETTERS[idOf(m)],it=offerings[m]?.item,g=o=>({id:p.id,at:p.at,color:p.color,...o})
+ if(p.id==='helm')return g({text:'Hang the helmet in the old castle',why:'On the armor that glows.'})
+ if(p.id.startsWith('second:'))return g({text:SECOND[m].go,why:'It glows when you are close.'})
+ return p.id==='rock'?g({text:'Go to the black rock',why:it?'Lay the '+it+' on it, with a sword or an armor.':'It is on the island in the lake.'}):p.id.startsWith('hunt:')?g({text:'Get the '+it,why:HUNT[m][3].replace(/\.?$/,'.')}):g({text:'Find '+L.find,why:L.line+'.'})
+}
+// You go for this magic now.
 export function choose(m){
- const f=state.flags,left=new Set(f.left||[]);if(f.point&&f.point!==m)left.add(f.point);left.delete(m);f.point=m;f.left=[...left];changed()
+ const f=state.flags;if(f.point!==m)leave();f.left=(f.left||[]).filter(q=>q!==m);f.point=m;state.track=state.picked=null;land_&&(land_.lastGoal=null);changed()
 }
 // Called every step from game.js. Notices a point that was not there before (the line at the top left then says to look at
 // the map, land.js goalStep), and clears the choice once that magic is done.
-let beat=0
+let beat=0,land_=null
 export function news(land){
- if(land.choose!==choose)land.choose=choose
+ if(land_!==land){land_=land;land.choose=choose;land.unchoose=unchoose;land.mission=()=>mission(land)}
  if(beat++%30)return;const f=state.flags;if(!f.prologue||land.quiet)return
  if(f.point&&!every(land).some(p=>p.of.includes(f.point))){delete f.point;delete f.left}
+ if(f.left&&state.sins>(f.leftAt||0))delete f.left
  const known=f.known||[],fresh=points(land).filter(p=>!known.includes(p.id));if(!fresh.length)return
  f.known=[...known,...fresh.map(p=>p.id)];f.checkMap=true;land.lastGoal=null;changed();land.goalNow()
 }
@@ -66,11 +82,11 @@ const spot=(ch,p)=>ch.screen(p.at[0],p.at[1])
 export function drawPoints(g,ch,t){
  const list=points(ch.land),way=state.way,goal=!!ch.land.goalStep()[1],at=p=>way&&Math.hypot(way[0]-p.at[0],way[1]-p.at[1])<12,going=list.some(at)
  // The one to go to is bigger, inside a bright ring that beats. The others are small and quiet.
- for(const p of list.sort((a,b)=>a.next-b.next)){const [x,y]=spot(ch,p),lead=at(p)||p.next&&!going&&!goal,big=lead||p.next
+ for(const p of list.sort((a,b)=>a.next-b.next)){const [x,y]=spot(ch,p),lead=at(p)||p.next&&!going&&(!goal||p.of.includes(state.flags.point)),big=lead||p.next
   g.save();g.globalAlpha=.8;g.fillStyle='#050608';g.beginPath();g.arc(x,y,lead?12:8,0,7);g.fill()
   if(big){const k=(t*.5)%1;g.globalAlpha=(1-k)*.9;g.strokeStyle=lead?'#fff4d8':p.color;g.lineWidth=lead?2:1.2;g.beginPath();g.arc(x,y,(lead?11:6)+(lead?22:12)*k,0,7);g.stroke()}
   if(lead){g.globalAlpha=.75+.25*Math.sin(t*3.2);g.strokeStyle='#fff4d8';g.lineWidth=1.6;g.beginPath();g.arc(x,y,11,0,7);g.stroke()}
-  g.globalAlpha=big?1:.8;g.fillStyle=g.shadowColor=p.color;g.shadowBlur=lead?14:7;g.translate(x,y);if(lead)g.scale(1.5,1.5);shape(g,p.kind,0,0);g.restore()}
+  g.globalAlpha=big?1:p.off?.45:.8;g.fillStyle=g.shadowColor=p.color;g.shadowBlur=lead?14:7;g.translate(x,y);if(lead)g.scale(1.5,1.5);shape(g,p.kind,0,0);g.restore()}
 }
 // Magic is a round point, a person a head and shoulders.
 export function shape(g,kind,x,y){g.beginPath();if(kind==='person'){g.arc(x,y-2.6,2.2,0,7);g.fill();g.beginPath();g.arc(x,y+4.4,4.2,Math.PI,0);g.fill()}else{g.arc(x,y,3.6,0,7);g.fill()}}

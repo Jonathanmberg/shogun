@@ -9,6 +9,7 @@ import {sets} from './sins.js'
 import {magics,swords,offerings} from './data.js'
 import {atlas,ROWS} from './ascii.js'
 import {state,note,changed,save,give,take,count,FIRST,deepNight} from './state.js'
+import {riteLight,beckon} from './ritelight.js'
 import * as sfx from './sfx.js'
 import {held as keyHeld,is as keyIs,name as keyName} from './keys.js'
 const V=THREE.Vector3,PI=Math.PI
@@ -24,6 +25,10 @@ const soot=n=>{
  const p=new THREE.Points(g,m);p.renderOrder=3;return {p,u}
 }
 const asks={Blood:'Your blood. Hold E and let it drink.',Death:'A life. Someone is already kneeling.',Darkness:'The light. Put out every lamp.',Fear:'That you stand still.',Curse:'A village. They will not know why.',Torment:'That you come to it, tied.',Possession:'You. Then take yourself back.'}
+// What to do, in plain words, at the top left.
+const TELL={Blood:['Hold still and bleed','Let go when it bites.'],Death:['Cut the man who kneels','It wants a life.'],Darkness:['Put out the four lamps','Something comes each time.'],Fear:['Do not move','They are not real.'],Curse:['Name a village','It pays for you.'],Torment:['Pull yourself to the rock','Before you bleed out.'],Possession:['Beat the one who gets up','He wears your face.']}
+// Darkness is too dark a blue to give light: it takes the color of its point on the map.
+export const HUE=m=>m==='Darkness'?'#4f86ff':magics[m].color
 const lying=move([[900,'Death01',2.38,2.39]],{stay:true,grip:0,fade:0}),kneeling=move([[900,'Fixing_Kneeling',.5,.5]],{stay:true,grip:0,fade:.3}),crawl=move([[1.5,'Zombie_Walk_Fwd_Loop',0,1.5]],{loop:true,stay:true,grip:0,fade:.3}),kneel=move([[900,'Crouch_Idle_Loop',.4,.4]],{stay:true,grip:0,fade:.3})
 export function rock(land){
  const {fight,player:P,effects:fx,hud,world,scene}=land,H=(x,z)=>world.height(x,z),waits=[]
@@ -35,9 +40,8 @@ export function rock(land){
  let T=0,touched=-99;const hurt=fight.hurt.bind(fight);fight.hurt=(...a)=>{touched=T;return hurt(...a)}
  land.systems.push(dt=>{T+=dt;for(const e of fight.enemies)if(e.aware&&e.dead===undefined)e.met??=T;const g=P.grabbed?.e;if(g)g.held_=true})
  const earned={
-  Blood:e=>e.rank.captain&&!e.rank.ghost&&e.met<T-1.5&&touched<e.met,Death:e=>e.rank.name==='Hollow Captain'&&!e.fake,Darkness:e=>e.rank.echoes&&!(e.met<T-.2),
-  Fear:e=>e.rank.wails&&!(e.met<T-8),Curse:e=>e.rank.jerks&&e.broken,Torment:e=>e.rank.wet&&e.held_,Possession:e=>e.rank.name.startsWith('Hatamoto')&&P.move===land.moves.execute&&fight.doomed===e}
- const killed=fight.onKill;fight.onKill=e=>{killed(e);if(land.staged||e.fake)return;for(const m of state.magics)if(earned[m](e)&&!(count(offerings[m].item)>2)&&give(offerings[m].item)){const at=fight.chest(e);hud.float(offerings[m].item);fx.burst(at,{count:50,color:magics[m].color,speed:1.6,up:2.2,fall:-.8,life:1.4,size:.12});fx.ring(e.pos.clone().setY(e.pos.y+.1),magics[m].color,3,.9);if(!state.flags['gift:'+m]){state.flags['gift:'+m]=true;hud.sub('',offerings[m].item+'. The rock will want it.',3.4)}save()}}
+  Death:e=>e.rank.name==='Hollow Captain'&&!e.fake}
+ const killed=fight.onKill;fight.onKill=e=>{killed(e);if(land.staged||e.fake)return;for(const m of state.magics)if(earned[m]?.(e)&&!(count(offerings[m].item)>2)&&give(offerings[m].item)){const at=fight.chest(e);hud.float(offerings[m].item);fx.burst(at,{count:50,color:magics[m].color,speed:1.6,up:2.2,fall:-.8,life:1.4,size:.12});fx.ring(e.pos.clone().setY(e.pos.y+.1),magics[m].color,3,.9);if(!state.flags['gift:'+m]){state.flags['gift:'+m]=true;hud.sub('',offerings[m].item+'. The rock will want it.',3.4)}save()}}
  land.add(NAME,...ROCK,13,c=>{
   const g=c.b,top=H(c.X,c.Z)+.98
   // One slab on three stones, seven thin stones around it. A stone glows once its magic has been paid for.
@@ -48,7 +52,7 @@ export function rock(land){
   c.b.lamps.push({p:new V(c.X,H(c.X,c.Z)+2.1,c.Z+1),color:'#8fa0b4',place:c.def.id})
   const names=Object.keys(magics),spot=i=>{const a=PI*(1.16+.114*i*1.18)+.1;return [Math.cos(a)*5.2,Math.sin(a)*5.2]},paid=m=>Object.values(state.onSword).includes(m)||Object.values(state.onArmor).includes(m)
   names.forEach((m,i)=>{const [x,z]=spot(i),on=paid(m);c.at(x,z,-.3+i*.1).box(0,0,0,.5,1.7+.35*(i%3),.3,'#777c80',[.05*(i%2?1:-1),0,.04*(i-3)]);c.b.round(0,0,.34);c.b.box(0,.75,.17,.14,.62,.05,on?magics[m].color:'#1c1e20',undefined,on?c.b.lit:undefined)})
-  let laid=null,run=null,gift=null;const dust=soot(90);dust.p.position.set(c.X,H(c.X,c.Z),c.Z);scene.add(dust.p)
+  let laid=null,run=null,gift=null,light=null,fade=0;const dust=soot(90);dust.p.position.set(c.X,H(c.X,c.Z),c.Z);scene.add(dust.p)
   const lay=(sword,name)=>{
    const l={...mine,...(sword?{}:sets[name]),steel:swords[sword?name:'Akatsuki'].color,trail:'#fff',first:sword&&name===FIRST},q=new Fighter(scene,land.kit,l);q.away=true;q.trail.mesh.visible=false
    if(sword){const s=q.sword.parent;scene.remove(s);q.props=q.props.filter(p=>p!==s);q.remove();s.position.set(c.X-.55,top+.05,c.Z+.1);s.rotation.set(0,PI/2,0);s.rotateZ(PI/2);s.children[0].visible=true;scene.add(s);laid={sword,name,at:new V(c.X,top+.1,c.Z),off:()=>scene.remove(s),show:v=>s.visible=v}}
@@ -59,7 +63,7 @@ export function rock(land){
   const strip=()=>{if(gift){scene.remove(gift);gift=null}if(!laid)return;laid.off();laid=null}
   // Without the piece on the rock you stand in your old company's plain gear.
   const bare=()=>{if(!laid)return;const a=state.armor,s=state.sword;if(!laid.sword&&laid.name===a)state.armor='Akatsuki';if(laid.sword&&laid.name===s)state.sword='Akatsuki';land.refreshLook();state.armor=a;state.sword=s}
-  const end=text=>{const r=run;if(!r)return;run=null;r.stop?.();land.rockKey=null;world.flood=1;world.rain=false;hud.timer(null);hud.hint(null);P.noDraw=P.rooted=false;if(!r.q)P.locked=false;if(P.move===crawl||P.move===kneel)P.stop(.3);fight.noDebt=false;for(const e of r.actors)if(fight.enemies.includes(e)&&e.dead===undefined){fight.puff(e,40);e.remove();fight.enemies.splice(fight.enemies.indexOf(e),1)}strip();land.refreshLook();if(text)hud.sub('',text)}
+  const end=text=>{const r=run;if(!r)return;run=null;land.trial(null);light?.end();light=null;r.stop?.();land.rockKey=null;world.flood=1;world.rain=false;hud.timer(null);hud.hint(null);P.noDraw=P.rooted=false;if(!r.q)P.locked=false;if(P.move===crawl||P.move===kneel)P.stop(.3);fight.noDebt=false;for(const e of r.actors)if(fight.enemies.includes(e)&&e.dead===undefined){fight.puff(e,40);e.remove();fight.enemies.splice(fight.enemies.indexOf(e),1)}strip();land.refreshLook();if(text)hud.sub('',text)}
   const win=async()=>{
    const r=run;if(!r||r.won)return;r.won=true;sfx.riteWon(laid.at);land.rockKey=null;hud.timer(null);hud.hint(null);r.stop?.();const color=magics[r.m].color,at=laid.at.clone();laid.show(true)
    for(let i=0;i<4;i++){names.forEach((m,k)=>{const [x,z]=spot(k),p=new V(c.X+x,H(c.X+x,c.Z+z)+1.2,c.Z+z);fx.burst(p.lerp(at,.2+i*.2),{count:6,color,speed:.7,up:.4,fall:-.2,life:.8,size:.1})});await wait(.22)}
@@ -77,19 +81,19 @@ export function rock(land){
     r.tick=dt=>{P.locked=true;P.goal=Math.atan2(c.X-P.pos.x,c.Z-P.pos.z);if(P.move!==kneel)P.play(kneel);const on=keyHeld(keys,'interact')&&r.let;if(!keyHeld(keys,'interact'))r.let=true
      if(bite>0){bite-=dt;warned+=dt;fight.shake=.12;if(on&&warned>.55){P.hp-=1;hud.pain();fight.shake=.5;bite=0;next=1.2+Math.random()*1.4;fx.burst(new V(c.X,top+.1,c.Z),{count:50,color:'#c23b3b',speed:4,up:2})}if(bite<=0){hud.hint('<b>Hold E</b> Bleed. Let go when it bites');if(next<=0)next=1.1+Math.random()*1.5}}
      else if(on){drunk+=dt/9;P.hp=Math.max(.06,P.hp-dt*(P.maxHp-1)/9.5);next-=dt;if(Math.random()<dt*34){const p=P.pos.clone().lerp(laid.at,.55+.3*Math.random());fx.burst(p.setY(top+.15),{count:2,color:'#c23b3b',speed:.8,up:.2,fall:1.6,life:.6,size:.09})}if(next<=0){bite=.95;warned=0;hud.hint('<b class="bites">It bites</b> Let go');fx.ring(new V(c.X,H(c.X,c.Z)+.1,c.Z),'#c23b3b',3,.4)}}
-     hud.timer('The rock drinks',Math.min(1,drunk));if(P.hp<=.07){P.hp=1;lose('It took too much.')}else if(drunk>=1)win()}
+     r.p=drunk;hud.timer('The rock drinks',Math.min(1,drunk));if(P.hp<=.07){P.hp=1;lose('It took too much.')}else if(drunk>=1)win()}
    },
    // Somebody has to stay behind. He knows it.
    Death(r){
     const q=r.man=c.person({name:'him',look:dress('man',2,{robe:'#57524a'}),dx:2.6,dz:3.4,yaw:PI*.25,brave:true});q.bound=true;q.play(kneeling);let said=0
-    const u=c.use({x:q.pos.x,z:q.pos.z,r:2.6,label:()=>'Cut',when:()=>run===r&&!r.done,act:async()=>{r.done=true;P.goal=Math.atan2(q.pos.x-P.pos.x,q.pos.z-P.pos.z);P.draw(true);P.calmFor=0;P.play(land.moves.fall);await wait(.2);q.dead=0;q.play(move([[1.35,'Death01',.15,2.39]],{stay:true,grip:0,fade:.08}));const at=q.pos.clone().setY(q.pos.y+1);fx.slash(at,1.4,{length:5,width:.16,life:.35});fx.burst(at,{count:60,color:'#a3201c',speed:4,up:1.6});fight.shake=.3;await wait(.5);fx.pool(q.pos.x,q.pos.y,q.pos.z,1.1);await wait(1.2);win()}})
-    r.tick=()=>{if(!said&&P.pos.distanceTo(q.pos)<3.2){said=1;hud.sub('','He does not look up.',3)}}
+    const u=c.use({x:q.pos.x,z:q.pos.z,r:2.6,label:()=>'Cut',when:()=>run===r&&!r.done,act:async()=>{r.done=true;r.p=.99;P.goal=Math.atan2(q.pos.x-P.pos.x,q.pos.z-P.pos.z);P.draw(true);P.calmFor=0;P.play(land.moves.fall);await wait(.2);q.dead=0;q.play(move([[1.35,'Death01',.15,2.39]],{stay:true,grip:0,fade:.08}));const at=q.pos.clone().setY(q.pos.y+1);fx.slash(at,1.4,{length:5,width:.16,life:.35});fx.burst(at,{count:60,color:'#a3201c',speed:4,up:1.6});fight.shake=.3;await wait(.5);fx.pool(q.pos.x,q.pos.y,q.pos.z,1.1);await wait(1.2);win()}})
+    beckon(land,c,q.pos.x,q.pos.y+.8,q.pos.z,'#e8f0f4',()=>run===r&&!r.done,2.4,2.6);r.tick=()=>{r.p=Math.max(r.p||0,.15);if(!said&&P.pos.distanceTo(q.pos)<3.2){said=1;hud.sub('','He does not look up.',3)}}
     r.stop=()=>{land.uses=land.uses.filter(o=>o!==u);if(!r.done){q.dead=99;q.remove();land.people=land.people.filter(p=>p!==q);c.people=c.people.filter(p=>p!==q)}}
    },
    // Every lamp you kill lets something closer.
    Darkness(r){
     const spots=[[-6.2,2.2],[5.8,3.4],[-3.2,7.4],[3.6,8.2]],lamps=spots.map(([x,z])=>{const y=H(c.X+x,c.Z+z),m=new THREE.Mesh(new THREE.BoxGeometry(.3,.42,.3),glyphs(new THREE.MeshBasicMaterial({color:'#ffd9a0'}),{cell:[.05,.085],space:'rest',gap:.62})),p=new THREE.Mesh(new THREE.CylinderGeometry(.04,.05,1.1,6),glyphs(new THREE.MeshStandardMaterial({color:'#6a503a'}),{cell:[.05,.085],space:'rest'}));m.position.set(c.X+x,y+1.25,c.Z+z);p.position.set(c.X+x,y+.55,c.Z+z);scene.add(m,p);return {m,p,on:true,x:c.X+x,z:c.Z+z,lamp:{p:new V(c.X+x,y+1.25,c.Z+z),color:'#ffcf8a',place:c.def.id}}})
-    for(const l of lamps)c.b.lamps.push(l.lamp);const was=state.clock;const us=lamps.map(l=>c.use({x:l.x,z:l.z,r:1.7,urgent:true,label:()=>'Put out the lamp',when:()=>run===r&&l.on,act:async()=>{l.on=false;l.m.visible=false;c.b.lamps.splice(c.b.lamps.indexOf(l.lamp),1);const n=lamps.filter(k=>!k.on).length;world.flood=[1,.62,.4,.24,.1][n];fx.burst(new V(l.x,l.lamp.p.y,l.z),{count:24,color:'#8d8a80',speed:.6,up:1,fall:-.8,life:1.2});const a=Math.random()*6.28,e=foe(n>2?'Masked':'Hollow Guard',(l.x-c.X)+Math.cos(a)*4.5,(l.z-c.Z)+Math.sin(a)*4.5);e.emerge?.()}}))
+    for(const l of lamps)c.b.lamps.push(l.lamp);const was=state.clock;const us=lamps.map(l=>c.use({x:l.x,z:l.z,r:1.7,urgent:true,label:()=>'Put out the lamp',when:()=>run===r&&l.on,act:async()=>{l.on=false;l.m.visible=false;c.b.lamps.splice(c.b.lamps.indexOf(l.lamp),1);const n=lamps.filter(k=>!k.on).length;world.flood=[1,.62,.4,.24,.1][n];r.p=n/4;if(n===4)land.trial('Touch the rock','In the dark.');fx.burst(new V(l.x,l.lamp.p.y,l.z),{count:24,color:'#8d8a80',speed:.6,up:1,fall:-.8,life:1.2});const a=Math.random()*6.28,e=foe(n>2?'Masked':'Hollow Guard',(l.x-c.X)+Math.cos(a)*4.5,(l.z-c.Z)+Math.sin(a)*4.5);e.emerge?.()}}))
     const back=c.use({dx:0,dz:1.1,r:2.2,urgent:true,label:()=>'Touch the rock',when:()=>run===r&&!r.won&&lamps.every(l=>!l.on),act:async()=>{win()}})
     r.tick=()=>{hud.timer('Lamps burning '+lamps.filter(l=>l.on).length,lamps.filter(l=>l.on).length/4)}
     r.stop=()=>{for(const l of lamps){scene.remove(l.m,l.p);const i=c.b.lamps.indexOf(l.lamp);if(i>=0)c.b.lamps.splice(i,1)}land.uses=land.uses.filter(u=>u!==back&&!us.includes(u));state.clock=was}
@@ -101,13 +105,17 @@ export function rock(land){
      const n=12;if(k<n&&t>1.8+k*(1.25-.05*k)){const a=P.yaw+(k%3-1)*.9+(k>6?PI*(k%2):0),d=13,x=P.pos.x+Math.sin(a)*d,z=P.pos.z+Math.cos(a)*d,e=fight.spawn(k%4===3?'Heavy':'Hatamoto',x,z,{aware:true,danger:0});r.actors.push(e);e.wait=999;e.draw(true);e.guard=1;k++
       e.update=function(dt,p,time,wind){const to=p.pos.clone().sub(this.pos).setY(0),far=to.length();this.away=true;this.pos.y+=(H(this.pos.x,this.pos.z)-this.pos.y)*.3
        if(!this.cut&&far<3.1){this.cut=true;this.play(blows.over(.42,{reach:0,red:true}));this.t=.1}if(this.move){this.tick(dt);this.look(dt);if(this.t>.4&&!this.gone_){this.gone_=true;hits++;fight.shake=.35;hud.pain_=.35;fight.puff(this,110);this.dead=3;this.gone=1;this.hide(true);return}}else this.locomote(dt,{dir:to.normalize(),speed:8.6,run:1,sneak:0});this.animate(dt,wind,time)}}
-     hud.timer('',1-Math.min(1,hits/n));if(hits>=n)win()}
+     r.p=hits/n;hud.timer('',1-Math.min(1,hits/n));if(hits>=n)win()}
     r.stop=()=>{P.noDraw=false;hud.hint(null)}
    },
    // It does not cost you anything. That is the curse.
    Curse:async(r,t)=>{
     const list=state.found.filter(n=>{const s=land.map.site(n);return s&&['village','port'].includes(s.icon)&&!state.flags['cursed:'+n]});if(!list.length){lose('You know nobody it could take.');return}
-    const i=await t.ask('','Say the name of a village.',[...list.slice(0,8),'No']);if(i>=Math.min(8,list.length)){lose('');return}const v=list[i];state.trust[v]=0;state.flags['cursed:'+v]=true;delete state.cheap[v];hud.sub('','A bell, very far away. It rings '+(5+i)+' times.',4);await wait(2.4);win()
+    const i=await t.ask('','Say the name of a village.',[...list.slice(0,8),'No']);if(i>=Math.min(8,list.length)){lose('');return}const v=list[i];state.trust[v]=0;state.flags['cursed:'+v]=true;delete state.cheap[v];land.trial('They come to the rock','Let them pass.');sfx.play('bell',{volume:.4,rate:.6})
+    // The ones who lived there. They walk out of the grass, past you, into the stone.
+    const n=7;let gone=0;for(let k=0;k<n;k++){const a=PI*.5+(k-3)*.42+.2*Math.sin(k*3),R=9.5+1.1*(k%3),e=fight.spawn('Mourner',c.X+Math.cos(a)*R,c.Z+Math.sin(a)*R,{aware:true,danger:0});r.actors.push(e);e.fake=true;e.wait=999;e.draw(false);e.fadeIn=1.5
+     e.update=function(dt,p,time,wind){this.away=true;const to=new V(c.X-this.pos.x,0,c.Z-this.pos.z),far=to.length();this.pos.y+=(H(this.pos.x,this.pos.z)-this.pos.y)*.3;if(far<1.7){if(!this.gone_){this.gone_=true;gone++;r.p=gone/n;fx.burst(this.pos.clone().setY(this.pos.y+1),{count:70,color:magics.Curse.color,speed:1.4,up:1.8,fall:-.6,life:1.5,size:.12});this.dead=3;this.gone=1;this.hide(true)}return}this.locomote(dt,{dir:to.normalize(),speed:1.75,run:0,sneak:0});this.animate(dt,wind,time)}}
+    let left=14;await until(dt=>gone>=n||run!==r||(left-=dt)<0);if(run===r)win()
    },
    // Cords around your legs. A and D, one after the other.
    Torment(r){
@@ -115,26 +123,29 @@ export function rock(land){
     const posts=[-2.6,2.6].map(s=>new V(c.X+s,H(c.X+s,c.Z+13.6)+.7,c.Z+13.6)),cords=posts.map(()=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,1,5),glyphs(new THREE.MeshBasicMaterial({color:'#b7a04a'}),{cell:[.04,.06],space:'rest',gap:.6}));scene.add(m);return m}),stakes=posts.map(p=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.08,.1,1.5,7),glyphs(new THREE.MeshStandardMaterial({color:'#6a503a'}),{cell:[.05,.085],space:'rest'}));m.position.copy(p);scene.add(m);return m})
     land.rockKey=k=>{if(k!==last&&(keyIs(k,'left')||keyIs(k,'right'))){last=k;pace=Math.min(3.1,pace+.78);pulled++;if(pulled%3===0)fx.burst(P.pos.clone().setY(P.pos.y+.3),{count:8,color:'#a3201c',speed:1.4,up:.6})}}
     r.tick=dt=>{P.locked=P.away=true;if(P.move!==crawl)P.play(crawl);const drag=.55+.95*(1-(z-end_)/11);pace=Math.max(-1.1,pace-dt*(2.2+1.5*drag));z=Math.min(a[1],z-pace*dt*.95);P.goal=PI;P.lean=.75;P.pos.set(a[0],H(a[0],z),z);P.hp=Math.max(.05,P.hp-dt*(P.maxHp-.4)/24);if(Math.random()<dt*2)fx.pool(P.pos.x,P.pos.y,P.pos.z,.18)
-     cords.forEach((m,i)=>{const from=posts[i],to=P.pos.clone().setY(P.pos.y+.35+.45*i),d=to.clone().sub(from),l=d.length();m.position.copy(from).addScaledVector(d,.5);m.scale.y=l;m.quaternion.setFromUnitVectors(new V(0,1,0),d.normalize())});hud.timer('',1-Math.max(0,(z-end_)/(a[1]-end_)))
+     cords.forEach((m,i)=>{const from=posts[i],to=P.pos.clone().setY(P.pos.y+.35+.45*i),d=to.clone().sub(from),l=d.length();m.position.copy(from).addScaledVector(d,.5);m.scale.y=l;m.quaternion.setFromUnitVectors(new V(0,1,0),d.normalize())});r.p=1-Math.max(0,(z-end_)/(a[1]-end_));hud.timer('',r.p)
      if(P.hp<=.06){P.hp=1;lose('The cords hold.')}else if(z<=end_)win()}
     r.stop=()=>{P.away=false;P.lean=0;P.sure=null;P.stop(.3);P.locked=false;for(const m of [...cords,...stakes])scene.remove(m)}
    },
    // What you laid down gets up.
    Possession(r){
     const l=r.sword?{...mine,steel:swords[r.name].color,trail:swords[r.name].color}:{...mine,...sets[r.name],steel:'#59a89a',trail:'#59a89a'};laid.show(false);const base=ranks[kind.Duelist],{cutA,cutB,over,thrust}=blows
-    const e=foe({...base,name:'You',hp:9,rest:[.7,1.3],pace:2.6,skilled:true,armored:true,elite:true,patterns:[[cutA(.52,{next:.3}),cutB(.48)],[cutB(.5,{next:.28}),cutA(.46,{next:.5}),over(.62)],[thrust(.78)]],look:l},0,-2.2);e.name='You';e.noCounter=true;e.emerge();r.tick=()=>{hud.timer('',Math.max(0,e.hp/e.max));if(Math.random()<.2&&e.dead===undefined)fx.burst(e.pos.clone().setY(e.pos.y+2.6),{count:1,color:'#59a89a',speed:.2,fall:1.4,life:.7,size:.08,up:0});if(alone()&&!r.won)win()}
+    const e=foe({...base,name:'You',hp:9,rest:[.7,1.3],pace:2.6,skilled:true,armored:true,elite:true,patterns:[[cutA(.52,{next:.3}),cutB(.48)],[cutB(.5,{next:.28}),cutA(.46,{next:.5}),over(.62)],[thrust(.78)]],look:l},0,-2.2);e.name='You';e.noCounter=true;e.emerge();r.tick=()=>{r.p=1-Math.max(0,e.hp/e.max);hud.timer('',1-r.p);if(Math.random()<.2&&e.dead===undefined)fx.burst(e.pos.clone().setY(e.pos.y+2.6),{count:1,color:'#59a89a',speed:.2,fall:1.4,life:.7,size:.08,up:0});if(alone()&&!r.won)win()}
    }
   }
-  c.begin=async(sword,name,m,t)=>{lay(sword,name);bring(m);sfx.rite(m,laid.at);run={sword,name,m,actors:[]};c.run_=run;bare();fight.noDebt=true;await (t?t.say('',asks[m]):0);if(run)await rites[m](run,t);if(run)hud.close()}
+  c.begin=async(sword,name,m,t)=>{if(run)end();lay(sword,name);bring(m);sfx.rite(m,laid.at);run={sword,name,m,actors:[]};land.trial(...TELL[m]);light=riteLight(land,c,{color:HUE(m),magic:m,top,slots:names.map((n,k)=>[...spot(k),-.3+k*.1])});if(m!=='Darkness')world.flood=.5;c.run_=run;bare();fight.noDebt=true;await (t?t.say('',asks[m]):0);if(run)await rites[m](run,t);if(run)hud.close()}
   c.use({dx:0,dz:1.3,r:2.4,label:()=>'Kneel at the rock',when:()=>!run,act:async t=>{
    if(!state.magics.length)return t.say('','Cold, and very old. Nothing you know of wants anything from it yet.')
    const k=await t.ask('','What do you lay on the rock?',['A sword','An armor','Nothing']);if(k>1)return;const sword=!k,own=(sword?[...new Set(state.swords)]:[...new Set(state.armors)]).filter(n=>n!==FIRST),map=sword?state.onSword:state.onArmor
-   const i=own.length>1?await t.ask('',sword?'Which sword?':'Which armor?',[...own.map(n=>n+(map[n]?' · '+map[n]:'')),'None']):0;if(i>=own.length)return
-   lay(sword,own[i]);const list=state.magics.filter(m=>m!==map[own[i]]),j=await t.ask('','What should it carry?',[...list.map(m=>(count(offerings[m].item)?m+' · '+magics[m][sword?'sword':'armor']:m+' · needs a '+offerings[m].item)),'Take it back']);strip();if(j>=list.length)return
+   const i=own.length>1?await t.ask('',sword?'Which sword?':'Which armor?',[...own.map(n=>n+(map[n]?' · '+map[n]:'')),'None']):0;if(!own.length){hud.toast('Bring a sword or an armor you took. Not your own.');return}if(i>=own.length)return
+   lay(sword,own[i]);const list=state.magics.filter(m=>m!==map[own[i]]).sort((a,b)=>!!count(offerings[b].item)-!!count(offerings[a].item)),j=await t.ask('','What should it carry?',[...list.map(m=>(count(offerings[m].item)?m+' · '+magics[m][sword?'sword':'armor']:m+' · needs a '+offerings[m].item)),'Take it back']);strip();if(j>=list.length)return
    const want=offerings[list[j]];if(!count(want.item))return t.say('',want.how+' '+want.where)
    await c.begin(sword,own[i],list[j],t)
   }})
+  // You carry what it wants: the slab breathes in that color.
+  beckon(land,c,c.X,top+.3,c.Z,'#fff',()=>{if(run)return false;const m=state.magics.find(m=>count(offerings[m].item));return m&&HUE(m)},4.8,2.8)
   c.tick(dt=>{
+   if(run)light?.tick(dt,run.won?1:run.p||0,run.won)
    dust.u.time.value+=dt*(run?2.2:1);dust.u.scale.value=innerHeight*Math.min(2,devicePixelRatio)*1.87
    if(laid?.q)laid.q.animate(dt,new V(.25,0,0),performance.now()/1000),laid.q.finish()
    if(laid&&run&&Math.random()<dt*9)fx.burst(laid.at.clone().add(new V((Math.random()-.5)*2,.1,(Math.random()-.5)*.7)),{count:1,color:magics[run.m].color,speed:.15,fall:-.7,life:1.2,size:.08,up:.2})

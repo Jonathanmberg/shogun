@@ -197,7 +197,7 @@ function foe(e,P,fight){
   s.move=e.move
  }
  if(e.dead!==undefined&&s.dead===undefined&&!e.fake){
-  if(e.swallowed){}else if(e.rank?.ghost||e.rank?.spirit)play('vanish',{at:e,volume:.8})
+  if(e.swallowed||e.hushed_){}else if(e.rank?.ghost||e.rank?.spirit)play('vanish',{at:e,volume:.8})
   else{play('body_fall',{at:e,delay:e.broken?.6:.45});if(!e.rank?.boss&&Math.random()<.3&&clock-(flags.dyingAt||-9)>1.2){flags.dyingAt=clock;play('dying',{at:e,delay:.7})};if(e.sword?.visible!==false&&Math.random()<.35)play('sword_drop',{at:e,delay:.3,volume:.8})}
  }
  s.dead=e.dead

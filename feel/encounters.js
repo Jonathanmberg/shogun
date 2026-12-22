@@ -98,8 +98,8 @@ export function encounters(land){
   }
   camps.forEach((c,i)=>{c.id='camp '+c.land+' '+i;c.n=3+Math.floor(rand(c.x|0,c.z|0,11)*4);c.captain=rand(c.x|0,c.z|0,12)<.45||c.sin})
   // Captains who carry a letter to a magic: one camp in each of five lands (the castle letter is the first stranger's).
-  const carriers=['reef','bell','puppet','briar','rock'],byLand=['plains','war','cedar','blossom','shore','west','snow']
-  let k=0;for(const id of byLand){if(k>=carriers.length)break;const c=camps.find(c=>c.land===id&&!c.sin);if(!c)continue;c.captain=true;c.letter=carriers[k++];c.gid='(order) '+c.letter;carry(c.letter)}
+  // A clue is only ever found in the land its magic lies in (Jonathan, 2026-12-22).
+  for(const [letter,id] of [['reef','west'],['bell','snow'],['puppet','war'],['briar','war'],['basin','shore'],['lantern','blossom'],['rock','plains']]){const c=camps.find(c=>c.land===id&&!c.sin&&!c.letter);if(!c)continue;c.captain=true;c.letter=letter;c.gid='(order) '+c.letter;carry(c.letter)}
   for(const c of camps){c.gid??='camp '+c.id;world().clearings.push({x:c.x,y:c.z,r:9})}
  }
  function world(){return land.world}
@@ -345,11 +345,8 @@ export function encounters(land){
  // A lone figure standing still in a field, pale and flickering. He has been waiting. He gives you a letter and is gone.
  const MAGIC=['castle','bell','reef','puppet','briar','lantern','basin','rock']
  function nextLetter(){
-  if(!f()['paper:castle'])return 'castle'
-  const m=MAGIC.find(id=>!f()['paper:'+id]&&LETTERS[id]);if(m)return m
-  // Every magic letter held: a Sin's written order, for one whose village you have already freed.
-  for(const s of sins){const v=GATES[s.sin];if(v&&turn(s.sin)&&f()['free:'+v]&&!unlocked(s.sin)&&!f()['paper:order:'+s.sin])return 'order:'+s.sin}
-  return undefined
+  // Only what lies in the land you are in. Nothing here ever says where a Sin sits: that you have to make somebody tell you (informant.js).
+  const here=landAt(P.pos.x,P.pos.z)?.id;return MAGIC.find(id=>{const L=LETTERS[id],s=L&&map.site(L.site);return s&&!f()['paper:'+id]&&!state.magics.includes(L.magic)&&landAt(s.x,s.y)?.id===here})
  }
  const ghostLook=i=>({...dress('old',i),robe:'#a9bab4',body:'#6d7c78',accent:'#cfdcd6',hat:'#8fa19b',rim:'#d8e4df',hair:'#dfe6e2',ghost:true,lite:true})
  function stranger(c,ev,first){

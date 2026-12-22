@@ -47,13 +47,14 @@ export class Chart{
  under(p){const near=(x,z,r)=>{const s=this.screen(x,z);return Math.hypot(s[0]-p[0],s[1]-p[1])<r},way=state.way
   if(way&&near(way[0],way[1],13))return {way:true,text:'Your mark'}
   const told=underPoint(this,p)||this.land.informants?.under(this,p);if(told)return told
-  const q=this.land.goals().find(q=>q.at&&this.lit(...q.at)&&near(q.at[0],q.at[1],q.sin?DOT:q.r?Math.max(14,q.r*this.view.k*.7):14));if(q)return {goal:q,dot:!!q.sin,text:q.sin?q.sin.name+' last known location':q.text||q.name,color:q.color,at:q.at}
+  const q=this.land.goals().find(q=>q.at&&(q.sin||this.lit(...q.at))&&near(q.at[0],q.at[1],q.sin?DOT:q.r?Math.max(14,q.r*this.view.k*.7):14));if(q)return {goal:q,dot:!!q.sin,text:q.sin?q.sin.name+' last known location':q.text||q.name,color:q.color,at:q.at}
   const s=this.map.sites.find(s=>(state.found.includes(s.name)||['village','port'].includes(s.icon))&&this.lit(s.x,s.y)&&near(s.x,s.y,12));if(s)return {text:state.found.includes(s.name)?s.name:s.icon==='port'?'A harbor':'A village',at:[s.x,s.y]}
   return null
  }
  click(p,button){
   const way=this.land.way,u=this.under(p);if(button===2||u?.way)return way.clear()
   if(u?.of)this.land.choose?.(u.of)
+  if(u?.goal)this.land.unchoose?.()
   if(u?.goal){state.track=state.picked=u.goal.id;state.pickedSin=!!u.goal.sin;this.land.lastGoal=null;changed()}const [x,z]=u?.goal?.edge?.(this.land.player.pos)||u?.at||this.world(p);if(way.set(x,z,!u?.goal)){way.plan(this.land.player.pos);this.hit=0}this.onPick?.()
  }
  draw(dt){
@@ -89,7 +90,8 @@ export class Chart{
   land.informants?.draw(g,this)
   if(!land.fire?.at||this.lit(...land.fire.at))land.fire?.draw?.(g,this,t)
   const path=land.way.path;if(path&&state.way){let walk=true;g.lineCap='round';for(let i=Math.max(0,land.way.at||0),n=0;i<path.length;i++,n++){if(!this.lit(path[i][0],path[i][1]))continue;const [x,y]=this.screen(path[i][0],path[i][1]),wet=path[i][2],k=v.k*(path.clear_?1:4),gap=Math.max(1,Math.round(5/k));if(n%gap)continue;const beat=Math.pow(.5+.5*Math.sin(n*.16-t*3.2),3);g.globalAlpha=.4+.6*beat;g.fillStyle=wet?'#9fd0e0':'#fff4d8';g.beginPath();g.arc(x,y,wet?1:1.35+.5*beat,0,7);g.fill()}}
-  const goal=land.goalStep()[2];for(const q of land.goals()){if(!q.at||q.paint||!this.lit(...q.at))continue;const [x,y]=this.screen(...q.at),on=goal?.id===q.id;if(on){g.globalAlpha=.35+.25*Math.sin(t*2.4);g.strokeStyle=q.color;g.lineWidth=1;g.beginPath();g.arc(x,y,13+1.5*Math.sin(t*2.4),0,7);g.stroke()}mark(x,y,on?7:5.5,q.color,on?1:.8,on)}
+  const goal=land.goalStep()[2];for(const q of land.goals()){if(!q.at||q.paint||!q.sin&&!this.lit(...q.at))continue; // where a Sin was last seen shows even over dark land
+   const [x,y]=this.screen(...q.at),on=goal?.id===q.id;if(on){g.globalAlpha=.35+.25*Math.sin(t*2.4);g.strokeStyle=q.color;g.lineWidth=1;g.beginPath();g.arc(x,y,13+1.5*Math.sin(t*2.4),0,7);g.stroke()}mark(x,y,on?7:5.5,q.color,on?1:.8,on)}
   drawPoints(g,this,t)
   if(state.way&&this.lit(...state.way)){const [x,y]=this.screen(...state.way);g.strokeStyle='#fff4d8';g.lineWidth=1.5;const r=(t*.55)%1;g.globalAlpha=1-r;g.beginPath();g.arc(x,y,4+20*r,0,7);g.stroke();g.globalAlpha=1;g.beginPath();g.moveTo(x-5,y-5);g.lineTo(x+5,y+5);g.moveTo(x+5,y-5);g.lineTo(x-5,y+5);g.stroke()}
   {const [x,y]=this.screen(p.x,p.z),a=land.player.yaw,t=performance.now()/1000%1.6/1.6;g.save();g.translate(x,y)

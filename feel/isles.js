@@ -112,8 +112,8 @@ export function isles(land){
   // She tells you what one of them does, in her own hand, and where it is if you have not been there.
   c.use({x:her.pos.x,z:her.pos.z,r:2.6,label:()=>'Ask about the magic',when:()=>!fight.hostile.length,act:async h=>{
    const F=f(),n=names[(F.witch=(F.witch||0))%names.length],mine=state.magics.includes(n);F.witch++;const q=flames.find(q=>q.n===n);fx.burst(q.m.position.clone(),{count:40,color:magics[n].color,speed:1.6,up:1.4,fall:-.4,life:1.3,size:.09})
-   await speak('The woman',TOLD[n]);await h.letter(n,'On a sword. '+magics[n].sword+'\n\nIn armor. '+magics[n].armor+'\n\n'+(mine?'It knows you already.':'It waits at '+magics[n].site+'. It wants something from you first.'))
-   if(!mine){const id=Object.keys(LETTERS).find(k=>LETTERS[k].magic===n);if(id&&!F['paper:'+id])await land.paper(id)}
+   await speak('The woman',TOLD[n]);await h.letter(n,'On a sword. '+magics[n].sword+'\n\nIn armor. '+magics[n].armor+'\n\n'+(mine?'It knows you already.':'It wants something from you first.'))
+   if(!mine){const id=Object.keys(LETTERS).find(k=>LETTERS[k].magic===n);if(id==='basin'&&!F['paper:'+id])await land.paper(id)} // the only one that lies in her own waters
    changed();save()}})
  })
 

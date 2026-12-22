@@ -4,7 +4,7 @@
 import {state,changed,note,count} from './state.js'
 import {lands,landAt,dead,turn,wilds,scenes} from './territories.js'
 import {sins} from './sins.js'
-import {ORDERS,carry} from './letters.js'
+import {ORDERS} from './letters.js'
 
 // The seven, as the player comes to know them. line: what his land looks like. lands order: nearest first.
 export const SEVEN={
@@ -18,13 +18,15 @@ export const SEVEN={
 }
 export const sinOf=id=>sins.find(s=>s.sin===id)
 // ---------------- the way to each Sin ----------------
-// A Sin is locked until one village in his land is free. Its officer carries his written order: take it, and you know where he is.
+// Nobody writes down where a Sin sits (Jonathan, 2026-12-22). One of his soldiers has to tell you, on his knees (informant.js): one Sin at a
+// time, in their order, and only once you have freed one more village than you have killed Sins.
 export const GATES={Greed:'Karasawa',Wrath:'Yuzen Village',Envy:'Sugimori',Gluttony:'Hanada',Sloth:'Isohama',Lust:'Okuyuki',Pride:'Sazanami Harbor'}
 const RED='#ff5f4d',short=v=>v.replace(/ (Village|Harbor)$/,'')
 // Unlocked once the order has been read to the end (the unread flag drops when the page is put down).
-export const unlocked=sin=>!!(state.flags['sin:'+sin]||state.flags['paper:order:'+sin]&&!state.flags['unread:order:'+sin])
+export const unlocked=sin=>!!(state.flags['sin:'+sin]||state.flags['named:'+sin]||state.flags['paper:order:'+sin]&&!state.flags['unread:order:'+sin])
+export const nextSin=()=>{const l=lands.find(l=>l.sin&&!dead(l));return l&&!unlocked(l.sin)&&Object.keys(state.flags).filter(k=>k.startsWith('free:')&&state.flags[k]).length>state.sins?l.sin:null}
 // Why he will not face you yet.
-export const notYet=sin=>{const n=lands.find(l=>l.sin&&!dead(l));return !turn(sin)?n.who+' comes first.':state.flags['free:'+GATES[sin]]?'Somebody is on the way with his orders.':'Free '+short(GATES[sin])+' first. His orders are there.'}
+export const notYet=sin=>{const n=lands.find(l=>l.sin&&!dead(l));return !turn(sin)?n.who+' comes first.':nextSin()===sin?'Make one of his men talk first.':'Free a village first. Then make one of his men talk.'}
 // What a locked Sin says when you find him early. Text only.
 export const LOCKED={
  Greed:'Genzō: Nobody has paid me to see you. Off my bridge.',
@@ -45,13 +47,10 @@ const ORDER={
  Pride:['To the officer holding Sazanami','He is to come to the islands, alone. Give him a boat if he has none.\n\nI let him go once because I was told to. Nobody is telling me now.','Masanori, on Tsukimi Islands']
 }
 for(const s of sins){const o=ORDER[s.sin];if(!o)continue;const id='order:'+s.sin
- ORDERS[id]={order:s.sin,title:'An order with '+s.name+'’s seal',to:o[0],text:o[1],sign:o[2],find:s.name,line:'Kill '+s.name+', Sin of '+s.sin,at:s.at}
- carry(id,'Folded inside his armor, under the seal of '+s.name+'.')}
-// The goal while a Sin is locked: free his village, then take the order from where the officer fell.
+ ORDERS[id]={order:s.sin,title:'An order with '+s.name+'’s seal',to:o[0],text:o[1],sign:o[2],find:s.name,line:'Kill '+s.name+', Sin of '+s.sin,at:s.at}}
+// The goal while the next Sin is still a name: make somebody say where he is.
 function gateGoal(land,l){
- const v=GATES[l.sin],f=state.flags;if(!v||!turn(l.sin))return null;const site=land.map.site(v);if(!site)return null
- const at=f['drop:order:'+l.sin];if(at)return {id:'order:'+l.sin,text:'Take the order from the officer',at:[...at],color:RED,name:'The officer'}
- return null
+ return nextSin()===l.sin?{id:'order:'+l.sin,text:'Make a soldier talk',color:RED,name:l.who}:null
 }
 export function gateGoals(land,l){return gateGoal(land,l)}
 // Every village the Shogun's men hold. None is a goal until you have come upon it: you roam, you see the smoke, you go and look.
@@ -62,20 +61,18 @@ function rescueGoals(land){const out=[];for(const v of HELD){if(!raided(v))conti
 // Wires the village side once: a freed gate village leaves the order on its officer; an old save with the village already free gets it handed over.
 function wire(land){
  if(land.gates_)return;land.gates_=true
- land.freed=(name,x,z)=>{const sin=Object.keys(GATES).find(k=>GATES[k]===name);if(state.track==='free:'+name)state.track=null;if(!sin||unlocked(sin)||!turn(sin)){land.lastGoal=null;changed();return}state.flags['drop:order:'+sin]=[x,z];state.track='order:'+sin;land.lastGoal=null;land.goalNow?.();land.after(4,()=>land.hud.toast('He carried something. Search the officer.'));changed()}
+ land.freed=(name,x,z)=>{if(state.track==='free:'+name)state.track=null;state.flags['free:'+name]=true;const sin=nextSin();land.lastGoal=null;changed();land.goalNow?.()}
  let t=0
  land.systems.push(dt=>{if((t-=dt)>0)return;t=1;const f=state.flags;if(!f.prologue||land.quiet||land.staged)return
   // Coming upon a village under attack: within 60 m, it becomes the task (even mid-fight or mid-banner; the card waits).
   const P=land.player.pos
   for(const v of HELD){if(f['raid:'+v]||f['free:'+v])continue;const s=land.map.site(v);if(!s||Math.hypot(s.x-P.x,s.y-P.z)>60)continue
-   f['raid:'+v]=true;state.track='free:'+v;land.lastGoal=null;changed();land.goalNow();land.raidCard_=v;break}
+   f['raid:'+v]=true;if(!state.track&&!f.point)state.track='free:'+v;land.lastGoal=null;changed();land.goalNow();land.raidCard_=v;break}
   if(land.busy||land.reading||land.hud.foe)return
   if(land.raidCard_){const v=land.raidCard_;land.raidCard_=null;const g=land.goals().find(q=>q.id==='free:'+v);if(g&&!f['free:'+v]){land.hud.card({big:short(v),small:'Under attack',lines:[g.why],color:RED,goal:g.text});return}}
   for(const sin of Object.keys(GATES)){
    // Taken: the Sin is unlocked. Track him unless you are following something else.
-   if(unlocked(sin)&&!f['sin:'+sin]&&!f['opened:'+sin]){f['opened:'+sin]=true;const g=state.track;if(!g||g==='free:'+GATES[sin]||g==='order:'+sin||!land.goals().some(q=>q.id===g))state.track=sin;land.lastGoal=null;land.hud.toast(sinOf(sin).place+' is on your map now.');land.refresh?.('sin:'+sin);changed();land.goalNow();return}
-   // His village was freed before it was his turn (or in an old save): the order is brought to you once the Sin before him is dead.
-   if(turn(sin)&&f['free:'+GATES[sin]]&&!unlocked(sin)&&!land.isles?.school&&!f['drop:order:'+sin]&&!f['brought:'+sin]){f['brought:'+sin]=true;land.paper('order:'+sin,'Someone from '+short(GATES[sin])+' has followed you. “It was on the officer. We cannot read it.”');return}
+   if(unlocked(sin)&&!f['sin:'+sin]&&!f['opened:'+sin]){f['opened:'+sin]=true;f.checkMap=true;land.lastGoal=null;land.hud.toast(sinOf(sin).place+' is on your map now.');land.refresh?.('sin:'+sin);changed();land.goalNow();return}
   }})
 }
 
@@ -98,7 +95,7 @@ export function explain(list,land){
  for(const g of list){
   const id=g.id||''
   if(id.startsWith('free:')){const v=id.slice(5),l=landAt(...g.at);Object.assign(g,{why:'The Shogun’s men are burning '+short(v)+'. Kill their officer and the rest run.',where:short(v)+(l?' · '+l.name:''),big:short(v),small:'Under attack'});continue}
-  if(id.startsWith('order:')){const s=sinOf(id.slice(6));Object.assign(g,{why:'He was carrying orders. Somebody sent him.',where:GATES[s.sin]?short(GATES[s.sin]):''});continue}
+  if(id.startsWith('order:')){Object.assign(g,{why:'Some give up when they are beaten. One of them knows where '+sinOf(id.slice(6)).name+' is.',where:''});continue}
   const s=sinOf(id);if(s){const l=landOfSin(id);Object.assign(g,{sin:s,color:RED,text:'Kill '+s.name+', Sin of '+s.sin,why:(state.flags['paper:order:'+id]?'The order came from '+(/’s /.test(s.place)?'':'the ')+s.place+'. ':'')+SEVEN[id],where:s.place+' · '+l.name,big:s.name,small:s.title+' · Sin of '+s.sin});continue}
   if(id.startsWith('armor:'))g.why=ARMOR[id.slice(6)]
   else if(id==='curse')g.why='You know the Rift now. He is still waiting where he won.'

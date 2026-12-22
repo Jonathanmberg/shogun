@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import {dress} from './people.js'
 import {models as trees,material as treeMaterial} from './nature.js'
+import {knows} from './letters.js'
 import {state,save,note,give,take,count,befriend,has,changed,trust,now,tier,learn,FIRST} from './state.js'
 import {magics,items,skills,skillOf,armors,swords} from './data.js'
 import {buildVillage,villageStages} from './vkit.js'
@@ -28,7 +29,7 @@ export function places(land){
  const door=(c,s,lines)=>s&&c.use({x:s.door[0],z:s.door[1],r:1.3,label:()=>'Knock',when:()=>state.clock>.8||state.clock<.25,act:async t=>{await t.say('',fresh(null,lines||['Someone inside puts out the lamp.','A child asks who it is. Nobody answers.','The door opens the width of one eye, then closes.']))}})
  const dock=(c,dx,dz,here)=>async t=>{
   const list=[['Sazanami Harbor',S('Sazanami Harbor')],['Kiyomi Harbor',S('Kiyomi Harbor')],['Tsukimi Islands',S('Tsukimi Islands')],['Enoshima Island',S('Enoshima Island')]]
-  if(state.flags.boats)list.push(...['Blind Reef','Red Basin','White Bell','Split Lantern','Briar Isle','Puppet Isle'].map(n=>[n,S(n)]))
+  if(state.flags.boats)list.push(...['Blind Reef','Red Basin','White Bell','Split Lantern','Briar Isle','Puppet Isle'].filter(n=>knows(Object.keys(magics).find(m=>magics[m].site===n))).map(n=>[n,S(n)]))
   if(state.flags.moonwell)list.push(['Moonwell Grotto',S('Moonwell Grotto')]);if(state.flags.skiff)list.push(['Empty Graves',S('Empty Graves')])
   const open=list.filter(l=>l[0]!==here&&(!l[2]||l[2]())),free=trust('Sazanami Harbor')==='Sheltered',i=await t.ask(here?'Ferryman':'',here?'Where to? '+(free?'No charge for you.':'Four coins. I do not ask and you do not tell.'):'The boat is still tied where you left it.',[...open.map(l=>l[0]),'Stay'])
   if(i>=open.length)return;if(here&&!free){if(state.coins<4&&take('Sake')){await t.say('Ferryman','Sake. That also floats.')}else if(state.coins<4){await t.say('Ferryman','Four. I can count too.');return}else state.coins-=4}
@@ -159,9 +160,9 @@ export function places(land){
   const R=24;for(const [a,b,br] of [[[-R,-R],[-6,-R],.5],[[6,-R],[R,-R],.8],[[R,-R],[R,-5],.4],[[R,7],[R,R],.7],[[-R,R],[-R,-R],.55]]){wall(c,...a,...b,(...p)=>c.at(0,0).rampart(...p,3.8,br))}
   const k=c.spot(13,13,-1.9,15);if(k)c.b.keep(11,3,.6)
   for(let i=0;i<5;i++)c.at(9+i*1.5,13,PI).armorStand(i%2?'#4d5a62':'#5d646a','#8fa4ad');put(c,-12,14,0,.8).stoneLamp(false);put(c,13,-10,0,.8).stoneLamp(false);for(let i=0;i<6;i++)c.at(-17+i*2.3,17+i%2).grave(.8,'#70726c',.07*(i-3))
-  const s=c.spot(6,5,2.7,17);if(s){c.b.house({w:6,d:5,ruin:1,lit:false});c.use({x:s.x,z:s.z,r:2.4,label:()=>'Turn over the nameplates',when:()=>!state.flags.boats,act:async t=>{await t.say('','Six boards, six names, worn smooth where a thumb goes. On the back of each is a bearing cut with a knife.');state.flags.boats=true;note('Six bearings','Blind Reef, southwest of Sazanami. Red Basin, west of Tsukimi. White Bell, east of the snow. Split Lantern, northeast of Kiyomi. Briar Isle and Puppet Isle, far south. The ferrymen can take me.');t.toast('The ferrymen can now take you to six islands.')}})}
+  const s=c.spot(6,5,2.7,17);if(s){c.b.house({w:6,d:5,ruin:1,lit:false});c.use({x:s.x,z:s.z,r:2.4,label:()=>'Turn over the nameplates',when:()=>!state.flags.boats,act:async t=>{await t.say('','Six boards, six names, worn smooth where a thumb goes. On the back of each is a bearing cut with a knife.');state.flags.boats=true;note('Six bearings','Six boats that never came back. A ferryman can read the bearings, once I know which one I am looking for.');t.toast('The ferrymen can take you to the islands you have heard of.')}})}
   c.at(0,1).bell(3.4,'#4f5a58')
-  land.trials.Death(c)
+  land.trials.Death(c);land.trials.Helm(c)
   c.group('hollow',[['Hollow Guard',8,9],['Hollow Guard',-9,7],['Hollow Guard',-6,-10],['Hollow Guard',11,-7]],{again:0,aware:false}) // back every time you come back
   // Their captain. While Death magic still wants his jaw he always comes, also right after the trial; otherwise now and then.
   const wants=()=>state.magics.includes('Death')&&!count('Loose Jaw')&&![...Object.values(state.onSword),...Object.values(state.onArmor)].includes('Death')

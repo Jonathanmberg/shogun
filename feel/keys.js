@@ -42,10 +42,10 @@ export function setFamily(f){if(!['pc','ps','xbox'].includes(f)||f===device.fami
 export const onPad=()=>device.family!=='pc'
 // The pad layout (pad.js reads the same table). Text, never pictures: the HUD font draws them.
 export const PAD={
- ps:{up:'L↑',down:'L↓',left:'L←',right:'L→',dash:'╳',block:'△',sneak:'R3',interact:'□',finish:'R1',magic:'L1',rift:'L2',tech1:'←',tech2:'↑',tech3:'→',item:'↓',
-  eagle:'L3',stance:'○',hide:'Hold ○',camera:'Hold TOUCHPAD',gear:'OPTIONS',map:'TOUCHPAD',menu:'OPTIONS',music:'Options',attack:'R2',pause:'Hold OPTIONS',ok:'╳',back:'○',look:'R-stick',move:'L-stick'},
- xbox:{up:'L↑',down:'L↓',left:'L←',right:'L→',dash:'A',block:'Y',sneak:'RS',interact:'X',finish:'RB',magic:'LB',rift:'LT',tech1:'←',tech2:'↑',tech3:'→',item:'↓',
-  eagle:'LS',stance:'B',hide:'Hold B',camera:'Hold VIEW',gear:'MENU',map:'VIEW',menu:'MENU',music:'Options',attack:'RT',pause:'Hold MENU',ok:'A',back:'B',look:'R-stick',move:'L-stick'}}
+ ps:{up:'L↑',down:'L↓',left:'L←',right:'L→',dash:'R2',block:'△',sneak:'R3',interact:'╳',finish:'R1',magic:'L1',rift:'L2',tech1:'←',tech2:'↑',tech3:'→',item:'↓',
+  eagle:'L3',stance:'○',hide:'Hold ○',camera:'Hold TOUCHPAD',gear:'OPTIONS',map:'TOUCHPAD',menu:'OPTIONS',music:'Options',attack:'□',pause:'Hold OPTIONS',ok:'╳',back:'○',look:'R-stick',move:'L-stick'},
+ xbox:{up:'L↑',down:'L↓',left:'L←',right:'L→',dash:'RT',block:'Y',sneak:'RS',interact:'A',finish:'RB',magic:'LB',rift:'LT',tech1:'←',tech2:'↑',tech3:'→',item:'↓',
+  eagle:'LS',stance:'B',hide:'Hold B',camera:'Hold VIEW',gear:'MENU',map:'VIEW',menu:'MENU',music:'Options',attack:'X',pause:'Hold MENU',ok:'A',back:'B',look:'R-stick',move:'L-stick'}}
 export const padName=(a,f=device.family)=>(PAD[f]||PAD.ps)[a]||a
 export const name=action=>onPad()?padName(action):label(K[action])
 // Mouse words, said for the pad. Longest first.

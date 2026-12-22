@@ -18,7 +18,7 @@ const side={
 const sealed={
  Combat:['Unbroken Circle','One block throws every attacker around you off balance.','White Bell','Fear','Stand at the bell with one health and block seven blows.'],
  Execution:['Five Graves','An execution strikes up to three enemies.','Ruined Castle','Death','Lay five name tags before the empty armor.'],
- Stealth:['No Shadow','Stay hidden for four seconds after a silent kill.','Blind Reef','Darkness','Reach the dead lamp without being seen.'],
+ Stealth:['No Shadow','Stay hidden for four seconds after a silent kill.','Blind Reef','Darkness','He stands on the reef again. Beat him with one health.'],
  Survival:['The Debt','Once between rests, stand up after a fatal blow.','Split Lantern','Curse','Let the second shadow strike you, then cut its cord.'],
  Hunting:['Borrowed Eyes','V lets you see through an enemy far away.','Puppet Isle','Possession','Wear the gatekeeper’s mask until the strings go slack.']
 }
@@ -84,13 +84,13 @@ export const items={
 }
 // What each magic wants carried to the black rock, and the only way to get it.
 export const offerings={
- Blood:{item:'Warm Heart',how:'From a living captain. Beat him without being touched once.',where:'Captains hold the camps and roads.'},
+ Blood:{item:'Warm Heart',how:'The man at the red post carries it.',where:''},
  Death:{item:'Loose Jaw',how:'From a Hollow Captain.',where:'One walks the Ruined Castle.'},
- Darkness:{item:'Black Wick',how:'From a masked one that never saw you.',where:'They gather at Snowfield Pass.'},
- Fear:{item:'Cut Tongue',how:'From a mourner, silenced within eight seconds.',where:'One weeps at Snowfield Pass.'},
- Curse:{item:'Nailed Doll',how:'Inside a puppet. End it with one heavy cut or it breaks.',where:'They walk on Kanzan Range.'},
- Torment:{item:'Wet Rope',how:'From a drowned one that had its hands on you.',where:'They come up where the water is still.'},
- Possession:{item:'Cut Face',how:'From a Hatamoto. Only an execution leaves it whole.',where:'They guard the fortress and the last road.'}
+ Darkness:{item:'Black Wick',how:'The dead in the old castle leave it, once the helmet hangs there.',where:''},
+ Fear:{item:'Cut Tongue',how:'They leave it at the silent bell.',where:''},
+ Curse:{item:'Nailed Doll',how:'They leave it at the black gate.',where:''},
+ Torment:{item:'Wet Rope',how:'They leave it at the drowned well.',where:''},
+ Possession:{item:'Cut Face',how:'The man in the empty armor wears it.',where:''}
 }
 export const pairs=[
  {sword:'Blood',armor:'Curse',text:'Surviving the fatal blow starts bloodlust.'},

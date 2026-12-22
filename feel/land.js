@@ -81,7 +81,7 @@ export class Land{
   // Skill points come only from people and things worth fearing (Jonathan, 2026-12-22): captains, bounty hunters, men who
   // killed you before, a ghost captain, the seven (stories.js), and every fifth ghost.
   if(!e.fake){const r=e.rank,ghost=r.ghost||r.spirit
-   if(e.rival||e.bounty||r.captain&&(!ghost||r.name==='Hollow Captain'||r.shade))grantPoint(1,e.bounty?'The hunter is dead.':ghost?'It is quiet now.':r.captain?'The captain is dead.':'He is dead.')
+   if(e.rival||e.bounty||r.captain&&(!ghost||r.name==='Hollow Captain'||r.shade))grantPoint(1,e.waits_?'He is dead.':e.bounty?'The hunter is dead.':ghost?'It is quiet now.':r.captain?'The captain is dead.':'He is dead.')
    else if(ghost&&!r.boss){state.flags.ghosts=(state.flags.ghosts||0)+1;if(state.flags.ghosts%5===0)grantPoint(1,'Five of the dead lie down again.')}}
   this.beaten(e);e.onFall?.();changed()
  }
@@ -175,10 +175,15 @@ export class Land{
   const all=this.goals(),P=this.player.pos,here=landAt(P.x,P.z)?.id||this.in_?.id,local=g=>!g.at||!here||landAt(g.at[0],g.at[1])?.id===here
   const ok=g=>local(g)||g.id===state.picked&&!g.sin||g.id===state.picked&&g.sin&&state.pickedSin
   const g=all.find(g=>g.id===state.track&&ok(g))||all.find(local)
+  // Inside a trial: what to do there. Then the magic you chose. Only pressing a letter or a spot on the map changes the mission (Jonathan, 2026-12-22).
+  if(this.trial_)return [this.trial_.text,null,{id:'trial',color:'#fff4d8',...this.trial_}]
+  const m=this.mission?.(),look=()=>['Check your map',null,{id:'map',text:'Check your map',why:'There is a new place on it.',color:'#fff4d8'}];if(m)return state.flags.checkMap?look():[m.text,m.at,m]
   // Something new was put on the map and you have not looked yet (points.js news). A village under attack, an order to pick up and the Sin you hunt keep their line; the note goes under it (goalNow).
-  if(state.flags.checkMap&&!g?.sin&&!/^(free:|order:|siege)/.test(g?.id||''))return ['Check your map',null,{id:'map',text:'Check your map',why:'There is a new place on it.',color:'#fff4d8'}]
+  if(state.flags.checkMap&&!g?.sin&&!/^(free:|order:|siege)/.test(g?.id||''))return look()
   return g?[g.text,g.at,g]:[state.flags.shogun?'Without him, the war comes back':'',null]
  }
+ // The one line that says what a trial wants. No text: the trial is over.
+ trial(text,why=''){this.trial_=text?{text,why}:null;this.lastGoal=null;this.goalNow()}
  goalText(){return this.goalStep()[0]}
  goalPlace(){return this.goalStep()[1]}
  goalNow(){if(this.way&&!this.way.want)this.way.want=()=>{const [t,at,g]=this.goalStep();return t&&at?(via(this,g)?.at||at):null};const [t,,g]=this.goalStep();if(!this.quiet&&t!==this.lastGoal){this.lastGoal=t;if(t)this.hud.task(t,state.flags.checkMap&&(g?.sin||/^order:/.test(g?.id||''))?'There is a new place on your map.':g?.where&&g.sin?g.where:g?.why,g?.color);else this.hud.task('');tell(this,g)}}

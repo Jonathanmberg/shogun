@@ -15,7 +15,7 @@ const CONTROLS=[
 const controls=()=>{if(onPad())return padRows();const k=keyName,w=k('up')+' '+k('left')+' '+k('down')+' '+k('right');return [
  ['Move',w],['Cut','Click, four in a row'],['Lunge','Hold click'],['Guard breaker','Click, then hold click'],['Cut through',k('dash')+', then click'],['Point, after a block',k('block')+' in time, then click'],['Step back cut',k('down')+' and click, mid-string'],['Block',k('block')+', just before the blow'],['Dash',k('dash')],
  ['Stance','Hold right click, then click'],['Dash cut','Shift and click'],
- ['Finish him',k('finish')],['A man on his knees',k('finish')+' kill, '+k('rift')+' humiliate or interrogate'],['Sword magic',k('magic')+', when the bar is full'],['Choose sword magic','Shift and '+k('magic')],
+ ['Finish him',k('finish')],['Kill from behind','Sneak, then '+k('finish')],['A man on his knees',k('finish')+' kill, '+k('rift')+' humiliate or interrogate'],['Sword magic',k('magic')+', when the bar is full'],['Choose sword magic','Shift and '+k('magic')],
  ['Combat arts',k('tech1')+'  '+k('tech2')+'  '+k('tech3')],['Items','Wheel to choose, '+k('item')+' to use'],['Sneak',k('sneak')],['Interact',k('interact')],
  ['Eagle eye',k('eagle')],['Change stance',k('stance')],['Hide your face',k('hide')],['Gear',k('gear')],['Map',k('map')],['Menu',k('menu')],['Camera',k('camera')],['Music',k('music')],['Pause','Esc']]}
 const HOW=[
@@ -24,7 +24,7 @@ const HOW=[
  ['Sword strings','Four cuts, and the fourth turns all the way round. Hold the second or third to break a guard. Cut out of a dash and you go through him. Cut right after a clean block and he gets the point.'],
  ['Resolve','The diamonds under your health. Kills and clean blocks fill them. Executions and some combat arts spend them.'],
  ['Bosses','They strike in quick strings, then tire. Watch the ground: red marks where they will land. Hit them when they are winded.'],
- ['Sneaking','Shift to crouch. In tall grass you are hard to see. Come from behind and click to kill without a sound.'],
+ ['Sneaking','Shift to crouch. In tall grass you are hard to see. Come up behind a man who has not seen you, or wait for him in the grass, and Q kills him without a sound. A captain only loses half his health, and then he fights you.'],
  ['People','Press E to talk. You are never held there: walk away whenever you like. Whoever you save is not gone.'],
  ['Growing','Points from kills and freed villages buy skills in the menu, and a skill always works. Combat arts are taught by people out in the land. Choose three for 1, 2 and 3 on the Arts page.'],
  ['Magic','Bring what you find to the Black Rock on the lake and kneel. Each ritual asks for something different.'],
@@ -45,7 +45,7 @@ export class Pause{
   this.page.className=what||'';this.opts=null;if(!what){this.page.innerHTML='';return}
   if(what==='stances'){stancePage(this.page,t=>this.toast(t));return}
   if(what==='options'){this.opts=new Options(this.page,{where:'pause',back:()=>this.show(null),toast:t=>this.toast(t)});return}
-  const rows=what==='controls'?controls().map(([a,b])=>`<p><span>${a}</span><kbd>${b}</kbd></p>`):HOW.map(([a,b])=>`<p><b>${a}</b>${onPad()?padWords(b).replace(/\bPress M\b/,'Press '+padName('map')).replace(/\bPress V\b/,'Press '+padName('eagle')).replace(/\bQ finishes\b/,padName('finish')+' finishes').replace(/^Press E\b/,'Press '+padName('interact')).replace(/^Shift to crouch/,padName('sneak')+' to crouch'):b}</p>`)
+  const rows=what==='controls'?controls().map(([a,b])=>`<p><span>${a}</span><kbd>${b}</kbd></p>`):HOW.map(([a,b])=>`<p><b>${a}</b>${onPad()?padWords(b).replace(/\bPress M\b/,'Press '+padName('map')).replace(/\bPress V\b/,'Press '+padName('eagle')).replace(/\bQ (finishes|kills)\b/,padName('finish')+' $1').replace(/^Press E\b/,'Press '+padName('interact')).replace(/^Shift to crouch/,padName('sneak')+' to crouch'):b}</p>`)
   this.page.innerHTML=`<h3>${what==='controls'?'Controls':'How to play'}</h3>`+rows.join('')
  }
  act(a){

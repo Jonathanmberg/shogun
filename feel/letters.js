@@ -8,7 +8,7 @@ import {magics,offerings} from './data.js'
 import {dress,Person} from './people.js'
 import {move} from './fighter.js'
 import {ROCK} from './rock.js'
-import {turn} from './territories.js'
+import {turn,landAt,ISLES} from './territories.js'
 import {glyphs} from './ascii.js'
 import {Hud} from './hud.js'
 import {letterArt} from './letterart.js'
@@ -33,7 +33,7 @@ export const LETTERS={
   sign:'by the hand of Daigo’s steward',find:'the lantern island',line:'Sail northeast of Kiyomi Harbor to the lantern island'},
  briar:{magic:'Torment',site:'Briar Isle',title:'A letter kept in a rice jar',to:'Mother,',
   text:'They make us row the drowned out to the island of thorns, south of here across the water. We tie them to the briars so they cannot walk back.\n\nLast night one of them untied me.\n\nDo not wait for me at the shore.',
-  sign:'Your son, Daisuke',find:'the island of thorns',line:'Cross the water south of Shiori to the island of thorns'},
+  sign:'Your son, Daisuke',find:'the island of thorns',line:'Cross the water in the south-east to the island of thorns'},
  puppet:{magic:'Possession',site:'Puppet Isle',title:'Pinned under a bowl',to:'To the next one who carves for them',
   text:'Do not go to the island south of the River Outpost, past the coast. The theatre there has no audience. The masks wear the players.\n\nI gave them my face so they would let me row home. I am writing this with someone else’s hands.\n\nIf the strings go slack, run.',
   sign:'[no name. The ink is not ink.]',find:'the theatre island',line:'Sail south of the River Outpost to the theatre island'},
@@ -42,15 +42,26 @@ export const LETTERS={
   sign:'Your master, who did not come back',find:'the black rock',line:'Search the lake island for the black rock'}
 }
 // Where the ones a ritual wants are found. The region is drawn around this, never on the enemy.
-export const HUNT={Blood:[1320,830,'the war camps','Captains, at the war camps east of Mizu'],Death:[570,750,'the ruined castle','A Hollow Captain, in the ruined castle'],Darkness:[709,83,'Snowfield Pass','A masked one, at Snowfield Pass'],Fear:[709,83,'Snowfield Pass','A mourner, at Snowfield Pass'],
+export const HUNT={Blood:[1320,830,'the war camps','Captains, at the war camps east of Mizu'],Death:[570,750,'the ruined castle','A Hollow Captain, in the ruined castle'],Darkness:[582,763,'the old castle','From the ones in the old castle. Touch his helmet again'],Fear:[709,83,'Snowfield Pass','A mourner, at Snowfield Pass'],
  Curse:[1275,175,'Kanzan Range','A puppet, on Kanzan Range'],Torment:[826,343,'the still water','A drowned one, in the Kirisawa Marshes'],Possession:[1628,357,'the fortress','A Hatamoto, at Higashi Fortress']}
+export const CASTLE=[582,763]
+// The second place of each magic (seconds.js sets at). thing: what you win at the first. find: as the letter would say it.
+export const SECOND={
+ Blood:{thing:'The red cloth',find:'the red post',go:'Tie the red cloth to the old post',verb:'Tie the red cloth',fight:['Beat the man in red','He has come for his cloth.'],again:'From the man at the red post. Call him again.'},
+ Fear:{thing:'The bell’s tongue',find:'the silent bell',go:'Hang the tongue in the silent bell',verb:'Hang the bell’s tongue',fight:['Put them all down','They heard it.'],again:'From the ones at the silent bell. Ring it again.'},
+ Curse:{thing:'The cut cord',find:'the black gate',go:'Tie the cord to the black gate',verb:'Tie the cord',fight:['Cut them all down','Something is pulling them.'],again:'From the ones at the black gate. Call them again.'},
+ Torment:{thing:'The broken lock',find:'the drowned well',go:'Drop the lock in the drowned well',verb:'Drop the lock',fight:['Put them back down','Do not let them hold you.'],again:'From the ones in the drowned well. Call them again.'},
+ Possession:{thing:'The warm mask',find:'the empty armor',go:'Put the mask on the empty armor',verb:'Hang the warm mask',fight:['Beat the man behind the mask','It was never empty.'],again:'From the man in the empty armor. Call him again.'}}
 const riteText={Death:'It wants a jaw that still tries to say its name.',Darkness:'It wants a wick that burns dark.',Blood:'It wants a heart that has not stopped.',Fear:'It wants a tongue that moves when somebody lies.',Curse:'It wants the doll that lives inside a puppet.',Torment:'It wants a rope that never dries.',Possession:'It wants a face. Not yours. Not yet.'}
 const bound=m=>Object.values(state.onSword).includes(m)||Object.values(state.onArmor).includes(m)
+// You know of a magic (or a person who can teach) only from its letter, from somebody you made talk, or because you stood there yourself.
+export const idOf=m=>Object.keys(LETTERS).find(k=>LETTERS[k].magic===m)
+export const knows=m=>{const F=f();if(ISLES[m])return !!(F['clue:'+m]||F['paper:isle_'+m]||state.found.includes(ISLES[m][0]));const id=idOf(m);return state.magics.includes(m)||!!F['clue:'+m]||!!F['paper:'+id]||state.found.includes(LETTERS[id].site)}
 // Written orders the Sins send to their officers (missions.js fills this): taking one unlocks that Sin.
 export const ORDERS={}
 export function letter(id){
  if(LETTERS[id])return LETTERS[id];if(ORDERS[id])return ORDERS[id];const m=id.slice(5),o=offerings[m],h=HUNT[m]
- return {rite:m,title:'The ritual of '+m,to:'What the rock wants',text:riteText[m]+' '+o.item+'.\n\n'+o.how+' '+o.where+'\n\nLay it on the black rock in the lake, with a sword or armor beside it. Then pay what it asks. It always asks.',sign:'[copied from the stones of '+magics[m].site+']'}
+ return {rite:m,title:'The ritual of '+m,to:'What the rock wants',text:riteText[m]+' '+o.item+'.\n\n'+o.how+(o.where?' '+o.where:'')+'\n\nLay it on the black rock in the lake, with a sword or armor beside it. Then pay what it asks. It always asks.',sign:'[copied from the stones of '+magics[m].site+']'}
 }
 const ROCKC='#a89fb5',color=id=>{const L=letter(id);return L.color?L.color:L.order?'#ff5f4d':L.rock?ROCKC:magics[L.rite||L.magic].color}
 const hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return ()=>{h=Math.imul(h^h>>>15,2246822507);h=Math.imul(h^h>>>13,3266489909);return ((h^=h>>>16)>>>0)/4294967296}}
@@ -59,6 +70,8 @@ function step(id){
  const L=letter(id);if(L.verse)return {done:'A circle on your map',find:'it'};if(L.order)return state.flags['sin:'+L.order]?{done:'Dead'}:{find:L.find,at:L.at}
  if(L.rite){const m=L.rite,o=offerings[m];if(bound(m)||f()['final:'+m])return {done:'Done'};if(!count(o.item)){const h=HUNT[m];return {find:h[2],at:[h[0],h[1]]}}return {find:'the black rock',at:[...ROCK]}}
  if(L.rock)return f().rockSeen?{done:'Found'}:{find:'the black rock',at:[...ROCK]}
+ if(L.magic==='Darkness'&&f().helm&&!state.magics.includes('Darkness'))return {find:'the old castle',at:[...CASTLE]}
+ if(L.magic&&SECOND[L.magic]?.at&&f()['thing:'+L.magic]&&!state.magics.includes(L.magic))return {find:SECOND[L.magic].find,at:[...SECOND[L.magic].at]}
  if(L.magic?state.magics.includes(L.magic):state.found.includes(L.site))return {done:'Found'};const s=landRef.map.site(L.site);return s?{find:L.find,at:[s.x,s.y]}:{done:'Read'}
 }
 // ---------------- the reading view ----------------
@@ -162,7 +175,7 @@ export function read(id){
  return new Promise(r=>{closing=v=>{document.body.classList.remove('reading');if(landRef)landRef.reading=false;r(v)}}).then(v=>{if(v==='track')seek(id);thought(id);return v})
 }
 // An order makes its Sin the task. Any other letter only sends the wind: its place is a point on the map (points.js), not a task.
-export function seek(id){const o=letter(id).order;if(o){state.track=o;if(landRef)landRef.lastGoal=null;changed();save();return}
+export function seek(id){const o=letter(id).order;if(o){landRef?.unchoose?.();state.track=state.picked=o;state.pickedSin=true;if(landRef)landRef.lastGoal=null;changed();save();return}
  const L=letter(id),m=L.rite||L.magic||L.rock&&'rock';if(m){landRef?.choose?.(m);state.track=state.picked=null;if(landRef)landRef.lastGoal=null}
  const s=step(id),w=landRef?.way;if(s.at&&w?.set(s.at[0],s.at[1],true)){w.plan(landRef.player.pos);landRef.hud.toast('The wind blows to '+s.find+'.')}}
 // ---------------- the golden bird ----------------
@@ -219,8 +232,8 @@ export function letters(land){
  onBody('bell','Lantern Field',2.6,24,'old','Take the letter from his robe','A monk. His lantern is still in his hand. The letter has no seal and no road written on it.')
  // At the Shrine of the Thousand, under the offering bowl, once nobody is fighting there.
  {const s=land.map.site('Shrine of the Thousand');lying_.push(['puppet',s.x+8.9,s.y+6.7]);land.add('letter:puppet',s.x+8,s.y+6,5,c=>{c.at(0,0).stoneLamp(false);glowing(c,c.X+.9,c.Z+.7,'puppet');c.use({dx:.9,dz:.7,r:2.2,label:()=>'Lift the offering bowl',when:()=>!f()['paper:puppet']&&calm(c.X,c.Z,22),act:()=>land.paper('puppet','Under the bowl, a letter folded very small. The hand that wrote it shook, then stopped shaking.')})})}
- // In Shiori, once it is free, a woman gives you what her son wrote.
- {const s=land.map.site('Shiori');land.add('letter:briar',s.x,s.y,6,c=>{if(!f()['free:Shiori'])return;c.person({name:'a woman',look:dress('woman',2),dx:-5,dz:4,yaw:.8,work:'Sitting_Idle_Loop',talk:async(t,q)=>{
+ // In Yuzen, once it is free, a woman gives you what her son wrote.
+ {const s=land.map.site('Yuzen Village');land.add('letter:briar',s.x,s.y,6,c=>{if(!f()['free:Yuzen Village'])return;c.person({name:'a woman',look:dress('woman',2),dx:-5,dz:4,yaw:.8,work:'Sitting_Idle_Loop',talk:async(t,q)=>{
   if(f()['paper:briar'])return t.say(q.name,'He is still out there. I hear them on the water at night.')
   await t.say(q.name,'You cut the officer down. Then you are the kind who goes where people do not come back from.');await t.say(q.name,'My son wrote this. I cannot read it any more. Take it.');await land.paper('briar')}})})}
  // A carrier's death leaves the letter where he fell. It is kept in the save, so walking away never loses it.
@@ -249,7 +262,7 @@ export function letters(land){
   // A letter taken but never opened (the game was closed on its line) opens again, once.
   if(!land.unreadShown&&!land.isles?.school){const u=Object.keys(F).find(k=>k.startsWith('unread:'));if(u&&!land.staged&&!hud.foe){land.unreadShown=true;land.after(2,()=>land.staged||hud.foe||land.isles?.school?(land.unreadShown=false):land.paper(u.slice(7)))}}
   // Story: the first commander you kill, or the first officer, carried orders for a castle.
-  if(!F['paper:castle']&&!F.castleAsked&&!land.isles?.school&&state.sins<7&&Date.now()-(land.orderRead_||0)>120000&&!land.staged&&!hud.foe&&(state.sins>0||Object.keys(F).filter(k=>k.startsWith('free:')).length>1)&&!Object.keys(F).some(k=>k.startsWith('unread:')||k.startsWith('drop:order:')&&!F['paper:'+k.slice(5)])){F.castleAsked=true;land.after(3,()=>land.staged||hud.foe||land.isles?.school?(F.castleAsked=false):land.paper('castle',state.sins>0?'Inside his coat, a letter. Folded, sealed, never sent.':'The officer carried a letter. Folded, sealed, never sent.'))}
+  if(!F['paper:castle']&&!F.castleAsked&&landAt(P.x,P.z)?.id==='west'&&!land.isles?.school&&state.sins<7&&Date.now()-(land.orderRead_||0)>120000&&!land.staged&&!hud.foe&&(state.sins>0||Object.keys(F).filter(k=>k.startsWith('free:')).length>1)&&!Object.keys(F).some(k=>k.startsWith('unread:')||k.startsWith('drop:order:')&&!F['paper:'+k.slice(5)])){F.castleAsked=true;land.after(3,()=>land.staged||hud.foe||land.isles?.school?(F.castleAsked=false):land.paper('castle',state.sins>0?'Inside his coat, a letter. Folded, sealed, never sent.':'The officer carried a letter. Folded, sealed, never sent.'))}
  })
  land.bird=(x,z)=>bird(land,land.player.pos.clone(),[x,z])
 }

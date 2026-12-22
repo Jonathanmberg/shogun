@@ -21,6 +21,7 @@ import {layoutOf,village as laid,houseAt} from './villages.js'
 import {buildVillage} from './vkit.js'
 import {encounters} from './encounters.js'
 import {shades} from './shades.js'
+import {seconds} from './seconds.js'
 import {kin} from './kin.js'
 const PI=Math.PI,pick=a=>a[Math.floor(Math.random()*a.length)],f=()=>state.flags
 const lying=move([[900,'Death01',2.38,2.39]],{stay:true,grip:0,fade:0})
@@ -473,6 +474,7 @@ export function territories(land){
  graves(land)
  encounters(land)
  shades(land)
+ seconds(land)
  kin(land)
  isles(land);uprisings(land);gibbets(land);wayside(land);bounties(land);life(land)
 }

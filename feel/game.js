@@ -42,6 +42,7 @@ import {campfire} from './campfire.js'
 import {Multikill} from './multikill.js'
 import {Techniques} from './techniques.js'
 import {conceal} from './stealth.js'
+import {takedown} from './takedown.js'
 import {state,has,count,onChange,swordMagic,nextMagic,FIRST,save,load,wipe,changed,now,current} from './state.js'
 import {items,magics,swords} from './data.js'
 import './voice.js'
@@ -145,7 +146,7 @@ async function boot(){
   // Q never lets the magic loose: that is R, so a missing Resolve never spends the power bar.
   // Q executes when the meter under your bars is full (fight.js EXEC). Nothing is said when it is not.
   if(is(c,'finish')&&land.mercy.kill())return
-  if(is(c,'finish')&&!fight.execute())multi.start()
+  if(is(c,'finish')&&!fight.execute()&&!land.takedown.start())multi.start()
   if(is(c,'magic')){if(e.shiftKey){const m=nextMagic();if(m)hud.toast(m+'. '+magics[m].sword)}else if(fight.near(player.pos,11))fight.unleash()}
   if(tech.key(e))return
   if(is(c,'item'))tech.useItem()
@@ -242,13 +243,13 @@ async function boot(){
    d.hidden=!o;if(!o)return
    const e=o.e,at=e?e.pos:o.at;if(e)crown(e,V4);else{V4.copy(at);V4.y+=2};V4.project(camera);if(V4.z>1||Math.abs(V4.x)>1.15||Math.abs(V4.y)>1.2){d.hidden=true;return}
    // The mark never leaves the screen while its owner is near the edge of it.
-   const asks=e&&(land.mercy.ask(e)||multi.ask(e)||fight.ask(e)||(e===canExec?{key:'Q',kill:e.rank.boss&&e.hp<=e.max*fight.bossCut+1e-6}:null)),x=(V4.x+1)/2*innerWidth,y=(1-V4.y)/2*innerHeight;
+   const asks=e&&(land.mercy.ask(e)||multi.ask(e)||land.takedown.ask(e)||fight.ask(e)||(e===canExec?{key:'Q',kill:e.rank.boss&&e.hp<=e.max*fight.bossCut+1e-6}:null)),x=(V4.x+1)/2*innerWidth,y=(1-V4.y)/2*innerHeight;
    d.style.transform=`translate(${asks?Math.max(50,Math.min(innerWidth-50,x)):x}px,${asks?Math.max(document.querySelector('#boss')?.hidden===false?210:120,y):y}px)`;d.classList.toggle('see',!e)
    if(!e){mark(key);bar.hidden=true;word.hidden=false;word.textContent=o.mark;return}
    mark(key,asks?.key==='F'&&document.querySelector('#hint.broken')?null:asks);e.asked_=!key.hidden
    const boss=e.rank.boss,text=boss?'':'■'.repeat(Math.max(0,Math.ceil(e.hp)))+'□'.repeat(Math.max(0,Math.ceil(e.max-Math.ceil(Math.max(0,e.hp)))));if(bar.textContent!==text)bar.textContent=e.max>20?'':text
    bar.hidden=!e.aware||(e.hp===e.max&&!e.rank.skilled)
-   word.hidden=!!e.aware&&!(sight||e.mark)&&!e.rank.captain;const habit=e.rank.captain&&has('Known Habits')?e.rank.ghost?' · cut when it appears':' · opens to a perfect counter':'';word.classList.toggle('spot',!e.aware&&!!e.spot_);word.textContent=e.aware?(e.rank.captain||sight?e.name+habit:''):e.spot_?'!':e.alarm>.05?'?'.repeat(1+Math.floor(e.alarm*3)):sight?'◆ '+(has('Known Routes')&&e.posts?'→':''):player.sneak>.5&&e.pos.distanceTo(player.pos)<3.2&&has('Silent Kill')?(onPad()?padName('attack'):'Click'):''
+   word.hidden=!!e.aware&&!(sight||e.mark)&&!e.rank.captain;const habit=e.rank.captain&&has('Known Habits')?e.rank.ghost?' · cut when it appears':' · opens to a perfect counter':'';word.classList.toggle('spot',!e.aware&&!!e.spot_);word.textContent=e.aware?(e.rank.captain||sight?e.name+habit:''):e.spot_?'!':e.alarm>.05?'?'.repeat(1+Math.floor(e.alarm*3)):sight?'◆ '+(has('Known Routes')&&e.posts?'→':''):player.sneak>.5&&asks?.key!==keyName('finish')&&e.pos.distanceTo(player.pos)<3.2&&has('Silent Kill')?(onPad()?padName('attack'):'Click'):''
   })
   mini.update();land.mercyDraw()
   ;[...bar.children].forEach((e,i)=>e.style.setProperty('--f',100*Math.max(0,Math.min(1,player.hp-i))+'%'));[...stam.children].forEach((e,i)=>e.style.setProperty('--f',100*Math.max(0,Math.min(1,player.stamina-i))+'%'))
@@ -288,7 +289,7 @@ async function boot(){
  }
  // ---- title ----
  const a=map.site('Aoba Village'),opening=title=>{paused=false;$('#title').hidden=true;if(title)title()}
- $('#continue').hidden=!load()||!(state.flags.prologue||state.flags.grave)||!current(state);rivalry(land);dread(land);knees(land);mercies(land);informants(land);land.multi=multi
+ $('#continue').hidden=!load()||!(state.flags.prologue||state.flags.grave)||!current(state);rivalry(land);dread(land);knees(land);mercies(land);takedown(land,()=>free()&&!hud.talking);informants(land);land.multi=multi
  const [x,z]=state.pos||[a.x-9,a.y+7];go(x,z);land.refreshLook();player.reset();status();hud.task('')
  $('#continue').onclick=()=>opening(()=>{if(!current(state)){wipe();land.clear();player.reset();land.refreshLook();land.begin();return}status();if(!state.flags.prologue)return land.grave();land.lastGoal=null;land.goalNow()})
  $('#new').onclick=()=>opening(()=>{wipe();land.clear();player.reset();land.refreshLook();land.begin()})
