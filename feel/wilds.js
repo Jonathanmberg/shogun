@@ -11,6 +11,7 @@ import {state,save,note,give,befriend,changed,has} from './state.js'
 import {glyphs,atlas,hash,ROWS} from './ascii.js'
 import {rand} from './world.js'
 import {isles} from './isles.js'
+import {armorer} from './armorer.js'
 import {bounties} from './bounty.js'
 import {life} from './life.js'
 import {lands,landOf,landAt,danger,dead,wilds,scenes} from './territories.js'
@@ -478,5 +479,5 @@ export function territories(land){
  shades(land)
  seconds(land);lamps(land);lore(land)
  kin(land)
- isles(land);uprisings(land);gibbets(land);wayside(land);bounties(land);life(land)
+ isles(land);uprisings(land);gibbets(land);wayside(land);bounties(land);armorer(land);life(land)
 }

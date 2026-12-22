@@ -37,18 +37,21 @@ export class Gore{
  behead(e,from){
   if(!this.can(e))return;const t=this.twin(e),away=e.pos.clone().sub(from).setY(0).normalize()
   e.root.updateMatrixWorld(true);this.copy(e,t)
-  const m0=e.root.matrixWorld.clone(),p0=new V(0,NECK,0).applyMatrix4(m0)
+  // The real neck: a man on his knees has it lower than one who stands.
+  const m0=e.root.matrixWorld.clone(),p0=e.bone.neck.getWorldPosition(new V())
   const g={kind:'head',e,t,age:0,m0,p0,p:p0.clone(),v:away.clone().multiplyScalar(2.3).setY(5.2),q:new Q(),axis:new V(away.z,0,-away.x).normalize(),spin:-11,rest:false}
   // What sat on the head goes with the head; everything else stays with the body.
   const top=g=>['head','neck'].includes(g.bone)
   for(const c of t.cloths)c.mesh.visible=false
   for(const q of t.props)if(!top(q))q.visible=false
   g.hid=e.props.filter(q=>top(q)&&q.visible);for(const q of g.hid)q.visible=false
-  slice(t,new V(0,1,0),NECK,m0)
+  slice(t,new V(0,1,0),NECK,m0);this.crown(t,p0,m0)
   e.fx.cut.value.set(0,-1,0,-NECK)
   e.root.traverse(k=>k.castShadow=false)
   this.list.push(g);this.blood(p0,40,away,2.4)
  }
+ // Hat and hair stay with the head, wherever the neck is.
+ crown(t,at,m){const d=new V(0,1,0).transformDirection(m);t.fx.wcut.value.set(d.x,d.y,d.z,d.dot(at)-.3)}
  // One of the three, or none of them: a man run through just falls. blood: how much, and for how long.
  apart(e,kind,from,blood=1){
   if(!this.can(e))return;const n=this.list.length
@@ -99,7 +102,7 @@ export class Gore{
     else{const s=Math.max(0,1-dt*3.2);g.v.multiplyScalar(s);g.spin*=s;g.p.addScaledVector(g.v.setY(0),dt);g.p.y=floor}
     g.q.premultiply(new Q().setFromAxisAngle(g.axis,g.spin*dt))
     const m=new M().makeTranslation(g.p.x,g.p.y,g.p.z).multiply(new M().makeRotationFromQuaternion(g.q)).multiply(new M().makeTranslation(-g.p0.x,-g.p0.y,-g.p0.z)).multiply(g.m0)
-    const r=t.root;r.matrixAutoUpdate=false;r.matrix.copy(m);r.updateMatrixWorld(true);slice(t,new V(0,1,0),NECK,m)
+    const r=t.root;r.matrixAutoUpdate=false;r.matrix.copy(m);r.updateMatrixWorld(true);slice(t,new V(0,1,0),NECK,m);this.crown(t,g.p,m)
     t.pos.copy(g.p);t.drape(dt,new V(),time)
     if(g.age<1.3*(g.much||1)&&Math.random()<dt*26){const n=e.bone.neck.getWorldPosition(new V());this.blood(n,4,undefined,2.6)}
     if(!g.rest&&Math.random()<dt*10)this.blood(g.p,2,undefined,.2)

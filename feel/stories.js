@@ -7,6 +7,7 @@ import {solidMaterial} from './structures.js'
 import {dress} from './people.js'
 import {seat} from './routines.js'
 import {move} from './fighter.js'
+import {lacking,armorOpen,hunting} from './strength.js'
 import {state,save,note,give,take,count,befriend,has,changed,now,tier,learn,armorTier,grantPoint} from './state.js'
 import {magics,skills,offerings} from './data.js'
 import {sins,rankOf,rouse} from './sins.js'
@@ -123,7 +124,7 @@ export function stories(land){
   else{c.at(-3.4,-6).box(0,0,0,1.4,4,1.2,'#2b2e31',[0,0,.1]);c.at(3.4,-6).box(0,0,0,1.4,4,1.2,'#2b2e31',[0,0,-.1]);c.at(0,-7).bell(3.6,'#202326');c.at(0,-4.4).anvil();c.at(-4,-3).jars(4,'#3a3d40');c.at(4.5,-3,-.6).rack()}
   c.use({dx:0,dz:8,r:2.4,label:()=>'Climb back down the vent',when:()=>state.flags.oni2,act:async()=>land.sail('Tensui Cave',...land.landing(site('Tensui Cave')))})},'Onikiri. Plates beaten from a bell that was meant to start a massacre. Tap it anywhere and it makes no sound.')
  // ================= duels =================
- const opens={Greed:'Shinku',Envy:'Tsukikage',Sloth:'Shisha',Lust:'Onikiri'}
+ const l_=s=>'He is dead. '+s.sword+' was his.'
  // Where each duel is fought, from his place: the centre of a 9 m ring of open, dry, flat ground with nothing standing in it.
  // He stands 2.25 m north of it and you 2.25 m south, facing him. Genzō steps out of his booth onto the field north of the road.
  // The ring centres, faces and idle spots live in arenas/index.js (plan/arenas.md), with the places built around them.
@@ -141,9 +142,11 @@ export function stories(land){
   land.add('sin:'+s.sin,s.at[0],s.at[1],15,c=>{
    arenaDress(c,s.sin,extra);const key='sin:'+s.sin
    if(state.flags[key]&&!state.swords.includes(s.sword))return drop(c,0,0)
-   function drop(c,dx,dz){c.use({dx,dz,r:2,label:()=>'Take '+s.sword,when:()=>!state.swords.includes(s.sword),act:async t=>{state.swords.push(s.sword);const k=await t.ask(s.sword,'It is lighter than the last one who held it.',['Wear it','Carry it']);if(k===0)state.sword=s.sword;note(s.name+', '+s.title,s.lead);const l=opens[s.sin];if(l&&!state.armors.includes(l)){state.flags['lead:'+l]=true;state.track='armor:'+l}await t.say('',s.lead);land.refreshLook()}})}
+   function drop(c,dx,dz){c.use({dx,dz,r:2,label:()=>'Take '+s.sword,when:()=>!state.swords.includes(s.sword),act:async t=>{state.swords.push(s.sword);const k=await t.ask(s.sword,'It is lighter than the last one who held it.',['Wear it','Carry it']);if(k===0)state.sword=s.sword;note(s.name+', '+s.title,l_(s));land.refreshLook()}})}
    if(state.flags[key])return
    let seen=false,begun=false,e=null
+   // You are here, and not ready: somebody before you was not either.
+   {const w=unlocked(s.sin)&&lacking();if(w){const id='last:'+s.sin+':'+(w==='lady'?'lady':w==='armorer'?'armor':'wearer'),A=ARENAS[s.sin],b=A.board,x=c.X+A.dx+(b?b[0]+2.6:3.4),z=c.Z+A.dz+(b?b[1]+1.4:7.2);if(!state.flags['paper:'+id])land.lastLetter(c,x,z,id,()=>!begun)}}
    const bring=(x,z,yaw)=>{
    e=fight.spawn(rankOf(s),x,z,{aware:false,yaw:yaw??(s.sin==='Lust'?PI:0),fixed:!s.walks});e.sin_=s.sin;e.word=l=>{const [who,...r]=l.split(': ');hud.sub(who,r.join(': '),3.6)};e.patrol=function(dt){if(!this.move)this.play({Greed:counting,Gluttony:eating,Sloth:sitting,Lust:brushing,Envy:folded,Pride:waiting}[s.sin]);this.tick(dt)}
    rouse(e,s,fight);half(land,c,e,s);e.struckWas=e.struck;e.struck=function(...a){if(this.aware)return this.struckWas(...a);if(!unlocked(s.sin)){if(!land.busy&&!P.dead)land.run(locked);return 'blocked'}if(!begun&&!P.dead&&!land.busy){if(s.walks)begin();else land.run(start)}return 'blocked'};c.boss=e;e.onFall=fell}
@@ -194,7 +197,7 @@ export function stories(land){
     if(s.walks&&e.dead===undefined&&(P.dead||d>38)){begun=false;gone();e=null;return}
     if(begun&&e.dead===undefined&&(P.dead||d>30)){begun=false;e.hp=e.max;e.low=false;e.pattern=null;e.stop(.2);e.aware=false;e.fixed=true;e.pos.set(IDLE.x,e.pos.y,IDLE.z);e.sure=null;for(const k of e.cloths)k.first=true;hud.boss(null)}
    })
-   function fell(){land.world.hush=false;e.keep=60;hud.boss(null);state.flags[key]=true;state.sins=sins.filter(o=>state.flags['sin:'+o.sin]).length;if(state.track===s.sin||state.sins>6){state.track=null;if(state.sins<7){const p=land.player.pos,n=land.goals().filter(g=>g.at&&g.id!==s.sin).map(g=>[Math.hypot(g.at[0]-p.x,g.at[1]-p.z),g]).sort((a,b)=>a[0]-b[0])[0];if(n&&n[0]<300)state.track=n[1].id}}drop(c,e.pos.x-c.X+1,e.pos.z-c.Z+.6);save();land.after(1.5,async t=>{for(const l of s.end){const [who,...r]=l.split(': ');await hud.say(who,r.join(': '))}hud.sin(s.name+' is dead',state.sins<7?'Far away, one color goes out.':'Far away, the last color goes out.');grantPoint(1,s.name+' is dead.');if(state.sins===7)land.after(5,async t=>{await t.say('','Seven commanders. Seven swords. The temple steps are open.')})})}
+   function fell(){land.world.hush=false;e.keep=60;hud.boss(null);state.flags[key]=true;state.sins=sins.filter(o=>state.flags['sin:'+o.sin]).length;if(state.track===s.sin||state.sins>6){state.track=null;if(state.sins<7){const p=land.player.pos,n=land.goals().filter(g=>g.at&&g.id!==s.sin).map(g=>[Math.hypot(g.at[0]-p.x,g.at[1]-p.z),g]).sort((a,b)=>a[0]-b[0])[0];if(n&&n[0]<300)state.track=n[1].id}}drop(c,e.pos.x-c.X+1,e.pos.z-c.Z+.6);save();land.after(1.5,async t=>{for(const l of s.end){const [who,...r]=l.split(': ');await hud.say(who,r.join(': '))}hud.sin(s.name+' is dead',state.sins<7?'Far away, one color goes out.':'Far away, the last color goes out.');grantPoint(1,s.name+' is dead.');if(armorOpen()&&!state.flags.point)land.choose?.(hunting()?'armor:'+hunting():'armorer');if(state.sins===7)land.after(5,async t=>{await t.say('','Seven commanders. Seven swords. The temple steps are open.')})})}
   })
  })
  // ================= magic trials =================

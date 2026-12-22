@@ -12,6 +12,7 @@ import {turn,landAt,ISLES} from './territories.js'
 import {glyphs} from './ascii.js'
 import {Hud} from './hud.js'
 import {letterArt} from './letterart.js'
+import {nextMagic,armorOpen,hunting} from './strength.js'
 const PI=Math.PI,f=()=>state.flags
 const lying=move([[900,'Death01',2.38,2.39]],{stay:true,grip:0,fade:0})
 // magic: what the place gives. site: the map site that counts as found. find: the button. line: the goal while searching.
@@ -67,9 +68,17 @@ export const idOf=m=>Object.keys(LETTERS).find(k=>LETTERS[k].magic===m)
 export const knows=m=>{const F=f();if(ISLES[m])return !!(F['clue:'+m]||F['paper:isle_'+m]||state.found.includes(ISLES[m][0]));const id=idOf(m);return state.magics.includes(m)||m==='Death'&&!!F['paper:toll']||m==='Darkness'&&!!F.lamps||!!F['clue:'+m]||!!F['paper:'+id]||!LETTERS[id].where&&state.found.includes(LETTERS[id].site)}
 // Where a magic begins, or goes on: a place of its own (where), else its site.
 export const placeOf=(L,map)=>{if(L.where)return {x:L.where()[0],y:L.where()[1]};return map.site(L.site)}
+// What lies at a Sin's last known place when you come there without what you need (Jonathan, 2026-12-22): who can help, and the wind goes there.
+const LAST={
+ armor:{title:'Under a dead man’s hand',to:'To the next one who comes here,',text:'I came in plain steel. It opened like paper.\n\nThere is an armorer by the road, near the toll bridge. He told me to wait. He said he knew where better armor was.\n\nI did not wait. Go to him first.',sign:'[the rest is brown]',color:'#ffb070'},
+ wearer:{title:'Under a dead man’s hand',to:'To the next one who comes here,',text:'I came in plain steel. It opened like paper.\n\nThere is a man who stands alone in better armor than this. I walked past him. I was in a hurry.\n\nTake it off him. Then come back.',sign:'[the rest is brown]',color:'#e9e6da'},
+ lady:{title:'Under a dead man’s hand',to:'To the next one who comes here,',text:'I was faster than him. It made no difference. It was only a sword.\n\nThe ones who walk away from men like this have something else in the steel. The woman on the far southwest island gives it out. You need a canoe.\n\nGo to her first.',sign:'[the rest is brown]',color:'#ff9ed2'}}
+const lastOf=id=>{const w=id.split(':')[2];return {...LAST[w],last:w}}
+const lastWant=w=>w==='wearer'?hunting()?'armor:'+hunting():null:w==='armor'?armorOpen()?hunting()?'armor:'+hunting():'armorer':null:nextMagic()?'lady':null
 // Written orders the Sins send to their officers (missions.js fills this): taking one unlocks that Sin.
 export const ORDERS={}
 export function letter(id){
+ if(id.startsWith('last:'))return lastOf(id)
  if(LETTERS[id])return LETTERS[id];if(ORDERS[id])return ORDERS[id];const m=id.slice(5),o=offerings[m],h=HUNT[m]
  return {rite:m,title:'The ritual of '+m,to:'What the rock wants',text:riteText[m]+' '+o.item+'.\n\n'+o.how+(o.where?' '+o.where:'')+'\n\nLay it on the black rock in the lake, with a sword or armor beside it. Then pay what it asks. It always asks.',sign:'[copied from the stones of '+magics[m].site+']'}
 }
@@ -77,7 +86,9 @@ const ROCKC='#a89fb5',color=id=>{const L=letter(id);return L.color?L.color:L.ord
 const hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return ()=>{h=Math.imul(h^h>>>15,2246822507);h=Math.imul(h^h>>>13,3266489909);return ((h^=h>>>16)>>>0)/4294967296}}
 // Where a letter leads. {find, at}: the button sends the wind there; {done}: nothing left to do.
 function step(id){
- const L=letter(id);if(L.verse)return {done:'A circle on your map',find:'it'};if(L.order)return state.flags['sin:'+L.order]?{done:'Dead'}:{find:L.find,at:L.at}
+ const L=letter(id);if(L.last){const w=lastWant(L.last),G=landRef;return !w?{done:'Done'}:w==='lady'?{find:'the Lady of Seven Flames',at:[ISLES.witch[2],ISLES.witch[3]]}:w==='armorer'?{find:'the armorer',at:[...G.armorerAt]}:{find:'the better armor',at:[...G.wearersAt[w.slice(6)]]}}
+ if(id==='isle_witch')return nextMagic()?{find:'the Lady of Seven Flames',at:[ISLES.witch[2],ISLES.witch[3]]}:{done:'Done'}
+ if(L.verse)return {done:'A circle on your map',find:'it'};if(L.order)return state.flags['sin:'+L.order]?{done:'Dead'}:{find:L.find,at:L.at}
  if(L.rite){const m=L.rite,o=offerings[m];if(bound(m)||f()['final:'+m])return {done:'Done'};if(!count(o.item)){const h=HUNT[m];return {find:h[2],at:[h[0],h[1]]}}return {find:'the black rock',at:[...ROCK]}}
  if(L.rock)return f().rockSeen?{done:'Found'}:{find:'the black rock',at:[...ROCK]}
  {const C=chain();if(L.toll)return C?{find:C.find,at:C.at}:{done:'Done'};if(C&&L.magic==='Death'&&C.stage!=='tags')return {find:C.find,at:C.at}}
@@ -186,7 +197,7 @@ export function read(id){
 }
 // An order makes its Sin the task. Any other letter only sends the wind: its place is a point on the map (points.js), not a task.
 export function seek(id){const o=letter(id).order;if(o){landRef?.unchoose?.();state.track=state.picked=o;state.pickedSin=true;if(landRef)landRef.lastGoal=null;changed();save();return}
- const L=letter(id),m=L.toll?'Death':L.rite||L.magic||L.rock&&'rock';if(m){landRef?.choose?.(m);state.track=state.picked=null;if(landRef)landRef.lastGoal=null}
+ const L=letter(id),m=L.last?lastWant(L.last):id==='isle_witch'?'lady':L.toll?'Death':L.rite||L.magic||L.rock&&'rock';if(m){landRef?.choose?.(m);state.track=state.picked=null;if(landRef)landRef.lastGoal=null}
  const s=step(id),w=landRef?.way;if(s.at&&w?.set(s.at[0],s.at[1],true)){w.plan(landRef.player.pos);landRef.hud.toast('The wind blows to '+s.find+'.')}}
 // ---------------- the golden bird ----------------
 // Sometimes, near something worth finding, a small gold bird flies past toward it.
@@ -234,6 +245,8 @@ export function letters(land){
   let t=Math.random()*6,spark=0;return {tick(dt){const on=!f()['paper:'+flag];p.visible=s.visible=on;if(!on)return;t+=dt;const k=.5+.5*Math.sin(t*2.4);m.color.setRGB(.85+.15*k,.72+.14*k,.48+.18*k);hm.opacity=.22+.26*k;spark-=dt;if(spark<=0&&near(x,z,45)){spark=.09+Math.random()*.12;fx.burst(new THREE.Vector3(x+(Math.random()-.5)*.6,h+.35,z+(Math.random()-.5)*.6),{count:1,color:'#ffd98a',speed:.3,up:1.6,fall:-.6,life:1.6,size:.1})}},
    remove(){land.scene.remove(p);land.scene.remove(s);for(const q of p.children)q.geometry.dispose();m.dispose();hm.dispose()}}}
  const glowing=(c,x,z,flag)=>{const q=glow(x,z,flag);c.tick(dt=>q.tick(dt));const was=c.onLeave;c.onLeave=()=>{was?.();q.remove()}}
+ // A dead man with a letter under his hand, at (x, z). Used at the Sins' last known places (stories.js).
+ land.lastLetter=(c,x,z,id,when)=>{const p=c.person({name:'',look:dress('man',2),dx:x-c.X,dz:z-c.Z,yaw:2.2,brave:true});p.bound=true;p.dead=9;p.play(lying);glowing(c,x+.9,z+.5,id);c.use({x:x+.9,z:z+.5,r:2.2,label:()=>'Take the letter from his hand',when:()=>!f()['paper:'+id]&&(!when||when()),act:()=>land.paper(id)})}
  const body=(c,kind,i)=>{const p=c.person({name:'',look:dress(kind,i),dx:0,dz:0,yaw:i*1.7,brave:true});p.bound=true;p.dead=9;p.play(lying);return p}
  // A body with a letter on it, a little away from the place itself.
  const onBody=(id,name,angle,dist,kind,label,how)=>{const s=land.map.site(name),x=s.x+Math.cos(angle)*dist,z=s.y+Math.sin(angle)*dist;lying_.push([id,x+.9,z+.5]);land.add('letter:'+id,x,z,6,c=>{

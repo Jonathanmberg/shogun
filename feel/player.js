@@ -89,7 +89,7 @@ export class Player extends Fighter{
   this.poised=false;this.raised=this.gather=this.tear=0;this.tearKey=false;this.reeds=0;this.reedT=0
   this.combo=0;this.comboTime=0;this.walled=0;this.dashedAt=9;this.flow=0;this.queued=null;this.pressed=null;this.calmFor=9;this.dead=false
  }
- get maxHp(){return tune.health+(has('Hard Living')?1:0)+(state.plated?.[state.armor]?1:0)+(armorHas('Death')?1:0)}
+ get maxHp(){return tune.health+(has('Hard Living')?1:0)+(state.plated?.[state.armor]?1:0)+(armorHas('Death')?1:0)+(state.flags.soaked?1:0)}
  get maxStamina(){return tune.stamina+(has('Deep Breath')?1:0)}
  get dashLength(){return tune.dash+(has('Long Step')?2:0)}
  // The execution meter (fight.js EXEC ticks): blocks, perfect parries, hits and kills fill it. Full, Q executes.

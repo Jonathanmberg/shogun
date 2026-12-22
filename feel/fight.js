@@ -3,6 +3,7 @@ import {Ground} from './heaven.js'
 import {glyphs} from './ascii.js'
 import {parried,Enemy,ranks,kind,pinned,blind,blows,feint} from './enemy.js'
 import {moves,tune,executions} from './player.js'
+import {LESS} from './data.js'
 import {execLevel,KINDS,BLOOD,SEEN,breaks} from './execution.js'
 import {Gore} from './gore.js'
 import {PERFECT,asks as duelAsks} from './duel.js'
@@ -246,12 +247,14 @@ export class Fight{
   this.hurt(e,Math.min((e.damage?.(b)??1)*(e.rank.spear&&gap<2?.5:1),b.fair?p.maxHp*.6:Infinity))
  }
  hurt(e,amount){
-  const p=this.player,sure=amount===Infinity;amount*=1-.08*(e.rank?.boss?0:armorTier()-1);if(!sure&&armorHas('Curse'))amount*=.8
+  const p=this.player,sure=amount===Infinity;amount*=1-LESS*(e.rank?.boss?0:armorTier()-1);if(!sure&&armorHas('Curse'))amount*=.8
   const fatal=p.hp-amount<.06
   if(armorHas('Torment')&&e.struck&&!e.rank.boss){e.hp-=1;if(e.hp<=0&&e.dead===undefined)e.die()}
   if(this.charm){if(this.charm()){p.safe=1.5;return}}
   if(fatal&&this.onFatal?.(e))return
   if(fatal&&!sure&&has('The Debt')&&!state.flags.debtSpent&&!this.noDebt){state.flags.debtSpent=true;p.hp=2;p.safe=2;p.play(moves.hurt);this.effects.ring(p.pos.clone().setY(p.pos.y+.1),'#ffffff',6);this.say?.('You still owe something.');return}
+  // The black water (isles.js) gives you back once.
+  if(fatal&&!sure&&state.flags.water&&!this.noDebt){delete state.flags.water;p.hp=2;p.safe=2;p.play(moves.hurt);this.effects.ring(p.pos.clone().setY(p.pos.y+.1),'#5fd0c8',7);this.effects.burst(this.chest(p),{count:60,color:'#5fd0c8',speed:3,up:1.2,life:1.2,size:.12});this.say?.('The black water gives you back.');return}
   sfx.hurt(e,amount,p)
   p.hurt(e.pos,amount);this.freeze=.1;this.shake=.2;this.pain=1
   this.effects.burst(this.chest(p),{count:26,color:'#ff3b2e',speed:5});this.effects.slash(this.chest(p),.7,{length:2.6,color:'#ff7a66'});this.onHurt?.(e);e.landed?.()

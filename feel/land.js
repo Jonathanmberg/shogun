@@ -157,12 +157,8 @@ export class Land{
  // ---- where the story goes next ----
  // Everything worth walking toward. The map lets the player pick one.
  goals(){
-  const f=state.flags,S=n=>{const s=this.map.site(n);return [s.x,s.y]},out=[],hunt=(a,list)=>{if(f['lead:'+a]&&!state.armors.includes(a)){const [,text,at]=list.find(l=>l[0]);out.push({id:'armor:'+a,text,at:S(at),color:'#e9e6da',name:a+' armor'})}}
+  const f=state.flags,S=n=>{const s=this.map.site(n);return [s.x,s.y]},out=[]
   for(const l of lands)if(l.sin&&!dead(l)){if(!unlocked(l.sin)){const g=gateGoals(this,l);if(g)out.push(g);continue}const s=sins.find(s=>s.sin===l.sin);out.push({id:l.sin,text:'Kill '+l.who+' · '+l.name,at:s.at,color:'#ff5f4d',name:l.who})}
-  hunt('Shinku',[[f.shinku2,'Follow the red cords north of Kiyomi','Red Thread Falls'],[f.shinku1,'Ask the net mender in Kiyomi Harbor','Kiyomi Harbor'],[1,'Ask the dyer in Yuzen about the sash','Yuzen Village']])
-  hunt('Tsukikage',[[f.tsuki2,'Sail to the split rock south of Tsukimi','Moonwell Grotto'],[f.tsuki1,'Find the blue prayer on Tsukimi Islands','Tsukimi Islands'],[1,'Ask about blue glass in Sazanami Harbor','Sazanami Harbor']])
-  hunt('Shisha',[[f.shisha2,'Row to the island of empty graves','Empty Graves'],[f.shisha1,'Find the grave without a name on Enoshima','Enoshima Island'],[1,'Ask the bell keeper in Kurohama','Kurohama Village']])
-  hunt('Onikiri',[[f.oni3,'Open the vault in the Black Bell Forge','Black Bell Forge'],[f.oni2,'Climb the north vent in Tensui Cave and strike the silent iron','Tensui Cave'],[f.oni1,'Find the bell mold in Tensui Cave','Tensui Cave'],[1,'Ask Tetsu in Aoba about the broken mold','Aoba Village']])
   if(f.cursedAt&&f.rift&&!f.cursed2)out.push({id:'curse',text:'Go back to where he beat you',at:f.cursedAt,color:'#e4dfce',name:'Him'})
   out.push(...sideGoals(this))
   if(state.sins>6&&!f.shogun)out.unshift({id:'shogun',text:f.rift?'Climb the temple steps':'Climb the temple steps. Learn to cut the air first',at:S('Shogun’s Temple'),color:'#ffffff',name:'The Shogun'})

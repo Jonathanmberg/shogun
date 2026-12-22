@@ -359,9 +359,9 @@ export function encounters(land){
   p.talk=async(t,q)=>{
    if(given)return;given=true
    if(!heard){heard=true;await speak('stranger_'+n,'The stranger',STRANGER_TEXT[n])}
-   const id=first?'castle':nextLetter()
+   const id=first||!f().lady&&!f()['paper:isle_witch']?'isle_witch':nextLetter()
    if(first)f().strangerMet=true
-   if(id){await new Promise(r=>setTimeout(r,500));await land.paper(id)}
+   if(id){await new Promise(r=>setTimeout(r,500));await land.paper(id);if(id==='isle_witch'&&!f().point)land.choose?.('lady')}
    fade=.001;changed();save()
   }
   c.tick((dt,time)=>{
@@ -377,7 +377,7 @@ export function encounters(land){
   })
   return p
  }
- // The first one: in a field near Aoba, where you wake after the opening. His letter is the first magic.
+ // The first one: in a field near Aoba, where you wake after the opening. His letter leads to the woman who gives out the magics.
  const FIRST=(()=>{const s=map.site('Aoba Village');if(!s)return null
   for(const r of [95,110,80,125,140])for(let k=0;k<24;k++){const q=k/24*6.283+.6,x=s.x+Math.cos(q)*r,z=s.y+Math.sin(q)*r;if(ground(x,z,6,.15)&&clear(x,z,6)&&map.road(x,z)<.1){let near=false;for(let d=8;d<40&&!near;d+=4)for(let j=0;j<8;j++)if(map.road(x+Math.cos(j*.785)*d,z+Math.sin(j*.785)*d)>.4){near=true;break}if(near)return [x,z,Math.atan2(s.x-x,s.y-z)]}}
   return null})()

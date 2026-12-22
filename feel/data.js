@@ -30,6 +30,8 @@ export const skills=branches.flatMap(b=>[
  (([name,text,site,magic,rite])=>({name,text,branch:b,kind:'sealed',tier:6,needs:core[b][4][0],site,magic,rite}))(sealed[b])
 ])
 export const skillOf=Object.fromEntries(skills.map(s=>[s.name,s]))
+// How much less a soldier's blow hurts, for each armor above the first (fight.js hurt).
+export const LESS=.12
 export const armors={
  Akatsuki:{tier:1,text:'Plain steel under a traveling robe. Your old company’s issue.'},
  Shinku:{tier:2,text:'Black lacquer and crimson bands. Worn by a man who cut prisoners loose.'},

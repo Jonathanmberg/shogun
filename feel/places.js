@@ -23,6 +23,7 @@ const fresh=(q,...pools)=>{pools=pools.filter(a=>a?.length);const all=pools.flat
 // Only lines that have a recorded voice are said (voice.js); a villager with none says nothing and shows no prompt.
 export const chat=(...own0)=>{const f=async(t,q)=>{const v=x=>(x||[]).filter(l=>voiced(l,q.name)),own=v(own0),town=v(small[trust(q.village)]);if(!own.length&&!town.length)return;const a=own.length&&Math.random()<.65?fresh(q,own,town):fresh(q,town,own);await t.say(q.name,a)};f.lines=[...own0,...Object.values(small).flat()];return f}
 const guardRoute=[[-9,0],[9,0],[0,9]]
+import {ladyKnown} from './strength.js'
 export function places(land){
  const S=n=>land.map.site(n),fight=land.fight
  const site=(name,build,r)=>{const s=S(name);land.add(name,s.x,s.y,r||s.r,c=>{c.village=name;build(c)})}
@@ -33,10 +34,12 @@ export function places(land){
   const ports=['Sazanami Harbor','Kiyomi Harbor','Tsukimi Islands','Enoshima Island'].filter(n=>land.riders.open(n)),list=ports.map(n=>[n,S(n)])
   if(state.flags.boats)list.push(...['Blind Reef','Red Basin','White Bell','Split Lantern','Briar Isle','Puppet Isle'].filter(n=>n==='Blind Reef'?chain()?.stage==='reef'||state.flags.reefDead||state.magics.includes('Darkness'):knows(Object.keys(magics).find(m=>magics[m].site===n))).map(n=>[n,S(n)]))
   if(state.flags.moonwell)list.push(['Moonwell Grotto',S('Moonwell Grotto')]);if(state.flags.skiff)list.push(['Empty Graves',S('Empty Graves')])
-  const open=list.filter(l=>l[0]!==here&&(!l[2]||l[2]())),free=trust('Sazanami Harbor')==='Sheltered';if(!open.length){land.hud.toast('Nowhere to go from here yet.');return}const i=await t.ask(here?'Ferryman':'',here?'Where to? '+(free?'No charge for you.':'Four coins. I do not ask and you do not tell.'):'The boat is still tied where you left it.',[...open.map(l=>ports.includes(l[0])?landAt(l[1].x,l[1].y).name+' · '+l[0]:l[0]),'Stay'])
+  for(const [k,n] of [['witch','The Island of Seven Flames'],['spring','The Black Water']])if(k==='witch'?ladyKnown():knows(k)||state.found.includes(n))list.push([n,S(n)])
+  const open=list.filter(l=>l[0]!==here&&Math.hypot(l[1].x-land.player.pos.x,l[1].y-land.player.pos.z)>45&&(!l[2]||l[2]())),free=trust('Sazanami Harbor')==='Sheltered';if(!open.length){land.hud.toast('Nowhere to go from here yet.');return}const i=await t.ask(here?'Ferryman':'',here?'Where to? '+(free?'No charge for you.':'Four coins. I do not ask and you do not tell.'):'The boat is still tied where you left it.',[...open.map(l=>ports.includes(l[0])?landAt(l[1].x,l[1].y).name+' · '+l[0]:l[0]),'Stay'])
   if(i>=open.length)return;if(here&&!free){if(state.coins<4&&take('Sake')){await t.say('Ferryman','Sake. That also floats.')}else if(state.coins<4){await t.say('Ferryman','Four. I can count too.');return}else state.coins-=4}
   const s=open[i][1],p=land.landing(s);await land.sail(open[i][0],p[0],p[1])
  }
+ land.dock=t=>dock(null,0,0,'')(t)
  // Loose things near a wished spot, but never in a house, on the road or in the water.
  const put=(c,dx,dz,a=0,w=1.2,d=w)=>c.spot(w,d,Math.atan2(dz,dx),Math.hypot(dx,dz),a)?c.b:c.at(dx,dz,a)
  const back=(c,dx,dz)=>{c.at(dx,dz,.4).boat();c.use({dx,dz,r:2.6,label:()=>'Take the boat',act:dock(c,dx,dz,'')})}
