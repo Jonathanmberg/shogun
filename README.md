@@ -6,7 +6,7 @@
 
 **Shogun** is a dark samurai action game set in feudal Japan, drawn entirely in ASCII letters. You see it in third person from a high camera, in real 3D.
 
-You are Sanada Yukimura, a samurai in the Shogun's army. On the night your unit is sent to wipe out the village of Hinata, you refuse the order and kill your commander. For that, the Shogun's best swordsman, Masanori, cuts off your head and leaves you in a shallow grave. You dig your way out.
+You are Sanada Yukimura. You were one of the Shogun's men, and when he said kill, you killed. Then they came for your son. They told you to kill your own wife and boy, and you refused. They killed them in front of you, and because you had been one of them, they let you go. Now all seven of the Shogun's commanders hunt you, and you hunt them.
 
 The country is split into seven lands, each ruled by one of the Shogun's commanders. It's an open world: you go wherever you like, in any order.
 
@@ -40,6 +40,8 @@ There is no marker line on the ground. When you have somewhere to go, the wind b
 
 You can play with a keyboard and mouse, or with a PlayStation or Xbox controller. The game switches its button prompts as soon as you touch either one, and the whole game works from the couch: plug your computer into a TV, turn on **Text size: Large** in the options, and play with the controller.
 
+For full screen, press **Cmd + F** on a Mac or **F11** on Windows, or turn it on in the options under **Display**.
+
 The story is told mostly without words, through short scenes and painted gold-screen pictures. Scattered letters and clues lead you to what the Shogun is hiding.
 
 The main story takes about 5–7 hours, and about 20 hours if you explore everything.
@@ -48,9 +50,9 @@ The main story takes about 5–7 hours, and about 20 hours if you explore everyt
 
 Get the file for your computer from the [latest release](../../releases/latest).
 
-- **Mac (Apple Silicon):** `Shogun-0.3.0-mac-arm64.dmg`. Open it and drag Shogun into Applications.
-- **Mac (Intel):** `Shogun-0.3.0-mac-x64.dmg`. Open it and drag Shogun into Applications.
-- **Windows:** `Shogun-Setup-0.3.0.exe`. Run it to install.
+- **Mac (Apple Silicon):** `Shogun-0.4.0-mac-arm64.dmg`. Open it and drag Shogun into Applications.
+- **Mac (Intel):** `Shogun-0.4.0-mac-x64.dmg`. Open it and drag Shogun into Applications.
+- **Windows:** `Shogun-Setup-0.4.0.exe`. Run it to install.
 
 The first time you open it, your computer may warn you about it.
 
