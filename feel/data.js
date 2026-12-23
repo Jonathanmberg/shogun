@@ -24,11 +24,23 @@ const sealed={
 }
 // Skill points each tier costs (round 3, Jonathan: three for the basic ones, up to ten for the best). Sealed skills are earned by their ritual.
 export const COST=[0,3,4,5,7,10]
+// What the four clans know (clans.js, clanskills.js). Two banners open the first, four the second. The third is taken from the one who leads them, or it is not.
+export const clanTree={
+ Crow:['Ash Crows',['Carrion','A cut right after a dash bites almost half as deep again.'],['Black Feathers','Dodge at the last moment and everyone near you slows down.'],['The Last Shovel','After a kill, your next cut reaches everyone around you.']],
+ Ox:['Iron Oxen',['Thick Hide','Every blow hurts you an eighth less.'],['Iron Rhythm','Your guard never breaks, and an early block costs half as much breath.'],['Anvil','A full stance cut shakes the ground. Everyone near you staggers.']],
+ Fox:['White Foxes',['Fox Step','After a perfect counter nobody can see you for a second, and your next cut does double.'],['Second Face','Once a minute, the blow that would have hit you hits something that only looks like you.'],['Nine Tails','Your third cut is struck a second time, by nobody.']],
+ Eel:['Black Eels',['Undertow','The man you block is pulled in and stands open. It needs four seconds to rest.'],['Still Water','Every block without being hit makes your cuts deeper, up to four tenths.'],['The Flood','Your third cut sends the river down the road in front of you. It needs five seconds to rest.']]
+}
+// Mastery never runs out. Every rank costs a little more than the last.
+export const MASTERY=20
+const mastery={Edge:'Your cuts bite two percent deeper with every rank.',Hide:'You are hurt a little less with every rank.',Spirit:'Your meter fills three percent faster with every rank.',Purse:'You find five percent more coins with every rank.'}
+export const tabs_=[...branches,'Clans','Mastery']
 export const skills=branches.flatMap(b=>[
  ...core[b].map(([name,text],i)=>({name,text,branch:b,kind:'core',tier:i+1,cost:COST[i+1],needs:i?core[b][i-1][0]:null})),
  ...side[b].map(([tier,name,text])=>({name,text,branch:b,kind:'side',tier,cost:COST[tier],needs:core[b][tier-1][0]})),
  (([name,text,site,magic,rite])=>({name,text,branch:b,kind:'sealed',tier:6,needs:core[b][4][0],site,magic,rite}))(sealed[b])
-])
+]).concat(Object.entries(clanTree).flatMap(([clan,[of,...l]])=>l.map(([name,text],i)=>({name,text,branch:'Clans',kind:'clan',clan,of,tier:i+1,cost:[5,8,0][i],needs:null}))),
+ Object.entries(mastery).map(([name,text],i)=>({name,text,branch:'Mastery',kind:'mastery',tier:i+1,cost:2,needs:null})))
 export const skillOf=Object.fromEntries(skills.map(s=>[s.name,s]))
 // How much less a soldier's blow hurts, for each armor above the first (fight.js hurt).
 export const LESS=.12
@@ -49,6 +61,8 @@ export const swords={
  Utsushi:{damage:1.55,text:'Ren’s blade. Alternating cuts build toward a broken guard.',color:'#74f5b4'},
  Raimei:{damage:1.4,text:'Isamu’s blade. Three timed blocks charge a sweeping counter.',color:'#ffa336'},
  Onikiri:{damage:2.3,text:'Masanori’s blade. A perfect defense lets the next cut pass any guard.',color:'#ff2638'},
+ Yonaki:{damage:1.8,text:'Twenty-four dead men let go of it. It cries at night. Every life it takes gives some of yours back.',color:'#9fd8ff'},
+ Mumei:{damage:2.15,text:'No name on it. Eight masters wanted it, and none of them would say why. When two blades meet, it gives you longer.',color:'#fff4d8'},
  'First Shogun':{damage:2.6,text:'White steel with a little gold. The trait of every other blade and all seven sword magics.',color:'#ffffff'}
 }
 export const magics={

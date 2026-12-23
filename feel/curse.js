@@ -1,5 +1,6 @@
-// Someone who should have died three hundred years ago. You cannot beat him until you can cut the air.
+// Someone who should have died three hundred years ago.
 import {tempo} from './tempo.js'
+import {teach} from './schools.js'
 import {vanishing} from './vanish.js'
 import * as THREE from 'three'
 import {blows} from './enemy.js'
@@ -8,7 +9,6 @@ import {special,heaven} from './heaven.js'
 import {wear} from './regalia.js'
 import {state,save,changed,grantPoint} from './state.js'
 import {RIFT} from './arts.js'
-import {name as keyName} from './keys.js'
 import {WOODS} from './rift.js'
 const V=THREE.Vector3,PI=Math.PI,rnd=(a,b)=>a+(b-a)*Math.random(),{cutA,cutB,over,thrust}=blows,f=()=>state.flags
 const IRON='#2b3034',BONE='#fff8e2',ASH='#8d8c86'
@@ -31,11 +31,11 @@ export function curse(land){
  const blow=e=>{const at=fight.chest(e);fx.burst(at,{count:110,color:ASH,speed:4,fall:-.4,life:1.1,size:.13,spread:.7});fx.burst(at,{count:40,color:'#ece8da',speed:6,fall:0,life:.7,spread:.5})}
  let drain=0;const trace=world.u.unseen.value
  const make=(x,z,second)=>{
-  const e=fight.spawn(rank(),x,z,{aware:false,danger:0});e.noCounter=true;e.cursed_=true;heaven(e,fight);vanishing(e,fight,{ash:ASH,pale:'#ece8da',ring:'#e4dfce'});let n=0
+  const e=fight.spawn(rank(),x,z,{aware:false,danger:0});teach(e,'Cursed');e.noCounter=true;e.cursed_=true;heaven(e,fight);vanishing(e,fight,{ash:ASH,pale:'#ece8da',ring:'#e4dfce'});let n=0
   e.patrol=function(dt){this.locomote(dt,{dir:this.dir,speed:0,run:0,sneak:0},Math.atan2(P.pos.x-this.pos.x,P.pos.z-this.pos.z),.4)}
   e.damage=b=>second?(b.big?1.8:1.3):(b.big?1.7:1.2)
-  e.choose=p=>{const far=e.pos.distanceTo(p.pos);if(e.due())return e.vanish(second&&Math.random()<.5);const k=far>5?['charge','wave','leap'][n%3]:['pair','charge','wait','wave','fall','ring','pair','leap','wait','charges'][n%10];n++;e.begin(special[k]?special[k]():own[k]())}
-  tempo(e,fight,{haste:1.15,strings:[2,3],tired:1.8});return e
+  e.choose=p=>{const far=e.pos.distanceTo(p.pos);if(e.due())return e.vanish(second&&Math.random()<.5);const k=far>5?['pass','wave','charge'][n%3]:['pair','pass','wait','wave','fall','flurry','pair','leap','ring','wait','pass','charges'][n%12];n++;e.begin(special[k]?special[k]():own[k]())}
+  tempo(e,fight,{haste:1.15,strings:[2,4],tired:.75,hold:[.4,1.1]});return e
  }
  land.cursed={make}
  // ================= seen from far away =================
@@ -50,11 +50,12 @@ export function curse(land){
  land.sighting=appear
  // ================= he stands among the dead =================
  // Only in the wild woods, and only once you can cut the air (Jonathan, 2026-12-22). No ambush anywhere else.
- const FLOOR=[.5,.34,.17],NAME='Where he stands'
+ const NAME='Where he stands'
  {const [X,Z]=WOODS
   land.add(NAME,X,Z,14,c=>{
-   let e=null,begun=false,torn=0,tears=0
-   const drop=()=>{if(e){pull(e);hud.boss(null);land.trial(null)}e=null;begun=false;torn=tears=0;trace.y=0}
+   let e=null,begun=false,ending=false
+   // Once the air has him, that scene cleans up after itself.
+   const drop=()=>{if(ending&&e)return;if(e){pull(e);hud.boss(null);land.trial(null)}e=null;begun=ending=false;trace.y=0}
    c.onLeave=drop
    const end=async t=>{
     land.staged=land.busy=P.locked=true;document.body.classList.add('scene');P.safe=99;t.hold=true;e.unseen_=false;e.wait=99;e.pattern=null;e.play(caught);fight.hold=true;const from=e.pos.clone(),mouth=t.mouth(e.pos),to=mouth.clone().setY(from.y);let k=0;e.patrol=()=>{};e.aware=false;hud.boss(null);land.trial(null);state.flags.cursed2=true
@@ -66,20 +67,20 @@ export function curse(land){
     e.fist=null;k=0;await until(()=>{k=Math.min(1,k+1/60/.5);e.lift=-.75-1.6*k*k;e.fx.gone.value=.12+.88*k;return k>=1});land.shut(t);await wait(.5);pull(e);e=null;land.shot=null;await wait(1.4)
     P.safe=0;land.staged=land.busy=P.locked=false;document.body.classList.remove('scene');world.hush=false;state.kills++;grantPoint(2);changed();save()
    }
-   const tell=()=>{const k=land.tech?.riftKey;land.trial('Open the Rift beside him',k?'Steel goes through him now. Press '+keyName(k)+'. Three times.':'Steel goes through him now. Put the Rift on a key first.')}
+   // Your sword does it, all of it (Jonathan, 2026-12-23). The Rift is still the best thing you have against him: it takes more and holds him.
    const start=()=>{
     e=make(X,Z-6,true);e.home=new V(X,P.pos.y,Z);e.fadeIn=1;e.fx.gone.value=1;e.word=()=>{}
-    Object.defineProperty(e,'solid',{get(){return !this.unseen_&&!(this.lift>.8)&&(!this.low||torn>0)}});e.stun_=e.stun
-    const step=e.update;e.update=(dt,...a)=>{step(dt,...a);torn-=dt;if(!e)return;if(e.hp<=e.max*.5&&!e.low){e.low=true;e.hp=e.max*.5;blow(e);tell();fight.shake=.15;fx.ring(e.pos.clone().setY(e.pos.y+.1),'#e4dfce',8,.9)}if(e.low&&!e.unseen_&&!e.away_&&e.dead===undefined){e.fx.gone.value=Math.max(e.fx.gone.value*.9,torn>0?0:.5);const low=FLOOR[Math.min(2,tears)];if(e.hp<e.max*low){e.hp=e.max*low;if(tears&&torn>.4){torn=.4;blow(e)}}}
+    const step=e.update;e.update=(dt,...a)=>{step(dt,...a);if(e&&!e.low&&e.hp<=e.max*.5){e.low=true;e.haste+=.07;blow(e);fight.shake=.15}
      // The air closes slower here: he is not from this side either.
      const T=land.tech;if(T?.cool?.[RIFT]>9)T.cool[RIFT]=9}
-    e.die=()=>{e.hp=e.max*(e.low?FLOOR[Math.min(2,tears)]:.5)}
-    e.onTorn=t=>{if(!e.low){t.held.push(e);e.stun(2);return}tears++;if(tears>=3){end(t);return}torn=9;e.hp=Math.max(e.max*FLOOR[tears],e.hp-e.max*.03);e.fx.gone.value=0;e.fx.flash.value=1;e.stun(2.6);t.held.push(e);hud.hint(null)}
+    // Nothing kills him. When there is nothing left of him the air opens by itself and takes him back.
+    e.die=()=>{e.hp=.01;if(ending||P.dead)return;ending=true;const d=e.pos.clone().sub(P.pos).setY(0).normalize();const t=land.tear(e.pos.clone().addScaledVector(d,1.6).setY(e.pos.y+1.9),d,{wide:4.6});t.slant=.12;end(t)}
+    e.onTorn=t=>{t.held.push(e);if(ending)return;e.fx.flash.value=1;e.hp-=e.max*.2;if(e.hp<=0)e.die();else e.stun(2.6)}
    }
    c.tick(()=>{
     if(f().cursed2)return;const d=Math.hypot(P.pos.x-X,P.pos.z-Z);if(!f().rift)return
     if(!e&&d<22&&!P.dead&&!land.busy)start()
-    if(!e)return;if(!begun&&Math.hypot(P.pos.x-e.pos.x,P.pos.z-e.pos.z)<11){begun=true;e.aware=true;e.wait=1;hud.boss(e)}
+    if(!e)return;if(!begun&&Math.hypot(P.pos.x-e.pos.x,P.pos.z-e.pos.z)<9&&!land.busy&&!P.dead){begun=true;const me=e,was=e.patrol,go=()=>{if(e!==me||me.dead!==undefined)return;me.patrol=was;me.stop?.(.15);me.aware=true;me.wait=.7;hud.boss(me)};land.bounty.clash(me,{guard:'cursedclash',one:true,at:{x:X,z:Z},n:8,done:go})}
     if((P.dead&&!land.staged)||d>30)drop()
    })
   })}

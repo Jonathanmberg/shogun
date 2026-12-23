@@ -11,6 +11,8 @@ export const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
 export const follow=(tau,dt)=>1-Math.exp(-dt/tau)
 export const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)}
 export const STEP=.57
+// How fast a turn that was cut short is taken back, in radians a second.
+const TURN=14
 const GAITS=['Walk_Loop','Jog_Fwd_Loop','Crouch_Fwd_Loop'],STANDS=['Idle_Loop','Crouch_Idle_Loop','Sword_Idle']
 // Critically damped spring. Returns [value, velocity].
 function spring(x,v,goal,time,dt){
@@ -88,20 +90,29 @@ export class Fighter{
  at(x,z,yaw){this.pos.set(x,0,z);this.sure=null;this.last=null;this.settle(0);this.yaw=this.headYaw=this.goal=yaw;for(const c of this.cloths)c.first=true}
  // Remember the current pose and ease out of it, so any move can interrupt any other.
  blend(time){
+  this.sunkFrom=this.sunk||0;this.turnBack=wrap((this.turnBack||0)+(this.turned||0));this.spin=0
   for(const k in this.bone){const b=this.bone[k],s=this.from.get(b)||{q:new Q(),p:new V()};s.q.copy(b.quaternion);s.p.copy(b.position);this.from.set(b,s)}
   this.fade=this.fadeTime=time
  }
- play(m,then){this.blend(m.fade);this.move=m;this.t=0;this.then=then;this.trail.cut();this.travel=0;this.slide=null}
+ melt(w){for(const [b,f] of this.from){b.quaternion.slerp(f.q,w);b.position.lerp(f.p,w)}}
+ play(m,then){this.blend(m.fade&&Math.max(m.fade,.055));this.move=m;this.t=0;this.then=then;this.trail.cut();this.travel=0;this.slide=null}
  stop(time=.18){if(!this.move)return;this.blend(time);this.move=null;this.trail.cut()}
  // Glide to a spot by the time of contact.
  reach(distance,dir,from=0,to=this.move.contact){this.slide={distance,dir:dir.clone(),from,to};this.travel=0}
+ // Two clips in one move that do not meet: he goes over from the one to the other instead of jumping there.
+ seam(m){
+  let t=this.t,i=0;while(i<m.segments.length-1&&t>m.segments[i][0])t-=m.segments[i++][0]
+  const q=this.seam_;if(q&&q.m===m&&q.i===i)return
+  if(q&&q.m===m&&i>q.i&&!m.keys){const a=m.segments[i-1],b=m.segments[i];if((a[1]!==b[1]||Math.abs(a[3]-b[2])>.09)&&this.fade<.03)this.blend(.09)}
+  this.seam_={m,i}
+ }
  clipAt(m,t){
   for(const [d,clip,a,b] of m.segments){if(t<=d)return [clip,a+(b-a)*t/d];t-=d}
   const s=m.segments[m.segments.length-1];return [s[1],s[3]]
  }
  tick(dt){
   const m=this.move,before=this.t;if(!m)return
-  this.t+=dt
+  this.t+=dt;this.step_=dt
   if(this.slide){
    const s=this.slide,go=smooth((this.t-s.from)/(s.to-s.from))*s.distance
    this.pos.addScaledVector(s.dir,go-this.travel);this.travel=go
@@ -135,7 +146,7 @@ export class Fighter{
   ;[this.headYaw,this.headV]=spring(this.headYaw,this.headV,this.goal,Math.min(turn,.045),dt)
  }
  pose(dt){
-  const c=this.clips,mv=Math.min(1,this.speed/(this.pace.walk*.8)),s=this.sneak,r=this.run,g=this.guard
+  this.dt_=dt;if(dt>0&&this.move)this.seam(this.move);const c=this.clips,mv=Math.min(1,this.speed/(this.pace.walk*.8)),s=this.sneak,r=this.run,g=this.guard
   for(const k in this.act)this.act[k].weight=0
   if(this.move){
    const [name,t]=this.clipAt(this.move,this.t),a=this.act[name+'full']||this.act[name+'low']
@@ -156,25 +167,33 @@ export class Fighter{
   // The mixer leaves bones alone while its own value stands still, so bends made below would pile up. Start each frame clean.
   // The same goes for a fade into
   // a pose that holds still (sitting): without this the first faded frame, still standing, stays for good.
-  const clean=this.move?.rend||this.fade>0?this.clean||=new Map():this.clean=null;if(clean)for(const [b,c] of clean){b.quaternion.copy(c.q);b.position.copy(c.p)}
+  const clean=this.school||this.move?.keys||this.move?.rend||this.fade>0?this.clean||=new Map():this.clean=null;if(clean)for(const [b,c] of clean){b.quaternion.copy(c.q);b.position.copy(c.p)}
   this.mixer.update(0);if(clean)for(const k in this.bone){const b=this.bone[k],c=clean.get(b);if(c){c.q.copy(b.quaternion);c.p.copy(b.position)}else clean.set(b,{q:b.quaternion.clone(),p:b.position.clone()})}
-  if(this.fade>0){
-   this.fade-=dt;const w=smooth(this.fade/this.fadeTime)
-   for(const [b,f] of this.from){b.quaternion.slerp(f.q,w);b.position.lerp(f.p,w)}
-  }
-  this.root.position.copy(this.pos);this.root.position.y+=(this.lift||0)-(this.move?.rend?.05*this.size*this.rending():0);this.root.rotation.set(0,this.yaw+(this.spin||0),0)
+  // Moves made of pictures (schools.js, techniques.js) are blended at the very end, whole picture with whole picture: a bend on top of a bend throws him about.
+  let old=0;const late=!!(this.school||this.move?.keys);if(this.fade>0){this.fade-=dt;old=smooth(this.fade/this.fadeTime);if(!late)this.melt(old)}
+  this.root.position.copy(this.pos);this.root.position.y+=(this.lift||0)-(this.move?.rend?.05*this.size*this.rending():0);const K=this.move?.keys?this.keySpec():null;this.root.rotation.set(0,this.yaw+(this.spin||0)+(K?.spin||0)+(!this.move&&this.twirl_||0),0)
   this.root.rotateX(this.lean*.42+(this.move?0:.035*mv))
   this.bent?.(this.root)
   this.root.updateMatrixWorld(true)
   if(this.regal&&this.dead===undefined){const a=this.move?.attack;if(!this.move||a){this.rise('spine003',a?.1:.5);this.rise('head',a?.6:1)}}
   if(this.move?.rend)this.rend(this.rending())
+  if(this.move?.reel){const t=this.t,k=smooth(Math.min(1,t/.25))*smooth(Math.min(1,(this.move.length-t)/.3));this.tip('spine001',.3*k);this.tip('spine003',(.22+.05*Math.sin(t*9))*k);this.tip('head',.2*k);this.twist('spine003',-.3*k)}
   if(this.move?.bow){const t=this.t/this.move.length,w=smooth(Math.min(1,t/.35))*smooth(Math.min(1,(1-t)/.3));this.tip('spine003',.8*w);this.tip('head',.25*w)}
   const lead=THREE.MathUtils.clamp(wrap(this.headYaw-this.yaw),-1.05,1.05)
   if(!this.move){this.twist('spine003',lead*.35);this.twist('head',lead*.65)}
   const m=this.move,up=m?m.stance?smooth(this.t/.4)*(1-smooth((this.t-m.stance+.06)/.14)):0:this.raised||0
-  if(up>.01&&this.drawn)this.raise(up)
+  if(up>.01&&this.drawn)m?.tail?this.guardIn('tail',up):this.raise(up)
+  if(K)this.keyForm(K)
+  if(m?.poise)this.guardIn(m.poise,smooth(Math.min(1,this.t/(m.ease||.45))))
   this.form?.(dt,up,mv) // the stance the player wears (stances.js)
-  const wantGrip=this.move?this.move.grip:Math.max(up,g*(1-this.run*.6))
+  // What the last pose had lowered or turned goes away with the rest of it, not all at once (or he pops up a foot high in one frame).
+  {const r=this.root,sunk=this.pos.y+(this.lift||0)-(this.move?.rend?.05*this.size*this.rending():0)-r.position.y,d=this.fade>0?((this.sunkFrom||0)-sunk)*smooth(this.fade/this.fadeTime):0;let on=false
+   if(late&&old>.001){this.melt(old);on=true}
+   if(Math.abs(d)>.002){r.position.y-=d;on=true;this.sunk=sunk+d}else this.sunk=sunk
+   this.turned=wrap((this.spin||0)+(K?.spin||0)+(!this.move&&this.twirl_||0));if(this.turnBack){const m=TURN*dt;this.turnBack=Math.abs(this.turnBack)<=m?0:this.turnBack-Math.sign(this.turnBack)*m;if(Math.abs(this.turnBack)>.004){r.quaternion.premultiply(new Q().setFromAxisAngle(UP,this.turnBack));on=true}}
+   if(on)r.updateMatrixWorld(true)}
+  // With a school (schools.js) a hand that is wanted somewhere else lets go of the handle.
+  const wantGrip=this.school?(this.move?this.move.grip*(1-(K?K.free??(K.left?1:0):0)):g*(1-(this.free_||0))):this.move?this.move.grip:Math.max(up,g*(1-this.run*.6))
   this.hold+=(wantGrip-this.hold)*follow(.05,dt)
   if(this.drawn&&this.hold>.02&&!this.second)this.grip(this.hold)
   this.after?.()
@@ -182,10 +201,11 @@ export class Fighter{
  // Sample the cut several times per frame so a fast blade leaves a round arc.
  sweep(dt){
   const m=this.move
-  if(m?.sweep&&!this.hurry&&this.t>m.sweep[0]&&this.t-dt<m.sweep[1]){
+  const s=this.school?this.step_??dt:dt
+  if(m?.sweep&&(!this.hurry||this.school)&&this.t>m.sweep[0]&&this.t-s<m.sweep[1]){
    const keep=this.t,pos=this.pos.clone()
    for(let i=4;i>0;i--){
-    this.t=keep-dt*i/5;this.pos.lerpVectors(this.last||pos,pos,1-i/5)
+    this.t=keep-s*i/5;this.pos.lerpVectors(this.last||pos,pos,1-i/5)
     if(this.t>m.sweep[0]&&this.t<m.sweep[1]){this.pose(0);this.edge()}
    }
    this.t=keep;this.pos.copy(pos);this.pose(0)
@@ -402,8 +422,8 @@ export class Fighter{
  drape(dt,wind,time){
   const q=new Q(),p=new V(),B=n=>this.bone[n].getWorldPosition(new V())
   for(const g of this.props){
-   this.frame(g.bone,q);this.bone[g.bone].getWorldPosition(p)
-   if(g.ground){g.position.copy(this.pos);g.position.y+=.05;g.visible=this.dead===undefined;continue}
+   this.frame(g.bone,q);this.bone[g.bone].getWorldPosition(p);if(g.board&&this.boards)this.boards(g,q,dt)
+   if(g.ground){g.position.copy(this.pos);g.position.y+=.05;g.visible=this.dead===undefined&&!this.dying_;continue}
    if(g.steady&&this.dead===undefined){const z=new V(0,0,1).applyQuaternion(q);q.slerp(new Q().setFromAxisAngle(UP,Math.hypot(z.x,z.z)>.2?Math.atan2(z.x,z.z):this.yaw),+g.steady)}
    if(g.upright)g.quaternion.identity();else g.quaternion.copy(q)
    g.position.copy(g.offset).applyQuaternion(q).add(p)

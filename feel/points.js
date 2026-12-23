@@ -20,8 +20,9 @@ function every(land){
  const f=state.flags,out=[];if(!f.prologue)return out
  // of: which magics the step belongs to.
  const add=(id,kind,at,text,of)=>out.push({id,kind,at,text,of:of||[],next:false,color:COLORS[kind==='armor'?'armor':kind==='person'?id:id==='rock'?'rock':of[0]]})
+ const theirs=()=>{for(const p of land.clans?.points()||[])add(...p)}
  // The first step is a man in a field. Until you have met him, he is the only point there is.
- const F=land.firstStranger;if(F&&!f.strangerMet&&!TURN.some(id=>knows(LETTERS[id].magic))){add('stranger','person',[F[0],F[1]],'A man in the field');out[0].next=true;return out}
+ const F=land.firstStranger;if(F&&!f.strangerMet&&!TURN.some(id=>knows(LETTERS[id].magic))){add('stranger','person',[F[0],F[1]],'A man in the field');out[0].next=true;theirs();return out}
  // Magic: first the place that gives it, then the thing it wants, then the black rock that puts it in your steel.
  const carry=[],C=chain()
  for(const id of TURN){const L=LETTERS[id],m=L.magic,s=placeOf(L,land.map);if(bound(m))continue
@@ -43,6 +44,7 @@ function every(land){
  {const a=hunting();if(a&&land.wearersAt)add('armor:'+a,'armor',[...land.wearersAt[a]],'Better armor',['armor:'+a])}
  if(knows('master')&&!f.masterMet)add('master','person',at('master'),'The old man')
  if(!f.rift&&!f.fourth&&state.sins>3)add('woods','person',[...WOODS],'The dead in the wild woods')
+ theirs()
  return out
 }
 // What the map shows. Exactly one magic is the next one: the one you chose, else the step you are deepest into.
@@ -60,6 +62,7 @@ const leave=()=>{const f=state.flags,m=f.point;if(m&&(f['paper:'+idOf(m)]||f['pa
 export function unchoose(){leave();changed()}
 // The magic you are after, as the one mission at the top left. It says as much as its letter does, and it stays through every step to the rock.
 export function mission(land){
+ if(state.flags.point?.startsWith('clan:'))return land.clans?.mission(state.flags.point)||null
  const m=state.flags.point,p=m&&every(land).find(p=>p.of.includes(m));if(!p)return null
  if(m==='lady')return {id:p.id,at:p.at,color:p.color,text:'Go to the Lady of Seven Flames',why:'She makes you stronger. Take a canoe to her island.'}
  if(m==='armorer')return {id:p.id,at:p.at,color:p.color,text:'Go to the armorer',why:'He knows where better armor is.'}
@@ -72,9 +75,11 @@ export function mission(land){
  if(p.id.startsWith('second:'))return g({text:SECOND[m].go,why:'It glows when you are close.'})
  return p.id==='rock'?g({text:'Go to the black rock',why:it?'Lay the '+it+' on it, with a sword and an armor.':nextArt()?'Lay '+price(nextArt())+' on it.':'It is on the island in the lake.'}):p.id.startsWith('hunt:')?g({text:'Get the '+it,why:HUNT[m][3].replace(/\.?$/,'.')}):g({text:'Find '+L.find,why:L.line+'.'})
 }
+// A clan's nearest banner changes as you walk. That is not news.
+const newsOf=p=>/^(clanpost|more):/.test(p.id)?p.of[0]:p.id
 // You go for this magic now.
 export function choose(m){
- const f=state.flags;if(f.point!==m)leave();f.left=(f.left||[]).filter(q=>q!==m);f.point=m;if(land_){const k=f.known||[];f.known=[...k,...points(land_).map(p=>p.id).filter(id=>!k.includes(id))]}delete f.checkMap;state.track=state.picked=null;land_&&(land_.lastGoal=null);changed()
+ const f=state.flags;if(f.point!==m)leave();f.left=(f.left||[]).filter(q=>q!==m);f.point=m;if(land_){const k=f.known||[];f.known=[...k,...points(land_).map(newsOf).filter(id=>!k.includes(id))]}delete f.checkMap;state.track=state.picked=null;land_&&(land_.lastGoal=null);changed()
 }
 // Called every step from game.js. Notices a point that was not there before (the line at the top left then says to look at
 // the map, land.js goalStep), and clears the choice once that magic is done.
@@ -84,8 +89,8 @@ export function news(land){
  if(beat++%30)return;const f=state.flags;if(!f.prologue||land.quiet)return
  if(f.point&&!every(land).some(p=>p.of.includes(f.point))){delete f.point;delete f.left}
  if(f.left&&state.sins>(f.leftAt||0))delete f.left
- const known=f.known||[],fresh=points(land).filter(p=>!known.includes(p.id));if(!fresh.length)return
- f.known=[...known,...fresh.map(p=>p.id)];f.checkMap=true;land.lastGoal=null;changed();land.goalNow()
+ const known=f.known||[],fresh=points(land).filter(p=>!known.includes(newsOf(p)));if(!fresh.length)return
+ f.known=[...known,...fresh.map(newsOf)];f.checkMap=true;land.lastGoal=null;changed();land.goalNow()
 }
 export function looked(land){if(!state.flags.checkMap)return;delete state.flags.checkMap;land.lastGoal=null;changed();land.goalNow()}
 const spot=(ch,p)=>ch.screen(p.at[0],p.at[1])
@@ -99,7 +104,7 @@ export function drawPoints(g,ch,t){
   g.globalAlpha=big?1:p.off?.45:.8;g.fillStyle=g.shadowColor=p.color;g.shadowBlur=lead?14:7;g.translate(x,y);if(lead)g.scale(1.5,1.5);shape(g,p.kind,0,0);g.restore()}
 }
 // Magic is a round point, a person a head and shoulders.
-export function shape(g,kind,x,y){g.beginPath();if(kind==='person'){g.arc(x,y-2.6,2.2,0,7);g.fill();g.beginPath();g.arc(x,y+4.4,4.2,Math.PI,0);g.fill()}else if(kind==='armor'){g.moveTo(x,y-5);g.lineTo(x+4.6,y-2.6);g.lineTo(x+3.4,y+2.6);g.lineTo(x,y+5.4);g.lineTo(x-3.4,y+2.6);g.lineTo(x-4.6,y-2.6);g.closePath();g.fill()}else{g.arc(x,y,3.6,0,7);g.fill()}}
+export function shape(g,kind,x,y){g.beginPath();if(kind==='person'){g.arc(x,y-2.6,2.2,0,7);g.fill();g.beginPath();g.arc(x,y+4.4,4.2,Math.PI,0);g.fill()}else if(kind==='armor'){g.moveTo(x,y-5);g.lineTo(x+4.6,y-2.6);g.lineTo(x+3.4,y+2.6);g.lineTo(x,y+5.4);g.lineTo(x-3.4,y+2.6);g.lineTo(x-4.6,y-2.6);g.closePath();g.fill()}else if(kind==='clan'){g.fillRect(x-3.6,y-6,1.4,12.5);g.moveTo(x-2.4,y-6);g.lineTo(x+5,y-5);g.lineTo(x+3.2,y-1.6);g.lineTo(x+5,y+1.6);g.lineTo(x-2.4,y+1.8);g.closePath();g.fill()}else{g.arc(x,y,3.6,0,7);g.fill()}}
 export const underPoint=(ch,p)=>{let best=null,bd=DOT;for(const q of points(ch.land)){const s=spot(ch,q),d=Math.hypot(s[0]-p[0],s[1]-p[1]);if(d<bd){bd=d;best=q}}return best&&{dot:true,cipher:best.kind==='magic',text:best.kind==='magic'?'':best.text,color:best.color,at:best.at,of:best.of[0]||null}}
 // Magic does not say what it is. The signs keep changing, and there are always as many, so nothing can be read out of them.
 const SIGNS='#%&@$*+=<>/\\|?!{}[]^~:;01░▒▓█▚▞',LONG=15

@@ -23,7 +23,14 @@ Combat is close and deadly: you cut, block, lunge and dash. Soldiers come in ran
 - **Captains:** you know them by the crest on their helmet. Beaten, they go down on their knees, and you choose: kill or humiliate.
 - **The dead:** they stand still in the tall grass and in the ruined castle. Then they're behind you.
 
-Each commander waits in an arena of his own: a toll bridge, a graveyard gate, a sea torii, a snowy summit, a moonlit shrine. You can find the arena early, but he isn't there until you've earned the right to face him. Each one blocks, parries and has a signature attack of his own, and the last ones are hard.
+Each commander waits in an arena of his own: a toll bridge, a graveyard gate, a sea torii, a snowy summit, a moonlit shrine. You can find the arena early, but he isn't there until you've earned the right to face him. The last ones are hard.
+
+Every fight with a commander opens with a clash of blades. Win it and he loses a third of his life; lose it and you lose half of yours. Each one has his own stance, his own way with the sword and one great attack nobody else has. Some of its blows you block, others you have to dash away from.
+
+Two more kinds of enemy are worth looking for:
+
+- **The clans:** the Ash Crows, the Iron Oxen, the White Foxes and the Black Eels. Cut down a clan's banners and its leader comes out to meet you.
+- **The masters:** eight swordsmen who each wait alone somewhere in the wild.
 
 There are seven magics. You only hear about one in the land it belongs to. Win what's kept on its island, take it to the place that glows, beat what comes for it, and lay what's left on the black rock with a sword or an armor. From then on it works by itself; only Blood has a button. The rock asks a different price for each. Each has its own color on the map, and the next one has a bright ring around it. It won't tell you what waits there.
 
@@ -53,9 +60,9 @@ The main story takes about 5–7 hours, and about 20 hours if you explore everyt
 
 Get the file for your computer from the [latest release](../../releases/latest).
 
-- **Mac (Apple Silicon):** `Shogun-0.12.0-mac-arm64.dmg`. Open it and drag Shogun into Applications.
-- **Mac (Intel):** `Shogun-0.12.0-mac-x64.dmg`. Open it and drag Shogun into Applications.
-- **Windows:** `Shogun-Setup-0.12.0.exe`. Run it to install.
+- **Mac (Apple Silicon):** `Shogun-0.15.0-mac-arm64.dmg`. Open it and drag Shogun into Applications.
+- **Mac (Intel):** `Shogun-0.15.0-mac-x64.dmg`. Open it and drag Shogun into Applications.
+- **Windows:** `Shogun-Setup-0.15.0.exe`. Run it to install.
 
 The first time you open it, your computer may warn you about it.
 

@@ -349,14 +349,15 @@ export class World{
  ripple(x,z){this.u.rings.value[this.ringAt++%8].set(x,z,this.u.time.value)}
  update(time,player,focus,dt=1/60){
   this.stream(player)
-  const strength=(.35+.65*Math.max(0,Math.sin(time*.43)*Math.sin(time*.19+1)))*(this.hush?.05:1)
+  const strength=(.35+.65*Math.max(0,Math.sin(time*.43)*Math.sin(time*.19+1)))*(this.hush&&!this.duel?.05:1)*(1-Math.min(.8,(this.duel?.wind||0)*.4))+(this.duel?.wind||0)
   this.wind.set(2.6,0,-.9).multiplyScalar(strength)
   this.u.time.value=time;clouds.value.set(time*.075,-time*.05,time*.09,0);hero.value.copy(player);this.u.center.value.copy(focus);this.u.gust.value.set(this.wind.x,this.wind.z).multiplyScalar(.28)
   this.water.position.set(focus.x,this.u.tide.value,focus.z)
   this.moon.target.position.copy(player);this.moon.position.copy(player).add(new V(-11,21,8));this.daylight(dt)
   if(player.y<.12+this.u.tide.value&&this.lastRing.distanceTo(player)>.7){this.lastRing.copy(player);this.ripple(player.x,player.z)}
-  const t=this.map.type(player.x,player.z),a=this.air,[color,amount,fall,size]=this.rain?['#b4ccd8',3,13,1.7]:{blossom:['#d98cab',1,.55,1.3],snow:['#e8eef2',3,1.1,1],ash:['#8f7a74',1.6,.35,1],bamboo:['#8fa86a',.35,.5,1.2],forest:['#7c8a5e',.12,.4,1.1]}[t]||['#a99a74',.06,.4,1]
-  const k=Math.min(1,dt*.7);a.color.value.lerp(new THREE.Color(color),k);a.amount.value+=(amount-a.amount.value)*k;a.fall.value=fall;a.size.value=size
+  const t=this.map.type(player.x,player.z),a=this.air,[color,amount,fall,size]=this.rain?['#b4ccd8',3,13,1.7]:{blossom:['#d98cab',1,.55,1.3],snow:['#e8eef2',3,1.1,1],ash:['#8f7a74',1.6,.35,1],bamboo:['#8fa86a',.35,.5,1.2],forest:['#7c8a5e',.12,.4,1.1]}[t]||['#a99a74',.06,.4,1],D=this.duel?.air
+  if(D){const q=Math.min(1,dt*1.6);a.color.value.lerp(this.dc_||=new THREE.Color(),0);this.dc_.set(D[0]);a.color.value.lerp(this.dc_,q)}
+  const k=Math.min(1,dt*.7);if(!D)a.color.value.lerp(new THREE.Color(color),k);a.amount.value+=((D?Math.max(D[1],this.rain?amount:0):amount)-a.amount.value)*Math.min(1,dt*(D?1.6:.7));a.fall.value=D&&!this.rain?D[2]:fall;a.size.value=D?D[3]:size
   // The sky and haze carry the hour: black at night, a cold grey dawn, a dull overcast grey by day, a rust dusk.
   const up=this.up??0,dusk=Math.max(0,1-Math.abs(up-.3)*3.5)*(this.day>.5?1:.35),sky=this.c_sky||=new THREE.Color(),tint=this.c_tint||=new THREE.Color()
   sky.set(MIST[t]||MIST.plain).lerp(tint.set(t==='snow'?'#6c767c':t==='ash'?'#4a3c39':'#566064'),Math.pow(up,.8)).lerp(tint.set('#5a4038'),dusk*.55)

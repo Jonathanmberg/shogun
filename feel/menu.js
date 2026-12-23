@@ -1,9 +1,10 @@
 // The menu: gear, map, skills and journal. Black, quiet, and only what is needed.
-import {state,has,blocked,learn,changed,FIRST,swordMagic,armorMagic,save} from './state.js'
-import {skills,branches,items,armors,swords,magics} from './data.js'
+import {state,has,rank,cost,blocked,learn,changed,FIRST,swordMagic,armorMagic,save} from './state.js'
+import {skills,tabs_ as branches,MASTERY,items,armors,swords,magics} from './data.js'
 import {picture,frame} from './icons.js'
 import {held,letter,inkOf} from './letters.js'
 import {looked,COLORS} from './points.js'
+import {CLANS} from './clanmen.js'
 import {Chart} from './chart.js'
 import {Stage} from './stage.js'
 import {is as keyIs,onPad,padName as P,name as keyName} from './keys.js'
@@ -39,7 +40,12 @@ document.head.append(Object.assign(document.createElement('style'),{textContent:
 .about .unlock.no{border:1px solid #4a463e;background:none;color:#8d877a;cursor:default}.about .unlock.no:hover{box-shadow:none}.about p.got{margin-top:18px;color:#fff;letter-spacing:1px}.about p.got::before{content:"";display:inline-block;width:9px;height:9px;margin:0 12px 1px 4px;transform:rotate(45deg);background:#fff;box-shadow:0 0 12px #fff}
 /* Locked is faded, next in line is plain, ready to unlock is bright, unlocked is filled white. */
 .node{transition:color .3s,opacity .3s}.node.shut{opacity:.36}.node.shut:hover,.node.shut.on{opacity:.75}.node.next{color:#a49b88}.node.can{color:#fff}.node.can b{border-width:2px;animation:ready 1.8s ease-in-out infinite}
-.node.own{color:#fff}.node.own b,.node.sealed.own b{background:#fff;border-color:#fff;box-shadow:0 0 14px #ffffff90}.node.own.on b,.node.own:hover b{box-shadow:0 0 0 4px #040505,0 0 0 5px #fff,0 0 18px 5px #ffffff70}.node.fresh b{animation:filled .7s ease-out}
+/* The tree (Jonathan, 2026-12-23): every path has its own color, and the line between two skills lights up when both are yours. */
+.web{position:relative;background:none}.web svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}.web path{fill:none;stroke:#3a372f;stroke-width:1;stroke-dasharray:2 5}.web path.near{stroke:#8d877a;stroke-dasharray:4 4}.web path.lit{stroke:var(--c);stroke-width:1.6;stroke-dasharray:none;filter:drop-shadow(0 0 5px var(--c))}
+.web .node{position:relative;z-index:1}.web .node.core b{width:15px;height:15px}.web .node.core span{font-size:14px}.paths button i{display:block;height:2px;width:100%;margin-top:7px;background:#ffffff14;position:relative}.paths button i::after{content:"";position:absolute;inset:0 auto 0 0;width:calc(var(--p)*100%);background:var(--c);box-shadow:0 0 8px var(--c)}
+.web.clans{grid-template-columns:repeat(4,1fr);grid-template-rows:auto repeat(3,1fr)}.web .sign{display:flex;flex-direction:column;align-items:center;gap:8px;padding-bottom:18px;color:var(--c);text-align:center;font-size:12px;letter-spacing:2px;text-transform:uppercase}.web .sign b{font:400 54px/1 "Yuji Syuku","Hiragino Mincho ProN",serif;text-shadow:0 0 26px var(--c)}.web .sign.unknown{color:#4a463e}.web .sign.unknown b{text-shadow:none}.web .sign u{display:flex;gap:6px;text-decoration:none}.web .sign u s{width:7px;height:12px;border:1px solid currentColor}.web .sign u s.on{background:currentColor}.web .sign em{font:400 11px/1.2 "Game Mono",Menlo,monospace;letter-spacing:.5px;text-transform:none;color:#b9b09c}
+.web.mastery{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}.web.mastery .node{gap:12px}.web .ring{width:118px;height:118px}.web .ring text{font:400 34px "Spectral SC",Copperplate,serif;fill:#fff;text-anchor:middle}.web.mastery .node span{font-size:16px;letter-spacing:1px}.web.mastery svg.ring{position:static;overflow:visible}
+.node.own{color:#fff}.node.own b,.node.sealed.own b{background:var(--c,#fff);border-color:#fff;box-shadow:0 0 16px var(--c,#ffffff90)}.node.own.on b,.node.own:hover b{box-shadow:0 0 0 4px #040505,0 0 0 5px #fff,0 0 18px 5px #ffffff70}.node.fresh b{animation:filled .7s ease-out}
 @keyframes ready{50%{box-shadow:0 0 14px 2px #ffffff80}}@keyframes filled{0%{background:#040505;transform:rotate(45deg) scale(.6)}45%{background:#fff;transform:rotate(45deg) scale(1.9);box-shadow:0 0 40px 10px #fff}}
 `}))
 // The skill before it is yours and nothing but points stands in the way.
@@ -58,7 +64,7 @@ export class Menu{
    const k=e.code,n=tabs.length;const kk=keyIs(k,'gear')?0:keyIs(k,'map')?1:undefined;if(k==='Tab'||k==='Escape'||keyIs(k,'menu')||kk===this.tab)this.toggle(false);else if(kk!==undefined)this.go(kk);else if(k==='KeyQ'||k==='KeyE')this.go(ORDER[(ORDER.indexOf(this.tab)+(k==='KeyE'?1:n-1))%n])
    else if(this.tab===1){const d={KeyA:[-1,0],ArrowLeft:[-1,0],KeyD:[1,0],ArrowRight:[1,0],KeyW:[0,-1],ArrowUp:[0,-1],KeyS:[0,1],ArrowDown:[0,1]}[k];if(d)this.chart.pan(...d);else if(k==='Equal')this.chart.zoom(1.3);else if(k==='Minus')this.chart.zoom(1/1.3);else if(k==='Backspace'||k==='KeyX')this.land.way.clear();else if(k==='Enter'||k==='Space'){const c=this.chart;if(c.W)c.click([c.W/2,c.H/2],0)}else return}
    else if(this.tab===4&&/^(Digit|Numpad)[1-3]$/.test(k))this.put(+k.slice(-1)-1)
-   else if(this.tab===2&&['ArrowLeft','KeyA'].includes(k)){this.branch=(this.branch+4)%5;this.aim();this.draw()}else if(this.tab===2&&['ArrowRight','KeyD'].includes(k)){this.branch=(this.branch+1)%5;this.aim();this.draw()}
+   else if(this.tab===2&&['ArrowLeft','KeyA'].includes(k)){this.branch=(this.branch+branches.length-1)%branches.length;this.aim();this.draw()}else if(this.tab===2&&['ArrowRight','KeyD'].includes(k)){this.branch=(this.branch+1)%branches.length;this.aim();this.draw()}
    else if(this.tab===0&&(k==='BracketLeft'||k==='BracketRight'||k==='Comma'||k==='Period'))this.looks(k==='BracketLeft'||k==='Comma'?-1:1)
    else if(this.tab===0&&/^(Arrow|Key[WASD])/.test(k))this.move({ArrowLeft:-1,KeyA:-1,ArrowRight:1,KeyD:1,ArrowUp:-4,KeyW:-4,ArrowDown:4,KeyS:4}[k]||0)
    else if(['ArrowUp','KeyW'].includes(k))this.step(-1);else if(['ArrowDown','KeyS'].includes(k))this.step(1);else if(k==='Enter'||k==='Space')this.tab===0?this.act():$('#menu .act')?.click();else return
@@ -117,10 +123,20 @@ export class Menu{
  aim(){const l=skills.filter(s=>s.branch===branches[this.branch]),i=l.findIndex(s=>!blocked(s.name)),j=l.findIndex(s=>!has(s.name)&&reach(s));this.skill=i>=0?i:j>=0?j:0}
  unlock(s){if(!learn(s.name)){this.land.hud.toast(blocked(s.name));return}this.stage.surge=1;this.fresh=s.name;save();this.draw();this.fresh=null}
  tree(b){
-  const l=E('div','paths');b.append(l);branches.forEach((n,i)=>{const r=E('button',i===this.branch?'on':'',n);r.onclick=()=>{this.branch=i;this.aim();this.draw()};l.append(r)})
-  const list=skills.filter(s=>s.branch===branches[this.branch]),t=E('div','web');b.append(t)
-  list.forEach((s,i)=>{const why=blocked(s.name),e=E('button','node '+s.kind+(has(s.name)?' own':!why?' can':reach(s)?' next':' shut')+(this.fresh===s.name?' fresh':'')+(i===this.skill?' on':'')),mates=list.filter(o=>o.kind==='side'&&o.tier===s.tier),all=list.filter(o=>o.kind==='side'),n=all.indexOf(s);e.style.gridRow=s.tier;e.style.gridColumn=s.kind==='side'?(mates.indexOf(s)?mates.indexOf(s)===1?(all.indexOf(mates[0])%2?1:3):n%2?3:1:n%2?3:1):2;e.append(E('b'),E('span','',s.name));if(!has(s.name)&&s.kind!=='sealed')e.append(E('em','cost',s.cost+' pt'));e.onclick=()=>{this.skill=i;this.draw()};t.append(e)})
-  const s=list[this.skill],d=E('div','about'),why=blocked(s.name);b.append(d);d.append(E('h2','',s.name),E('p','',s.text));if(s.kind==='sealed')d.append(E('p','dim',s.site+'. '+s.rite));if(has(s.name))d.append(E('p','got','Unlocked'));else{const u=E('button','act unlock'+(why?' no':''));u.append(E('b','',why?'Locked':'Unlock'),E('span','',why||s.cost+' points'));if(!why)u.append(E('kbd','',onPad()?P('ok'):'Enter'));u.onclick=()=>this.unlock(s);d.append(u)}
+  const HUE={Combat:'#ff6a50',Execution:'#e0343a',Stealth:'#6f9bff',Survival:'#7fd08a',Hunting:'#ffcf5a',Clans:'#e6dcc6',Mastery:'#ffffff'},of=n=>skills.filter(s=>s.branch===n),name=branches[this.branch],clans=name==='Clans',master=name==='Mastery'
+  const l=E('div','paths');b.append(l);branches.forEach((n,i)=>{const r=E('button',i===this.branch?'on':'',n),q=of(n),p=n==='Mastery'?q.reduce((a,s)=>a+rank(s.name),0)/(q.length*MASTERY):q.filter(s=>has(s.name)).length/q.length,bar=E('i');bar.style.setProperty('--p',p);bar.style.setProperty('--c',HUE[n]);r.append(bar);r.onclick=()=>{this.branch=i;this.aim();this.draw()};l.append(r)})
+  const list=of(name),t=E('div','web'+(clans?' clans':master?' mastery':''));t.style.setProperty('--c',HUE[name]);b.append(t);const at=new Map()
+  if(clans)Object.entries(CLANS).forEach(([id,c],k)=>{const q=state.clans?.[id],h=E('div','sign'+(q?.known?'':' unknown')),u=E('u');h.style.setProperty('--c',q?.known?c.color:'#4a463e');h.style.gridColumn=k+1;h.style.gridRow=1;for(let i=0;i<5;i++)u.append(E('s',i<(q?.n||0)?'on':''));h.append(E('b','',c.mark),E('span','',q?.known?c.name:'Unknown'),u,E('em','',q?.head==='dead'?'Broken':q?.head==='sworn'?'Sworn to you':' '));t.append(h)})
+  list.forEach((s,i)=>{const why=blocked(s.name),r=rank(s.name),e=E('button','node '+s.kind+(has(s.name)||r?' own':!why?' can':reach(s)?' next':' shut')+(master&&!why?' can':'')+(this.fresh===s.name?' fresh':'')+(i===this.skill?' on':'')),mates=list.filter(o=>o.kind==='side'&&o.tier===s.tier),all=list.filter(o=>o.kind==='side'),n=all.indexOf(s)
+   if(clans){const k=Object.keys(CLANS).indexOf(s.clan);e.style.gridColumn=k+1;e.style.gridRow=s.tier+1;e.style.setProperty('--c',CLANS[s.clan].color)}
+   else if(!master){e.style.gridRow=s.tier;e.style.gridColumn=s.kind==='side'?(mates.indexOf(s)?mates.indexOf(s)===1?(all.indexOf(mates[0])%2?1:3):n%2?3:1:n%2?3:1):2}
+   if(master){const L=2*Math.PI*52;e.insertAdjacentHTML('beforeend','<svg class="ring" viewBox="0 0 118 118"><circle cx="59" cy="59" r="52" fill="none" stroke="#ffffff1c" stroke-width="3"/><circle cx="59" cy="59" r="52" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="'+(L*r/MASTERY)+' '+L+'" transform="rotate(-90 59 59)"/><text x="59" y="70">'+r+'</text></svg>');e.append(E('span','',s.name))}
+   else e.append(E('b'),E('span','',s.name));const c=cost(s.name);if(!has(s.name)&&s.kind!=='sealed'&&c)e.append(E('em','cost',c+' pt'));e.onclick=()=>{this.skill=i;this.draw()};t.append(e);at.set(s.name,e)})
+  // The lines, from the middle of one mark to the middle of the next.
+  if(!master){const box=t.getBoundingClientRect(),svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),mid=e=>{const r=e.querySelector('b').getBoundingClientRect();return [r.left+r.width/2-box.left,r.top+r.height/2-box.top]}
+   for(const s of list){const from=clans?list.find(o=>o.clan===s.clan&&o.tier===s.tier-1)?.name:s.needs;if(!from||!at.get(from))continue;const [x,y]=mid(at.get(from)),[u,v]=mid(at.get(s.name)),p=document.createElementNS(svg.namespaceURI,'path'),dx=u-x;p.setAttribute('d',Math.abs(dx)<4?`M${x} ${y}V${v}`:`M${x} ${y}C${x+dx*.5} ${y-16} ${u-dx*.3} ${v-16} ${u} ${v}`);p.setAttribute('class',has(from)&&has(s.name)?'lit':has(from)?'near':'');if(clans)p.style.setProperty('--c',CLANS[s.clan].color);svg.append(p)}t.prepend(svg)}
+  const s=list[this.skill],d=E('div','about'),why=blocked(s.name),c=cost(s.name);b.append(d);d.append(E('h2','',s.name),E('p','',s.text));if(s.kind==='sealed')d.append(E('p','dim',s.site+'. '+s.rite));if(clans)d.append(E('p','dim',s.of));if(master)d.append(E('p','dim','Rank '+rank(s.name)+' of '+MASTERY))
+  if(has(s.name))d.append(E('p','got','Unlocked'));else{const u=E('button','act unlock'+(why?' no':''));u.append(E('b','',why?'Locked':master?'Go further':'Unlock'),E('span','',why||c+' points'));if(!why)u.append(E('kbd','',onPad()?P('ok'):'Enter'));u.onclick=()=>this.unlock(s);d.append(u)}
   this.scene(d,s.name)
  }
  scene(d,name){

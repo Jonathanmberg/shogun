@@ -1,7 +1,8 @@
 // A duel is a test of reading him. Every Sin and the First Shogun fight this way.
-// Blue (the F mark, and pale blue on the ground): block it. Block in the last moment and it is a perfect parry:
+// No light, or blue light: block it. Block in the last moment and it is a perfect parry:
 //  time slows, his guard breaks for a breath, and his posture takes the blow. Blocking early only turns the blade and costs you breath.
-// Red (on the ground, and a red mark with the dash key): you cannot block it. Dash out of it. Dash in the last moment and he loses posture too.
+// Red (the light on his steel, and a red mark with the dash key): you cannot block it. Dash.
+// Dash in the last moment and he loses posture too.
 // Posture is the pale bar under his health. When it is full he is broken and wide open.
 // Open is not free: while he is open he still turns some cuts aside (guardRate, higher for later Sins) and half the time answers with a quick cut.
 //  Cutting again straight after he turned one aside (mashing) brings the answer at once, and harder. A posture break opens him for real: nothing is turned aside then.
@@ -15,21 +16,23 @@ const V=THREE.Vector3
 // segs: his guard is drawn as this many segments (game.js, under his bar). A full segment stays broken: only the one he is filling drains.
 // allow: while he is open (not broken) he takes this many cuts, then turns the next aside and answers with one quick cut. Always the same,
 //  so it can be learned (Jonathan: "its just random shit happening"). Leave it out for the old chance (guardRate) - Masanori keeps that.
-export function duel(e,fight,{phases=true,onPhase=null,lines=[],segs=4,allow}={}){
+export function duel(e,fight,{phases=true,onPhase=null,lines=[],segs=4,allow,opening=true}={}){
  const P=fight.player
- e.duel=true;e.posture=0;e.phase_=1;e.segs=segs;e.allow=allow;let calm=0,began=false,each=0,word=0,back=null
+ e.duel=true;e.posture=0;e.phase_=1;e.segs=segs;e.allow=allow;let calm=0,began=!opening,each=0,word=0,back=null
  const at=()=>e.pos.clone().setY(e.pos.y+.1)
  // Posture fills from your good answers and drains when you give him time.
  e.strain=(k)=>{
   if(e.dead!==undefined)return
   e.posture=Math.min(1,e.posture+k);calm=0
-  if(e.posture>=1){e.posture=0;e.freeT_=3;e.pattern=null;fight.effects.ring(at(),'#f3eedb',4.5,.6);fight.effects.burst(fight.chest(e),{count:46,color:'#f3eedb',speed:4.5,life:.6});fight.slow=Math.max(fight.slow,.4);e.stun(2.6);e.broke_=true}
+  if(e.posture>=1){e.posture=0;e.freeT_=3;e.pattern=null;fight.effects.ring(at(),'#f3eedb',4.5,.6);fight.effects.burst(fight.chest(e),{count:46,color:'#f3eedb',speed:4.5,life:.6});fight.slow=Math.max(fight.slow,.4);e.stun(2.6,true);e.broke_=true}
  }
+ // The three parts of the fight, counted from the health he has now (after the clash that opens it, bounty.js).
+ e.parts=()=>{const h=e.hp,p=e.phase_;e.marks_=[p<2?h*2/3:1e9,p<2?h/3:p<3?h/2:1e9]}
  // A blow he blocks still wears on him.
  e.clock_=0;e.guards_=0;e.cutsIn_=0
  const struck=e.struck;e.struck=function(...a){
   const o=a[2]||{}
-  if(this.aware&&this.dead===undefined&&this.opened&&!(this.freeT_>0)&&!o.lethal&&!o.counter&&(this.guardRate||0)>0){
+  if(this.aware&&!this.kneels&&this.dead===undefined&&this.opened&&!(this.freeT_>0)&&!o.lethal&&!o.counter&&(this.guardRate||0)>0){
    const mash=this.clock_-(this.guardAt_??-9)<.6;this.cutsIn_++;this.openCuts_=(this.openCuts_||0)+1
    const turn=this.allow!==undefined?this.openCuts_>this.allow:Math.random()<this.guardRate
    if(mash||turn){this.guards_++;this.guardAt_=this.clock_;this.stop?.(.05);this.counter_=mash?.05:this.allow!==undefined?.22:Math.random()<.5?.28:0;this.counterBig_=mash;fight.effects.burst(fight.chest(this),{count:24,color:'#f3eedb',speed:5,life:.3});fight.shake=Math.max(fight.shake,.06)}
@@ -54,11 +57,13 @@ export function duel(e,fight,{phases=true,onPhase=null,lines=[],segs=4,allow}={}
  }
  const update=e.update.bind(e)
  e.update=(dt,...a)=>{
-  update(dt,...a);body();if(e.dead!==undefined||!e.aware)return
+  update(dt,...a);if(e.kneels){e.counter_=0;return}
+  body();if(e.dead!==undefined||!e.aware)return
   e.clock_+=dt;if(e.freeT_>0)e.freeT_-=dt;if(!e.opened)e.openCuts_=0
   // His answer to a cut he turned aside: one quick blue cut, parryable.
   if(e.counter_>0&&(e.counter_-=dt)<=0&&!e.pattern&&!e.attacking&&!P.dead){e.counter_=0;e.wait=0;const w=(e.counterBig_?.42:.5);e.begin([e.counterBig_?blows.cutB(w,{big:true}):blows.cutA(w)])}
   // The standoff: the world goes quiet, you face each other, and nobody else is part of it.
+  if(!began&&e.met_)began=true
   if(!began){began=true;P.rooted=true;e.stop?.(.3);e.pattern=null;e.wait=Math.max(e.wait,2);const d=e.pos.clone().sub(P.pos);P.goal=Math.atan2(d.x,d.z)
    // Too close to read him: he steps back until there are four or five metres of open ground between you.
    const gap=Math.hypot(d.x,d.z);if(gap<4){const away=d.setY(0).lengthSq()<1e-4?new V(0,0,1):d.setY(0).normalize();back={dir:away,left:4.5-gap,v:(4.5-gap)/.5}}
@@ -66,17 +71,17 @@ export function duel(e,fight,{phases=true,onPhase=null,lines=[],segs=4,allow}={}
    if(!e.arena){const m=e.pos.clone().add(P.pos).multiplyScalar(.5);e.arena={x:m.x,z:m.z,r:9}}
    fight.soon=[...(fight.soon||[]),{t:1.3,f:()=>{P.rooted=false}}]}
   if(back){const k=Math.min(back.left,back.v*dt);e.pos.addScaledVector(back.dir,k);back.left-=k;if(back.left<1e-4)back=null}
-  ring(dt)
-  if((each-=dt)<=0){each=.5;for(const o of fight.alive)if(o!==e&&!o.rank.boss&&!o.foe&&!(o.fleeing>0)&&o.pos.distanceTo(e.pos)<40){o.pattern=null;o.stop?.(.1);o.aware=true;o.fleeing=99;o.ran=true}}
+  if(opening)ring(dt)
+  if(opening&&(each-=dt)<=0){each=.5;for(const o of fight.alive)if(o!==e&&!o.rank.boss&&!o.foe&&!(o.fleeing>0)&&o.pos.distanceTo(e.pos)<40){o.pattern=null;o.stop?.(.1);o.aware=true;o.fleeing=99;o.ran=true}}
   calm+=dt;if(calm>2.5)e.posture=Math.max(Math.floor(e.posture*e.segs+1e-6)/e.segs,e.posture-dt*.06)
   if(!phases)return
-  const q=e.hp/e.max,ph=q>2/3+1e-6?1:q>1/3+1e-6?2:3
+  const q=e.hp/e.max,M=e.marks_,ph=M?(e.hp>M[0]+1e-6?1:e.hp>M[1]+1e-6?2:3):q>2/3+1e-6?1:q>1/3+1e-6?2:3
   if(ph>e.phase_){
    e.phase_=ph;e.posture=0;e.pattern=null;e.stop?.(.15)
    // He steps back and gathers himself. He does not come for you while he does.
    const away=e.pos.clone().sub(P.pos).setY(0);if(away.lengthSq()<1e-4)away.set(0,0,1);away.normalize();back={dir:away,left:2.4,v:2.4/.45}
-   e.wait=Math.max(e.wait,3.4);fight.effects.ring(at(),e.trail?.mesh.material.color.getStyle()||'#ffffff',6,.8)
-   const l=lines[ph-2];if(l)e.word?.(l)
+   e.wait=Math.max(e.wait,1.6);fight.effects.ring(at(),e.trail?.mesh.material.color.getStyle()||'#ffffff',6,.8)
+   const l=lines[ph-2],t=fight.between?.(e,l)||0;if(t)e.wait=Math.max(e.wait,t+.35);if(l)t?fight.later(.55,()=>{if(e.dead===undefined)e.word?.(l)}):e.word?.(l)
    onPhase?.(ph)
   }
  }

@@ -9,18 +9,18 @@ const common={rim:'#8d8676',steel:'#d7dde0',trail:'#ff8c70',lite:true}
 // One blow: clip segments, when it lands and who it reaches.
 // red: cannot be blocked. reach: meters. lane: half width of a straight thrust. next: when the following blow may start.
 export const blow=(segments,window,o={})=>{const last=segments[segments.length-1];if(o.next)segments=[...segments,[o.next,last[1],last[3],last[3]]];return ({...move(segments,{contact:window,sweep:[window-.15,window+.12],fade:.12,attack:true}),window,reach:2.2,...o})}
-const chopSlow=(w,o)=>{const k=w/.82;return blow([[.36*k,'Sword_Attack',.05,.278],[.29*k,'Sword_Attack',.278,.3],[.17*k,'Sword_Attack',.3,.47],[.16,'Sword_Attack',.47,.62],[.6,'Sword_Attack',.7,1.45]],w,o)}
-const cutA=(w,o)=>blow([[w*.69,'Sword_Regular_A',0,.13],[w*.31,'Sword_Regular_A',.13,.25],[.14,'Sword_Regular_A',.25,.433],[.65,'Sword_Regular_A_Rec',.1,.95]],w,o)
-const cutB=(w,o)=>blow([[w*.69,'Sword_Regular_B',0,.14],[w*.31,'Sword_Regular_B',.14,.29],[.16,'Sword_Regular_B',.29,.5],[.65,'Sword_Regular_B_Rec',.2,.98]],w,o)
-const over=(w,o)=>blow([[w*.5,'Sword_Regular_C',.25,.545],[w*.28,'Sword_Regular_C',.545,.56],[w*.22,'Sword_Regular_C',.56,.7],[.3,'Sword_Regular_C',.7,1.0],[.8,'Sword_Regular_C',1.1,1.95]],w,o)
-const thrust=(w,o)=>blow([[w*.35,'Sword_Dash_RM',0,.142],[w*.5,'Sword_Dash_RM',.142,.15],[w*.15,'Sword_Dash_RM',.15,.4],[.25,'Sword_Dash_RM',.4,.6],[.55,'Sword_Dash_RM',.9,1.53]],w,{grip:.6,red:true,reach:4,lane:.75,sweep:null,...o})
+const chopSlow=(w,o)=>{const k=w/.82;return blow([[.36*k,'Sword_Attack',.05,.278],[.29*k,'Sword_Attack',.278,.3],[.17*k,'Sword_Attack',.3,.47],[.16,'Sword_Attack',.47,.62],[.6,'Sword_Attack',.7,1.45]],w,{k:'over',...o})}
+const cutA=(w,o)=>blow([[w*.69,'Sword_Regular_A',0,.13],[w*.31,'Sword_Regular_A',.13,.25],[.14,'Sword_Regular_A',.25,.433],[.65,'Sword_Regular_A_Rec',.1,.95]],w,{k:'a',...o})
+const cutB=(w,o)=>blow([[w*.69,'Sword_Regular_B',0,.14],[w*.31,'Sword_Regular_B',.14,.29],[.16,'Sword_Regular_B',.29,.5],[.65,'Sword_Regular_B_Rec',.2,.98]],w,{k:'b',...o})
+const over=(w,o)=>blow([[w*.5,'Sword_Regular_C',.25,.545],[w*.28,'Sword_Regular_C',.545,.56],[w*.22,'Sword_Regular_C',.56,.7],[.3,'Sword_Regular_C',.7,1.0],[.8,'Sword_Regular_C',1.1,1.95]],w,{k:'over',...o})
+const thrust=(w,o)=>blow([[w*.35,'Sword_Dash_RM',0,.142],[w*.5,'Sword_Dash_RM',.142,.15],[w*.15,'Sword_Dash_RM',.15,.4],[.25,'Sword_Dash_RM',.4,.6],[.55,'Sword_Dash_RM',.9,1.53]],w,{k:'thrust',grip:.6,red:true,reach:4,lane:.75,sweep:null,...o})
 const throwKnife=w=>blow([[w*.6,'OverhandThrow',0,.2],[w*.4,'OverhandThrow',.2,.34],[.2,'OverhandThrow',.34,.6],[.45,'OverhandThrow',.9,1.33]],w,{grip:0,ranged:true,reach:13,sweep:null})
 const grab=w=>blow([[w*.55,'Zombie_Scratch',.1,.5],[w*.2,'Zombie_Scratch',.5,.54],[w*.25,'Zombie_Scratch',.54,.75],[.3,'Zombie_Scratch',.75,1.05],[.7,'Zombie_Scratch',1.05,1.79]],w,{grip:0,red:true,grabs:true,reach:1.9,sweep:null})
 // Spear work. poke: a short straight jab that can be blocked. sweep: the shaft swung wide and low, red, dash out of the circle.
 const poke=(w,o)=>blow([[w*.4,'Sword_Dash_RM',0,.142],[w*.45,'Sword_Dash_RM',.142,.15],[w*.15,'Sword_Dash_RM',.15,.4],[.18,'Sword_Dash_RM',.4,.6],[.4,'Sword_Dash_RM',.9,1.3]],w,{grip:.6,reach:3.3,lane:.6,sweep:null,rush:3.5,spear:'poke',...o})
 const sweep=(w,o)=>blow([[w*.72,'Sword_Regular_B',0,.14],[w*.28,'Sword_Regular_B',.14,.29],[.18,'Sword_Regular_B',.29,.5],[.7,'Sword_Regular_B_Rec',.2,.98]],w,{grip:.6,red:true,still:true,reach:2.7,spear:'sweep',...o})
 // A guarded hop back to keep the point between you and him.
-const hop=move([[.1,'Sword_Block',0,.112],[.28,'Sword_Block',.112,.5],[.12,'Sword_Block',.65,.8]],{grip:.6,fade:.06,hop:true})
+export const hop=move([[.1,'Sword_Block',0,.112],[.28,'Sword_Block',.112,.5],[.12,'Sword_Block',.65,.8]],{grip:.6,fade:.06,hop:true})
 export const blows={chopSlow,cutA,cutB,over,thrust,throwKnife,grab,poke,sweep}
 // Which spear move fits the distance. long: from reach. double: two pokes. sweep: when you are too close. hop: step back, then thrust.
 // Tells (fight.js glint): blue = parry only (F at the last moment), red = dodge only, yellow = dodge or lose the sword. No colour: block.
@@ -57,12 +57,14 @@ export const ranks=[
 export const kind=Object.fromEntries(ranks.map((r,i)=>[r.name,i]))
 const hurt=move([[.4,'Hit_Chest',0,.33]],{grip:.3,fade:.03})
 export const bow=(t=1.5,answer)=>({...move([[t,'Idle_Loop',0,t]],{grip:0,fade:.2}),bow:true,answer})
-const guard=move([[.06,'Sword_Block',0,.112],[.22,'Sword_Block',.112,.5],[.25,'Sword_Block',.65,1.1]],{fade:.04})
+export const guard=move([[.06,'Sword_Block',0,.112],[.22,'Sword_Block',.112,.5],[.25,'Sword_Block',.65,1.1]],{fade:.04})
 // A feint: he jerks the blade up and steps in, then stops. Not a blow.
 export const feint=move([[.1,'Sword_Block',0,.112],[.16,'Sword_Block',.112,.32],[.2,'Sword_Block',.65,.95]],{grip:.6,fade:.05,feint:true})
 export const parried=move([[.16,'Hit_Chest',0,.2]],{grip:.5,fade:.03})
 const open=move([[.3,'Hit_Chest',0,.33],[.85,'Crouch_Idle_Loop',0,.85]],{grip:.4,fade:.04,open:true})
 const longOpen=move([[.3,'Hit_Chest',0,.33],[1.35,'Crouch_Idle_Loop',0,1.35]],{grip:.4,fade:.04,open:true})
+// A swordsman who has lost his balance: on his feet, blade low. Bosses never crouch (tempo.js: upright).
+const reel=move([[.3,'Hit_Chest',0,.33],[.85,'Idle_No_Loop',.1,.95]],{grip:0,fade:.05,open:true,reel:true})
 export const blind=move([[.3,'Hit_Head',0,.3],[1.7,'Idle_No_Loop',0,1.7]],{grip:0,fade:.06,open:true})
 const fall=move([[1.35,'Death01',.15,2.39]],{stay:true,grip:0,fade:.08})
 const thrown=move([[.7,'Hit_Knockback',.03,.83]],{stay:true,grip:0,fade:.05})
@@ -140,7 +142,7 @@ export class Enemy extends Fighter{
   const opened=this.opened||this.move===hurt||(!!this.blow&&!r.boss)
   if(r.boss&&lethal){lethal=false;damage=Math.max(damage,2)}
   if(r.skilled&&!lethal&&!pierce&&!opened&&!this.slowed&&(!heavy||r.boss)&&(!r.armored||r.boss)&&this.aware){
-   if(!this.blow&&!(this.eager&&this.move===guard)){this.rate=1;this.play(guard)}this.reach?.(.25,away,0,.15);this.wait=Math.min(this.wait,this.eager?0:.35);return 'blocked'}
+   if(!this.blow&&!(this.eager&&(this.move===guard||this.move?.like===guard))){this.rate=1;this.play(guard)}this.reach?.(.25,away,0,.15);this.wait=Math.min(this.wait,this.eager?0:.35);return 'blocked'}
   if(r.armored&&!r.boss&&!opened&&!pierce&&!lethal&&!heavy&&!third)damage*=.5
   this.hp=lethal?0:this.hp-damage;this.fx.flash.value=.9;this.aware=true;this.search_=this.trail_=null
   if(this.hp<=0.01){this.die(away,heavy);return 'killed'}
@@ -150,11 +152,11 @@ export class Enemy extends Fighter{
  die(away=new V(Math.sin(this.yaw),0,Math.cos(this.yaw)).negate(),heavy){
   this.hp=0;this.dead=0;this.broken=!!heavy;this.pattern=null;this.rate=1;this.mode='';this.play(heavy?thrown:fall);this.goal=Math.atan2(-away.x,-away.z);this.reach(heavy?1.6:.5,away,0,.35);this.onDeath?.(this)
  }
- stun(seconds=1.15){this.pattern=null;this.rate=1.15/seconds;this.mode='';this.play(has('Iron Wrist')?longOpen:open)}
+ stun(seconds=1.15){this.pattern=null;this.rate=1.15/seconds;this.mode='';this.play(this.upright?reel:has('Iron Wrist')?longOpen:open)}
  deflected(from){
   const away=this.pos.clone().sub(from).setY(0).normalize()
   if(this.pattern&&this.beat<this.pattern.length-1){this.play(parried,()=>this.follow()||0);this.reach(.3,away,0,.12);return false}
-  this.pattern=null;this.rate=this.rank.openRate||1;this.play(has('Iron Wrist')?longOpen:open);this.reach(.6,away,0,.2);this.wait=.4;return true
+  this.pattern=null;this.rate=this.rank.openRate||1;this.play(this.upright?reel:has('Iron Wrist')?longOpen:open);this.reach(.6,away,0,.2);this.wait=.4;return true
  }
  update(dt,player,time,wind,fight){
   this.fx.flash.value*=1-follow(.05,dt)
@@ -184,12 +186,16 @@ export class Enemy extends Fighter{
    const b=this.blow;if(this.move.bow)this.goal=face
    if(b&&this.t<b.contact){
     const left=this.left
-    if(left>(b.red?.2:.14))this.goal=face
+    if(left>(b.lock||(b.red?.2:.14)))this.goal=face
     const want=far-(b.ranged?0:b.lane?2.4:1.45)*this.span
-    if(!b.ranged&&!b.still&&left>.03&&want>0){const s=Math.min(want,(b.rush||(left<.25?6.5:this.eager?4:2.6))*dt);this.pos.addScaledVector(b.lane&&left<.2?new V(Math.sin(this.goal),0,Math.cos(this.goal)):to,s);this.vel.copy(to).multiplyScalar(s/dt)}
+    if(!b.ranged&&!b.still&&left>.03&&want>0){// Out of his guard he crosses the ground between you in one leap, at the end of the wind-up.
+    const s=Math.min(want,(this.cross_&&!b.rush&&this.beat===0?left<.3?Math.max(7,want/Math.max(.04,left-.05)):1:b.rush||(left<.25?6.5:this.eager?4:2.6))*dt);this.pos.addScaledVector(b.lane&&left<.2?new V(Math.sin(this.goal),0,Math.cos(this.goal)):to,s);this.vel.copy(to).multiplyScalar(s/dt)}
    }
    this.look(dt,turn||.08)
    let k=(this.hurry||1)*this.rate
+   // Hurried to meet your blade (fight.js block): straight to where the cut begins, and then all of the cut.
+   // (There is no time for a whole turn then: the same cut without it.)
+   if(this.due_>0&&b&&this.t<b.contact){if(b.plain){this.turnBack=(this.turnBack||0)+(this.turned||0);b.keys=b.plain;b.plain=null;b.sweep=[b.contact-.15,b.contact+.12]}const c=Math.min(b.contact-.04,b.sweep?.[0]??b.contact-.14);if(this.t<c)this.t=c;k=(b.contact-this.t)/Math.max(dt,this.due_);this.due_-=dt}else this.due_=0
    // Puppets freeze partway through, then drop the rest of the swing at once.
    if(r.jerks&&b&&this.t<b.contact&&!this.hurry){const q=this.t/b.contact;k*=q>.3&&q<.5?.35:1.15}
    const was=this.move;this.tick(dt*k)
@@ -218,8 +224,10 @@ export class Enemy extends Fighter{
    dir.normalize()
    const gone=player.dead||player.hidden>0
    const stalk=r.boss&&r.sin&&r.sin!=='Wrath'
-   const speed=gone||this.still_?0:stalk||this.eager?(gap>.35?(this.eager&&this.wait<.35?this.pace.run*.85:r.pace*(gap>4?1.5:1)):.55):r.shy&&gap<-2?this.pace.run*.55:gap>.35?(gap>4&&!r.creeps?this.pace.run*.8:r.pace):.55
-   this.locomote(dt,{dir,speed,run:stalk&&!(this.eager&&this.wait<.35)?0:speed>1.5?Math.min(1,(speed-1.2)/3):0,sneak:r.creeps?.6:0},face,turn||.16)
+   // A man with a school walks its way while he holds his guard (schools.js).
+   const step=!gone&&this.pace_?.(dt);if(step)dir.copy(step.dir)
+   const speed=step?step.speed:gone||this.still_?0:stalk||this.eager?(gap>.35?(this.eager&&this.wait<.35?this.pace.run*.85:r.pace*(gap>4?1.5:1)):.55):r.shy&&gap<-2?this.pace.run*.55:gap>.35?(gap>4&&!r.creeps?this.pace.run*.8:r.pace):.55
+   this.locomote(dt,{dir,speed,run:(stalk||step)&&!(this.eager&&this.wait<.35)?0:speed>1.5?Math.min(1,(speed-1.2)/3):0,sneak:r.creeps?.6:0},face,turn||.16)
    if(r.ghost)this.mode='mist'
   }
   if(r.ghost&&this.dead===undefined&&this.mode!=='blink'){const want=this.solid?0:.42;this.fx.gone.value+=(want-this.fx.gone.value)*follow(.08,dt)}

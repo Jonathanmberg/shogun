@@ -1,5 +1,5 @@
 // Everything that is remembered between sessions.
-import {skillOf,items,armors,pairs} from './data.js'
+import {skillOf,MASTERY,items,armors,pairs} from './data.js'
 // Four save slots. Slot 1 is the old single save, so saved games from before the slots keep working.
 // The active slot is the one save(), load() and wipe() use. Options > Save slots changes it.
 const BASE='broken-oath-save-1'
@@ -33,13 +33,19 @@ export function take(item,n=1){if(count(item)<n)return false;state.bag[item]-=n;
 export function blocked(name){
  const s=skillOf[name]
  if(has(name))return 'Learned'
+ if(s.kind==='mastery'){const c=cost(name);return rank(name)>=MASTERY?'Nothing left to learn here':state.points<c?'Needs '+c+' skill points · you have '+state.points:''}
+ if(s.kind==='clan'){const c=state.clans?.[s.clan]||{n:0},w=[2,4][s.tier-1];if(s.tier>2)return c.head==='sworn'?'You let them stand. It stays with them.':'Taken from the one who leads the '+s.of
+  if(c.n<w)return 'Cut down '+(w-c.n)+(c.n?' more':'')+' banner'+(w-c.n>1?'s':'')+' of the '+s.of}
  if(s.needs&&!has(s.needs))return 'Needs '+s.needs
  if(s.sins&&(state.sins||0)<s.sins)return 'Needs '+s.sins+' dead Sins'
  if(s.kind==='sealed')return 'Sealed. Finish the ritual at '+s.site
  const c=s.cost||1;if(state.points<c)return 'Needs '+c+' skill points · you have '+state.points
  return ''
 }
-export function learn(name,ritual){if(!ritual){if(blocked(name))return false;state.points-=skillOf[name].cost||1}else if(has(name))return false;state.skills.push(name);changed();return true}
+// Mastery: ranks that never quite run out (data.js).
+export const rank=name=>state.mastery?.[name]||0
+export const cost=name=>skillOf[name].kind==='mastery'?2+Math.floor(rank(name)/2):skillOf[name].cost
+export function learn(name,ritual){if(skillOf[name].kind==='mastery'){if(blocked(name))return false;state.points-=cost(name);(state.mastery||={})[name]=rank(name)+1;changed();return true}if(!ritual){if(blocked(name))return false;state.points-=skillOf[name].cost||1}else if(has(name))return false;state.skills.push(name);changed();return true}
 // The one way to earn skill points (round 3; replaces the Fights team's first version, same call). Captains drop them
 // (the Fights team calls this); a few big deeds give one.
 // why: shown as a toast with the count. Returns the new total.

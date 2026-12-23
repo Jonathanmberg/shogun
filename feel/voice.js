@@ -220,5 +220,5 @@ Fight.prototype.alert=function(e){
  const fresh=!e.aware;alert0.call(this,e);if(!fresh)return
  const L=feel().land,st=feel().state
  const calm=L&&!L.staged&&!L.busy&&!L.quiet&&st?.flags?.prologue&&!this.player.dead
- if(calm&&human(e)&&!e.rank?.boss&&!e.rival&&!e.greet&&kinds[e.rank?.name]&&now()-barks.last>barks.gap&&Math.random()<barks.chance){exchange(e);return}
+ if(calm&&human(e)&&!feel().land?.hud?.foe&&!e.rank?.boss&&!e.rival&&!e.greet&&kinds[e.rank?.name]&&now()-barks.last>barks.gap&&Math.random()<barks.chance){exchange(e);return}
 }

@@ -14,6 +14,8 @@ export function vanishing(e,fight,{ash='#8d8c86',pale='#ece8da',ring='#e4dfce',a
   e.vanish=(feint,quick)=>{if(g)return;e.pattern=null;e.stop(.1);e.mode='';g={t:0,T:quick||rnd(...away),feint,a:Math.atan2(e.pos.x-P.pos.x,e.pos.z-P.pos.z),s:Math.random()<.5?-1:1,r:Math.max(3.4,e.pos.distanceTo(P.pos)),foot:0};blow(e);clock=0}
   Object.defineProperty(e,'away_',{get:()=>!!g})
   e.update=(dt,p,time,wind,...a)=>{
+   // Killed or beaten while he was going: he is there again at once, wherever he had got to.
+   if(g&&(e.dying_||e.kneels||e.dead!==undefined)){g=null;trace.y=0;e.unseen_=false;if(e.hid)e.hide(false);e.fx.gone.value=0;for(const c of e.cloths)c.first=true}
    clock+=dt;if(!g){step(dt,p,time,wind,...a);if(e.feint_>0&&(e.feint_-=dt)<=0){e.feint_=0;if(e.attacking){const s=e.pos.clone().sub(P.pos);e.vanish(false,.55);g.a=Math.atan2(s.x,s.z)+PI;g.across=true}}return}
    g.t+=dt;e.wait=2;e.haunt?.(dt,fx,time);e.fx.flash.value=0
    if(!e.unseen_){e.fx.gone.value=Math.min(1,g.t/.22);e.animate(dt,wind,time);if(g.t>.22){e.unseen_=true;e.hide(true);g.t=0}return}

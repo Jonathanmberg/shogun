@@ -53,6 +53,18 @@ const acts={
  *'Clean Hands'(s){s.show='hp';s.P.hp=2;s.P.resolve=5;s.foe('Recruit',.7,0);yield .8;yield*kill(s);yield 1.5},
  *'No Witnesses'(s){s.show='resolve';s.P.resolve=5;s.foe('Recruit',.7,0);yield .8;yield*kill(s);yield 1.5},
  *'Five Graves'(s){s.P.resolve=5;s.foe('Recruit',.5,0);s.foe('Recruit',1.7,1);s.foe('Recruit',1.7,-1);yield .6;yield*kill(s);yield 1.6},
+ *'Carrion'(s){s.place(-2.6,0);const e=s.foe('Heavy',.6,0,{hp:6,max:6});yield .6;s.key('Space');s.P.dash(new V(1,0,0));yield .3;cut(s,e);yield .2;s.say(e,'+40%');yield 1.6},
+ *'Black Feathers'(s){const l=[s.foe('Duelist',1,0),s.foe('Recruit',1.6,1.3),s.foe('Recruit',1.6,-1.3)];yield .5;l[0].begin();yield()=>!l[0].attacking||l[0].left<.2;s.key('Space');s.P.dash(new V(-1,0,.4));yield .3;for(const e of l)s.say(e,'slow');yield 2},
+ *'The Last Shovel'(s){s.place(0,0);s.foe('Recruit',1.2,0,{hp:.5,max:.5});const l=[[1.6,1],[-.9,1.2],[-.9,-1.2]].map(([x,z])=>s.foe('Recruit',x,z,{hp:.5,max:.5}));yield .6;cut(s,s.F.enemies[0]);yield .6;cut(s,l[0]);yield 1.8},
+ *'Thick Hide'(s){s.show='hp';const e=s.foe('Recruit',1,0);yield .6;e.begin();yield()=>!e.attacking;yield 1.6},
+ *'Iron Rhythm'(s){s.show='stamina';s.P.stamina=.5;const e=s.foe('Captain',1.1,0);yield .4;e.begin(e.rank.patterns[0]);yield*guard(s,e);yield()=>!e.attacking;yield 1.8},
+ *'Anvil'(s){const l=[s.foe('Recruit',1,0),s.foe('Recruit',-.4,1.8),s.foe('Recruit',-.4,-1.8)];s.span=6;yield .3;yield*stance(s,l[0]);yield 1.8},
+ *'Fox Step'(s){const e=s.foe('Recruit',1,0);s.foe('Recruit',2.6,.9);yield .5;yield*guard(s,e);yield 1.9},
+ *'Second Face'(s){s.show='hp';const e=s.foe('Recruit',1,0);yield .6;e.begin();yield()=>!e.attacking;yield 1.8},
+ *'Nine Tails'(s){const e=s.foe('Heavy',1.1,0,{hp:14,max:14});yield .5;for(let i=0;i<3;i++){cut(s,e);yield .5}yield 1.3},
+ *'Undertow'(s){const e=s.foe('Recruit',1.4,0,{hp:4,max:4});yield .5;yield*guard(s,e);yield .3;cut(s,e);yield 1.6},
+ *'Still Water'(s){const e=s.foe('Captain',1.1,0);yield .4;for(let i=0;i<3;i++){e.begin([e.rank.patterns[0][0]]);yield*guard(s,e);yield .3;s.say(e,'+'+(i+1)*4+'%');yield .7}yield 1},
+ *'The Flood'(s){s.span=9;s.place(-2.6,0);const l=[0,2,3.6].map(x=>s.foe('Recruit',x-1.2,0,{hp:4,max:4}));yield .5;for(let i=0;i<3;i++){cut(s,l[0]);yield .5}yield 1.8},
  'Silent Kill':silent(1),'Second Shadow':silent(2),'Third Shadow':silent(3),'Fourth Shadow':silent(4),'Fifth Shadow':silent(5),
  *'Soft Step'(s){s.place(-3,1.2);s.span=6;s.foe('Recruit',0,-1.2,{aware:false,yaw:PI,facing:PI});s.walk(1,0);let k=0;while(s.P.pos.x<3){if(k++%5===0){s.fx.ring(s.P.pos.clone().setY(.05),'#57534a',3,.8);s.fx.ring(s.P.pos.clone().setY(.06),'#f1e7cf',1.5,.8)}yield .1}s.walk();yield .5},
  *'Straw Man'(s){s.place(0,1);const e=s.foe('Recruit',-2.6,-1.1,{aware:false,yaw:E,facing:E});yield .5;const h=s.P.hat.clone();h.position.set(0,.95,1);s.add(h);s.P.hat.visible=false;s.low=true;s.walk(1,.15);s.F.lure={pos:new V(0,0,.4)};e.still_=false;yield 3.4;s.walk()},
@@ -113,7 +125,7 @@ export class Rehearsal{
  play(name){this.name=name;this.again()}
  again(){const was=Fighter.world;Fighter.world=null;try{this.begin()}finally{Fighter.world=was}}
  begin(){
-  const s=skillOf[this.name]||{},P=this.P,list=[this.name];if(s.branch==='Stealth'&&s.kind==='core')for(let k=s.needs;k;k=skillOf[k]?.needs)list.push(k);else if(s.branch==='Stealth')list.push('Silent Kill');if(!list.includes('Timed Block'))list.push('Timed Block');if(['Still Point','Iron Wrist','Ground Execution','Known Habits','Unbroken Circle'].includes(this.name))list.push('Perfect Counter');if(s.branch==='Execution'||this.name==='Trophy Hand')for(const n of ['Ground Execution','Combat Execution'])if(!list.includes(n))list.push(n)
+  const s=skillOf[this.name]||{},P=this.P,list=[this.name];if(s.branch==='Stealth'&&s.kind==='core')for(let k=s.needs;k;k=skillOf[k]?.needs)list.push(k);else if(s.branch==='Stealth')list.push('Silent Kill');if(!list.includes('Timed Block'))list.push('Timed Block');if(['Still Point','Fox Step','Iron Wrist','Ground Execution','Known Habits','Unbroken Circle'].includes(this.name))list.push('Perfect Counter');if(s.branch==='Execution'||this.name==='Trophy Hand')for(const n of ['Ground Execution','Combat Execution'])if(!list.includes(n))list.push(n)
   // One skill at a time, so nothing else gets the credit.
   this.state.skills=list;this.state.flags={};this.clear();this.hide(false)
   inside(this.state,()=>{P.reset();P.stop?.(.01);P.draw(false);P.guard=0;P.fx.gone.value=0;P.hat.visible=true;P.crouch=false;this.place(-1.2,0);Object.assign(this.F,{freeze:0,slow:0,shake:0,zoom:0,silents:0,blood:0,tags:0,edge:0})})

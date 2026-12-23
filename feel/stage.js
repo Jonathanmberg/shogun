@@ -67,6 +67,6 @@ export class Stage{
   const size=unit*1.16;this.wall.scale.set(size,size,1);this.wall.position.set(on?.0:unit*w/h*.22,1.12,-3)
   if((this.page===2||this.page===4)&&at&&this.play?.on){this.wall.visible=false;this.points.visible=false;this.rimless=this.rim.intensity;this.key.position.set(-3,7,4);const k=this.key.shadow.camera;if(k.right!==6){k.left=k.bottom=-6;k.right=k.top=6;k.far=20;k.updateProjectionMatrix()}this.play.shoot(c,at,w,h,r.domElement.height,dt)}else{this.wall.visible=this.points.visible=true;const k=this.key.shadow.camera;if(k.right===6){this.key.position.set(-3,4,4);k.left=k.bottom=-2;k.right=2;k.top=2.4;k.far=12;k.updateProjectionMatrix()}}
   this.air.scale.value=r.domElement.height*(1/Math.tan(c.fov*Math.PI/360))*.5
-  hero.value.set(0,0,0);this.man?.finish();const u=this.lens.last.uniforms,keep=[u.dim.value,u.drain.value];u.dim.value=u.drain.value=0;this.lens.render(this.scene,c);[u.dim.value,u.drain.value]=keep
+  hero.value.set(0,0,0);this.man?.finish();const u=this.lens.last.uniforms,keep=[u.dim.value,u.drain.value,u.night.value];u.dim.value=u.drain.value=u.night.value=0;this.lens.render(this.scene,c);[u.dim.value,u.drain.value,u.night.value]=keep
  }
 }

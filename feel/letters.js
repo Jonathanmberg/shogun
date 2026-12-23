@@ -67,7 +67,7 @@ export const SECOND={
 const riteText={Death:'It wants a jaw that still tries to say its name.',Darkness:'It wants a wick that burns dark.',Blood:'It wants a heart that has not stopped.',Fear:'It wants a tongue that moves when somebody lies.',Curse:'It wants the doll that lives inside a puppet.',Torment:'It wants a rope that never dries.',Possession:'It wants a face. Not yours. Not yet.'}
 const bound=m=>Object.values(state.onSword).includes(m)||Object.values(state.onArmor).includes(m)
 // You know of a magic (or a person who can teach) only from its letter, from somebody you made talk, or because you stood there yourself.
-export const idOf=m=>Object.keys(LETTERS).find(k=>LETTERS[k].magic===m)
+export const idOf=m=>m&&Object.keys(LETTERS).find(k=>LETTERS[k].magic===m)
 export const knows=m=>{const F=f();if(ISLES[m])return !!(F['clue:'+m]||F['paper:isle_'+m]||state.found.includes(ISLES[m][0]));const id=idOf(m);return state.magics.includes(m)||m==='Death'&&!!F['paper:toll']||m==='Darkness'&&!!F.lamps||!!F['clue:'+m]||!!F['paper:'+id]||!LETTERS[id].where&&state.found.includes(LETTERS[id].site)}
 // Where a magic begins, or goes on: a place of its own (where), else its site.
 export const placeOf=(L,map)=>{if(L.where)return {x:L.where()[0],y:L.where()[1]};return map.site(L.site)}
@@ -90,6 +90,7 @@ const hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),1
 // Where a letter leads. {find, at}: the button sends the wind there; {done}: nothing left to do.
 function step(id){
  const L=letter(id);if(L.last){const w=lastWant(L.last),G=landRef;return !w?{done:'Done'}:w==='lady'?{find:'the Lady of Seven Flames',at:[ISLES.witch[2],ISLES.witch[3]]}:w==='armorer'?{find:'the armorer',at:[...G.armorerAt]}:{find:'the better armor',at:[...G.wearersAt[w.slice(6)]]}}
+ if(L.clan)return landRef?.clans?.step(L)||{done:'Read'}
  if(id==='isle_witch')return nextMagic()?{find:'the Lady of Seven Flames',at:[ISLES.witch[2],ISLES.witch[3]]}:{done:'Done'}
  if(L.verse)return {done:'A circle on your map',find:'it'};if(L.order)return state.flags['sin:'+L.order]?{done:'Dead'}:{find:L.find,at:L.at}
  if(L.rite){const m=L.rite,o=offerings[m];if(bound(m)||f()['final:'+m])return {done:'Done'};if(!count(o.item)){const h=HUNT[m];return {find:h[2],at:[h[0],h[1]]}}return {find:'the black rock',at:[...ROCK]}}
@@ -202,7 +203,7 @@ export function read(id){
 // An order makes its Sin the task. Any other letter only sends the wind: its place is a point on the map (points.js), not a task.
 export function seek(id){const o=letter(id).order;if(o){landRef?.unchoose?.();state.track=state.picked=o;state.pickedSin=true;if(landRef)landRef.lastGoal=null;changed();save();return}
  if(id==='duel'){landRef?.unchoose?.();state.track=state.picked='shogun';state.pickedSin=false;if(landRef)landRef.lastGoal=null;changed();save();return}
- const L=letter(id),m=L.last?lastWant(L.last):id==='isle_witch'?'lady':L.toll?'Death':L.rite||L.magic||L.rock&&'rock';if(m){landRef?.choose?.(m);state.track=state.picked=null;if(landRef)landRef.lastGoal=null}
+ const L=letter(id),m=L.last?lastWant(L.last):id==='isle_witch'?'lady':L.toll?'Death':L.rite||L.magic||L.rock&&'rock'||L.clan&&'clan:'+L.clan;if(m){landRef?.choose?.(m);state.track=state.picked=null;if(landRef)landRef.lastGoal=null}
  const s=step(id),w=landRef?.way;if(s.at&&w?.set(s.at[0],s.at[1],true)){w.plan(landRef.player.pos);landRef.hud.toast('The wind blows to '+s.find+'.')}}
 // ---------------- the golden bird ----------------
 // Sometimes, near something worth finding, a small gold bird flies past toward it.
@@ -249,7 +250,7 @@ export function letters(land){
   p.rotation.set(-.5,(Math.atan2(land.player.pos.x-x,land.player.pos.z-z)||0),0);p.position.set(x,h+.05,z);land.scene.add(p)
   // A warm haze over the paper, seen through the grass: no beam, only a light that breathes.
   const hm=new THREE.SpriteMaterial({map:halo,transparent:true,depthWrite:false,depthTest:false,blending:THREE.AdditiveBlending,opacity:.5}),s=new THREE.Sprite(hm);s.scale.set(1.9,1.9,1);s.position.set(x,h+.45,z);s.renderOrder=5;land.scene.add(s)
-  let t=Math.random()*6,spark=0;return {tick(dt){const on=!f()['paper:'+flag];p.visible=s.visible=on;if(!on)return;t+=dt;const k=.5+.5*Math.sin(t*2.4);m.color.setRGB(.85+.15*k,.72+.14*k,.48+.18*k);hm.opacity=.22+.26*k;spark-=dt;if(spark<=0&&near(x,z,45)){spark=.09+Math.random()*.12;fx.burst(new THREE.Vector3(x+(Math.random()-.5)*.6,h+.35,z+(Math.random()-.5)*.6),{count:1,color:'#ffd98a',speed:.3,up:1.6,fall:-.6,life:1.6,size:.1})}},
+  let t=Math.random()*6,spark=0;return {tick(dt){const on=!f()['paper:'+flag];p.visible=on;s.visible=on&&!land.lastcut?.on;if(!s.visible)return;t+=dt;const k=.5+.5*Math.sin(t*2.4);m.color.setRGB(.85+.15*k,.72+.14*k,.48+.18*k);hm.opacity=.22+.26*k;spark-=dt;if(spark<=0&&near(x,z,45)){spark=.09+Math.random()*.12;fx.burst(new THREE.Vector3(x+(Math.random()-.5)*.6,h+.35,z+(Math.random()-.5)*.6),{count:1,color:'#ffd98a',speed:.3,up:1.6,fall:-.6,life:1.6,size:.1})}},
    remove(){land.scene.remove(p);land.scene.remove(s);for(const q of p.children)q.geometry.dispose();m.dispose();hm.dispose()}}}
  const glowing=(c,x,z,flag)=>{const q=glow(x,z,flag);c.tick(dt=>q.tick(dt));const was=c.onLeave;c.onLeave=()=>{was?.();q.remove()}}
  // A dead man with a letter under his hand, at (x, z). Used at the Sins' last known places (stories.js).

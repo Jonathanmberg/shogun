@@ -57,6 +57,7 @@ export class Cam{
   if(!this.canvas.requestPointerLock||this.locked)return;this.asking=true
   try{const r=this.canvas.requestPointerLock();if(r?.then)r.catch(()=>{this.failed=performance.now();this.asking=false});else setTimeout(()=>this.asking=false,400)}catch{this.failed=performance.now();this.asking=false}
  }
+ duel_(){return this.duel||0}
  // Straight behind someone who faces yaw.
  behind(yaw){this.yaw=wrap(yaw+Math.PI);this.pitch=CAM.pitch;this.lift=0;this.war=0;this.frame.set(0,0,0);this.hits.fill(1);this.lifts.fill(0);this.arm=1;this.idle=9;this.snap=2;this.solidsAt=-9}
  // Where the camera looks, flat, as a vector of the given length.
@@ -83,8 +84,8 @@ export class Cam{
   const P=player.pos
   // In a fight the view drifts toward the people you fight, a little, and keeps them on screen.
   const near=fight.hostile.filter(e=>e.pos.distanceTo(P)<14);A.set(0,0,0)
-  if(near.length){for(const e of near)A.add(e.pos);A.multiplyScalar(1/near.length).sub(P).setY(0);const l=A.length();if(l>.01)A.multiplyScalar(Math.min(2.2,l*.35)/l)}
-  this.frame.lerp(A,follow(.7,dt));this.war+=((near.length?1:0)-this.war)*follow(.8,dt)
+  if(near.length){for(const e of near)A.add(e.pos);A.multiplyScalar(1/near.length).sub(P).setY(0);const l=A.length();if(l>.01)A.multiplyScalar(Math.min(2.2+this.duel_(),l*(.35+.1*this.duel_()))/l)}
+  this.frame.lerp(A,follow(.7,dt));this.war+=((near.length?1:0)-this.war)*follow(.8,dt);{const f=land?.hud?.foe,on=f&&f.dead===undefined&&near.includes(f)&&near.length<3;this.duel=(this.duel||0)+((on?1:0)-(this.duel||0))*follow(.9,dt)}
   if(look.follow&&this.want){
    const foe=near.length&&fight.nearest(P)
    if(foe&&this.idle>.6){
@@ -128,7 +129,7 @@ export class Cam{
  }
  // The look point and the camera, for the free view. a, c receive them.
  eye(focus,away,a,c,p=this.pitch,full=false){
-  p+=(Math.max(p,28)-p)*this.inside;away*=1-.35*this.inside;if(!full)away*=this.arm
+  p+=(Math.max(p,28)-p)*this.inside;{const d=(this.duel||0)*(1-this.inside);p-=d*Math.max(0,Math.min(9,p-15));away*=1-.12*d}away*=1-.35*this.inside;if(!full)away*=this.arm
   // On a short arm the look point comes back to the player, so the player stays in the middle of the frame.
   const arm=full?1:this.arm,s=clamp((arm-.3)/.6,0,1)*(1-this.inside)
   a.copy(focus).add(this.frame).addScaledVector(F.set(-Math.sin(this.yaw),0,-Math.cos(this.yaw)),CAM.ahead*s);a.y=focus.y+CAM.lift*(.55+.45*s)

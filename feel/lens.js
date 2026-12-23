@@ -1,6 +1,6 @@
 // What happens after the letters are drawn: thin outlines around people and things, and a soft glow around bright letters.
 import * as THREE from 'three'
-import {bare,hash} from './ascii.js'
+import {bare,hash,atlas,ROWS} from './ascii.js'
 import {eye} from './sharingan.js'
 // How far the strip of the other side reaches: wide and low, like a view through a slit.
 const SLIT=[3072,240],V=THREE.Vector3
@@ -58,16 +58,26 @@ export class Lens{
       k+=vec3(2.6,2.3,2.2)*mix(vec3(1.),color,.4)*keep*step(w.x,s*1.5)*step(w.y,s*.7)*bits*ends*(1.-hid);}
     }
     gl_FragColor=vec4(k,c.a);}`,Object.fromEntries(['map','deep','beyond','unit','reach','grown','high','hair','bits','age','time','depth','slope','seed','drawn','near'].map(n=>[n,v(0)]).concat([['stand',v(0)],['man',v(new THREE.Vector4(0,0,1,1))],['size',v(new THREE.Vector2())],['range',v(new THREE.Vector2())],['mid',v(new THREE.Vector2())],['along',v(new THREE.Vector2(1,0))],['color',v(new THREE.Color())]])))
-  this.last=m(`varying vec2 v;uniform sampler2D map,glow,deep;uniform vec2 px,range;uniform float fogNear,fogFar,dim,drain,red,redT,turn;
+  this.last=m(`varying vec2 v;uniform sampler2D map,glow,deep;uniform vec2 px,range;uniform float fogNear,fogFar,dim,drain,night,red,redT,turn;
+   uniform sampler2D letters;uniform vec4 kill,sun,stand;uniform mat4 back;
    float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
    float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);}
    float z(vec2 p){float d=texture2D(deep,p).r;return range.x*range.y/(range.y-d*(range.y-range.x));}
+   // How light the mist is at one point of the picture: a light stands in it, and it drifts.
+   float air(vec2 p){float wide=px.y/px.x,T=kill.w;vec2 q=(p-sun.xy)*vec2(wide*.78,1.);float glow=exp(-dot(q,q)/(sun.z*sun.z)),
+     n=noise(vec2(p.x*wide*2.3+T*.05,p.y*3.4-T*.02))*.55+noise(vec2(p.x*wide*6.-T*.07,p.y*9.+3.))*.3+noise(vec2(p.x*wide*15.+T*.1,p.y*21.))*.15;
+    return clamp(mix(.62,.33,kill.y)+mix(.36,.62,kill.y)*glow*sun.w+mix(.3,.24,kill.y)*(n-.5)-.3*smoothstep(.36,.95,length((p-.5)*vec2(1.3,1.1))),0.,1.);}
+   // One lightness, two inks: grey on paper, or everything from black over red to white.
+   vec3 ink_(float L,float heat){vec3 r=mix(vec3(.055,.0,.008),vec3(.27,.008,.012),smoothstep(0.,.17,L));r=mix(r,vec3(.66,.035,.02),smoothstep(.15,.40,L));r=mix(r,vec3(.84,.17,.07),smoothstep(.40,.60,L));r=mix(r,vec3(.95,.57,.36),smoothstep(.60,.80,L));r=mix(r,vec3(1.,.96,.91),smoothstep(.80,1.,L));
+    return mix(vec3(L)*vec3(1.,.985,.965),r,heat);}
    void main(){vec4 c=texture2D(map,v);float me=z(v),line=0.;
     // Drawn on the near side of an edge, only around things that ask for it.
     if(c.a>.2&&me<fogFar){float far=max(max(z(v+vec2(px.x,0.)),z(v-vec2(px.x,0.))),max(z(v+vec2(0.,px.y)),z(v-vec2(0.,px.y))));line=smoothstep(.18,.45,far-me)*min(c.a,1.)*(1.-smoothstep(fogNear,fogFar,me));}
     vec3 k=c.rgb+vec3(.30,.31,.33)*line+texture2D(glow,v).rgb*.95;
     vec2 e=v-.5;k*=1.-.55*smoothstep(.35,.95,length(e)*1.25);
     k=mix(k,vec3(dot(k,vec3(.3,.59,.11))),drain);k*=1.-dim*(.35+.6*smoothstep(.06,.34,length(e*vec2(1.5,1.))));
+    // Lights out: only what shines by itself is left (signature.js).
+    if(night>0.)k*=mix(1.,.05+.95*smoothstep(.2,.8,max(k.r,max(k.g,k.b))),night);
     // The open eye: another world. One pure red and black, nothing between them. The sky burns, everything under it is a black
     // shape, and only what catches the light is cut out in red.
     if(red>0.){
@@ -77,9 +87,39 @@ export class Lens{
      float lit=smoothstep(.17,.3,g*(.62+.75*run)+line*.5);vec3 r=mix(vec3(.004,0.,0.),vec3(.86,0.,.002),lit);r+=vec3(.14,.02,.01)*smoothstep(.75,1.4,g);
      if(d>.99999){vec2 c=vec2(v.x*3.2*wide+redT*.03,v.y*8.);float cloud=noise(c)*.5+noise(c*2.3+7.)*.3+noise(c*5.1-redT*.05)*.2;r=mix(vec3(.03,0.,0.),vec3(.9,0.,.002),smoothstep(.3,.62,cloud));}
      k=r*(1.-.75*smoothstep(.42,.86,length(e*vec2(1.1,1.))));}
+    // The last cut (lastcut.js). Everything is mist with a light behind it, and the two of you are the only dark thing in it.
+    if(kill.x>0.){
+     float d=texture2D(deep,v).r,sky=step(.99999,d),g=dot(c.rgb,vec3(.36,.46,.18)),H=kill.y;vec4 q=back*vec4(v*2.-1.,d*2.-1.,1.);vec3 w=q.xyz/q.w;
+     // The mist is written too: one letter for every little field of it, thicker where it is dark.
+     vec2 sz=vec2(9.,15.),cu=v/px/sz,id=floor(cu),f=fract(cu),mid=(id+.5)*sz*px;float A=air(mid),st=clamp(floor((1.-A)*9.5-1.2+(hash(id)-.5)*1.4),0.,6.),
+      ink=textureLod(letters,vec2((floor(hash(id+3.7)*16.)+.03+f.x*.94)/16.,(${(ROWS-1).toFixed(1)}-st+f.y)/${ROWS.toFixed(1)}),1.6).r;
+     A=mix(air(v),A,.5);float mist=A-ink*mix(.15,.13,H)*(1.15-A);
+     // Blood, and everything else that is really red.
+     float redness=smoothstep(.34,.16,max(c.g,c.b)/max(c.r,.001))*smoothstep(.012,.05,c.r);
+     float near=length(w.xz-stand.xz),up=w.y-stand.y,man=(1.-sky)*smoothstep(.74,.9,c.a)*step(near,stand.w)*smoothstep(.03,.07,up),drop=(1.-sky)*step(abs(c.a-.22),.03)*step(.06,c.r)*step(c.g,c.r*.4);
+     // The ground catches the light in its letters; what stands on it is a shape. Both go into the mist with every step away from you.
+     float lit=smoothstep(.015,.26,g),low=1.-smoothstep(.12,.55,up),shine=exp(-dot((v-sun.xy)*vec2(px.y/px.x*.62,1.7),(v-sun.xy)*vec2(px.y/px.x*.62,1.7))/(sun.z*sun.z*.55));
+     float L=mix(mix(.12,.07,H)+mix(.2,.13,H)*lit,mix(.33,.13,H)+mix(.3,.24,H)*lit+shine*sun.w*(.12+.75*lit),low);
+     // Where you stand it lies on the ground as if it were wet, and every letter of the ground throws it back.
+     {float x=(v.x-sun.x)*px.y/px.x,n2=max(0.,near-.15),wet=smoothstep(.40,.60,noise(w.xz*vec2(1.5,1.5))*.55+noise(w.xz*5.3+kill.w*.05)*.3+noise(w.xz*17.)*.15);L+=low*exp(-x*x/.05)*exp(-n2*n2/6.)*sun.w*(wet*mix(.22,.62,H)+mix(.2,.6,H)*lit*(.35+wet));}
+     float away=sky>.5?1.:1.-exp(-max(0.,near-1.4)*mix(.13,.1,H));away=max(away,(1.-sky)*.5*exp(-max(up,0.)*2.6)*smoothstep(.35,.75,noise(vec2(w.x*.55+kill.w*.12,w.z*.55-kill.w*.05)))*smoothstep(.6,2.,near));
+     // What burns up there or is thrown through the air is a stroke of ink.
+     mist=mix(mist,mix(.08,.9,H),sky*smoothstep(.3,.8,g));
+     L=mix(L,mist,clamp(away,0.,1.));
+     float glow_=exp(-dot((v-sun.xy)*vec2(px.y/px.x,1.),(v-sun.xy)*vec2(px.y/px.x,1.))/(sun.z*sun.z*1.6));
+     float body=mix(.075+.42*pow(max(g,0.),.75),.012+.13*smoothstep(.06,.7,g),H)+line*mix(.06,.30,H)*(.25+.75*glow_);
+     // It stands round your legs as well.
+     body=mix(body,mist,.62*exp(-max(up,0.)*4.2)*smoothstep(.38,.8,noise(vec2(v.x*px.y/px.x*3.1+kill.w*.09,v.y*5.-kill.w*.03))));
+     L=mix(L,body,man);L=mix(L,mix(.2,.02,H),drop);
+     // Too much light, and it comes back.
+     float over=kill.z;L=mix(L,1.,clamp(over*(1.+.6*L)-man*.55*(1.-over)*over*3.,0.,1.));
+     vec3 col=ink_(L,H);float r_=redness*(1.-H)*(1.-over)*(1.-clamp(away,0.,1.)*.8)*(1.-sky);col=mix(col,vec3(.70,.035,.025)*(.45+.75*smoothstep(.02,.35,c.r)),r_*max(drop,.85));
+     k=mix(k,pow(max(col,0.),vec3(2.2)),kill.x);}
     // The moment it shuts, everything is turned inside out: what was dark is red, what was light is black.
     if(turn>0.){float g=dot(k,vec3(.3,.5,.2));k=mix(k,vec3(1.,0.,.003)*(1.-smoothstep(.02,.3,g)),turn);}
-    gl_FragColor=vec4(k,1.);\n#include <colorspace_fragment>\n}`,{turn:v(0),red:eye.red,redT:eye.time,map:v(this.full.texture),glow:v(this.a.texture),deep:v(this.full.depthTexture),px:v(new THREE.Vector2()),range:v(new THREE.Vector2()),fogNear:v(24),fogFar:v(50),dim:v(0),drain:v(0)})
+    gl_FragColor=vec4(k,1.);\n#include <colorspace_fragment>\n}`,{turn:v(0),red:eye.red,redT:eye.time,map:v(this.full.texture),glow:v(this.a.texture),deep:v(this.full.depthTexture),px:v(new THREE.Vector2()),range:v(new THREE.Vector2()),fogNear:v(24),fogFar:v(50),dim:v(0),drain:v(0),night:v(0),
+    // lastcut.js. kill: how much of it, how red, how white, its clock. sun: where the light is on the screen, how wide, how strong. stand: the middle of the two of you and how far it reaches.
+    letters:v(atlas),kill:v(new THREE.Vector4()),sun:v(new THREE.Vector4(.5,.55,.5,1)),stand:v(new THREE.Vector4(0,0,0,4)),back:v(new THREE.Matrix4())})
  }
  // Four-sample antialiasing only below 1.75 pixels per point: on a retina screen at full resolution it costs a third of the frame and shows nothing.
  size(w,h){const smp=w>=innerWidth*1.5?0:4;if(this.full.samples!==smp){this.full.dispose();this.full.samples=smp}this.full.setSize(w,h);this.W=w;this.H=h;for(const t of this.torn)t.setSize(w,h);const a=Math.max(1,w>>2),b=Math.max(1,h>>2);this.a.setSize(a,b);this.b.setSize(a,b);this.bright.uniforms.px.value.set(1/w,1/h);this.w=a;this.h=b;const t=Math.max(1,Math.round(h/900));this.last.uniforms.px.value.set(t/w,t/h)}
@@ -121,6 +161,7 @@ export class Lens{
   this.bright.uniforms.map.value=seen;this.pass(this.bright,this.a)
   this.blur.uniforms.map.value=this.a.texture;this.blur.uniforms.px.value.set(1/this.w,0);this.pass(this.blur,this.b)
   this.blur.uniforms.map.value=this.b.texture;this.blur.uniforms.px.value.set(0,1/this.h);this.pass(this.blur,this.a)
+  if(u.kill.value.x>0)u.back.value.multiplyMatrices(camera.matrixWorld,camera.projectionMatrixInverse)
   u.range.value.set(camera.near,camera.far);if(scene.fog){u.fogNear.value=scene.fog.near;u.fogFar.value=scene.fog.far}
   this.pass(this.last,null);r.shadowMap.autoUpdate=keep
  }

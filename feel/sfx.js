@@ -65,6 +65,8 @@ function pan(p){const x=(p.x-ear.x)*right.x+(p.z-ear.z)*right.z;return Math.max(
 // One sound. at: a position or anything with .pos. Returns {stop(seconds)} or null when nothing plays.
 // The other world (sharingan.js): every sound fades away except those played with clean.
 export function still(v){quiet=!!v;if(!ac)return;const g=world.gain,t=ac.currentTime;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(v?0:1,t+(v?.35:.5))}
+// Something burns right here: 0 puts it out.
+let heat=0;export function burn(v){heat=v}
 export const stillness=()=>world?+world.gain.value.toFixed(2):null
 export function play(name,o={}){
  if(!ac||silenced()||ac.state!=='running')return null
@@ -272,6 +274,8 @@ function land(ctx){
    else if(kind==='massacre'){want.amb_massacre=.6*k;if(site.land==='cedar')want.amb_fire=.15*k}
    else if(kind==='temple'||kind==='shrine'){want.amb_temple=.5*k;if(clock>next){next=clock+rnd(35,70);if(k>.3)play('bell',{at:new V(site.x,0,site.y),near:20})}}
   }
+  // Blades on fire (signature.js).
+  if(heat>0)want.amb_fire=Math.max(want.amb_fire||0,heat)
   // A village fire close by (hamlet.js).
   const hn=ctx.land?.hearthNear;if(hn>0)want.amb_fire=Math.max(want.amb_fire||0,.3*hn)
   const r=Math.hypot(x-ROCK[0],z-ROCK[1]);if(r<32)want.soot_hum=.9*(1-r/32)

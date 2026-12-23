@@ -46,6 +46,7 @@ canvas{display:block}[hidden]{display:none!important}button{font:inherit;color:i
 #sub p{margin:3px 0;color:#efe9dc;font:500 15px/1.35 Inter,"Helvetica Neue",Arial,sans-serif;line-height:1.35;letter-spacing:.01em;transition:opacity .3s}#sub p.off{opacity:0}#sub b{font-weight:600}#sub b.you{color:#e4b65c}#sub b.them{color:#b3282c}#talk #who.you{color:#e4b65c}
 #talk{position:fixed;left:50%;bottom:7%;transform:translateX(-50%);width:min(720px,86vw);padding:18px 24px;background:#060b0cf0;border:1px dotted #7b8884;font-size:16px}#talk #who{font-weight:400;color:#b3282c}#talk p{margin:4px 0}#more{position:absolute;right:16px;bottom:10px;font-style:normal;color:var(--dim)}
 #talk.letter{bottom:auto;top:24%;padding:38px 46px;background:#d9cfb4;color:#2a241a;border:0}#talk.letter #who{color:#6d5b3a}
+#dim{position:fixed;inset:0;pointer-events:none;z-index:1;opacity:0;transition:opacity .35s;background:linear-gradient(90deg,#020304e8 0,#020304d0 26%,#02030480 52%,#0203046b 100%)}#dim.on{opacity:1}#mercy,#talk:not(.letter) #options{z-index:3}
 .option{padding:5px 10px;margin-top:3px;cursor:pointer;color:#b4bdb8}.option.on{background:#1b2626;color:#fff}
 #say{position:fixed;inset:26% 0 auto;text-align:center;font-size:20px;white-space:pre-line;pointer-events:none}#fade{position:fixed;inset:0;background:#020404;opacity:0;transition:opacity .6s;pointer-events:none}#error{position:fixed;inset:40% 0 auto;text-align:center;color:#e58a73}
 #strike{position:fixed;left:50%;top:40%;width:150px;height:150px;transform:translate(-50%,-50%)}#strike i,#strike u{position:absolute;inset:0;border:2px solid #cfe9f2;border-radius:50%}#strike u{transform:scale(var(--r));border-color:#fff}#strike.good i{background:#cfe9f266}#strike.bad i{border-color:var(--red)}
@@ -186,3 +187,8 @@ body.gold #pain{visibility:hidden}
 #menu .stand h2{margin-top:34px}#menu .stand .figure{justify-self:center;width:min(30vw,420px);height:min(68vh,640px)}
 #place span .gone{text-decoration:line-through;text-decoration-thickness:2px;text-decoration-color:#ff5f4d;opacity:.75}
 #place.land span .gone{color:#d8cdbf;opacity:.95;font-size:24px;letter-spacing:4px;text-decoration-thickness:3px}
+
+/* The clash: the two of them and nothing else. */
+.clashing #task,.clashing #goalcard,.clashing #minimap,.clashing #mini,.clashing #map-mini{opacity:0!important;transition:opacity .25s}
+/* lastcut.js: the picture is pale, so what is said is written in ink. */
+body.scene.lastcut #sub p{color:#141210;text-shadow:none;background:linear-gradient(90deg,#ebe7e000,#ebe7e0d9 14%,#ebe7e0d9 86%,#ebe7e000)}body.scene.lastcut #sub b.them{color:#8e1216}

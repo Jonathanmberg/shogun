@@ -28,15 +28,17 @@ export function mercies(land){
   if(P.grabbed)return false
   e.mercy=e.kneelFor=1e9;land.knees.kill(e,{onCut:()=>{if(e.rival)e.rival.dead=true}});return true}
  const shame=()=>{const e=nearest();if(!e||e.tells||P.move)return false
+  if(e.sworn_){e.shamed_=true;return e.sworn_()}
   e.mercy=9;e.shamed_=true;land.knees.shame(e,{onCut:()=>{if(e.hat)e.hat.visible=false},done:()=>{if(e.dead===undefined)go(e,true,true)}});return true}
  // He gets up and goes. For the camp, and for the village he held, he is gone.
  const go=(e,shamed,up)=>{
-  if(!e.kneels||e.dead!==undefined)return;e.kneels=false;const off=()=>{e.draw(false);e.aware=true;e.fleeing=1;e.routed=.01};if(up)off();else{e.rising=true;land.knees.flee(e,()=>{e.rising=false;off()})}
+  if(!e.kneels||e.dead!==undefined)return;if(e.sworn_){e.sworn_();return}e.kneels=false;const off=()=>{e.draw(false);e.aware=true;e.fleeing=1;e.routed=.01};if(up)off();else{e.rising=true;land.knees.flee(e,()=>{e.rising=false;off()})}
   if(e.rival){const r=e.rival;r.scars=(r.scars||0)+1;r.shame=(r.shame||0)+(shamed?1:0);fate(r,shamed);save();return}
   for(const o of fight.alive)if(o!==e&&o.group!=null&&o.group===e.group&&!o.rank.boss&&!o.rank.captain&&shamed&&!fight.stays(o)&&Math.random()<.6){o.pattern=null;o.stop?.(.1);o.fleeing=1;o.routed=.01}
   if(e.owner_)land.beaten(Object.assign(e,{ally:true}));e.ally=false;const fall=e.onFall;e.onFall=null;fall?.()
   state.coins+=12;hud.float('+12 coins');land.dread?.add(shamed?12:4,'shame')
   if(e.bounty){land.bounty?.spared(e,shamed);save();return}
+  if(e.rank.clan){changed();save();return}
   const r=naming({kind:'Duelist',color:e.rank.look?.robe||'#8a6f52',place:land.map.where(e.pos.x,e.pos.z)?.name});r.scars=1;r.shame=shamed?1:0;r.captain=true;rivals().push(r);fate(r,shamed);changed();save()}
  const fate=(r,shamed)=>{
   if(shamed&&Math.random()>=(land.mercyRoll_??MERCY.returns)){r.broken=true;r.rests=1e9;(state.brokenMen||=[]).push({name:r.name+' '+r.title,color:r.color,at:now()+.25});state.rivals=rivals().filter(o=>o!==r);return}
@@ -53,6 +55,8 @@ export function mercies(land){
  const press=()=>nearest()&&early()?true:kill()
  land.mercy={press,kill,shame,nearest,go,ask:e=>e.kneels&&flat(e.pos,P.pos)<14?{key:keyName('finish'),kill:true}:null}
  // The two answers, at the left like every other question. Their own keys work at once; or pick one (arrows, the wheel, the d-pad) and take it with E.
+ // The world goes dim behind them, so the two words are all you read (Jonathan, 2026-12-23).
+ const dim=document.createElement('div');dim.id='dim';document.body.append(dim)
  const el=document.createElement('div');el.id='mercy';el.hidden=true;document.body.append(el)
  let at=0,who=null;const paint=()=>[...el.children].forEach((c,i)=>c.classList.toggle('on',i===at))
  const open=()=>!el.hidden&&!hud.next&&!window.feel?.pause?.open&&!window.feel?.menu?.open&&!!nearest()
@@ -61,6 +65,6 @@ export function mercies(land){
   if(e.code==='ArrowUp'||e.code==='ArrowDown'){at=1-at;paint();eat(e)}
   else if(e.code==='Enter'||is(e.code,'interact')){eat(e);if(!e.repeat&&!early())at?shame()||land.informants.ask():kill()}},true)
  let wheelAt=0;addEventListener('wheel',e=>{if(!open())return;e.stopImmediatePropagation();const n=performance.now();if(n-wheelAt<140)return;wheelAt=n;at=1-at;paint()},{passive:true,capture:true})
- land.mercyDraw=()=>{const e=nearest(),on=!!e&&!e.shamed_&&!e.talking&&!hud.next;el.hidden=!on;if(!on){shown=0;return}shown||=performance.now();if(e!==who){who=e;at=0;el.dataset.t=''}
-  const t='<div class="option"><i>'+keyName('finish')+'</i>Kill</div><div class="option"><i>'+keyName('rift')+'</i>'+(e.tells?'Interrogate':'Humiliate')+'</div>';if(el.dataset.t!==t){el.dataset.t=t;el.innerHTML=t;paint()}}
+ land.mercyDraw=()=>{const e=nearest(),on=!!e&&!e.shamed_&&!e.talking&&!hud.next;el.hidden=!on;dim.classList.toggle('on',on||!!hud.next&&!!hud.choices);if(!on){shown=0;return}shown||=performance.now();if(e!==who){who=e;at=0;el.dataset.t=''}
+  const t='<div class="option"><i>'+keyName('finish')+'</i>Kill</div><div class="option"><i>'+keyName('rift')+'</i>'+(e.tells?'Interrogate':e.sworn_?'Let '+(/Fox|Widow/.test(e.name)?'her':'him')+' stand':'Humiliate')+'</div>';if(el.dataset.t!==t){el.dataset.t=t;el.innerHTML=t;paint()}}
 }

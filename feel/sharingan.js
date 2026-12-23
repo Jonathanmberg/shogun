@@ -25,7 +25,7 @@ export const pace=e=>eye.on?(e.rank?.boss||e.duel?EYE.boss:EYE.foe):1
 export function openEye(F){
  if(eye.on)return false
  eye.on=1;eye.t=EYE.lasts;eye.bell=1;eye.open=eye.red.value=1;still(true);document.body.classList.add('eye');sfx.play('sharingan',{clean:true});F.shake=Math.max(F.shake,.08)
- if(voiced(NAME,'You'))voice({who:'You',text:NAME+'.',clean:true});return true
+ return true
 }
 export function shutEye(){if(!eye.on)return;eye.on=0;eye.t=0;eye.open=eye.red.value=0;still(false);document.body.classList.remove('eye')}
 export function tickEye(real,F){

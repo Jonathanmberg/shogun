@@ -17,8 +17,8 @@ export const tune={
 }
 export const moves={
  cuts:[
-  move([[.1,'Sword_Regular_A',0,.13],[.27,'Sword_Regular_A',.13,.34],[.08,'Sword_Regular_A',.34,.433],[.5,'Sword_Regular_A_Rec',.1,.9]],{contact:.23,chain:.4,free:.6,sweep:[.1,.37],angle:-.5}),
-  move([[.12,'Sword_Regular_B',0,.14],[.27,'Sword_Regular_B',.14,.35],[.08,'Sword_Regular_B',.35,.5],[.5,'Sword_Regular_B_Rec',.2,.98]],{contact:.26,chain:.43,free:.62,sweep:[.12,.39],angle:.25}),
+  move([[.1,'Sword_Regular_A',0,.13],[.27,'Sword_Regular_A',.13,.34],[.08,'Sword_Regular_A',.34,.433],[.5,'Sword_Regular_A_Rec',.1,.9]],{contact:.23,chain:.4,free:.6,sweep:[.1,.37],angle:-.5,fade:.09}),
+  move([[.12,'Sword_Regular_B',0,.14],[.27,'Sword_Regular_B',.14,.35],[.08,'Sword_Regular_B',.35,.5],[.5,'Sword_Regular_B_Rec',.2,.98]],{contact:.26,chain:.43,free:.62,sweep:[.12,.39],angle:.25,fade:.09}),
   move([[.3,'Sword_Regular_C',.1,.545],[.2,'Sword_Regular_C',.545,.75],[.16,'Sword_Regular_C',.75,1.0],[.5,'Sword_Regular_C',1.1,1.9]],{contact:.43,chain:.64,free:.8,sweep:[.28,.5],angle:1.4})
  ],
  aim:move([[.15,'Sword_Dash_RM',0,.142],[9,'Sword_Dash_RM',.142,.15]],{stay:true,grip:.8,fade:.1}),
@@ -30,7 +30,7 @@ export const moves={
  // From a crouch: dash past someone with the blade out.
  reed:move([[.06,'Sword_Regular_B',.14,.24],[.14,'Sword_Regular_B',.24,.44],[.14,'Sword_Regular_B',.44,.5],[.5,'Sword_Regular_B_Rec',.2,.98]],{contact:.13,chain:.36,free:.46,sweep:[.03,.24],fade:.03,pass:true,angle:.1}),
  // Thrust, hold, then draw the blade out through the side.
- execute:move([[.14,'Sword_Dash_RM',.142,.3],[.1,'Sword_Dash_RM',.3,.427],[.5,'Sword_Dash_RM',.427,.6],[.16,'Sword_Regular_B',.1,.35],[.1,'Sword_Regular_B',.35,.5],[.6,'Sword_Regular_B_Rec',.2,.98]],{contact:.86,beats:[.2],sweep:[.74,.98],grip:.3,fade:.05,lethal:true,angle:.25,kind:'split'}),
+ execute:move([[.14,'Sword_Dash_RM',.142,.3],[.1,'Sword_Dash_RM',.3,.427],[.5,'Sword_Dash_RM',.427,.6],[.16,'Sword_Regular_B',.1,.35],[.1,'Sword_Regular_B',.35,.5],[.6,'Sword_Regular_B_Rec',.2,.98]],{contact:.86,beats:[.2],sweep:[.74,.98],grip:.3,fade:.1,lethal:true,angle:.25,kind:'split'}),
 
 // The two executions take turns at random. One stays the stab above; the other goes low and cuts up under the jaw.
  silent:move([[.16,'Sword_Dash_RM',.2,.427],[.3,'Sword_Dash_RM',.427,.7],[.35,'Sword_Dash_RM',.9,1.53]],{contact:.13,free:.5,chain:.36,sweep:null,grip:.4,fade:.04,lethal:true,silent:true,angle:.4}),
@@ -43,7 +43,7 @@ export const moves={
  // A cut straight out of a dash: through him and out the other side.
  draw:move([[.05,'Sword_Regular_B',.14,.22],[.14,'Sword_Regular_B',.22,.44],[.12,'Sword_Regular_B',.44,.5],[.45,'Sword_Regular_B_Rec',.2,.98]],{contact:.11,chain:.32,free:.42,sweep:[.02,.22],fade:.03,pass:true,force:1.1,angle:.1,style:'low',snd:'swing_light'}),
  // After a perfect block: the point, at once, before he has his blade back.
- riposte:move([[.05,'Sword_Dash_RM',.13,.2],[.08,'Sword_Dash_RM',.2,.427],[.22,'Sword_Dash_RM',.427,.62],[.4,'Sword_Dash_RM',.9,1.5]],{contact:.11,chain:.3,free:.4,sweep:null,grip:.4,fade:.03,breaks:true,force:1.2,angle:0,style:'lunge',snd:'thrust'}),
+ riposte:move([[.03,'Sword_Dash_RM',.2,.27],[.08,'Sword_Dash_RM',.27,.4],[.02,'Sword_Dash_RM',.4,.427],[.22,'Sword_Dash_RM',.427,.62],[.4,'Sword_Dash_RM',.9,1.5]],{contact:.11,chain:.3,free:.4,sweep:null,grip:.4,fade:.03,breaks:true,force:1.2,angle:0,style:'lunge',snd:'thrust'}),
  // After the stance cut: the same blade comes back up.
  rising:move([[.07,'Sword_Regular_A',.04,.13],[.2,'Sword_Regular_A',.13,.34],[.08,'Sword_Regular_A',.34,.433],[.5,'Sword_Regular_A_Rec',.1,.9]],{contact:.16,chain:.34,free:.5,sweep:[.05,.29],fade:.05,force:1.2,angle:-1.2,style:'rise',snd:'swing_light'}),
  // ---- finishers (Jonathan, 2026-12-22: "more brutal combos"). One more click after the right cut. They end the string, and they take a man apart.
@@ -56,11 +56,11 @@ export const moves={
  // The handle in his face, click: straight down from the top.
  cleave:move([[.1,'Sword_Regular_C',.36,.545],[.14,'Sword_Regular_C',.545,.75],[.17,'Sword_Regular_C',.75,1],[.55,'Sword_Regular_C',1.1,1.9]],{contact:.2,chain:.56,free:.66,sweep:[.1,.34],fade:.05,smash:true,breaks:true,force:2,angle:1.45,style:'stance',snd:'swing_heavy',gore:'split'}),
  // The point after a perfect block, click: a fist sends him back into the man behind him.
- shove:move([[.08,'Melee_Hook',.05,.2],[.12,'Melee_Hook',.2,.4],[.3,'Melee_Hook_Rec',.05,.5]],{contact:.15,chain:.27,free:.36,sweep:null,grip:0,fade:.04,breaks:true,force:.35,shove:2.6,angle:0,style:'down',snd:'swing_light'}),
+ shove:move([[.05,'Melee_Hook',.08,.2],[.1,'Melee_Hook',.2,.3],[.05,'Melee_Hook',.3,.4],[.3,'Melee_Hook_Rec',.05,.5]],{contact:.15,chain:.27,free:.36,sweep:null,grip:0,fade:.04,breaks:true,force:.35,shove:2.6,angle:0,style:'down',snd:'swing_light'}),
  // And click again: you are through him before he has his feet under him.
  reave:move([[.05,'Sword_Regular_B',.14,.22],[.14,'Sword_Regular_B',.22,.44],[.12,'Sword_Regular_B',.44,.5],[.5,'Sword_Regular_B_Rec',.2,.98]],{contact:.11,chain:.5,free:.6,sweep:[.02,.22],fade:.03,pass:true,breaks:true,force:1.8,angle:.1,style:'low',snd:'swing_heavy',gore:'any'}),
  // Backing off with the blade still working.
- back:move([[.08,'Sword_Regular_B',.04,.14],[.2,'Sword_Regular_B',.14,.35],[.08,'Sword_Regular_B',.35,.5],[.4,'Sword_Regular_B_Rec',.2,.98]],{contact:.17,chain:.34,free:.46,sweep:[.06,.3],fade:.05,back:true,force:.9,angle:.2,style:'down',snd:'swing_light'}),
+ back:move([[.08,'Sword_Regular_B',.04,.14],[.2,'Sword_Regular_B',.14,.35],[.08,'Sword_Regular_B',.35,.5],[.4,'Sword_Regular_B_Rec',.2,.98]],{contact:.17,chain:.34,free:.46,sweep:[.06,.3],fade:.08,back:true,force:.9,angle:.2,style:'down',snd:'swing_light'}),
  // Two cuts on a raised guard, and the third is the handle in his face.
  pommel:move([[.1,'Punch_Cross',.08,.24],[.1,'Punch_Cross',.24,.42],[.3,'Punch_Cross',.42,.8]],{contact:.17,chain:.3,free:.38,sweep:null,grip:0,fade:.05,breaks:true,force:.3,angle:0,style:'down',snd:'swing_light'}),
  // While the eye is open: cut after cut into the same man, as fast as you can click.
@@ -93,7 +93,7 @@ export class Player extends Fighter{
  get maxStamina(){return tune.stamina+(has('Deep Breath')?1:0)}
  get dashLength(){return tune.dash+(has('Long Step')?2:0)}
  // The execution meter (fight.js EXEC ticks): blocks, perfect parries, hits and kills fill it. Full, Q executes.
- fill(n){const max=8;if(n>0)n*=this.keen_||1;this.exec=Math.max(0,Math.min(max,(this.exec||0)+n));this.execAge=0}
+ fill(n){const max=8;if(n>0)n*=(this.keen_||1)*(this.fillRate??1);this.exec=Math.max(0,Math.min(max,(this.exec||0)+n));this.execAge=0}
  gain(n){if(n>0)n*=this.keen_||1;if(n>0&&this.resolve<5)n=meterGain(this,n);this.resolve=Math.max(0,Math.min(5,this.resolve+n));this.resolveAge=0}
  // The guard of the stance he wears, while the sword is drawn and nothing else moves him.
  form(dt,up,mv){stancePose(this,dt,up,mv)}

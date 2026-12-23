@@ -77,8 +77,8 @@ export class Land{
   return c
  }
  killed(e){
-  const coins=e.rank.ghost||e.rank.wet||e.rank.jerks||e.rank.shade?0:1+Math.floor(Math.random()*4)+(e.rank.captain?14:0)+(e.level===2?3:0)
-  if(coins){state.coins+=coins;this.hud.float('+'+coins+' coins')}
+  let coins=e.rank.ghost||e.rank.wet||e.rank.jerks||e.rank.shade?0:1+Math.floor(Math.random()*4)+(e.rank.captain?14:0)+(e.level===2?3:0)
+  if(coins){coins=Math.round(coins*(1+.05*(state.mastery?.Purse||0)));state.coins+=coins;this.hud.float('+'+coins+' coins')}
   if((e.rank.name==='Hollow Guard'||e.rank.field)&&Math.random()<.5&&give('Old Name Tag'))this.hud.float('Old Name Tag')
   else if(e.rank.captain&&Math.random()<(has('Trophy Hand')?.8:.4)){const i=Math.random()<.5?'Lacquer Plate':'Star Iron';if(give(i))this.hud.float(i)}
   else if(Math.random()<.14&&!e.rank.ghost){const i=['Linen Bandage','Ash Powder','Rice Ball','Whetstone'][Math.floor(Math.random()*4)];if(give(i))this.hud.float(i)}

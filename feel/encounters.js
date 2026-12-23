@@ -136,7 +136,7 @@ export function encounters(land){
 
  function camp(c,cp){
   const {X,Z}=c,b=c.b,r=k=>rand(X|0,Z|0,k),lid=cp.land,col=lands.find(l=>l.id===lid)?.color||'#888'
-  const cleared=f()['clear:'+cp.gid]>now()-refill(cp),fire=fireAt(c,X,Z,{embers:cleared})
+  const own=land.clans?.camp(cp),oath=own&&land.clans.sworn(own),cleared=!oath&&f()['clear:'+cp.gid]>now()-refill(cp),fire=fireAt(c,X,Z,{embers:cleared})
   // Logs to sit on, a tent or a lean-to behind them, crates, rolled bedding, a rack of spears, his banner.
   const q0=cp.a+r(1)*6.283,n=cp.n,seat=i=>{const a=q0+i/n*6.283+(r(20+i)-.5)*.3;return [Math.cos(a)*2.35,Math.sin(a)*2.35,a]}
   for(let i=0;i<n;i++){const [x,z,a]=seat(i);c.at(x*1.08,z*1.08,-a-PI/2).add(new THREE.CylinderGeometry(.2,.23,1.15,8).rotateZ(PI/2),'#5e4835',0,.2,0,[0,0,0],.4)}
@@ -146,16 +146,18 @@ export function encounters(land){
   {const [x,z,a]=ring(2,5);c.at(x,z,-a).crates(2+Math.floor(r(4)*3))}
   {const [x,z,a]=ring(.5,4.4);c.at(x,z,-a).logs(1.4)}
   if(r(5)<.6){const [x,z,a]=ring(1.5,6.4);c.at(x,z,-a+PI/2).spears(4)}
-  {const [x,z]=ring(2.6,6.8);c.at(x,z,0).banner(new THREE.Color(col).multiplyScalar(.6).getStyle(),3.6)}
+  {const [x,z]=ring(2.6,6.8);if(own){const g=land.clans.banner(land,own,X+x,Z+z,cp.a,{h:4.2}),was=c.onLeave;c.tick(dt=>g.tick(dt));c.onLeave=()=>{was?.();g.remove()}}else c.at(x,z,0).banner(new THREE.Color(col).multiplyScalar(.6).getStyle(),3.6)}
   if(r(6)<.5){const [x,z,a]=ring(.9,3.6);c.at(x,z,-a).bags?.()}
   // Loot, once the camp is yours.
   let g=null,looted=!!f()['loot:'+cp.id]&&f()['loot:'+cp.id]>now()-refill(cp)
   {const [x,z]=ring(0,4.6);c.use({dx:x,dz:z,r:2.2,label:()=>'Search the camp',when:()=>(cleared||g?.done)&&!looted,act:async t=>{looted=true;f()['loot:'+cp.id]=now();const k=10+Math.floor(Math.random()*18)+(cp.captain?10:0);state.coins+=k;t.float('+'+k+' coins');const it=pick(['Rice Ball','Linen Bandage','Whetstone','Ash Powder','Rice Ball']);if(give(it))t.float(it);if(cp.captain&&Math.random()<.5){const m=Math.random()<.5?'Lacquer Plate':'Star Iron';if(give(m))t.float(m)}changed();save()}})}
   if(cleared)return
+  // They swore to you: they shift over, and there is room by the fire.
+  if(oath){for(let i=0;i<Math.min(4,n-1);i++){const [x,z]=seat(i+1);land.clans.friend(c,own,i,x*1.06,z*1.06,Math.atan2(-x,-z),i%2?'Sitting_Talking_Loop':'Sitting_Idle_Loop')}{const [x,z]=seat(0);c.use({dx:x,dz:z,r:2.2,label:()=>'Rest by their fire',when:()=>!fight.near(P.pos,20),act:()=>land.rest()})}return}
   // The men. Seated round the fire, each at something: eating, warming his hands, talking, laughing, sharpening.
-  const kinds=pool(X,Z),acts=['Sitting_Idle_Loop','Sitting_Talking_Loop','Consume','Crouch_Idle_Loop','Sitting_Talking_Loop','Interact']
+  const kinds=own?land.clans.men(own,n):pool(X,Z),acts=['Sitting_Idle_Loop','Sitting_Talking_Loop','Consume','Crouch_Idle_Loop','Sitting_Talking_Loop','Interact']
   const list=[];for(let i=0;i<n;i++){const [x,z,a]=seat(i);list.push([kinds[(i+Math.floor(r(7)*9))%kinds.length],x*1.06,z*1.06,{yaw:Math.atan2(-x,-z),facing:Math.atan2(-x,-z)}])}
-  if(cp.captain){const [x,z,a]=ring(0,4.2);list.push(['Captain',x,z,{yaw:Math.atan2(-x,-z),facing:Math.atan2(-x,-z)}])}
+  if(cp.captain){const [x,z,a]=ring(0,4.2);list.push([own?land.clans.CLANS[own].champion:'Captain',x,z,{yaw:Math.atan2(-x,-z),facing:Math.atan2(-x,-z)}])}
   g=c.group(cp.gid,list,{again:refill(cp),reward:()=>{g.done=true;fire.out();f()['embers:'+cp.id]=now();save()}})
   if(!g)return
   const men=g.members;land.weakness?.(cp,men)
@@ -205,7 +207,7 @@ export function encounters(land){
   for(const ev of [...events]){const d=Math.hypot(ev.x-p.x,ev.z-p.z),age=T()-ev.born;if(ev.done&&d>85||!ev.entered&&(d>160||age>360&&d>100)||ev.entered&&!land.live.has(ev.id)&&d>100)drop(ev)}
   if(walked<next||events.length>=SLOTS||land.busy||fight.near(p,30)||map.where(p.x,p.z)||map.villageAt?.(p.x,p.z)||P.boat)return
   const type=choose(),at=spotAhead(type==='skirmish'?10:8);if(!at){next=walked+30;return}
-  walked=0;next=85+Math.random()*70;lastType=type;spawnEvent(type,at)
+  walked=0;next=62+Math.random()*52;lastType=type;spawnEvent(type,at)
  })
  // ---------- someone saved ----------
  // He gets up, turns to you, thanks you in his own voice, and runs.
@@ -304,10 +306,10 @@ export function encounters(land){
  // Friends are Enemy fighters on the allies list (fight.js already moves them and swings at the nearest hostile).
  // Their foes are told who to fight; this drives the foes' blows at them, since the fight only schedules blows at you.
  const allyLook=(i)=>{const k=pick(['man','man','hat','old']),ronin=Math.random()<.4;return dress(ronin?'hat':k,i,ronin?{unarmed:false,weapon:'katana',robe:pick(['#4a4640','#3d3a35','#55504a']),hat:'#3a352f'}:{unarmed:false,weapon:Math.random()<.5?'spear':'katana'})}
- function skirmish(c,{x,z,a=0,allies=3,foes=4,gid,ev,village,men,quiet}){
+ function skirmish(c,{x,z,a=0,allies=3,foes=4,gid,ev,village,men,quiet,as}){
   const kinds=pool(x,z),side=[Math.cos(a),-Math.sin(a)],A=[],list=[]
   for(let i=0;i<allies;i++){const u=(i-(allies-1)/2)*1.6,px=x+side[0]*u-Math.sin(a)*1.2,pz=z+side[1]*u-Math.cos(a)*1.2,p={x:px,z:pz};W().push(p,.5)
-   const look=allyLook(i+Math.floor(Math.random()*9)),e=new Enemy(land.scene,kit,{kind:KIND.Duelist,over:{name:'a villager',hp:7.5,skilled:false,armored:false,captain:false,calls:false,look}})
+   const look=as?as(i).look:allyLook(i+Math.floor(Math.random()*9)),e=new Enemy(land.scene,kit,{kind:KIND.Duelist,over:{name:'a villager',hp:7.5,skilled:false,armored:false,captain:false,calls:false,look}})
    e.at(p.x,p.z,a);e.home=e.pos.clone();e.lookO_=look;e.ally=true;e.aware=true;e.awareSeen_=true;e.keep=40;e.side_='friend';e.kindOf_=look.size<.8?'child':look.hat==='#3a352f'?'hat':'man'
    e.onContact=m=>allyStrike(e,m);e.onDeath=()=>{const d=new V(-Math.sin(e.goal),0,-Math.cos(e.goal));setTimeout(()=>{if(e.dead!==undefined)fx.pool(e.pos.x+d.x*.4,e.pos.y,e.pos.z+d.z*.4,.8)},450)}
    fight.allies.push(e);A.push(e)}

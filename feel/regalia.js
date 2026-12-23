@@ -33,14 +33,14 @@ export function forge(f,prop,glyphs,std){
  const K={mat,
   put:(bone,g,m,at,r,parent)=>{const q=new THREE.Mesh(g,m);q.rotation.order='YXZ';if(r)q.rotation.set(...r);if(parent){q.position.set(...at);parent.add(q);q.castShadow=true}else prop(bone,q,at);return q},
   // Overlapping rows, each with a bright lower edge.
-  rows(bone,at,n,w,h,color,edge,{curve=.5,flare=.05,r=[0,0,0],step=.085,out=.03}={}){for(let i=0;i<n;i++){
+  rows(bone,at,n,w,h,color,edge,{curve=.5,flare=.05,r=[0,0,0],step=.085,out=.03,board}={}){for(let i=0;i<n;i++){
    const W=w*(1+flare*i),a=curve/W*1.2,g=new THREE.CylinderGeometry(W/curve/2,W/curve/2+.02,h,10,1,true,-curve,curve*2),R=W/curve/2
    const e=new THREE.CylinderGeometry(R+.022,R+.024,.016,10,1,true,-curve,curve*2)
    const group=new THREE.Mesh(g.translate(0,0,-R),mat(color));group.add(new THREE.Mesh(e.translate(0,-h/2,-R),mat(edge,{glow:true,gap:.5})));group.rotation.set(...r)
-   const p=new V(0,-step*i,out*i).applyEuler(group.rotation);prop(bone,group,[at[0]+p.x,at[1]+p.y,at[2]+p.z])}},
+   const p=new V(0,-step*i,out*i).applyEuler(group.rotation);prop(bone,group,[at[0]+p.x,at[1]+p.y,at[2]+p.z]);if(board)group.parent.board=board}},
   cuirass(color,edge,w=1,d=1){const g=new THREE.CylinderGeometry(.205*w,.17*w,.36,20,1,true);g.scale(1,1,.78*d);const m=K.put('spine003',g,mat(color),[0,-.02,.01]);for(const y of [-.17,-.06,.06,.17]){const e=new THREE.CylinderGeometry((.19+.05*(y+.17)/.34+.004)*w,(.188+.05*(y+.17)/.34+.004)*w,.014,20,1,true);e.scale(1,1,.78*d);K.put(0,e,mat(edge,{glow:true,gap:.5}),[0,y,0],0,m)}return m},
   skirt(color,edge,n=7,rows=4,w=.15,r=.235){for(let i=0;i<n;i++){const a=i/n*Math.PI*2;for(let k=0;k<rows;k++){const R=r+.035*k,g=new THREE.BoxGeometry(w*(1+.08*k),.1,.018),m=K.put('hips',g,mat(color),[Math.sin(a)*R,.02-.088*k,Math.cos(a)*R*.85],[-.25*Math.cos(a)*0,a,0]);K.put(0,new THREE.BoxGeometry(w*(1+.08*k)+.004,.014,.022),mat(edge,{glow:true,gap:.5}),[0,-.05,0],0,m)}}},
-  shoulders(color,edge,w=.26,rows=5,o={}){for(const s of [1,-1])K.rows('upper_arm'+(s>0?'L':'R'),[s*(o.x??.1),.11+(o.y||0),0],rows,w,.1,color,edge,{curve:.75,r:[0,s*Math.PI/2,0],step:.083,out:.022,...o})},
+  shoulders(color,edge,w=.26,rows=5,o={}){for(const s of [1,-1])K.rows('upper_arm'+(s>0?'L':'R'),[s*(o.x??.1),.11+(o.y||0),0],rows,w,.1,color,edge,{curve:.75,r:[0,s*Math.PI/2,0],step:.083,out:.022,...o,board:{s,stand:true}})},
   helmet(color,edge,flare=1){f.hat.material=mat(color);f.hat.geometry=new THREE.SphereGeometry(.165,20,10,0,6.3,0,1.6);f.hat.children[0].visible=false;for(let i=0;i<4;i++){const g=new THREE.CylinderGeometry(.16+.012*i*flare,.19+.018*i*flare,.05,22,1,true,.75,Math.PI*2-1.5),m=K.put(0,g,mat(color),[0,-.01-.042*i,-.005*i],0,f.hat);K.put(0,new THREE.CylinderGeometry(.19+.018*i*flare+.003,.19+.018*i*flare+.003,.012,22,1,true,.75,Math.PI*2-1.5),mat(edge,{glow:true,gap:.5}),[0,-.025,0],0,m)}},
   greaves(color,edge){for(const s of 'LR')for(const b of ['shin','forearm']){const g=new THREE.CylinderGeometry(.075,.06,.26,10,1,true);if(b==='forearm')g.rotateZ(Math.PI/2);K.put(b+s,g,mat(color),b==='shin'?[0,-.2,.0]:[s==='L'?.13:-.13,0,0])}}}
 
@@ -97,7 +97,7 @@ export function forge(f,prop,glyphs,std){
   // Two solid horns that grow out of the brow plate, out, up and in again. pts: one side, from the root to the tip.
   horns:(color,pts=[[.03,.03,.165],[.1,.06,.175],[.185,.13,.165],[.225,.235,.145],[.205,.345,.125],[.165,.42,.115]],r=.021)=>{const m=K.glow(color,.62),n=14;for(const s of [1,-1]){const c=new THREE.CatmullRomCurve3(pts.map(([x,y,q])=>new V(s*x,y,q)));for(let i=0;i<n;i++){const a=c.getPoint(i/n),b=c.getPoint((i+1)/n),t=u=>r*(1-.88*u**1.3),q=new THREE.Mesh(new THREE.CylinderGeometry(t((i+1)/n),t(i/n),a.distanceTo(b)*1.12,7).scale(1,1,.6),m);q.position.copy(a).lerp(b,.5);q.quaternion.setFromUnitVectors(UP,b.sub(a).normalize());q.castShadow=true;f.hat.add(q)}}},
  // Shoulder boards. They hang flat on the outside of the arm.
-  sode:(color,lace,{w=.25,rows=5,only}={})=>{for(const s of only?[only]:[1,-1]){K.rows('upper_arm'+(s>0?'L':'R'),[s*.035,.135,0],rows,w,.066,color,lace,{curve:.5,r:new THREE.Euler().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new V(0,0,-s),new V(-s,0,0),new V(0,1,0))).toArray().slice(0,3),step:.054,out:.012,flare:.02})}},
+  sode:(color,lace,{w=.25,rows=5,only}={})=>{for(const s of only?[only]:[1,-1]){K.rows('upper_arm'+(s>0?'L':'R'),[s*.035,.135,0],rows,w,.066,color,lace,{curve:.5,r:new THREE.Euler().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new V(0,0,-s),new V(-s,0,0),new V(0,1,0))).toArray().slice(0,3),step:.054,out:.012,flare:.02,board:{s}})}},
   // Full armor in two calls: plates, then lacing.
   gosoku:(color,lace,o={})=>{K.shell(color,lace,'vRest.y>.98&&vRest.y<1.37&&abs(vRest.x)<.185',{out:.052});K.shell(color,lace,'abs(vRest.x)>.46&&abs(vRest.x)<.7&&vRest.y>1.2',{out:.016,step:.07});K.shell(color,lace,'vRest.y>.1&&vRest.y<.46&&abs(vRest.x)<.3',{out:.02,step:.09});K.sode(color,lace,o);K.tassets(color,lace,o)},
   // The ground under a Sin carries the color of the sword.
@@ -161,7 +161,7 @@ export const wear={
   round(K,f,[[.075,.07,.12],[.13,.15,.14],[.15,.27,.12],[.11,.38,.09]],.027,K.glow('#eadfc8',.6));K.put(0,new THREE.CylinderGeometry(.019,.028,.085,8),K.glow('#eadfc8',.6),[-.09,.095,.12],[.25,0,.5],f.hat);K.put(0,new THREE.CylinderGeometry(.015,.019,.012,6),K.glow(A,1),[-.112,.137,.131],[.25,0,.5],f.hat)
   for(let i=0;i<6;i++)K.put('forearmR',new THREE.CylinderGeometry(.056,.056,.03,10,1,true).rotateZ(PI/2),K.mat('#e6dcc0'),[-.03-.04*i,0,0])
   for(const [i,[x,y]] of [[-.09,.08],[.05,.02],[.1,.13]].entries()){const g=new THREE.Group();K.put(0,new THREE.CylinderGeometry(.006,.006,.36,5).rotateX(PI/2),K.mat('#8a6a48'),[0,0,-.16],0,g);K.put(0,new THREE.BoxGeometry(.045,.004,.09),K.glow('#e8dcc2',.6),[0,0,-.3],0,g);const h=K.put('spine003',new THREE.BoxGeometry(.001,.001,.001),K.mat(I),[x,y,-.16]);g.rotation.set(.35-.1*i,.25-.25*i,0);h.add(g)}
-  const second=f.sword.clone(true);second.scale.setScalar(.72);second.rotation.x=PI*.92;f.second=K.put('handL',new THREE.BoxGeometry(.001,.001,.001),K.mat('#000'),[.085,-.03,0]);f.second.add(second)
+  const second=f.sword.clone(true);second.scale.setScalar(.72);second.rotation.x=.06;f.second=K.put('handL',new THREE.BoxGeometry(.001,.001,.001),K.mat('#000'),[.085,-.03,0]);f.second.add(second)
   K.ground(A,1.2);const t=often(),u=often();f.haunt=(dt,fx)=>{t(dt,3.5,()=>{const a=spot(f,rnd(.2,.5),rnd(.3,1.7));for(let i=0;i<3;i++){fx.slash(a.clone(),rnd(-1.3,1.3)+PI/2,{length:rnd(.15,.35),width:.018,color:A,life:.1});a.add(new V(rnd(-.09,.09),-.11,rnd(-.07,.07)))}});u(dt,11,()=>fx.burst(spot(f,rnd(.15,.55),rnd(.3,1.7)),{count:1,color:A,speed:1.3,up:.5,fall:5,life:.45,size:.05}))}
  },
  // White and gold. There is not a scratch on it.

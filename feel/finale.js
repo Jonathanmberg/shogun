@@ -1,12 +1,14 @@
 // The last fight: one man, the First Shogun, alone at the top of his steps. There has only ever been the one.
 import {tempo} from './tempo.js'
 import {duel} from './duel.js'
+import {teach} from './schools.js'
 import * as THREE from 'three'
 import {blows,bow} from './enemy.js'
 import {wear} from './regalia.js'
 import {special,heaven} from './heaven.js'
 import {vanishing} from './vanish.js'
 import {steps} from './steps.js'
+import {signature} from './signature.js'
 import {sets} from './sins.js'
 import {Builder} from './structures.js'
 import {dress} from './people.js'
@@ -72,44 +74,40 @@ const chain=(...l)=>l.flatMap(([s,next],i)=>i<l.length-1?s.map((b,j)=>j<s.length
 const storm={
  gale:()=>chain([special.wave(.85),.12],[special.charge(.85)]),
  hammer:()=>chain([special.leap(),.3],[special.ring(.75,3.4)]),
- wheel:()=>chain([special.ring(.95,3.2),.2],[special.ring(.7,3.6),.25],[special.quake(1)]),
- hunt:()=>chain([special.charge(.95),.2],[[cutB(.5)],.2],[special.charge(.75)]),
+ wheel:()=>chain([special.ring(.95,3.2),.2],[special.ring(.7,3.6),.25],[special.slam(.85)]),
+ storm:()=>special.flurry(5,.33),
+ hunt:()=>chain([special.pass(.95),.2],[[cutB(.5)],.2],[special.charge(.8)]),
  five:()=>[cutA(.46,{next:.2}),cutB(.4,{next:.2}),cutA(.38,{next:.45}),cutB(.42,{next:.2}),over(.7,{red:true,big:true,stick:1.2})],
  late:()=>[cutB(.5,{next:.95}),cutA(.42,{next:.2}),thrust(.72,{reach:4.8,big:true,stick:1})]
 }
 function rouse(e,fight,raise,crack){
  let n=0,part=0,now=null;const P=fight.player,at=()=>e.pos.clone().setY(e.pos.y+.1)
- e.noCounter=true;heaven(e,fight);vanishing(e,fight,{ash:'#aeb8bd',pale:LACE,ring:LACE,away:[1.2,2.6],first:9,gap:[12,17]});steps(e,fight,{first:0,gap:[14,20]});let last=-99,clock=0;const run=e.update;e.update=(dt,...a)=>{clock+=dt;run(dt,...a)}
+ teach(e,'First');e.noCounter=true;heaven(e,fight);vanishing(e,fight,{ash:'#aeb8bd',pale:LACE,ring:LACE,away:[1.2,2.6],first:9,gap:[12,17]});steps(e,fight,{first:0,gap:[14,20]});let last=-99,clock=0;const run=e.update;e.update=(dt,...a)=>{clock+=dt;run(dt,...a)}
  e.choose=p=>{
   const far=e.pos.distanceTo(p.pos)
-  const q=e.hp/e.max,phase=q>.66?0:q>.33?1:2
+  const q=e.hp/e.max,phase=(e.phase_||1)-1
   if(phase>part){part=phase;n=0;fight.effects.ring(at(),magics.Death.color,8,.9);if(phase===1)raise();else crack()}
   // At half health he goes up for the first time. After that he does it whenever he has had time to gather himself.
   const kill=q<=.5&&clock-last>(phase===2?20:26)
   // Like the Cursed Samurai he goes out and comes back with the sword up. And he walks: one step, one more, one more (steps.js).
   if(!kill&&!(phase===2&&!e.walked3_)&&e.due())return e.vanish(Math.random()<[.25,.5,.6][phase])
   if(!kill&&(e.walks()||phase===2&&!e.walked3_)){if(phase===2)e.walked3_=true;return e.stalk(phase+1)}
-  let key=kill?'heaven':phase===0?['gale','five','leap','wheel','late','hunt','hammer','wait','rain','charges','ring','fall'][n%12]:phase===1?['Darkness','hammer','Blood','rain','five','Fear','hunt','waves','Curse','wheel','late'][n%11]:['leaps','Torment','hunt','five','Possession','gale','Darkness','wheel','rain','late','hammer','Blood','Fear','Curse'][n%14];n++
+  let key=kill?'heaven':phase===0?['gale','five','pass','wheel','late','hunt','hammer','wait','storm','leap','ring','fall'][n%12]:phase===1?['Darkness','hammer','Blood','pass','five','Fear','hunt','storm','Curse','wheel','late'][n%11]:['leaps','Torment','hunt','five','Possession','gale','Darkness','wheel','storm','late','hammer','Blood','Fear','Curse'][n%14];n++
   // Keeping your distance is no answer.
-  if(far>5&&!special[key]&&!['Darkness','gale','hammer','hunt'].includes(key))key=['leap','gale','charge','rain'][n%4]
+  if(far>5&&!special[key]&&!['Darkness','gale','hammer','hunt'].includes(key))key=['leap','gale','pass','storm'][n%4]
   if(kill)last=clock
   now=magic[key]?key:null;e.rank.blinks=key==='Darkness'
   const c=now?magics[now].color:LACE;e.trail.mesh.material.color.set(c);if(now){fight.effects.ring(at(),c,3,.5);fight.effects.burst(fight.chest(e),{count:26,color:c,speed:3,life:.5})}
   e.begin(special[key]?special[key]():(own[key]||storm[key]||magic[key])(p))
  }
- tempo(e,fight,{haste:1.2,strings:[2,3],tired:1.65})
- duel(e,fight,{segs:6,onPhase:ph=>{if(ph===3)e.haste+=.05}});e.perfectWin=.17;e.redLead=.4;e.guardRate=.2;
- // Your cuts land whenever he is in front of you. Outside an opening they bite less, and he does not stand there for long:
- // the fourth in a row he turns aside and answers.
- let row=0,rowAt=-9;const steel=e.struck;e.struck=function(d,from,o={}){
-  if(!this.aware||this.dead!==undefined||this.opened||this.stalking||this.away_||this.lift>.3||o.lethal||o.counter)return steel.call(this,d,from,o)
-  if(clock-rowAt>1.6)row=0;rowAt=clock
-  if(++row>3){row=0;const r=steel.call(this,d,from,{...o,pierce:false});if(!this.attacking&&!this.pattern){this.counter_=.24;this.counterBig_=false}return r}
-  const r=steel.call(this,d*.5,from,{...o,pierce:true});if(r==='hit')this.strain?.(.025);return r}
+ tempo(e,fight,{haste:1.25,strings:[2,4],tired:.7,hold:[.35,1]})
+ duel(e,fight,{segs:6,lines:['The First Shogun: I have had a hundred sons. I wore them all.','The First Shogun: Go to your family. Leave the body.'],onPhase:ph=>{if(ph===3)e.haste+=.05}});e.perfectWin=.17;e.redLead=.4;e.guardRate=.2;
 e.rank.lose='You kneel, at last.'
  // A wound from him costs whatever that magic costs.
  e.landed=()=>{if(now==='Blood'){e.hp=Math.min(e.max,e.hp+1);fight.effects.burst(fight.chest(e),{count:30,color:magics.Blood.color,speed:2,fall:-1})}if(now==='Curse')fight.power=0;if(now==='Torment'){P.resolve=0;P.stamina=0}}
- e.damage=b=>{const gap=5-armorTier();return b.kills?Infinity:gap<=0?(b.big?1.2:.75):gap===1?(b.big?4.4:3.4):(b.big?6:4.4)}
+ e.damage=b=>{const gap=5-armorTier();return b.kills?P.maxHp*.6:gap<=0?(b.big?1.6:1.05):gap===1?(b.big?4.4:3.4):(b.big?6:4.4)}
+ // The swords of everybody who fell for him (signature.js).
+ signature(e,'First',fight)
 }
 // Painted gold, like the beginning. Three hundred years in four pictures.
 const box=(w,h,d=1)=>new THREE.BoxGeometry(w,h,d),ghostly={...suit,set:null,sin:'First',lite:true},plain={robe:'#555',body:'#333',accent:'#777',hat:'#555',rim:'#999',steel:'#ddd',trail:'#fff'}
@@ -165,11 +163,11 @@ export function finale(land){
   // ---- the one there has always been ----
   const raise=()=>{dead=dead.filter(q=>q.dead===undefined&&fight.enemies.includes(q));for(let i=dead.length;i<2;i++){const p=c.free(c.X+(i?7:-7),c.Z+rnd(-5,5)),q=fight.spawn('Hollow Guard',p.x,p.z,{aware:true});q.emerge();fx.burst(q.pos.clone(),{count:40,color:magics.Death.color,speed:3,fall:-1});dead.push(q)}}
   // He stands before his throne and watches you climb.
-  const stand=()=>{phase='wait';e=c.boss=fight.spawn(rank(),c.X,c.Z-7.4,{aware:false,yaw:0});e.home=new V(c.X,e.pos.y,c.Z);e.arena={x:c.X,z:c.Z,r:9};still(e);e.word=()=>{};const me=e,hit=e.struck;e.struck=function(...a){return phase==='wait'||!this.aware?'blocked':hit.apply(this,a)}}
+  const stand=()=>{phase='wait';e=c.boss=fight.spawn(rank(),c.X,c.Z-7.4,{aware:false,yaw:0});e.home=new V(c.X,e.pos.y,c.Z);e.arena={x:c.X,z:c.Z,r:9};still(e);e.word=l=>{const i=l.indexOf(': ');hud.sub(l.slice(0,i),l.slice(i+2))};const me=e,hit=e.struck;e.struck=function(...a){return phase==='wait'||!this.aware?'blocked':hit.apply(this,a)}}
   const first=()=>{
    phase='first';rouse(e,fight,raise,()=>court||=crack())
    fx.ring(at(e.pos),LACE,11,1.2);fx.burst(fight.chest(e),{count:120,color:LACE,speed:4,fall:-1,life:1.4});fight.shake=.15;hud.sin('The First Shogun','');land.glance(e.pos,2.6);P.hp=P.maxHp
-   const me=e;land.timers.push({t:2.8,r:()=>{if(e!==me||P.dead)return;e.aware=true;e.wait=.5;hud.boss(e)}})
+   const me=e;land.timers.push({t:1.6,r:async()=>{if(e!==me||P.dead)return;await hud.say('The First Shogun','I wanted your son. I will wear you instead.');if(e!==me||P.dead)return;await hud.say('You','You will not wear my son.');if(e!==me||P.dead||phase!=='first')return;me.met_=true;const was=me.patrol;land.bounty.clash(me,{guard:'firstclash',at:{x:c.X,z:c.Z},n:7,gap:6,done:()=>{if(e!==me||me.dead!==undefined)return;me.patrol=was;me.stop?.(.15);me.aware=true;me.wait=.5;hud.boss(me)}})}})
    // He does not fall to a wound. What ends him comes after.
    const die=e.die;e.die=function(...a){if(this.final)return die.apply(this,a);this.hp=.5;if(!this.ending&&!P.dead){this.ending=true;last(this)}}
   }

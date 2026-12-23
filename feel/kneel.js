@@ -11,9 +11,9 @@ const slump=move([[.5,'Death01',.52,.95],[.42,'Death01',.95,1.3],[.3,'Death01',1
 const poised=move([[900,'Sword_Idle',0,900]],{loop:true,stay:true,grip:0,fade:.2})
 // down: 0 standing, 1 on both knees. fl fr: ankles. tl tr: toes turned under. lean side turn: the trunk. bow look: the head, on its own.
 // hl hr: hands, wl wr: how much they are held there. el er: where the elbows point. bh bd bb: sword hand, the way the blade points, its back; wb: weight.
-// two: left hand on the handle. legs: how much the feet are held. sh: trembling. br: breath.
+// two: left hand on the handle. legs: how much the feet are held. sh: trembling. br: breath. tip: all of him, forward over his hips. go: how far they travel.
 const REST={down:0,fl:[.12,.09,.06],fr:[-.13,.09,-.06],tl:0,tr:0,lean:0,side:0,turn:0,bow:0,look:0,hl:[.3,.82,.12],hr:[-.3,.82,.12],wl:0,wr:0,el:[.7,-.5,-.4],er:[-.7,-.5,-.4],
- bh:[-.3,.9,.3],bd:[0,-.4,.9],bb:[0,1,0],wb:0,two:0,legs:1,sh:0,br:0,held:1}
+ bh:[-.3,.9,.3],bd:[0,-.4,.9],bb:[0,1,0],wb:0,two:0,legs:1,sh:0,br:0,held:1,tip:0,go:0}
 const mix=(a,b,k)=>a+(b-a)*k
 // One curve through all the keys, so a body flows from pose to pose. A key marked hard is an impact: everything stops dead on it.
 function sample(keys,t){
@@ -40,11 +40,14 @@ export function knees(land){
   f.pose=function(dt){if(a.raw)for(const [k,b] of a.raw){this.bone[k].quaternion.copy(b.q);this.bone[k].position.copy(b.p)}pose.call(this,dt);a.raw=snap(this);apply(a)}
   a.off=()=>{for(const k of ['pose','animate'])if(own[k])f[k]=own[k];else delete f[k];f.lift=0;cast.delete(f)}
   cast.set(f,a);return a}
- const act=(f,keys,marks=[],done)=>{const a=drive(f);a.keys=fill(a.now,keys);a.t=0;a.marks=marks.map(([t,r])=>({t,r}));a.done=done;return a}
+ const act=(f,keys,marks=[],done)=>{const a=drive(f);a.keys=fill(a.now,keys);a.t=0;a.stay=null;a.marks=marks.map(([t,r])=>({t,r}));a.done=done;return a}
  const step=(a,dt)=>{
   // Killed some other way: he falls like anyone.
   if(a.f!==P&&a.f.dead!==undefined&&!a.corpse){a.off();return}
-  a.t+=dt;a.clock+=dt;for(const m of a.marks)if(!m.gone&&a.t>=m.t){m.gone=true;m.r()}
+  a.t+=dt;a.clock+=dt;
+  // Something keeps him in this pose for now (stay.f). He still breathes.
+  if(a.stay&&a.t>=a.stay.t){if(a.stay.f())a.t=a.stay.t;else a.stay=null}
+  for(const m of a.marks)if(!m.gone&&a.t>=m.t){m.gone=true;m.r()}
   const n=a.now=sample(a.keys,a.t),f=a.f,z=f.size,B=f.restP;a.drop||=(B.hipsL??B['hips']).y-B['thighL'].distanceTo(B['shinL'])-.075*z
   f.lift=-n.down*a.drop*n.held;if(a.done&&a.t>=a.keys.at(-1).t){const d=a.done;a.done=null;d()}}
  const bend=(f,name,axis,ang)=>{if(Math.abs(ang)<1e-4)return;const b=f.bone[name],now=b.getWorldQuaternion(new Q()),turn=new Q().setFromAxisAngle(axis,ang),p=b.parent.getWorldQuaternion(new Q());b.quaternion.copy(p.invert().multiply(turn.multiply(now)));b.updateMatrixWorld(true)}
@@ -54,7 +57,7 @@ export function knees(land){
   // Trunk: two joints share the bend. The head answers for itself.
   bend(f,'spine001',X,(n.lean*.55+breath*.03)*w);bend(f,'spine003',X,(n.lean*.45+breath*.045+shake(1))*w);bend(f,'spine001',Z,-n.side*.5*w);bend(f,'spine003',Z,-n.side*.5*w)
   f.twist('spine001',n.turn*.4*w);f.twist('spine003',n.turn*.6*w)
-  f.rise('head',.88*w);f.twist('head',(n.look-n.turn*.2)*w);{const h=f.frame('head',new Q());bend(f,'head',new V(1,0,0).applyQuaternion(h).setY(0).normalize(),(n.bow+shake(2,1.6)-breath*.03)*w)}
+  f.rise('head',.88*w*(1-Math.min(1,n.tip/1.1)));f.twist('head',(n.look-n.turn*.2)*w);{const h=f.frame('head',new Q());bend(f,'head',new V(1,0,0).applyQuaternion(h).setY(0).normalize(),(n.bow+shake(2,1.6)-breath*.03)*w)}
   // Feet. On his knees the toes are turned under.
   const L=n.legs*w;if(L>.01)for(const [s,p,t] of [['L',n.fl,n.tl],['R',n.fr,n.tr]]){const foot=B['foot'+s].getWorldPosition(new V()),to=at(p);foot.lerp(to,L);f.leg(s,foot,loc([s==='L'?.16:-.16,-.15,1]));bend(f,'foot'+s,X,t*L)}
   // Hands.
@@ -211,7 +214,10 @@ export function knees(land){
    [.44,()=>{sfx.play('stab_in',{at:e});fight.freeze=.1;fight.shake=.12;e.fx.flash.value=.6;hit?.();fx.burst(chest().addScaledVector(r,.3*z),{count:46,color:blood,speed:4.2,up:.5,dir:r,fall:4.5,size:.1});drop(e)}],
    [.62,()=>{sfx.play('stab_in',{at:e,volume:.35});fx.burst(chest().addScaledVector(r,.35*z),{count:16,color:blood,speed:2,up:.2,dir:r,fall:5,size:.09})}],
    [1.1,()=>{a.left=null;sfx.play('stab_out',{at:e,volume:.6});fx.burst(chest().addScaledVector(r,-.25*z),{count:44,color:blood,speed:3.4,up:.6,dir:r.clone().negate(),fall:4.5,size:.1});fight.shake=Math.max(fight.shake||0,.08);if(last)P.reach(last==='head'?-.12:-.05,r,P.t,P.t+.3);else out?.(r)}],
-   ...last?[[1.3,()=>sfx.play('step_dirt',{at:P,volume:.5})],[2.0,()=>{sfx.play('swing_heavy',{at:P,volume:.8})}],[2.13,()=>{const at=chest();if(last==='head')at.y=neck(e).y;fight.freeze=.15;fight.shake=.16;fight.slow=Math.max(fight.slow||0,.45);fx.slash(at,last==='head'?.04:1.5,{length:4.4,width:.12,color:'#fff1ea',life:.3});fx.burst(at,{count:70,color:blood,speed:5.5,up:.9,dir:last==='head'?new V(r.z,0,-r.x):r,fall:4,size:.11});sfx.play('cut_deep',{at:e});out?.(r)}],[2.95,()=>sfx.play('swing_light',{at:P,volume:.4})],[3.05,free]]:[[1.42,()=>sfx.play('swing_light',{at:P,volume:.4})],[1.62,free]]].map(([t,f])=>[t+G,f])],()=>{cast.get(P)?.off();P.stop(.2)})
+   ...last?[[1.3,()=>sfx.play('step_dirt',{at:P,volume:.5})],[2.0,()=>{sfx.play('swing_heavy',{at:P,volume:.8})}],[2.13,()=>{const at=chest(),way=last==='head'?new V(r.z,0,-r.x):r;if(last==='head')at.y=neck(e).y;fight.shake=.16
+    // For one breath the two of you are black and everything else is red (lastcut.js; from his clip, 2026-12-23).
+    if(e.rank.ghost||e.rank.spirit||!land.lastcut?.brief(e,{at,dir:way,how:last})){fight.freeze=.15;fight.slow=Math.max(fight.slow||0,.45);fx.slash(at,last==='head'?.04:1.5,{length:4.4,width:.12,color:'#fff1ea',life:.3});fx.burst(at,{count:70,color:blood,speed:5.5,up:.9,dir:way,fall:4,size:.11})}
+    sfx.play('cut_deep',{at:e});out?.(r)}],[2.95,()=>sfx.play('swing_light',{at:P,volume:.4})],[3.05,free]]:[[1.42,()=>sfx.play('swing_light',{at:P,volume:.4})],[1.62,free]]].map(([t,f])=>[t+G,f])],()=>{cast.get(P)?.off();P.stop(.2)})
   // Your other hand holds him on it by the shoulder.
   a.left=()=>e.bone.upper_armL?e.bone.upper_armL.getWorldPosition(new V()):neck(e).add(new V(0,-.1*z,0))
   const base=low?DOWN:{down:0}
@@ -235,6 +241,31 @@ export function knees(land){
    return}
   // He goes over backwards off his knees.
   e.slide=null;e.play(slump);e.goal=e.yaw;act(e,[{t:.2,held:.6,lean:-.1,bow:-.2,down:.7,wl:.3,wr:.3,sh:0},{t:.5,held:0,wl:0,wr:0,legs:0,down:.3}],[[.9,()=>{dust(e,[0,0,-.5],24);sfx.play('body_fall',{at:e,volume:.7})}]])}})}
+ // ================= the last thing he does =================
+ // For somebody worth a duel (lastcut.js). He is on his feet with one hand on what you did to him. The knees go, the sword slips out of his hand,
+ // he stays up on his knees for one breath, and then he lies down on his face. fallen: called when nothing holds him up any more.
+ // stay: as long as this says true he does not fall (he is still talking).
+ const sink=(e,{fallen:gone,done,pair,stay}={})=>{
+  const a=drive(e),z=e.size,hy=()=>(e.restP.hipsL??e.restP.hips).y;a.now={...REST,held:0,lean:.2,bow:.1,fl:[.15,.09,.14],fr:[-.16,.09,-.18],hl:pair?[.34,.8,.1]:[.07,1.0,.19],wl:1,hr:[-.36,.82,.1],wr:1,wb:1,bh:[-.36,.82,.1],bd:[-.2,-.86,.42],bb:[0,.42,.86]}
+  e.slide=null;e.play({...still,fade:.3})
+  e.bent=r=>{const n=a.now,k=n.held;if(Math.abs(n.tip)<1e-3&&Math.abs(n.go)<1e-3)return;const Y=new Q().setFromAxisAngle(UP,e.yaw),h=new V(0,hy(),0);r.position.add(new V(0,h.y,n.go*z*k).applyQuaternion(Y));r.rotateX(n.tip*k);r.position.sub(h.applyQuaternion(r.quaternion))}
+  const thud=(x,n,v,q)=>()=>{dust(e,x,n);sfx.play('body_fall',{at:e,volume:v,rate:q});fight.shake=Math.max(fight.shake||0,v*.09)}
+  act(e,[
+   {t:.24,held:1,down:.1,lean:.26,bow:.24,side:.05},
+   {t:.48,down:.46,lean:.08,side:-.07,bow:-.06,fr:[-.16,.1,-.36],tr:.6,wb:.4,bh:[-.4,.6,.1]},
+   {t:.68,hard:true,down:.98,fr:[-.15,.075,-.45],tr:1.25,fl:[.17,.09,.24],lean:.3,side:-.1,bow:.4,wb:0,hr:[-.4,.4,.14],hl:pair?[.38,.42,.12]:[.05,.62,.19]},
+   {t:.82,down:.92,lean:.2,bow:.2},
+   {t:1.0,hard:true,...DOWN,lean:.36,side:.06,bow:.45},
+   {t:1.45,hard:!!stay,lean:.12,side:-.02,bow:stay?-.08:.02,hr:[-.36,.32,.16],br:stay?.9:0,sh:stay?.25:0},
+   {t:1.95,lean:.16,side:.05,bow:.34,wl:.7,br:0,sh:0},
+   {t:2.3,down:1.02,lean:.34,tip:.3,go:.06,bow:.5,side:.05,wl:.5,wr:.5},
+   {t:2.6,hard:true,down:(hy()-.15*z)/Math.max(.1,(e.restP.hipsL??e.restP.hips).y-e.restP.thighL.distanceTo(e.restP.shinL)-.075*z),lean:.05,tip:1.5,go:.44,bow:-.05,look:.0,side:0,wl:1,wr:1,hl:[.44,.07,.62],hr:[-.5,.07,.98],el:[1,.2,-.2],er:[-1,.2,-.2],tl:1.35,tr:1.35},
+   {t:2.72,tip:1.44},{t:2.86,hard:true,tip:1.5}
+  ],[[.34,()=>drop(e)],[.68,thud([-.15,0,0],14,.34,1.25)],[1.0,thud([.15,0,0],20,.5,1.08)],
+   [1.98,()=>{a.corpse=true;e.final=true;gone?.();e.slide=null;e.play({...still,fade:0});e.fade=0;e.goal=e.yaw}],
+   [2.6,()=>{thud([0,0,.7],34,.85,.95)();const c=new V(Math.sin(e.yaw),0,Math.cos(e.yaw)).multiplyScalar(.75*z).add(e.pos);if(!e.rank.ghost&&!e.rank.spirit&&!e.rank.jerks)fx.pool(c.x,ground(c.x,c.z),c.z,.8*z)}]],done)
+  if(stay)a.stay={t:1.45,f:stay}
+  return a}
  // ---- nobody touches you while you decide, or while you do it (Jonathan, 2026-12-22) ----
  // The others stand back with their blades up. Cut at one of them and that is over for three seconds.
  let broken=0;const deciding=()=>!P.dead&&(cast.has(P)||broken<=0&&!!land.mercy?.nearest?.())
@@ -325,5 +356,5 @@ export function knees(land){
   for(const [f,a] of cast)if(f!==P&&(!fight.enemies.includes(f)||f.gone>=1))a.off()
   // Something else took hold of one of them (a scene, a death): let go of the camera.
   if(P.dead&&cast.has(P)){cast.get(P).off();free()}})
- land.knees={fall:fallen,talk,kill,shame,shadow,flee:(e,done)=>{e.kneels=false;flee(e,done)},drive,cast,still,get busy(){return cast.has(P)}}
+ land.knees={fall:fallen,sink,talk,kill,shame,shadow,flee:(e,done)=>{e.kneels=false;flee(e,done)},drive,cast,still,get busy(){return cast.has(P)}}
 }

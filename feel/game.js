@@ -22,6 +22,12 @@ import {shops} from './shop.js'
 import {riders} from './horse.js'
 import {knees} from './kneel.js'
 import {mercies} from './mercy.js'
+import {clans} from './clans.js'
+import {more} from './more.js'
+import {duelfeel} from './duelfeel.js'
+import {lastcuts} from './lastcut.js'
+import {mutter} from './mutter.js'
+import './clanskills.js'
 import {informants} from './informant.js'
 import {hunted} from './hunted.js'
 import {hamlet} from './hamlet.js'
@@ -93,9 +99,11 @@ async function boot(){
  // Travel anywhere at once. Used for boats, saves and testing.
  function go(x,z,yaw=Math.PI){land.canoe?.drop();player.at(x,z,yaw);cam.behind(yaw);focus.copy(player.pos);world.stream(player.pos,true);land.stream(player.pos,true);const p={x,z};world.push(p,.4);player.at(p.x,p.z,yaw)}
  const land=new Land({scene,kit,world,map,player,fight,effects,hud,go,film})
- mini.cam=cam;mini.land=land
+ mini.cam=land.cam=fight.cam=cam;mini.land=land
  land.way=new Way(scene,map);land.way.onArrive=()=>effects.ring(player.pos.clone().setY(player.pos.y+.1),'#f1e7cf',4,.9)
  land.steer=()=>({on:down(held,'up'),back:down(held,'down'),aim:cursor()})
+ // Programs for something new are made beside the game, never in the frame that shows it first.
+ fight.warm=o=>{const r=lens.renderer,was=r.getRenderTarget();try{r.setRenderTarget(lens.full);return r.compileAsync(o,camera,scene).catch(()=>{})}catch{}finally{r.setRenderTarget(was)}}
  land.lens=lens;land.camera=camera;land.moves=moves;campfire(land);stories(land);fortress(land,map.site('Shogun’s Temple'));finale(land);prologue(land);places(land);territories(land);hunted(land);hamlet(land);rift(land);curse(land);commanders(land);canoes(land);rock(land);letters(land)
  land.refreshLook=()=>{const m=swordMagic(),c=m?magics[m].color:null;player.redress({...look,...sets[state.armor],steel:swords[state.sword].color,trail:state.sword===FIRST?'#ffffff':c||swords[state.sword].color,first:state.sword===FIRST})}
  // Let the camera look at something for a moment.
@@ -194,7 +202,8 @@ async function boot(){
  }
  land.systems.push(()=>news(land))
  onChange(status)
- const clocks=real=>{for(const t of land.timers)if(t.f?t.f():(t.t-=real)<=0){t.done=true;t.r()}land.timers=land.timers.filter(t=>!t.done)}
+ // One that keeps failing is let go, or everything that waits behind it would wait for good.
+ const clocks=real=>{for(const t of land.timers)try{if(t.f?t.f():(t.t-=real)<=0){t.done=true;t.r()}}catch(e){oops('something that waits',e);if((t.bad=(t.bad||0)+1)>30){t.done=true;t.r()}}land.timers=land.timers.filter(t=>!t.done)}
  // One thing going wrong must never stop the rest (Jonathan's freeze at a camp, 2026-12-22). Said once, with where, and main.js writes it to errors.log.
  const told_=new Set(),oops=(what,e)=>{const k=what+' '+(e?.message||e);if(told_.has(k)||told_.size>40)return;told_.add(k);console.error('Went on after an error in '+what+':',e?.stack||e)}
  const safe=(what,f)=>{try{return f()}catch(e){oops(what,e)}}
@@ -204,8 +213,9 @@ async function boot(){
   if(film.on){film.step(real);clocks(real);return}
   // Contact nearly stops the fight for a moment. The wind keeps moving.
   safe('multikill',()=>multi.update(real));safe('techniques',()=>tech.update(real))
-  tickEye(real,fight);let dt=fight.freeze>0?real*(eyeOpen.on?.3:.04):real
-  fight.freeze-=real;time+=real*(1-(1-EYE.world)*eyeOpen.open);eye-=real
+  // still: how fast everything goes while somebody great dies (lastcut.js).
+  const still=fight.still??1;tickEye(real,fight);let dt=(fight.freeze>0?real*(eyeOpen.on?.3:.04):real)*still
+  fight.freeze-=real;time+=real*(1-(1-EYE.world)*eyeOpen.open)*Math.max(.1,still);eye-=real
   player.covered=world.data[((Math.floor(player.pos.z)&255)*256+(Math.floor(player.pos.x)&255))*4+1]>.4
   conceal(player,world,real)
   safe('weather',()=>weather(real,world,land))
@@ -230,7 +240,7 @@ async function boot(){
   player.haunt?.(real,effects,time)
   land.way.update(real,player.pos,world,land.quiet||land.busy||player.dead||!!hud.foe||fight.near(player.pos,12),renderer.domElement.height*1.87)
   effects.floor=player.pos.y+.03;effects.ground||=(x,z)=>world.height(x,z);effects.grass||=(x,z)=>world.data[((Math.floor(z)&255)*256+(Math.floor(x)&255))*4+1]>.35
-  effects.update(fight.freeze>0?real*.25:real,camera)
+  effects.update((fight.freeze>0?real*.25:real)*still,camera)
   if(borrowed){borrowed.t-=real;if(borrowed.t<=0||borrowed.e.dead!==undefined||fight.near(player.pos,9))borrowed=null}
   if(borrowed?.glance){const b=borrowed.e.pos,d=Math.hypot(b.x-player.pos.x,b.z-player.pos.z);cam.face(b,player.pos,real);focus.lerp(player.pos.clone().lerp(b,Math.min(.4,2.5/Math.max(d,.1))),follow(.3,real))}
   else focus.lerp(borrowed?borrowed.e.pos:player.pos,follow(borrowed?.3:.08,real));fight.shake*=1-follow(.07,real);fight.pain=Math.max(fight.pain,hud.pain_)*(1-follow(.2,real));hud.pain_=0
@@ -257,7 +267,7 @@ async function boot(){
   tags.forEach((d,i)=>{
    const o=list[i],[key,bar,word]=d.children
    d.hidden=!o;if(!o)return
-   const e=o.e,at=e?e.pos:o.at;if(e)crown(e,V4);else{V4.copy(at);V4.y+=2};V4.project(camera);if(V4.z>1||Math.abs(V4.x)>1.15||Math.abs(V4.y)>1.2){d.hidden=true;return}
+   const e=o.e,at=e?e.pos:o.at;if(e)crown(e.askAt_||e,V4);else{V4.copy(at);V4.y+=2};V4.project(camera);if(V4.z>1||Math.abs(V4.x)>1.15||Math.abs(V4.y)>1.2){d.hidden=true;return}
    // The mark never leaves the screen while its owner is near the edge of it.
    const asks=e&&(land.mercy.ask(e)||multi.ask(e)||land.takedown.ask(e)||fight.ask(e)||(e===canExec?{key:'Q',kill:e.rank.boss&&e.hp<=e.max*fight.bossCut+1e-6}:null)),x=(V4.x+1)/2*innerWidth,y=(1-V4.y)/2*innerHeight;
    d.style.transform=`translate(${asks?Math.max(50,Math.min(innerWidth-50,x)):x}px,${asks?Math.max(document.querySelector('#boss')?.hidden===false?210:120,y):y}px)`;d.classList.toggle('see',!e)
@@ -290,7 +300,7 @@ async function boot(){
   const s=fight.shake;cam.place(camera,{focus,h:held_,away,tilt,map})
   if(s>.002){camera.translateX(Math.sin(time*91)*s*.5);camera.translateY(Math.sin(time*77+1)*s*.5)}
   camera.updateMatrixWorld();labels();marks(camera,fight,land)
-  mirror_.draw(scene,camera,focus);lens.render(scene,camera)
+  mirror_.draw(scene,camera,focus);lens.last.uniforms.night.value=fight.night||0;lens.render(scene,camera)
  }
  const RATE=1/60
  let last=performance.now(),frames=0,since=last,left=0,warm=false
@@ -310,7 +320,7 @@ async function boot(){
   safe('the spare clock',()=>{const n=performance.now();if(!title.on&&!menu.open&&!pause.open&&!land.reading){step(RATE);draw()}last=n})},33)
  // ---- title ----
  const a=map.site('Aoba Village'),opening=title=>{paused=false;$('#title').hidden=true;if(title)title()}
- $('#continue').hidden=!load()||!(state.flags.prologue||state.flags.grave)||!current(state);rivalry(land);shops(land);dread(land);riders(land);knees(land);mercies(land);takedown(land,()=>free()&&!hud.talking);informants(land);land.multi=multi;herald(land)
+ $('#continue').hidden=!load()||!(state.flags.prologue||state.flags.grave)||!current(state);rivalry(land);shops(land);dread(land);riders(land);knees(land);mercies(land);takedown(land,()=>free()&&!hud.talking);informants(land);clans(land);more(land);duelfeel(land);lastcuts(land);mutter(land);land.multi=multi;herald(land)
  // The seven are dead: the first time a save from then is opened it starts on the road under the temple (Jonathan, 2026-12-22).
  if(state.sins>6&&state.flags.prologue&&!state.flags.shogun&&!state.flags.underTemple){const s=map.site('Shogun’s Temple');state.flags.underTemple=true;state.pos=[s.x,s.y+50];state.canoe=state.canoe||null}
  const [x,z]=state.pos||[a.x-9,a.y+7];go(x,z);if(state.sins>6&&!state.flags.shogun)cam.behind(Math.PI);land.refreshLook();player.reset();status();hud.task('')
