@@ -250,6 +250,8 @@ export class Fight{
   this.hurt(e,Math.min((e.damage?.(b)??1)*(e.rank.spear&&gap<2?.5:1),b.fair?p.maxHp*.6:Infinity))
  }
  hurt(e,amount){
+  // Nothing reaches you while you decide about a man, or put an end to one (truce.js).
+  if(this.truce)return
   const p=this.player,sure=amount===Infinity;amount*=1-LESS*(e.rank?.boss?0:armorTier()-1);if(!sure&&armorHas('Curse'))amount*=.8
   const fatal=p.hp-amount<.06
   if(armorHas('Torment')&&e.struck&&!e.rank.boss){e.hp-=1;if(e.hp<=0&&e.dead===undefined)e.die()}
@@ -400,7 +402,7 @@ export class Fight{
   const wail=onMe.some(e=>e.rank.wails&&e.pos.distanceTo(p.pos)<14);this.wail=wail
   // In the first hours soldiers come one at a time, with a breath between them (early.js). Not with a Sin or a samurai among them: he keeps his own time.
   const early=onMe.every(plain)?green():0,two=onMe.length>2&&early<EARLY.alone
-  if(!p.dead&&!c&&!(p.hidden>0)&&!this.hold&&!p.grabbed&&this.cooldown<=0&&busy.length<(two?2:1)&&!busy.some(e=>e.mode==='blink'||(e.attacking&&e.left>.35)||e.pattern?.length>1)){
+  if(!p.dead&&!c&&!(p.hidden>0)&&!this.hold&&!this.truce&&!p.grabbed&&this.cooldown<=0&&busy.length<(two?2:1)&&!busy.some(e=>e.mode==='blink'||(e.attacking&&e.left>.35)||e.pattern?.length>1)){
    const ok=e=>!e.move&&!(e.trail_?.blind>.25)&&e.mode!=='blink'&&e.wait<=0&&e.rank.patterns.length&&e.pos.distanceTo(p.pos)<(e.rank.near||4.4)*(e.rank.ghost?1.6:1)
    const e=onMe.filter(ok).sort((a,b)=>a.wait-b.wait)[0]
    if(e){
@@ -411,17 +413,17 @@ export class Fight{
    }
   }
   // The rest circle and feint: a jerk of the blade and a half step, then nothing.
-  if(!p.dead&&!c)for(const e of onMe)if(!e.move&&!e.rank.boss&&!e.rank.shy&&!e.rank.ghost&&e.rank.patterns.length&&e.wait>.6&&e.mode!=='blink'&&e.pos.distanceTo(p.pos)<5.5&&Math.random()<dt*.2){const d=flat(p.pos.clone().sub(e.pos)).normalize();e.play(feint);e.reach(.6,d,0,.12);sfx.grunt(e,{chance:.3});e.wait=Math.max(e.wait,.7)}
+  if(!p.dead&&!c&&!this.truce)for(const e of onMe)if(!e.move&&!e.rank.boss&&!e.rank.shy&&!e.rank.ghost&&e.rank.patterns.length&&e.wait>.6&&e.mode!=='blink'&&e.pos.distanceTo(p.pos)<5.5&&Math.random()<dt*.2){const d=flat(p.pos.clone().sub(e.pos)).normalize();e.play(feint);e.reach(.6,d,0,.12);sfx.grunt(e,{chance:.3});e.wait=Math.max(e.wait,.7)}
   for(const e of onMe){
    if(e.delay>0){e.delay-=dt;if(e.delay<=0&&!e.move&&!p.dead)e.begin()}
-   if(e.rank.calls&&!e.called&&e.hp<=e.max/2&&!e.move){e.called=true;this.say?.(e.name+' calls for men.');for(let i=0;i<2;i++){const a=Math.random()*6.28,o=this.spawn('Recruit',p.pos.x+Math.cos(a)*11,p.pos.z+Math.sin(a)*11);o.fadeIn=1;o.group=e.group}}
+   if(e.rank.calls&&!e.called&&!this.truce&&e.hp<=e.max/2&&!e.move){e.called=true;this.say?.(e.name+' calls for men.');for(let i=0;i<2;i++){const a=Math.random()*6.28,o=this.spawn('Recruit',p.pos.x+Math.cos(a)*11,p.pos.z+Math.sin(a)*11);o.fadeIn=1;o.group=e.group}}
    if(e.rank.wails){e.wailT=(e.wailT||0)-dt;if(e.wailT<=0){e.wailT=1.6;this.effects.ring(e.pos.clone().setY(e.pos.y+.1),'#e9e7e0',7,1.4)}}
   }
   for(const a of this.allies){
    if(a.turned){a.turned-=dt;if(a.turned<=0&&a.dead===undefined){if(a.rank.ghost)this.puff(a);a.die();a.dead=3}}
    if(a.dead!==undefined)continue
    if(!a.foe||a.foe.dead!==undefined)a.foe=this.hostile.sort((x,y)=>x.pos.distanceTo(a.pos)-y.pos.distanceTo(a.pos))[0]
-   if(a.foe&&!a.move&&a.wait<=0&&a.foe.pos.distanceTo(a.pos)<3.6){a.pattern=[a.rank.patterns[0]?.[0]||blows.cutA(.6)];a.beat=0;a.swing();a.wait=.7+Math.random()}
+   if(a.foe&&!a.move&&a.wait<=0&&!this.truce&&a.foe.pos.distanceTo(a.pos)<3.6){a.pattern=[a.rank.patterns[0]?.[0]||blows.cutA(.6)];a.beat=0;a.swing();a.wait=.7+Math.random()}
   }
   this.moveShots(dt);this.gore.step(dt,this.time||0)
   // Keep bodies apart.

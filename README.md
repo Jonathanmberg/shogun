@@ -20,7 +20,7 @@ Combat is close and deadly: you cut, block, lunge and dash. Ordinary soldiers go
 
 - **Common soldiers:** foot soldiers in plain cloaks.
 - **Spearmen:** they fight at a distance with thrusts and low sweeps.
-- **Captains:** you know them by the crest on their helmet. Beaten, they go down on their knees, and you choose: kill or humiliate.
+- **Captains:** you know them by the crest on their helmet. Beaten, they go down on their knees, and you choose: kill or humiliate. While you choose, and while you finish somebody, everybody else stands still.
 - **The dead:** they stand still in the tall grass and in the ruined castle. Then they're behind you.
 
 Each commander waits in an arena of his own: a toll bridge, a graveyard gate, a sea torii, a snowy summit, a moonlit shrine. You can find the arena early, but he isn't there until you've earned the right to face him. The last ones are hard.
@@ -30,6 +30,10 @@ Every fight with a commander opens with a clash of blades. Win it and he loses a
 You see him before the fight does: he turns, he says what he has to say, and just before his great attack his eyes fill the screen. And every duel ends the same way, whether he's a commander, a samurai or a captain on his knees: the world goes black and red for the last cut.
 
 Your own strongest blow has to be earned. Kill, and it fills. Nothing else fills it.
+
+Lone samurai fight you like that too. Some come looking for you. Others stand at a bridge, on a mountain pass or on an empty stretch of road and wait. You never know if one is there, and you can always walk away.
+
+When you die, you wake close to where you fell. Once five of the commanders are dead, you wake in the last village you were in.
 
 Two more kinds of enemy are worth looking for:
 
@@ -60,6 +64,7 @@ You can play with a keyboard and mouse, or with a PlayStation or Xbox controller
 | Dash | ✕ | A |
 | Block (hold: raise your sword) | △ | Y |
 | Execute | ○ | B |
+| Dash attack | L2 + □ | LT + X |
 | Talk and use | R2 | RT |
 | Humiliate or question a man on his knees | L2 | LT |
 | Sword magic | L1 | LB |
@@ -83,9 +88,9 @@ The main story takes about 5–7 hours, and about 20 hours if you explore everyt
 
 Get the file for your computer from the [latest release](../../releases/latest).
 
-- **Mac (Apple Silicon):** `Shogun-0.17.0-mac-arm64.dmg`. Open it and drag Shogun into Applications.
-- **Mac (Intel):** `Shogun-0.17.0-mac-x64.dmg`. Open it and drag Shogun into Applications.
-- **Windows:** `Shogun-Setup-0.17.0.exe`. Run it to install.
+- **Mac (Apple Silicon):** `Shogun-0.18.0-mac-arm64.dmg`. Open it and drag Shogun into Applications.
+- **Mac (Intel):** `Shogun-0.18.0-mac-x64.dmg`. Open it and drag Shogun into Applications.
+- **Windows:** `Shogun-Setup-0.18.0.exe`. Run it to install.
 
 The first time you open it, your computer may warn you about it.
 

@@ -4,8 +4,8 @@
 // are analog and go straight in: the left stick (game.js read(): walk at a small tilt, run at full) and the right stick
 // (cam.turn, the mouse's own path, so every camera clamp still holds).
 // Layout (Jonathan, 2026-12-23: "circle will be execution, x dash, block is still triangle, controls like any other game like this"):
-// □ cut, ✕ dash, △ block (hold: raise the stance), ○ finish him, R2 use and talk, L2 a man on his knees, L1 sword magic, R1 change stance (hold: hide your face),
-// R3 crouch, L3 eagle eye, d-pad ← ↑ → the three arts, ↓ what you carry, touchpad map, Options menu.
+// □ cut, ✕ dash, △ block (hold: raise the stance), ○ finish him, R2 use and talk, L2 a man on his knees, L2 + □ the dash attack ("must be something like
+// l2 + square"), L1 sword magic, R1 change stance (hold: hide your face), R3 crouch, L3 eagle eye, d-pad ← ↑ → the three arts, ↓ what you carry, touchpad map, Options menu.
 import {K,device,setFamily,onPad,padName,name as keyName} from './keys.js'
 
 const DZ=.15,TRIG_ON=.2,TRIG_OFF=.12,HOLD=.45,REPEAT0=.34,REPEAT=.085
@@ -46,6 +46,8 @@ export function mode(){
 
 // ---- per button: what it sent, so a release always matches its press even if the screen changed in between.
 const down=new Map() // button -> {t, mode, up:fn, held:fn(dt,t), fired}
+// L2 is down this moment, and it has been the first half of L2 + □.
+let trigger=false,joined=false
 let sneakOn=false,was='ui',picked=false,stickDir=null,uiDir=null,uiT=0,turnT=0,lostAt=0,pausedByUs=false,rumbleWrapped=false
 function release(i){const s=down.get(i);if(!s)return;down.delete(i);s.up?.()}
 function letGo(){for(const i of [...down.keys()])release(i);setStick(null);pad.x=pad.y=pad.tilt=pad.rx=pad.ry=0}
@@ -76,12 +78,14 @@ function gameButton(i){
   case B.cross:return plain(K.dash)
   case B.r2:return plain(K.interact)
   case B.circle:return plain(K.finish)
-  case B.l2:return plain(K.rift)
+  // Over a man on his knees L2 answers at once. Anywhere else it waits for □, and alone it does its own work when you let go.
+  case B.l2:return vis('#mercy')||f?.land?.staged?plain(K.rift):{up(){const j=joined;joined=false;if(!j&&this.t<.6&&!vis('#mercy'))tap(K.rift)}}
   case B.l3:return plain(K.eagle)
   case B.up:return plain(K.tech2)
   case B.left:return plain(K.tech1)
   case B.right:return plain(K.tech3)
-  case B.square:return {start(){mouse('mousedown',0)},up(){mouse('mouseup',0)}}
+  // L2 + □: past him with the blade out, standing or crouched.
+  case B.square:return trigger&&f?.player?{start(){joined=true;const p=f.player;p.low=true;try{mouse('mousedown',0)}finally{p.low=false}mouse('mouseup',0)}}:{start(){mouse('mousedown',0)},up(){mouse('mouseup',0)}}
   // △: block at once; still held after a moment, the sword rises (the right mouse button's stance). Letting go then is not a second block.
   case B.triangle:return {start(){key('keydown',K.block)},held(dt,t){if(!this.poised&&t>.18){this.poised=true;mouse('mousedown',2)}},up(){if(this.poised){const p=window.feel?.player;if(p&&p.poisedAt<.18)p.poisedAt=.18;mouse('mouseup',2)}key('keyup',K.block)}}
   case B.r1:return tapHold(()=>tap(K.stance),()=>tap(K.hide))
@@ -218,6 +222,7 @@ export function poll(dt=1/60){
  if(m==='game'&&was==='ui'&&sneakOn&&!f?.held?.has(K.sneak))key('keydown',K.sneak)
  was=m
  // buttons
+ trigger=pressed(B.l2);if(!trigger&&!down.has(B.l2))joined=false
  for(let i=0;i<bt.length;i++){
   const on=pressed(i),s=down.get(i)
   if(on&&!s){const a=(m==='game'?gameButton:uiButton)(i)||{};a.t=0;a.mode=m;down.set(i,a);a.start?.()}

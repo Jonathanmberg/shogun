@@ -220,7 +220,8 @@ export class Enemy extends Fighter{
   }else if(gate(this,dt,player,fight,face,target,time)){
    // Turning to a fight he just joined, or not yet in the frame (awareness.js).
   }else{
-   this.wait-=dt*(this.calm>0?0:1);this.calm-=dt
+   // While you decide about a man on his knees, or finish somebody, he stands and watches (truce.js).
+   const halt=!!fight?.truce;this.wait-=dt*(this.calm>0||halt?0:1);this.calm-=dt
    const dir=new V(),gap=this.way_?Math.max(.4,far-this.ring):far-this.ring
    if(gap>.35)dir.copy(to)
    else{dir.set(to.z*this.side,0,-to.x*this.side).addScaledVector(to,gap*1.2);if(gap<-.5)this.backward=true}
@@ -228,8 +229,8 @@ export class Enemy extends Fighter{
    const gone=player.dead||player.hidden>0
    const stalk=r.boss&&r.sin&&r.sin!=='Wrath'
    // A man with a school walks its way while he holds his guard (schools.js).
-   const step=!gone&&this.pace_?.(dt);if(step)dir.copy(step.dir)
-   const speed=step?step.speed:gone||this.still_?0:stalk||this.eager?(gap>.35?(this.eager&&this.wait<.35?this.pace.run*.85:r.pace*(gap>4?1.5:1)):.55):r.shy&&gap<-2?this.pace.run*.55:gap>.35?(gap>4&&!r.creeps?this.pace.run*.8:r.pace):.55
+   const step=!gone&&!halt&&this.pace_?.(dt);if(step)dir.copy(step.dir)
+   const speed=step?step.speed:gone||halt||this.still_?0:stalk||this.eager?(gap>.35?(this.eager&&this.wait<.35?this.pace.run*.85:r.pace*(gap>4?1.5:1)):.55):r.shy&&gap<-2?this.pace.run*.55:gap>.35?(gap>4&&!r.creeps?this.pace.run*.8:r.pace):.55
    this.locomote(dt,{dir,speed,run:(stalk||step)&&!(this.eager&&this.wait<.35)?0:speed>1.5?Math.min(1,(speed-1.2)/3):0,sneak:r.creeps?.6:0},face,turn||.16)
    if(r.ghost)this.mode='mist'
   }

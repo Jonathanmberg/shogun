@@ -141,7 +141,7 @@ export function clans(land){
   put();const was=c.onLeave;c.onLeave=()=>{was?.();drop()}
   c.tick(dt=>{if(over)return;cool-=dt;if(!e||!fight.enemies.includes(e)&&e.dead===undefined){if(!P.dead&&!over&&cool<0)put();return}
    if(P.dead||!live())return;const d=flat(e.pos,P.pos)
-   if(!on){if(e.aware){e.aware=false;e.alarm=0;e.spot_=null}if(d<8.5&&!P.boat&&!land.busy&&!land.shot&&!P.move&&!fight.near(P.pos,12)&&!hud.foe){on=true;if(id)meet(id);const me=e,clash=filmed=>{if(e!==me||e.dead!==undefined||P.dead||!land.bounty.clash(e,{guard:guard||CLANS[id].guard,cut:filmed,done:()=>{if(e.dead!==undefined)return;delete e.patrol;if(e.move)e.stop(.15);e.draw(true);e.aware=true;e.alarm=1;e.wait=.5;begin(e);hud.boss(e)}}))on=false}
+   if(!on){if(e.aware){e.aware=false;e.alarm=0;e.spot_=null}if(d<8.5&&!P.boat&&!land.busy&&!land.shot&&!P.move&&!fight.near(P.pos,12)&&!hud.foe){on=true;if(id)meet(id);const me=e,clash=filmed=>{if(e!==me||e.dead!==undefined||P.dead||!land.bounty.clash(e,{guard:guard||CLANS[id].guard,cut:filmed,done:()=>{if(e!==me||e.dead!==undefined)return;delete e.patrol;if(e.move)e.stop(.15);e.draw(true);e.aware=true;e.alarm=1;e.wait=.5;begin(e);hud.boss(e)}}))on=false}
      // The first time you stand in front of him you see who he is (stare.js).
      if(face&&!f()['met:'+face.key]){f()['met:'+face.key]=true;land.stare.show(e,{gap:5.8,...face}).then(clash)}else clash()}return}
    if(e.aware&&d>far&&!e.kneels){drop();cool=2}

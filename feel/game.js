@@ -22,6 +22,9 @@ import {shops} from './shop.js'
 import {riders} from './horse.js'
 import {knees} from './kneel.js'
 import {mercies} from './mercy.js'
+import {truces} from './truce.js'
+import {wakings} from './waking.js'
+import {posts} from './posts.js'
 import {clans} from './clans.js'
 import {more} from './more.js'
 import {duelfeel} from './duelfeel.js'
@@ -199,19 +202,24 @@ async function boot(){
  renderer.domElement.addEventListener('mousedown',e=>{point(e);if(!free()||land.chat)return;if(player.refuse){player.onRefuse?.();return}if(e.button===0&&cam.trying){cam.ask();return}if(player.noDraw)return;if(e.button===0)player.press(fight,cursor());if(e.button===2)player.poise(true,fight)})
  addEventListener('mouseup',e=>{if(e.button===0)player.release();if(e.button===2)player.poise(false,fight)})
  addEventListener('contextmenu',e=>e.preventDefault())
- // After a defeat you wake where you last slept.
+ // After a defeat you wake close to where you fell, and after five dead Sins in the last village you were in (waking.js). A Sin has you back at his own ground.
  async function wake(){
   if(land.waking)return;land.waking=true;land.fallen(killer);const boss=killer?.rank?.boss&&killer.home;await hud.fade(1);const lost=boss?0:Math.floor(state.coins*.2),spared=boss&&killer.name;state.coins-=lost;
   // Half of the points you have not spent stay where you fell (Jonathan, 2026-12-22).
-  const half=Math.floor((state.points||0)/2);state.points=(state.points||0)-half;land.clear()
-  const a=map.site('Aoba Village'),[x,z]=boss&&land.beside(boss)||state.pos||[a.x-9,a.y+7];player.reset();player.calmFor=9;player.draw(false);player.gone=0;go(x,z);for(const k of ['debtSpent','bloodSpent'])delete state.flags[k]
+  const half=Math.floor((state.points||0)/2);state.points=(state.points||0)-half
+  let spots=[];const his=boss&&land.beside(boss);if(!his)try{spots=land.waker.spots()}catch(e){console.error('waking',e)}
+  land.clear();const a=map.site('Aoba Village'),[x,z]=his||state.pos||[a.x-9,a.y+7],up=()=>{player.reset();player.calmFor=9;player.draw(false);player.gone=0};up();for(const k of ['debtSpent','bloodSpent'])delete state.flags[k]
+  if(his||!spots.length)go(x,z)
+  // Somebody may stand there who was not in sight before: then the next best place.
+  else for(const [i,s] of spots.entries()){go(s.x,s.z,s.yaw);if(i===spots.length-1||!land.waker.watched())break;land.clear();up()}
+  if(spots.length){land.waker.settle();state.pos=[player.pos.x,player.pos.z];land.posts.back()}
   // Lost to a Sin: you are at his ground again, and the duel starts over from the phase you reached (stories.js land.retry).
   if(boss&&killer.sin_&&killer.dead===undefined)land.retry={sin:killer.sin_,phase:killer.phase_||1}
   deadFor=0;killer=null;changed();save()
   // Then it stays dark until you stand before him again (stories.js stage): no field, no second fade. Should he not come, the world comes back by itself.
   if(land.retry){land.dark_=true;land.waking=false;for(let i=0;i<40&&land.dark_;i++)await new Promise(r=>setTimeout(r,100));if(land.dark_){land.dark_=false;await hud.fade(0)}}
   else{await hud.fade(0);land.waking=false}
-  if(lost)hud.toast('Somebody carried you back. '+lost+' coins are gone.');if(half)hud.toast('You died. '+half+(half>1?' skill points are':' skill point is')+' gone.')
+  if(lost)hud.toast((spots[0]?.town?'Somebody carried you here. ':spots.length?'They left you for dead. ':'Somebody carried you back. ')+lost+' coins are gone.');if(half)hud.toast('You died. '+half+(half>1?' skill points are':' skill point is')+' gone.')
  }
  // With no breath left your guard breaks: the empty strokes light up red. Nobody has to say it.
  fight.broke=()=>{const s=$('#stamina');s.classList.remove('broken');void s.offsetWidth;s.classList.add('broken')}
@@ -242,7 +250,7 @@ async function boot(){
   conceal(player,world,real)
   safe('weather',()=>weather(real,world,land))
   world.update(time,player.pos,cam.center(focus,held_.k),real);cam.shade(world,cam.center(player.pos,held_.k))
-  fight.hold=land.busy
+  fight.hold=land.busy;safe('the quiet',()=>land.truce.update(real))
   safe('fight',()=>fight.update(dt))
   player.update(eyeOpen.on&&player.move===moves.execute?dt*EYE.execute:dt,read(),down(held,'sneak'),time,world.wind,fight,cursor())
   if(fight.slow>0){fight.slow-=real;dt*=.35}
@@ -346,7 +354,7 @@ async function boot(){
   safe('the spare clock',()=>{const n=performance.now();if(!title.on&&!menu.open&&!pause.open&&!land.reading){step(RATE);draw()}last=n})},33)
  // ---- title ----
  const a=map.site('Aoba Village'),opening=title=>{paused=false;$('#title').hidden=true;if(title)title()}
- $('#continue').hidden=!load()||!(state.flags.prologue||state.flags.grave)||!current(state);rivalry(land);shops(land);dread(land);riders(land);knees(land);mercies(land);takedown(land,()=>free()&&!hud.talking);informants(land);clans(land);more(land);duelfeel(land);lastcuts(land);mutter(land);land.multi=multi;herald(land)
+ $('#continue').hidden=!load()||!(state.flags.prologue||state.flags.grave)||!current(state);rivalry(land);shops(land);dread(land);riders(land);knees(land);mercies(land);truces(land);wakings(land);posts(land);takedown(land,()=>free()&&!hud.talking);informants(land);clans(land);more(land);duelfeel(land);lastcuts(land);mutter(land);land.multi=multi;herald(land)
  // The seven are dead: the first time a save from then is opened it starts on the road under the temple (Jonathan, 2026-12-22).
  if(state.sins>6&&state.flags.prologue&&!state.flags.shogun&&!state.flags.underTemple){const s=map.site('Shogun’s Temple');state.flags.underTemple=true;state.pos=[s.x,s.y+50];state.canoe=state.canoe||null}
  const [x,z]=state.pos||[a.x-9,a.y+7];go(x,z);if(state.sins>6&&!state.flags.shogun)cam.behind(Math.PI);land.refreshLook();player.reset();status();hud.task('')

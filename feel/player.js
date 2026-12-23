@@ -109,8 +109,10 @@ export class Player extends Fighter{
   if(this.keen_>1&&!this.poised&&this.flurry(fight,aim))return
   if(fight.silent(this,aim))return
   const m=this.move
-  if(m&&(m===moves.aim||m===moves.load||this.t<(m.chain??m.free??0))){this.queued={aim:aim.clone(),life:.5};return}
+  if(m&&(m===moves.aim||m===moves.load||this.t<(m.chain??m.free??0))){this.queued={aim:aim.clone(),life:.5,low:this.low};return}
   if(this.poised)return this.strike(moves.fall,fight,aim)
+  // Asked for by its own buttons (a pad's L2 and □): the dash attack, whatever came before it and without crouching first.
+  if(this.low&&this.reed(fight,aim))return
   // What came just before decides the cut: a perfect block, a dash, the stance cut, a guard that held twice, or your feet going back.
   const near=fight.aim(this,aim,3.4).target,keen=fight.keen>0&&near
   if(keen&&m!==moves.riposte){this.combo=1;return this.strike(moves.riposte,fight,aim)}
@@ -120,14 +122,16 @@ export class Player extends Fighter{
   if(m===moves.fall){this.combo=1;return this.strike(moves.rising,fight,aim)}
   if(this.walled>=2&&near&&!near.rank?.boss&&near.solid&&near.pos.distanceTo(this.pos)<2.3*near.size){this.walled=0;return this.strike(moves.pommel,fight,aim)}
   if(this.comboTime>0&&this.combo>0&&near&&this.wish?.lengthSq()>0){const d=near.pos.clone().sub(this.pos).setY(0).normalize();if(d.dot(this.wish)<-.55){this.combo=0;return this.strike(moves.back,fight,aim)}}
-  if(this.crouch){
-   // The second cut back is free once you have learned it.
-   const free=has('Second Reed')&&this.reeds===1&&this.reedT>0,cost=has('Light Step')?.75:1
-   if(free||this.stamina>=cost){if(!free)this.stamina-=cost;this.reeds=free?0:1;this.reedT=.9;return this.strike(moves.reed,fight,aim)}
-  }
+  if(this.crouch&&this.reed(fight,aim))return
   if(this.comboTime<=0)this.combo=0
   const n=this.combo%4,c=n===3?moves.spin:moves.cuts[n];this.combo++
   this.strike(c,fight,aim)
+ }
+ // Past him, and the blade goes with you. False without the breath for it.
+ reed(fight,aim){
+  // The second cut back is free once you have learned it.
+  const free=has('Second Reed')&&this.reeds===1&&this.reedT>0,cost=has('Light Step')?.75:1;if(!free&&this.stamina<cost)return false
+  if(!free)this.stamina-=cost;this.reeds=free?0:1;this.reedT=.9;this.strike(moves.reed,fight,aim);return true
  }
  // Mangekyō Sharingan: every click is another cut in the man you are on, until he falls. The next click takes you to the next one.
  flurry(fight,aim){
@@ -163,7 +167,7 @@ export class Player extends Fighter{
   const name=m===moves.lunge?'lunge':m.fall?'stance':m.style||(m.pass?'low':0)||['down','rise','over'][moves.cuts.indexOf(m)]||'down';this.mixed=name===this.style.at(-1)?0:(this.mixed||0)+1;this.style=[...this.style.slice(-3),name]
   if(blade('Utsushi')&&this.mixed>=4){this.pierced=true;this.mixed=0}
  }
- press(fight,aim){if(fight.deathClick?.())return;this.pressed={t:0,aim};this.cut(fight,aim)}
+ press(fight,aim){if(fight.deathClick?.()||fight.deaf>0)return;this.pressed={t:0,aim};this.cut(fight,aim)}
  // Right button. A short tap still blocks, holding it raises the sword.
  poise(on,fight){
   if(on){this.poised=true;this.poisedAt=0;return}
@@ -232,7 +236,7 @@ export class Player extends Fighter{
   }
   if(this.queued){
    this.queued.life-=dt
-   if(!this.move||(this.move.chain&&this.t>=this.move.chain)){const q=this.queued;this.queued=null;this.cut(fight,q.aim)}
+   if(!this.move||(this.move.chain&&this.t>=this.move.chain)){const q=this.queued;this.queued=null;this.low=!!q.low;this.cut(fight,q.aim);this.low=false}
    else if(this.queued.life<=0)this.queued=null
   }
   if(this.move&&moving&&this.move.free&&this.t>this.move.free)this.stop(.2)

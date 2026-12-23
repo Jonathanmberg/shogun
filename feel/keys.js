@@ -52,7 +52,7 @@ export const padName=(a,f=device.family)=>(PAD[f]||PAD.ps)[a]||a
 export const name=action=>onPad()?padName(action):label(K[action])
 // Mouse words, said for the pad. Longest first.
 const MOUSE=[[/Hold right click,? then click/gi,f=>'Hold '+padName('block',f)+', then '+padName('attack',f)],[/Shift (?:and|\+) right click/gi,f=>padName('rift',f)],
- [/Shift (?:and|\+) click/gi,f=>padName('sneak',f)+' then '+padName('attack',f)],[/Shift (?:and|\+) R\b/g,f=>'Hold '+padName('magic',f)],[/Hold right click/gi,f=>'Hold '+padName('block',f)],[/right click/gi,f=>padName('block',f)],
+ [/Shift (?:and|\+) click/gi,f=>padName('rift',f)+' + '+padName('attack',f)],[/Shift (?:and|\+) R\b/g,f=>'Hold '+padName('magic',f)],[/Hold right click/gi,f=>'Hold '+padName('block',f)],[/right click/gi,f=>padName('block',f)],
  [/Hold (?:the )?click/gi,f=>'Hold '+padName('attack',f)],[/\bclick(ing)?\b/gi,f=>padName('attack',f)],[/(Mouse )?wheel to choose/gi,f=>'Hold '+padName('item',f)+' to choose'],[/\bEsc\b/g,f=>padName('pause',f)]]
 export const padWords=(s,f=device.family)=>MOUSE.reduce((t,[r,w])=>t.replace(r,()=>w(f)),s)
 // Text written with the default keys ("<b>F</b> Block", "Hold E") shown with the keys bound now.

@@ -23,11 +23,15 @@ export function mercies(land){
   const up=e.update;e.update=function(dt,...a){if(this.kneels&&this.dead===undefined){this.wait=9;if(!fight.hostile.some(o=>flat(o.pos,P.pos)<14))this.mercy-=dt;if(this.move!==land.knees.still&&fight.doomed!==this)this.play(land.knees.still);if(!land.knees.busy&&(this.mercy<=0||flat(P.pos,this.pos)>MERCY.leave))go(this,false)}up.call(this,dt,...a)}
  }
  // The nearest man on his knees in front of you.
- const nearest=()=>P.dead||P.move===moves.execute||land.busy||land.knees.busy?null:fight.alive.filter(e=>e.kneels&&flat(e.pos,P.pos)<MERCY.reach).sort((a,b)=>flat(a.pos,P.pos)-flat(b.pos,P.pos))[0]||null
+ // (Once you stand before him it takes a step more to leave him, so the choice does not come and go at the edge.)
+ let near_=null;const nearest=()=>near_=P.dead||P.move===moves.execute||land.busy||land.knees.busy?null:fight.alive.filter(e=>e.kneels&&flat(e.pos,P.pos)<MERCY.reach+(e===near_?.9:0)).sort((a,b)=>flat(a.pos,P.pos)-flat(b.pos,P.pos))[0]||null
+ // The choice is yours to make now. While it is, nobody else moves (truce.js).
+ const asks=()=>{const e=nearest();return e&&!e.shamed_&&!e.talking&&!hud.next?e:null}
  const kill=()=>{const e=nearest();if(!e||e.talking)return !!e
   if(P.grabbed)return false
   e.mercy=e.kneelFor=1e9;land.knees.kill(e,{onCut:()=>{if(e.rival)e.rival.dead=true}});return true}
- const shame=()=>{const e=nearest();if(!e||e.tells||P.move)return false
+ const shame=()=>{const e=nearest();if(e&&land.truce?.mend())return true
+  if(!e||e.tells||P.move)return false
   if(e.sworn_){e.shamed_=true;return e.sworn_()}
   e.mercy=9;e.shamed_=true;land.knees.shame(e,{onCut:()=>{if(e.hat)e.hat.visible=false},done:()=>{if(e.dead===undefined)go(e,true,true)}});return true}
  // He gets up and goes. For the camp, and for the village he held, he is gone.
@@ -52,8 +56,8 @@ export function mercies(land){
  let look=0;land.systems.push(dt=>{if((look-=dt)>0)return;look=4;row[1]=(state.brokenMen||[]).some(m=>m.at<now())?.3:0})
  let shown=0;const early=()=>!shown||performance.now()-shown<450
  // Q pressed again too soon does not answer for you: the two answers must have been on screen first.
- const press=()=>nearest()&&early()?true:kill()
- land.mercy={press,kill,shame,nearest,go,ask:e=>e.kneels&&flat(e.pos,P.pos)<14?{key:keyName('finish'),kill:true}:null}
+ const press=()=>nearest()&&(land.truce?.mend()||early())?true:kill()
+ land.mercy={press,kill,shame,nearest,asks,go,ask:e=>e.kneels&&flat(e.pos,P.pos)<14?{key:keyName('finish'),kill:true}:null}
  // The two answers, at the left like every other question. Their own keys work at once; or pick one (arrows, the wheel, the d-pad) and take it with E.
  // The world goes dim behind them, so the two words are all you read (Jonathan, 2026-12-23).
  const dim=document.createElement('div');dim.id='dim';document.body.append(dim)
@@ -65,6 +69,6 @@ export function mercies(land){
   if(e.code==='ArrowUp'||e.code==='ArrowDown'){at=1-at;paint();eat(e)}
   else if(e.code==='Enter'||is(e.code,'interact')){eat(e);if(!e.repeat&&!early())at?shame()||land.informants.ask():kill()}},true)
  let wheelAt=0;addEventListener('wheel',e=>{if(!open())return;e.stopImmediatePropagation();const n=performance.now();if(n-wheelAt<140)return;wheelAt=n;at=1-at;paint()},{passive:true,capture:true})
- land.mercyDraw=()=>{const e=nearest(),on=!!e&&!e.shamed_&&!e.talking&&!hud.next;el.hidden=!on;dim.classList.toggle('on',on||!!hud.next&&!!hud.choices);if(!on){shown=0;return}shown||=performance.now();if(e!==who){who=e;at=0;el.dataset.t=''}
+ land.mercyDraw=()=>{const e=asks(),on=!!e&&!land.truce?.loud;el.hidden=!on;dim.classList.toggle('on',on||!!hud.next&&!!hud.choices);if(!on){shown=0;return}shown||=performance.now();if(e!==who){who=e;at=0;el.dataset.t=''}
   const t='<div class="option"><i>'+keyName('finish')+'</i>Kill</div><div class="option"><i>'+keyName('rift')+'</i>'+(e.tells?'Interrogate':e.sworn_?'Let '+(/Fox|Widow/.test(e.name)?'her':'him')+' stand':'Humiliate')+'</div>';if(el.dataset.t!==t){el.dataset.t=t;el.innerHTML=t;paint()}}
 }
