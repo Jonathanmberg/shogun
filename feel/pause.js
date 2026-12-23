@@ -1,7 +1,7 @@
 // Escape: the pause screen. Resume, save, the controls, how to play, and back to the title.
 import {save} from './state.js'
 import {Options} from './options.js'
-import {name as keyName,onPad,padWords,padName} from './keys.js'
+import {name as keyName,onPad,sayKeys} from './keys.js'
 import {padRows} from './padrows.js'
 import {page as stancePage} from './stances.js'
 const $=s=>document.querySelector(s)
@@ -42,10 +42,10 @@ export class Pause{
  toggle(on=!this.open){this.open=on;this.el.hidden=!on;document.body.classList.toggle('paused',on);if(on){this.show(null);this.focus(0)}}
  focus(i){this.at=(i+this.buttons.length)%this.buttons.length;this.buttons.forEach((b,k)=>b.classList.toggle('on',k===this.at))}
  show(what){
-  this.page.className=what||'';this.opts=null;if(!what){this.page.innerHTML='';return}
-  if(what==='stances'){stancePage(this.page,t=>this.toast(t));return}
+  this.page.className=what||'';this.opts=this.sub=null;if(!what){this.page.innerHTML='';return}
+  if(what==='stances'){this.sub=stancePage(this.page,t=>this.toast(t));return}
   if(what==='options'){this.opts=new Options(this.page,{where:'pause',back:()=>this.show(null),toast:t=>this.toast(t)});return}
-  const rows=what==='controls'?controls().map(([a,b])=>`<p><span>${a}</span><kbd>${b}</kbd></p>`):HOW.map(([a,b])=>`<p><b>${a}</b>${onPad()?padWords(b).replace(/\bPress M\b/,'Press '+padName('map')).replace(/\bPress V\b/,'Press '+padName('eagle')).replace(/\bQ (finishes|kills)\b/,padName('finish')+' $1').replace(/^Press E\b/,'Press '+padName('interact')).replace(/^Shift to crouch/,padName('sneak')+' to crouch'):b}</p>`)
+  const rows=what==='controls'?controls().map(([a,b])=>`<p><span>${a}</span><kbd>${b}</kbd></p>`):HOW.map(([a,b])=>`<p><b>${a}</b>${sayKeys(onPad()?b.replace('1, 2 and 3',[1,2,3].map(i=>keyName('tech'+i)).join(' ')).replace('click a place to mark it','choose a place to mark it'):b)}</p>`)
   this.page.innerHTML=`<h3>${what==='controls'?'Controls':'How to play'}</h3>`+rows.join('')
  }
  act(a){
@@ -57,7 +57,7 @@ export class Pause{
  }
  key(e){
   // In Options the arrows and W/S move through its rows; Esc closes it.
-  if(this.opts&&this.opts.key(e))return
+  if(this.opts&&this.opts.key(e)||this.sub?.key(e))return
   if(e.code==='Escape'){if(this.page.className)this.show(null);else this.toggle(false)}
   else if(['ArrowUp','KeyW'].includes(e.code))this.focus(this.at-1)
   else if(['ArrowDown','KeyS'].includes(e.code))this.focus(this.at+1)

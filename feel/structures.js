@@ -35,7 +35,8 @@ export class Builder{
   return this.add(new THREE.BoxGeometry(w,h,d),color,x,y+h/2,z,r,.25,list)}
  post(x,z,h,r=.08,color=WOOD,y=0){if(this.auto&&y<=0&&y>-1){const g=this.ground(x,z)-.12;if(g<y){h+=y-g;y=g}}return this.add(new THREE.CylinderGeometry(r*.9,r,h,7),color,x,y+h/2,z)}
  wall(x,z,hx,hz,a=0){const p=this.to(x,z);this.world.solid({x:p.x,z:p.z,hx,hz,a:this.angle+a},this.owner);return this}
- round(x,z,r){const p=this.to(x,z);this.world.solid({x:p.x,z:p.z,r},this.owner);return this}
+ // low: you cannot walk through it, but anybody can look over it.
+ round(x,z,r,low){const p=this.to(x,z);this.world.solid({x:p.x,z:p.z,r,low},this.owner);return this}
  deck(x,z,hx,hz,h){const p=this.to(x,z);this.world.deck({x:p.x,z:p.z,hx,hz,a:this.angle,y:this.origin.y+h,owner:this.owner});return this}
  lamp(x,y,z,color='#ffcf8a'){const p=new V(x,y,z).applyMatrix4(this.at);this.lamps.push({p,color});this.add(new THREE.BoxGeometry(.26,.34,.26),color,x,y,z,[0,0,0],0,this.lit);return this}
  // A gable or hipped roof with eaves that turn up at the corners.

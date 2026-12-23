@@ -115,7 +115,7 @@ export function encounters(land){
   b.add(new THREE.CylinderGeometry(.68,.74,.06,12),'#3a3633',0,.02,0)
   for(let i=0;i<4;i++){const a=i*1.57+.4;b.add(new THREE.CylinderGeometry(.07,.09,1.05,6),i%2?'#2e2620':'#241d18',Math.cos(a)*.18,.2,Math.sin(a)*.18,[Math.sin(a)*1.05,0,-Math.cos(a)*1.05])}
   for(let i=0;i<7;i++)b.add(new THREE.DodecahedronGeometry(.07+.03*(i%3)),i%2?'#ff7a2a':'#c8401a',Math.sin(i*2.3)*.3,.07,Math.cos(i*2.3)*.3,[i,i,0],0,b.lit)
-  b.round(0,0,.95)
+  b.round(0,0,.95,true)
   const lamp={p:new V(x,y+1,z),color:embers?'#a0401c':'#ff8a3a'};if(!embers){b.lightPool?.(5.5*size,'#ff8a3a',.5);b.lamps.push(lamp)}
   const g=new THREE.Group();g.position.set(x,y+.08,z);land.scene.add(g)
   const fl=TONGUES.map((geo,i)=>{const m=new THREE.Mesh(geo,glow),a=i*2.4,d=i?.12+.09*(i%3):0;m.position.set(Math.sin(a)*d,0,Math.cos(a)*d);m.phase=i*1.7;m.lean=[Math.cos(a)*d*.9,-Math.sin(a)*d*.9];g.add(m);return m})
@@ -164,15 +164,16 @@ export function encounters(land){
   men.forEach((e,i)=>{const cap=e.rank.captain;if(cap)harden(e,1.15,1.12);e.draw(false);e.patrol=still
    const act=cap?'Idle_FoldArms_Loop':acts[(i+Math.floor(r(8)*6))%acts.length]
    e.script_={act};e.play(loop(act));if(/^Sitting/.test(act))e.lift=0})
-  // The roll, once a visit: they know you, or they let you go by.
-  const mode=Math.random()<.5?'know':'pass'
+  // The roll, once a visit: they know you, or they let you go by. A clan that has lost a banner to you always knows you (Jonathan, 2026-12-23).
+  const roll=Math.random()<.5,angry=()=>!!own&&(land.clans.C(own).n||0)>0
   let spat=false,waking=false
   c.tick((dt,time)=>{
    if(!live())return
+   const mode=roll||angry()?'know':'pass'
    const any=men.some(e=>e.dead===undefined&&(e.aware||e.spot_)),hurt=men.some(e=>e.dead!==undefined||e.hp<e.max-.01)
    if((any||hurt)&&!waking){waking=true;if(mode==='pass'||hurt)wakeAll(men)}
    for(const e of men){if(e.dead!==undefined)continue
-    if(mode==='know'||waking){watch(e,dt,time);continue}
+    if(mode==='know'||waking){e.wary=angry();watch(e,dt,time);continue}
     // They let you pass: heads turn as you go by. One spits.
     const d=flat(e.pos,P.pos);if(d<11&&!e.move?.oneshot_)e.goal=Math.atan2(P.pos.x-e.pos.x,P.pos.z-e.pos.z)
     if(!spat&&d<6.5&&!e.rank.captain){spat=true;const head=e.pos.clone().setY(e.pos.y+1.25+(e.lift||0)),dir=new V(P.pos.x-e.pos.x,-.6,P.pos.z-e.pos.z).normalize();setTimeout(()=>fx.burst(head,{count:7,color:'#cfc9b8',speed:2.4,dir,size:.045,life:.55,fall:3,spread:.2}),350)}

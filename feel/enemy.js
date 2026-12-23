@@ -4,6 +4,7 @@ import {sense} from './stealth.js'
 import {has,armorHas} from './state.js'
 import {ARMY} from './army.js'
 import {perceive,spot,beat,join,gate,calm,lose,search} from './awareness.js'
+import {EARLY,ease} from './early.js'
 const V=THREE.Vector3
 const common={rim:'#8d8676',steel:'#d7dde0',trail:'#ff8c70',lite:true}
 // One blow: clip segments, when it lands and who it reaches.
@@ -122,6 +123,8 @@ export class Enemy extends Fighter{
   this.play(b);this.hurry=0;this.struckYet=false;this.mode=''
   // Skills and Fear give the player more time to read the blow.
   let k=1;if(has('Between Blows'))k*=this.beat?1.29:1.12;if(has('Still Point'))k*=1.15;if(armorHas('Fear'))k*=1.15;if(this.slowed)k*=1.2
+  // The first hours are slower (early.js).
+  k*=1+EARLY.slow*ease(this)
   this.rate=(this.haste||1)/k
  }
  // A string goes on whether its last blow was blocked or missed.

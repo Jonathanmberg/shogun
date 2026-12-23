@@ -7,7 +7,7 @@ import {volume as voiceVol} from './voice.js'
 import {ACTIONS,K,bind,reset,label,RESERVED} from './keys.js'
 import {SLOTS,slot,useSlot,peek,erase,freeze,save,state} from './state.js'
 import {look} from './cam.js'
-import {device,setFamily,onPad} from './keys.js'
+import {device,setFamily,onPad,name as keyName} from './keys.js'
 import {padOpts} from './pad.js'
 import {padRows} from './padrows.js'
 const FAMS=[['pc','PC'],['ps','PlayStation'],['xbox','Xbox']]
@@ -69,7 +69,7 @@ export class Options{
    {label:'Mouse sensitivity',kind:'slider',id:'sens',get:()=>look.sens,set:v=>{look.sens=v}},
    {label:'Invert up and down',kind:'toggle',get:()=>look.invert,set:v=>{look.invert=v}},
    {label:'Camera follows when you walk',kind:'toggle',get:()=>look.follow,set:v=>{look.follow=v}},
-   {label:'C switches near and far',kind:'info'},
+   {label:keyName('camera')+' switches near and far',kind:'info'},
    {label:'Back',back:true}]}
   if(name==='controls')return {title:'Controls',cls:'famsel',rows:[
    {label:'Controls',kind:'pick',values:FAMS,get:()=>device.family,set:v=>{if(v!=='pc')localStorage.setItem('controls.pad',v);setFamily(v)}},

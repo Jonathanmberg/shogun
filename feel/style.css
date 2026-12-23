@@ -58,6 +58,8 @@ canvas{display:block}[hidden]{display:none!important}button{font:inherit;color:i
 /* The title screen (title.js). */
 #menu{position:fixed;inset:0;padding:30px 5vw 26px;display:flex;flex-direction:column;color:#dfd6c2;background:radial-gradient(ellipse at 50% 45%,transparent 55%,#000c)}#menu.in{animation:menu .55s ease-out}@keyframes menu{from{opacity:0}to{opacity:1}}
 #menu header{position:relative;z-index:2;display:flex;justify-content:center;align-items:baseline}#menu nav{display:flex;gap:min(64px,5vw)}#menu nav button{font-size:15px;letter-spacing:3px;padding:6px 2px;color:#6f6a5f;transition:color .35s,text-shadow .35s}#menu nav button:hover{color:#b9b09c}#menu nav .on{color:#f4ecd8;text-shadow:0 0 18px #f4ecd866}#menu .points{position:absolute;right:0;color:#8d8575;font-size:13px}#menu footer{position:relative;z-index:2;text-align:center;font-size:11.5px;letter-spacing:.6px;color:#5d584e;white-space:pre}
+/* Close to the map its letters run under the pages' names and the help line: both get a dark edge to stand on. */
+#menu header:has(+#page.map)::before,#page.map+footer::before{content:"";position:absolute;z-index:-1;left:-5vw;right:-5vw;pointer-events:none}#menu header:has(+#page.map)::before{top:-44px;bottom:-26px;background:linear-gradient(#000d 45%,transparent)}#page.map+footer::before{top:-26px;bottom:-44px;background:linear-gradient(transparent,#000d 45%)}#page.map+footer{color:#a39a86}
 .menu #hud,.menu #task,.menu #info,.menu #tags,.menu #boss,.menu #goal,.menu #use,.menu #place,.menu #hint,.menu #toasts,.menu #gains,.menu #sub,.menu #timer,.menu #pain{visibility:hidden}
 #page{flex:1;min-height:0;position:relative}#page p{margin:8px 0}#menu h2{font-weight:400;font-size:21px;letter-spacing:1.5px;margin:0 0 14px;color:#e6dcc6}#menu h3{font-weight:400;font-size:13px;color:#8d8575;margin:0 0 8px}.dim{color:#7d7667}.frame{background-repeat:no-repeat}
 .gear{--s:min(88px,10.4vh);display:grid;grid-template-columns:calc(var(--s)*3.4) auto auto;justify-content:center;align-content:center;align-items:center;column-gap:min(110px,8vw)}
@@ -149,7 +151,8 @@ div.scene .over .tag u{font-size:14px}
 @keyframes charm{to{box-shadow:0 0 1px var(--c)}}
 .menu #charms,.paused #charms,body.scene #charms,#title:not([hidden])~#charms{visibility:hidden}
 /* Options pages: notes, dim rows, the two-column keybindings list, the title's small notice. */
-#title .opt small{position:relative;font-size:1.9vh;letter-spacing:.06em;text-transform:none;color:#9aa6a6}#title .opt.on small{color:#2a2f2f}
+#title .opt small{position:relative;font-size:1.9vh;letter-spacing:.06em;text-transform:none;color:#9aa6a6}/* What a slot holds stands clear of the brush stroke, light on the dark sky, chosen or not. */
+#title .opt:has(>small) .l{min-width:36vh}#title .opt.on small{color:#eef2f0;text-shadow:0 0 5px #000d,0 1px 3px #000d}
 #title .opt.dim .l{color:#8a9493}#title .opt.on.dim .l{color:#191c1c}
 #title .opt.info{cursor:default;color:#8a9493}#title .opt.info .v{font-size:1.5vh;text-transform:none;letter-spacing:.04em}
 #title .opts.keys{display:grid;grid-template-columns:repeat(2,auto);grid-auto-flow:column;grid-template-rows:repeat(13,auto);gap:.35vh 7vh}

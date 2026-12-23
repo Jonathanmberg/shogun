@@ -1,6 +1,7 @@
 // Letters: written by people, found on the dead, at shrines, or handed over. Each one points somewhere a magic waits.
 // Reading pauses the game. Where it leads is a small point on the map (points.js); a Sin's order makes him the task.
 // A ritual, once learned at its trial, is a letter too: first find what it wants, then carry it to the black rock.
+import {onPad,padName} from './keys.js'
 import * as THREE from 'three'
 import {state,note,changed,save,count} from './state.js'
 import * as sfx from './sfx.js'
@@ -165,12 +166,15 @@ const seal=(ch,seed,faded)=>{const i=document.createElement('img');i.className='
 export function sheetNote(title,text){
  if(!view)css();const E=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}
  const p=E('div','paper'),body=E('div','body');for(const para of String(text).split('\n\n'))body.append(E('p','',para))
- const bar=E('div','bar');bar.append(E('span','','E · Esc   put it down'))
+ const bar=E('div','bar');bar.append(E('span','down',away()))
  const sg=E('div','sign');sg.append(seal('封',title,true));p.append(letterArt('note',Math.min(620,innerWidth*.9-140)),E('h1','',title),body,sg,bar);view.replaceChildren(p);view.hidden=false;dress_(p,title,true);document.body.classList.add('reading');if(landRef)landRef.reading=true
  return new Promise(r=>{closing=v=>{document.body.classList.remove('reading');if(landRef)landRef.reading=false;r(v)}})
 }
 Hud.prototype.letter=function(title,text){return sheetNote(title,text)}
 function close(choice){if(!closing)return;const r=closing;closing=null;view.hidden=true;r(choice)}
+// What the keys under a letter are called. On a pad: ✕ or ○ puts it down, △ goes where it leads (pad.js).
+const away=()=>(onPad()?padName('ok')+' · '+padName('back'):'E · Esc')+'   put it down',goKey=()=>onPad()?padName('block'):'F'
+addEventListener('padfamily',()=>{if(!closing)return;const a=view.querySelector('.bar .down'),k=view.querySelector('button.find kbd');if(a)a.textContent=away();if(k)k.textContent=goKey()})
 // Registered when the module loads, before the menu and the dialogue boxes, so nothing else hears keys while a letter is open.
 addEventListener('keydown',e=>{
  if(!closing)return;e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return
@@ -192,9 +196,9 @@ export function read(id){
  if(!view)css();const L=letter(id),s=step(id),E=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}
  const p=E('div','paper'),body=E('div','body');for(const para of L.text.split('\n\n'))body.append(E('p','',para))
  const btn=E('button','find'),on=!s.done&&(L.duel?state.track==='shogun':L.order?state.track===L.order:!!state.way&&Math.hypot(state.way[0]-s.at[0],state.way[1]-s.at[1])<12)
- if(s.done){btn.disabled=true;btn.textContent=s.done}else if(on){btn.disabled=true;btn.textContent='The wind blows to '+s.find}else btn.append(E('kbd','','F'),document.createTextNode('Go to '+s.find))
+ if(s.done){btn.disabled=true;btn.textContent=s.done}else if(on){btn.disabled=true;btn.textContent='The wind blows to '+s.find}else btn.append(E('kbd','',goKey()),document.createTextNode('Go to '+s.find))
  btn.onclick=e=>{e.stopPropagation();close('track')}
- const bar=E('div','bar');bar.append(E('span','','E · Esc   put it down'),btn)
+ const bar=E('div','bar');bar.append(E('span','down',away()),btn)
  const torn=L.sign.startsWith('['),sg=E('div','sign',torn?L.sign:'— '+L.sign);sg.append(seal(L.order?'令':torn?'封':'印',id,torn))
  p.append(letterArt(id,Math.min(620,innerWidth*.9-140),L.order?'#a3241b':'#8e1d12'),E('h1','',L.title),E('div','to',L.to),body,sg)
  p.append(bar);view.replaceChildren(p);view.hidden=false;dress_(p,id,torn);document.body.classList.add('reading');if(landRef)landRef.reading=true

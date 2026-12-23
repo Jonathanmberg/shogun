@@ -11,6 +11,7 @@ import {has,tier,state,armorHas,blade,bladeHas,final,calls,pair,armorTier,change
 import {swords,magics} from './data.js'
 import {stanceMul} from './stances.js'
 import {full,spend,paid,worth} from './charge.js'
+import {EARLY,ease,plain,green} from './early.js'
 import * as sfx from './sfx.js'
 export const BOSS_CUT=.18
 // Tells. A glyph flash on the steel GLINT s before contact, one sound per colour (Ghost of Yotei's glints):
@@ -56,7 +57,7 @@ export class Fight{
  near(p,r){return this.hostile.some(e=>e.pos.distanceTo(p)<r)}
  nearest(p){return this.hostile.sort((a,b)=>a.pos.distanceTo(p)-b.pos.distanceTo(p))[0]}
  // One person sees you and the rest of the group follows.
- alert(e){for(const o of this.alive)if(!o.aware&&o.pos.distanceTo(e.pos)<(o===e?1:14)&&(o.group===e.group||o===e)){o.aware=true;o.wait=.5+Math.random()*1.2;o.alarm=1}this.cooldown=Math.max(this.cooldown,.5);this.onAlert?.(e)}
+ alert(e){for(const o of this.alive)if(!o.aware&&o.pos.distanceTo(e.pos)<(o===e?1:14)&&(o.group===e.group||o===e)){o.aware=true;o.wait=.5+Math.random()*1.2+EARLY.start*ease(o);o.alarm=1}this.cooldown=Math.max(this.cooldown,.5);this.onAlert?.(e)}
  aim(player,toward,range){
   const dir=flat(toward);if(dir.lengthSq()<.01)dir.set(Math.sin(player.yaw),0,Math.cos(player.yaw));dir.normalize()
   let target,best=1e9
@@ -397,11 +398,13 @@ export class Fight{
   for(const e of this.enemies)if(e.pattern&&!e.move&&e.mode!=='blink')e.pattern=null
   const alive=this.hostile,onMe=alive.filter(e=>!e.foe),busy=onMe.filter(e=>e.attacking||e.mode==='blink'||(e.pattern&&e.beat<e.pattern.length-1));this.cooldown-=dt
   const wail=onMe.some(e=>e.rank.wails&&e.pos.distanceTo(p.pos)<14);this.wail=wail
-  if(!p.dead&&!c&&!(p.hidden>0)&&!this.hold&&!p.grabbed&&this.cooldown<=0&&busy.length<(onMe.length>2?2:1)&&!busy.some(e=>e.mode==='blink'||(e.attacking&&e.left>.35)||e.pattern?.length>1)){
+  // In the first hours soldiers come one at a time, with a breath between them (early.js). Not with a Sin or a samurai among them: he keeps his own time.
+  const early=onMe.every(plain)?green():0,two=onMe.length>2&&early<EARLY.alone
+  if(!p.dead&&!c&&!(p.hidden>0)&&!this.hold&&!p.grabbed&&this.cooldown<=0&&busy.length<(two?2:1)&&!busy.some(e=>e.mode==='blink'||(e.attacking&&e.left>.35)||e.pattern?.length>1)){
    const ok=e=>!e.move&&!(e.trail_?.blind>.25)&&e.mode!=='blink'&&e.wait<=0&&e.rank.patterns.length&&e.pos.distanceTo(p.pos)<(e.rank.near||4.4)*(e.rank.ghost?1.6:1)
    const e=onMe.filter(ok).sort((a,b)=>a.wait-b.wait)[0]
    if(e){
-    e.choose?e.choose(p,this):e.begin();const [a,b]=e.rank.rest;e.wait=a+Math.random()*(b-a);this.cooldown=onMe.length>3?.35:.15
+    e.choose?e.choose(p,this):e.begin();const [a,b]=e.rank.rest;e.wait=(a+Math.random()*(b-a))*(1+EARLY.rest*ease(e));this.cooldown=(onMe.length>3?.35:.15)+EARLY.gap*early
     // Masks repeat each other half a beat later.
     if(e.rank.echoes)onMe.filter(o=>o!==e&&o.rank.echoes&&!o.move&&o.pos.distanceTo(p.pos)<6).slice(0,2).forEach((o,i)=>{o.delay=.5*(i+1);o.wait=2.5+Math.random()})
     if(e.rank.splits)for(const s of [-2,2]){const f=this.spawn(e.level_??kind['Hollow Captain'],e.pos.x,e.pos.z);f.fake=true;f.hp=.1;f.spot=s;f.mode='blink';f.blinkT=0;f.mid=false;f.pattern=e.pattern;f.beat=0;f.rank={...f.rank,splits:false}}

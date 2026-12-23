@@ -1,4 +1,5 @@
 // Every skill, shown instead of explained. A small copy of the real fight runs in the dark beside the text.
+import {onPad,keyCap} from './keys.js'
 import * as THREE from 'three'
 import {Fighter,follow,move} from './fighter.js'
 import {glyphs} from './ascii.js'
@@ -93,7 +94,7 @@ const acts={
  *'Known Habits'(s){const e=s.foe('Captain',1,0);s.say(e,'opens after the last block',true);yield .8;e.begin(e.rank.patterns[0]);yield*guard(s,e);yield()=>!e.attacking;yield()=>e.attacking;yield*guard(s,e);yield .2;cut(s,e);yield 1.6},
  // Crouched by three who have not seen you: Q holds time, a digit flashes over each head, type them back, all three fall.
  *'Multikill'(s){s.span=6.6;s.place(-2.6,.2);s.look.set(.4,.8,0);const l=[[.5,-1.3],[1.5,.2],[.3,1.5]].map(([x,z])=>s.foe('Recruit',x,z,{aware:false,yaw:E,facing:E,hush:true}));s.low=true;s.P.crouch=true;s.walk(1,0);yield()=>s.P.pos.x>-1.3;s.walk();yield .3
-  s.key('Q');s.F.slow=3;s.ghost=true;yield .5;const d=['2','3','1'];for(let i=0;i<3;i++){s.say(l[i],d[i]);yield .5}yield .35;for(const k of ['2','3','1']){s.key(k);yield .3}s.ghost=false
+  s.key('Q');s.F.slow=3;s.ghost=true;yield .5;const d=['2','3','1'];for(let i=0;i<3;i++){s.say(l[i],onPad()?keyCap(d[i]):d[i]);yield .5}yield .35;for(const k of ['2','3','1']){s.key(k);yield .3}s.ghost=false
   for(const e of l){s.P.press(s.F,s.to(e));s.P.release();yield .12;if(e.dead===undefined)try{e.struck(9,s.F,{lethal:true})}catch{}s.fx.burst(e.pos.clone().setY(1.1),{count:22,color:'#e9e4d6',speed:2,up:1,fall:-.5,life:.6,size:.09});yield .22}s.P.crouch=false;yield 1.6},
  *'Borrowed Eyes'(s){s.span=5;s.place(-4.5,0);s.look.set(-4.5,.8,0);const e=s.foe('Recruit',5,0,{aware:false,yaw:-E,facing:-E});yield .6;s.key('V');s.fx.ring(s.P.pos.clone().setY(.1),'#e6e3d6',6,.9);yield .3;s.look.set(5,.8,0);yield 2.4;s.look.set(-4.5,.8,0);yield 1}
 }

@@ -306,11 +306,11 @@ function list(name,items,header='',start){
  at=-1;focus(start??0,true);swap()
 }
 function focus(i,quiet){if(!rows.length)return;i=(i+rows.length)%rows.length;if(i===at)return;at=i;rows.forEach((r,k)=>r.el.classList.toggle('on',k===i));if(!quiet)tick()}
-const order=()=>saved()?['Continue','Load game','New game','Options']:['Load game','New game','Options']
+const order=()=>saved()?['Continue','Load game','New game','Options','Quit']:['Load game','New game','Options','Quit']
 function main(label){
  const s=saved(),items=[]
  if(s)items.push({label:'Continue',go:()=>begin('continue')})
- items.push({label:'Load game',go:()=>panel('slots','Load game')},{label:'New game',go:()=>s?confirm():begin('new')},{label:'Options',go:()=>panel('root','Options')})
+ items.push({label:'Load game',go:()=>panel('slots','Load game')},{label:'New game',go:()=>s?confirm():begin('new')},{label:'Options',go:()=>panel('root','Options')},{label:'Quit',go:()=>{tick('ui_close');window.close()}})
  const k=order().indexOf(label);list('main',items,'',k>=0?k:s?0:1)
 }
 function confirm(){tick();list('confirm',[{label:'No',go:()=>{tick('ui_close');main('New game')}},{label:'Yes',go:()=>begin('new')}],'Start again? Your journey will be lost.')}
@@ -318,7 +318,9 @@ function confirm(){tick();list('confirm',[{label:'No',go:()=>{tick('ui_close');m
 function panel(start,from){
  tick();page='options';rows=[];nav.className='withopts';nav.innerHTML=''
  opts=new Options(nav,{where:'title',start,header:false,go:kind=>begin(kind),toast:t=>note(t),back:()=>{tick('ui_close');main(from)}})
- opts.onRender=o=>{head.textContent=o.page.title;nav.querySelectorAll('.brush').forEach((b,i)=>b.style.backgroundImage=`url(${strokes[i%strokes.length]})`)}
+ opts.onRender=o=>{head.textContent=o.page.title;nav.querySelectorAll('.brush').forEach((b,i)=>{b.style.backgroundImage=`url(${strokes[i%strokes.length]})`
+  // The dark letters must end where the stroke is still dense, however long the row is.
+  const w=(b.parentNode.querySelector('.l')?.scrollWidth||0)*2.05;b.style.width=w>innerHeight*.6?w+'px':''})}
  opts.render();swap()
 }
 let noteT=0

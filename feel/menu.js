@@ -8,7 +8,7 @@ import {looked,COLORS} from './points.js'
 import {CLANS} from './clanmen.js'
 import {Chart} from './chart.js'
 import {Stage} from './stage.js'
-import {is as keyIs,onPad,padName as P,name as keyName} from './keys.js'
+import {is as keyIs,onPad,padName as P,name as keyName,sayKeys,keyCap} from './keys.js'
 import {ARTS,RIFT,ABOUT,owned} from './arts.js'
 import {PRICE,held as taken,price as asks,open as openArt} from './heads.js'
 const where=n=>'The black rock gives it for '+asks(n)+'. '+(openArt(n)?PRICE[n].how+' You have '+taken(n)+'.':n===RIFT?'It comes last of all.':'Learn the first three before it.')
@@ -35,7 +35,7 @@ document.head.append(Object.assign(document.createElement('style'),{textContent:
 .looks span{position:absolute;left:0;right:0;bottom:14px;text-align:center;font-size:14px;letter-spacing:1px;color:#d9d0bb}
 #page.arts{display:grid;grid-template-columns:minmax(300px,1fr) min(38vw,600px);gap:5vw;align-items:center;padding:20px 0}
 .arts .slots{display:flex;gap:14px;margin-bottom:34px}.arts .slots button{flex:1;min-height:78px;padding:12px 14px;border:1px solid #4a463e;text-align:left;color:#fff;display:flex;flex-direction:column;justify-content:space-between;transition:border-color .2s,background .2s,box-shadow .2s}
-.arts .slots button:hover{border-color:#f4ecd8}.arts .slots button.on{border-color:#fff;box-shadow:0 0 18px #ffffff30}.arts .slots kbd{align-self:flex-start;font:600 12px/1 Inter,sans-serif;padding:4px 7px;border:1px solid #8d877a;border-radius:3px;color:#d9d0bb}.arts .slots span{font-size:14px;letter-spacing:.5px}.arts .slots .empty span{color:#6f6a5f}
+.arts .slots button:hover{border-color:#f4ecd8}.arts .slots button.on{border-color:#fff;box-shadow:0 0 18px #ffffff30}.arts .slots kbd{align-self:flex-start;font:600 12px/1 Inter,sans-serif;padding:4px 7px;border:1px solid #8d877a;border-radius:3px;color:#d9d0bb}.arts .slots span{font-size:14px;letter-spacing:.5px}.arts .slots .empty span{color:#6f6a5f}.arts .slots button.at{border-color:#f4ecd8;outline:1px solid #f4ecd8;outline-offset:3px}
 .arts .art{display:flex;align-items:center;gap:18px;width:100%;padding:13px 6px;text-align:left;font-size:18px;letter-spacing:.5px;color:#fff;border-top:1px solid #ffffff12}.arts .art b{flex:none;width:11px;height:11px;transform:rotate(45deg);border:1px solid #fff}.arts .art.own b{background:#fff;box-shadow:0 0 14px #ffffff90}.arts .art.shut{opacity:.36}.arts .art.shut:hover,.arts .art.shut.on{opacity:.75}.arts .art.on{text-shadow:0 0 16px #f4ecd866}.arts .art kbd{margin-left:auto;font:600 11px/1 Inter,sans-serif;padding:4px 7px;border:1px solid currentColor;border-radius:3px}
 .node em.cost{display:block;margin-top:1px;font:400 10px/1 "Game Mono",Menlo,monospace;letter-spacing:1px;color:#8d877a;font-style:normal}.node.can em.cost{color:#e4b65c}
 .about .unlock{display:flex;align-items:center;gap:16px;width:min(360px,100%);margin:18px 0 0;padding:13px 18px;border:1px solid #f4ecd8;background:#f4ecd8;color:#0a0b0a;letter-spacing:1px;cursor:pointer;transition:background .15s,box-shadow .15s,transform .08s}
@@ -66,8 +66,11 @@ export class Menu{
   const nav=$('#menu nav');ORDER.forEach(i=>{const b=E('button','',tabs[i]);b.onclick=()=>this.go(i);nav.append(b)})
   addEventListener('keydown',e=>{if(!this.open)return
    const k=e.code,n=tabs.length;const kk=keyIs(k,'gear')?0:keyIs(k,'map')?1:undefined;if(k==='Tab'||k==='Escape'||keyIs(k,'menu')||kk===this.tab)this.toggle(false);else if(kk!==undefined)this.go(kk);else if(k==='KeyQ'||k==='KeyE')this.go(ORDER[(ORDER.indexOf(this.tab)+(k==='KeyE'?1:n-1))%n])
-   else if(this.tab===1){const d={KeyA:[-1,0],ArrowLeft:[-1,0],KeyD:[1,0],ArrowRight:[1,0],KeyW:[0,-1],ArrowUp:[0,-1],KeyS:[0,1],ArrowDown:[0,1]}[k];if(d)this.chart.pan(...d);else if(k==='Equal')this.chart.zoom(1.3);else if(k==='Minus')this.chart.zoom(1/1.3);else if(k==='Backspace'||k==='KeyX')this.land.way.clear();else if(k==='Enter'||k==='Space'){const c=this.chart;if(c.W)c.click([c.W/2,c.H/2],0)}else return}
+   else if(this.tab===1){const d={KeyA:[-1,0],ArrowLeft:[-1,0],KeyD:[1,0],ArrowRight:[1,0],KeyW:[0,-1],ArrowUp:[0,-1],KeyS:[0,1],ArrowDown:[0,1]}[k];if(d)this.chart.pan(...d);else if(k==='Equal')this.chart.zoom(1.3);else if(k==='Minus')this.chart.zoom(1/1.3);else if(k==='Backspace'||k==='KeyX')this.land.way.clear();else if(k==='Enter'||k==='Space'){const c=this.chart;if(c.W)c.click(onPad()&&c.cross||[c.W/2,c.H/2],0)}else return}
    else if(this.tab===4&&/^(Digit|Numpad)[1-3]$/.test(k))this.put(+k.slice(-1)-1)
+   // Left and right choose the key, Enter puts the art on it. (A pad has no 1 2 3 here.)
+   else if(this.tab===4&&/^(ArrowLeft|ArrowRight|KeyA|KeyD)$/.test(k)){this.key_=((this.key_??0)+(k==='ArrowLeft'||k==='KeyA'?2:1))%3;this.draw()}
+   else if(this.tab===4&&(k==='Enter'||k==='Space'))this.put(this.key_??0)
    else if(this.tab===2&&['ArrowLeft','KeyA'].includes(k)){this.branch=(this.branch+branches.length-1)%branches.length;this.aim();this.draw()}else if(this.tab===2&&['ArrowRight','KeyD'].includes(k)){this.branch=(this.branch+1)%branches.length;this.aim();this.draw()}
    else if(this.tab===3&&this.pages()[this.entry]?.seven&&/^(ArrowLeft|ArrowRight|KeyA|KeyD)$/.test(k))this.turn?.(k==='ArrowLeft'||k==='KeyA'?-1:1)
    else if(this.tab===0&&(k==='BracketLeft'||k==='BracketRight'||k==='Comma'||k==='Period'))this.looks(k==='BracketLeft'||k==='Comma'?-1:1)
@@ -91,7 +94,7 @@ export class Menu{
  draw(){
   this.stage.bare=false
   const b=$('#page');b.replaceChildren();b.className=['gear','map','tree','notes','arts','arts stand'][this.tab];document.querySelectorAll('#menu nav button').forEach((x,i)=>x.classList.toggle('on',ORDER[i]===this.tab));$('#menu').dataset.tab=this.tab
-  $('#menu .points').textContent=this.tab===2?state.points+(state.points===1?' point':' points'):this.tab===0?state.coins+' coins':'';$('#menu footer').textContent=onPad()?[P('ok')+' wear or use   ·   '+P('back')+' back   ·   '+P('magic')+' '+P('finish')+' change page',P('move')+' move   ·   '+P('ok')+' set your mark at the cross   ·   '+P('block')+' take it away   ·   '+P('rift')+' '+P('attack')+' zoom','← → change path   ·   '+P('ok')+' unlock',P('magic')+' '+P('finish')+' change page',P('interact')+' '+P('block')+' '+P('attack')+': put it on '+P('tech1')+' '+P('tech2')+' '+P('tech3'),P('ok')+' take the stance   ·   '+P('stance')+' changes it in play'][this.tab]:['Click to wear or use   ·   Drag him to turn','Click: set your mark   ·   Right click: take it away   ·   Scroll: closer   ·   Drag: move','A and D change path   ·   Enter: unlock','','W and S choose   ·   1 2 3: put it on that key','W and S choose   ·   Enter: take it   ·   '+keyName('stance')+' changes it in play'][this.tab]
+  $('#menu .points').textContent=this.tab===2?state.points+(state.points===1?' point':' points'):this.tab===0?state.coins+' coins':'';$('#menu footer').textContent=onPad()?[P('ok')+' wear or use',P('move')+' move   ·   D-pad: next point   ·   '+P('ok')+' go there   ·   '+P('block')+' take your mark away   ·   '+P('out')+' '+P('in')+' zoom','← → change path   ·   '+P('ok')+' unlock','↑ ↓ choose','↑ ↓ choose   ·   ← → which button   ·   '+P('ok')+' put it there',P('ok')+' take the stance   ·   '+P('stance')+' changes it in play'][this.tab]+'   ·   '+P('prev')+' '+P('next')+' change page   ·   '+P('back')+' back':['Click to wear or use   ·   Drag him to turn','Click: set your mark   ·   Right click: take it away   ·   Scroll: closer   ·   Drag: move','A and D change path   ·   Enter: unlock','','W and S choose   ·   1 2 3, or A and D and Enter: put it on that key','W and S choose   ·   Enter: take it   ·   '+keyName('stance')+' changes it in play'][this.tab]
   ;[this.gear,this.map,this.tree,this.journal,this.arts,this.stances][this.tab].call(this,b);for(const e of b.querySelectorAll('.frame'))frame(e,e.classList.contains('slot')?.8:1)
  }
  // ---- gear: you on the left, what you wear in the middle, what you carry on the right ----
@@ -101,7 +104,7 @@ export class Menu{
  looks(d){if(this.tab||state.armor!==FIRST)return;state.shogunLook=((state.shogunLook??2)+d+3)%3;changed();this.land.refreshLook();this.stage.worn=null;this.stage.wear(state.armor,state.sword);this.stage.surge=1;save();this.draw()}
  gear(b){
   const f=E('div','figure frame');b.append(f);f.onpointerdown=e=>{this.stage.grab=true;f.setPointerCapture(e.pointerId);let x=e.clientX;f.onpointermove=q=>{this.stage.turn+=(q.clientX-x)*.011;this.stage.spin=(q.clientX-x)*.4;x=q.clientX}};f.onpointerup=()=>{this.stage.grab=false;f.onpointermove=null}
-  if(state.armor===FIRST){const k=E('div','looks'),n=state.shogunLook??2;for(const [t,d] of [['‹',-1],['›',1]]){const x=E('button','',t);x.setAttribute('aria-label',d<0?'Previous look':'Next look');x.onpointerdown=e=>e.stopPropagation();x.onclick=()=>this.looks(d);k.append(x)}k.append(E('span','',['Hat','Hood','Helmet and mask'][n]));f.append(k)}
+  if(state.armor===FIRST){const k=E('div','looks'),n=state.shogunLook??2;for(const [t,d] of [['‹',-1],['›',1]]){const x=E('button','',t);x.setAttribute('aria-label',d<0?'Previous look':'Next look');x.onpointerdown=e=>e.stopPropagation();x.onclick=()=>this.looks(d);k.append(x)}k.append(E('span','',(onPad()?P('block')+' ':'')+['Hat','Hood','Helmet and mask'][n]));f.append(k)}
   const w=E('div','worn');b.append(w);for(const [label,kind,name] of [['Armor','armor',state.armor],['Sword','sword',state.sword]]){const s=this.slot(kind,name);w.append(E('h2','',label),s);s.onpointerenter=()=>{this.tell(kind,name);if(kind==='sword')this.stage.hand(2.5)};s.onpointerleave=()=>this.tell()}
   const g=E('div','carried frame'),grid=E('div','grid'),list=this.things,n=Math.max(16,Math.ceil(list.length/4)*4);g.append(E('h2','','Inventory'),grid);b.append(g)
   for(let i=0;i<n;i++){const t=list[i],s=this.slot(...(t||[]));grid.append(s);if(!t){s.disabled=true;continue}s.onpointerenter=()=>{this.pick=i;this.mark()};s.onpointerleave=()=>{this.pick=null;this.mark()};s.onclick=()=>{this.pick=i;this.act()}}
@@ -141,7 +144,7 @@ export class Menu{
   // The lines, from the middle of one mark to the middle of the next.
   if(!master){const box=t.getBoundingClientRect(),svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),mid=e=>{const r=e.querySelector('b').getBoundingClientRect();return [r.left+r.width/2-box.left,r.top+r.height/2-box.top]}
    for(const s of list){const from=clans?list.find(o=>o.clan===s.clan&&o.tier===s.tier-1)?.name:s.needs;if(!from||!at.get(from))continue;const [x,y]=mid(at.get(from)),[u,v]=mid(at.get(s.name)),p=document.createElementNS(svg.namespaceURI,'path'),dx=u-x;p.setAttribute('d',Math.abs(dx)<4?`M${x} ${y}V${v}`:`M${x} ${y}C${x+dx*.5} ${y-16} ${u-dx*.3} ${v-16} ${u} ${v}`);p.setAttribute('class',has(from)&&has(s.name)?'lit':has(from)?'near':'');if(clans)p.style.setProperty('--c',CLANS[s.clan].color);svg.append(p)}t.prepend(svg)}
-  const s=list[this.skill],d=E('div','about'),why=blocked(s.name),c=cost(s.name);b.append(d);d.append(E('h2','',s.name),E('p','',s.text));if(s.kind==='sealed')d.append(E('p','dim',s.site+'. '+s.rite));if(clans)d.append(E('p','dim',s.of));if(master)d.append(E('p','dim','Rank '+rank(s.name)+' of '+MASTERY))
+  const s=list[this.skill],d=E('div','about'),why=blocked(s.name),c=cost(s.name);b.append(d);d.append(E('h2','',s.name),E('p','',sayKeys(s.text)));if(s.kind==='sealed')d.append(E('p','dim',s.site+'. '+s.rite));if(clans)d.append(E('p','dim',s.of));if(master)d.append(E('p','dim','Rank '+rank(s.name)+' of '+MASTERY))
   if(has(s.name))d.append(E('p','got','Unlocked'));else{const u=E('button','act unlock'+(why?' no':''));u.append(E('b','',why?'Locked':master?'Go further':'Unlock'),E('span','',why||c+' points'));if(!why)u.append(E('kbd','',onPad()?P('ok'):'Enter'));u.onclick=()=>this.unlock(s);d.append(u)}
   this.scene(d,s.name)
  }
@@ -162,9 +165,9 @@ export class Menu{
  arts(b){
   const on=this.tech.slots,own=ARTS.map(owned);if(this.art===undefined)this.art=Math.max(0,own.indexOf(true));const pad=onPad(),keys=[1,2,3].map(i=>pad?P('tech'+i):keyName('tech'+i))
   const l=E('div'),w=E('div','slots');b.append(l);l.append(w)
-  on.forEach((n,i)=>{const x=E('button',(n?'':'empty')+(n&&n===ARTS[this.art]?' on':''));x.append(E('kbd','',keys[i]),E('span','',n||'Empty'));x.onclick=()=>this.put(i);w.append(x)})
+  on.forEach((n,i)=>{const x=E('button',(n?'':'empty')+(n&&n===ARTS[this.art]?' on':'')+(i===(this.key_??0)?' at':''));x.append(E('kbd','',keys[i]),E('span','',n||'Empty'));x.onclick=()=>this.put(i);w.append(x)})
   ARTS.forEach((n,i)=>{const x=E('button','art'+(own[i]?' own':' shut')+(i===this.art?' on':''));x.append(E('b'),E('span','',n));const k=on.indexOf(n);if(k>=0)x.append(E('kbd','',keys[k]));x.onclick=()=>{this.art=i;this.draw()};l.append(x)})
-  const n=ARTS[this.art],d=E('div','about');b.append(d);d.append(E('h2','',n),E('p','',ABOUT[n]))
+  const n=ARTS[this.art],d=E('div','about');b.append(d);d.append(E('h2','',n),E('p','',sayKeys(ABOUT[n])))
   if(own[this.art]){const k=on.indexOf(n);d.append(E('p','dim',k>=0?'On '+keys[k]+'.':'Choose a key for it.'))}else d.append(E('p','dim',where(n)))
   if(n===RIFT)this.stage.rehearse(null);else this.scene(d,n)
  }
@@ -172,7 +175,7 @@ export class Menu{
  hints(){
   const v=$('#menu .scene'),p=this.stage.play;if(!v||!p)return;const [over,pips,key,bag]=v.children,P=p.P,w=p.show||'',fill=(n,max,c)=>Array.from({length:Math.round(max)},(_,i)=>'<i class="'+c+'" style="--f:'+Math.max(0,Math.min(1,n-i)).toFixed(2)+'"></i>').join('')
   p.words(this.stage.camera,innerWidth,innerHeight,over);const s=(w.includes('hp')?'<p>'+fill(P.hp,p.most?.hp||4,'hp')+'</p>':'')+(w.includes('stamina')?'<p>'+fill(P.stamina,p.most?.stamina||3,'st')+'</p>':'')+(w.includes('lives')&&p.lives?'<p class="lives">'+Array.from({length:p.lives[1]},(_,i)=>'<i class="li'+(i<Math.floor(p.lives[0]+1e-6)?' on':'')+'">/</i>').join('')+'</p>':'');if(pips.innerHTML!==s)pips.innerHTML=s
-  key.hidden=!p.pressed;if(p.pressed)key.textContent=p.pressed.text;bag.hidden=!p.pockets
+  key.hidden=!p.pressed;if(p.pressed){const t=keyCap(p.pressed.text);if(key.textContent!==t)key.textContent=t}bag.hidden=!p.pockets
  }
  // What you are doing, why, where, and what else waits.
  nowPage(d){
@@ -198,7 +201,7 @@ export class Menu{
   const l=E('div','paths');b.append(l);all.forEach((j,i)=>{const r=E('button',(i===this.entry?'on':'')+(i===1&&j.seven?' gap':''),j.title);r.onclick=()=>{this.entry=i;this.draw()};l.append(r)})
   const j=all[this.entry],d=E('div','about');b.append(d);this.stage.bare=!!j?.seven
   if(j?.now)this.nowPage(d);else if(j?.seven)this.sevenPage(d)
-  else{d.append(E('h2','',j?.title||'Nothing written yet'));if(j)d.append(E('p','',j.text),E('p','dim','Day '+j.day));if(j?.paper&&this.land.readLetter){const r=E('button','act','Read the letter');r.onclick=()=>this.land.readLetter(j.paper);d.append(r)}}
+  else{d.append(E('h2','',j?.title||'Nothing written yet'));if(j)d.append(E('p','',sayKeys(j.text)),E('p','dim','Day '+j.day));if(j?.paper&&this.land.readLetter){const r=E('button','act','Read the letter');r.onclick=()=>this.land.readLetter(j.paper);d.append(r)}}
   const m=state.rivals||[];if(m.length){const k=E('div','killers');k.append(E('h3','','Men who killed you'));for(const o of [...m].sort((a,b)=>b.wins-a.wins))k.append(E('p','',o.name+' '+o.title+'  '+'/'.repeat(o.wins)));b.append(k)}
  }
 }

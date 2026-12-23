@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import {glyphs} from './ascii.js'
 import {move,wrap,follow} from './fighter.js'
 import {state,save} from './state.js'
+import {onPad,padName} from './keys.js'
 const V=THREE.Vector3,SPEED=11.5
 export const sit=move([[9,'Crouch_Idle_Loop',.4,.4]],{stay:true,grip:0,fade:.25,loop:false})
 let parts=null
@@ -31,7 +32,7 @@ export function canoes(land){
  const board=m=>async()=>{
   const k=key(m),b=near.get(k);if(!b)return;near.delete(k);land.uses=land.uses.filter(u=>u!==b.use);if(m.own)state.canoe=null;else near.set(k,{gone:true})
   P.draw(false);P.noDraw=P.rooted=P.away=true;P.poised=false;P.pressed=P.queued=null;P.play(sit);ride={mesh:b.mesh,x:b.mesh.position.x,z:b.mesh.position.z,yaw:b.mesh.rotation.y,v:0,turn:0,beat:0,side:1,on:0,moor:k};P.boat={from:[P.pos.x,P.pos.z]}
-  ride.mesh.oar.position.set(0,0,0);ride.mesh.remove(ride.mesh.oar);land.scene.add(ride.mesh.oar);P.yaw=P.headYaw=P.goal=ride.yaw;place();if(!state.flags.paddled){state.flags.paddled=true;hud.hint('<b>W</b> Paddle toward the cursor');land.after(7,async()=>hud.hint(null))}
+  ride.mesh.oar.position.set(0,0,0);ride.mesh.remove(ride.mesh.oar);land.scene.add(ride.mesh.oar);P.yaw=P.headYaw=P.goal=ride.yaw;place();if(!state.flags.paddled){state.flags.paddled=true;hud.hint(onPad()?'<b>'+padName('move')+'</b> Paddle where you push it':'<b>W</b> Paddle toward the cursor');land.after(7,async()=>hud.hint(null))}
  }
  // The closest dry place within a step or two.
  const bank=()=>{for(let r=1;r<5.6;r+=.6)for(let k=0;k<16;k++){const a=ride.yaw+k*.3927,x=ride.x+Math.sin(a)*r,z=ride.z+Math.cos(a)*r;if(world.deckAt(x,z)||map.height(x,z)>-.12&&map.open(x,z)&&!map.stop?.(x,z)){const p={x,z};world.push(p,.4);if(world.open(p.x,p.z))return [p.x,p.z]}}return null}
@@ -56,12 +57,13 @@ export function canoes(land){
   for(const b of near.values())if(b.mesh&&b.mesh.position.distanceToSquared(p)<900){b.mesh.position.y=-.13+world.u.tide.value+.035*Math.sin(time*1.4+b.mesh.position.x);b.mesh.rotation.z=.025*Math.sin(time*1.1+b.mesh.position.z)}
   if(!ride){if(P.after){P.after=null}return}
   if(P.dead)return end(null)
-  const r=ride,s=land.busy?{}:land.steer(),aim=s.aim,want=s.on?1:s.back?-.35:0
+  // With a stick you point where you want to go: the bow comes round first, and only then does the boat go off at full speed.
+  const r=ride,s=land.busy?{}:land.steer(),aim=s.aim,round=s.stick?Math.abs(wrap(Math.atan2(aim.x,aim.z)-r.yaw)):0,want=s.on?(round>1.1?.25:1)*(s.stick||1):s.back?-.35:0
   if(s.on&&aim&&Math.hypot(aim.x,aim.z)>.8){const d=wrap(Math.atan2(aim.x,aim.z)-r.yaw);r.turn+=(Math.max(-1,Math.min(1,d*1.6))-r.turn)*follow(.22,dt)}else r.turn*=1-follow(.5,dt)
   r.yaw+=r.turn*dt*(.75+.75*Math.min(1,Math.abs(r.v)/4));r.on+=(Math.abs(want>0?1:want?1:0)-r.on)*follow(.18,dt)
   const was=r.beat;if(want){r.beat+=dt*(want>0?.92:.7);if(Math.floor(r.beat)>Math.floor(was)&&Math.floor(r.beat)%3===0)r.side*=-1}
   // Each stroke pushes, and the water takes it back.
-  const push=want>0?(r.beat%1<.55?1.35:.55):want;r.v+=(push*SPEED*(want?1:0)-r.v)*follow(want?1.05:2.1,dt);r.v=Math.min(SPEED*1.1,r.v)
+  const push=want>0?(r.beat%1<.55?1.35:.55)*want:want;r.v+=(push*SPEED*(want?1:0)-r.v)*follow(want?1.05:2.1,dt);r.v=Math.min(SPEED*1.1,r.v)
   const f=[Math.sin(r.yaw),Math.cos(r.yaw)],go=(x,z)=>wet(x+f[0]*1.9*Math.sign(r.v||1),z+f[1]*1.9*Math.sign(r.v||1))&&wet(x,z),nx=r.x+f[0]*r.v*dt,nz=r.z+f[1]*r.v*dt
   if(go(nx,nz)){r.x=nx;r.z=nz}else if(wet(nx,r.z)&&go(nx,r.z)){r.x=nx;r.v*=1-follow(.5,dt)}else if(wet(r.x,nz)&&go(r.x,nz)){r.z=nz;r.v*=1-follow(.5,dt)}else r.v*=1-follow(.08,dt)
   const q={x:r.x,z:r.z};world.push(q,.55);if(wet(q.x,q.z)){r.x=q.x;r.z=q.z}

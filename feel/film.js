@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import {atlas,hash,ROWS} from './ascii.js'
 import {Fighter,move} from './fighter.js'
 import {puppet} from './puppet.js'
+import {onPad,padName} from './keys.js'
 const V=THREE.Vector3,$=s=>document.querySelector(s)
 // Only the shape and its folds matter here. Red parts carry no blue, so the painter can tell them apart.
 // A pale figure is marked the same way. Far hills are half see-through, so whoever stands in front stays readable.
@@ -162,13 +163,13 @@ export class Film{
  strike(){if(!this.scene)return;for(const f of this.cast)f.remove();this.scene.traverse(o=>{if(o.geometry)o.geometry.dispose()});this.scene=null}
  async play(list){
   this.on=true;const box=$('#film');box.hidden=false;document.body.classList.add('scene','gold')
-  const hint=$('#skip');hint.hidden=false;this.ended=false
+  const hint=$('#skip'),say=()=>{hint.textContent=onPad()?padName('ok')+' next picture · Hold '+padName('back')+' skip all':'Any key: next picture · Esc: skip all'};say();addEventListener('padfamily',say);hint.hidden=false;this.ended=false
   // Any key turns to the next picture. Esc leaves all of them.
   const skip=e=>{if(e.repeat)return;e.preventDefault();if(e.key==='Escape')this.ended=true;this.hurried=true};addEventListener('keydown',skip);addEventListener('pointerdown',skip)
   // Hard cuts: each picture and its words are there at once and gone at once.
   box.style.transition='none'
   this.kept=false;for(const [i,p] of list.entries()){if(this.ended)break;this.kept=false;if(p.via&&this.scene&&this.lit>.5)this.keep();this.into=!!list[i+1]?.via;this.stage(p);if(list[i+1])this.next_=this.make(list[i+1]);this.age=0;this.was=0;this.t0=performance.now()+(p.hold||0)*1000;this.heard=0;this.lit=0;this.hurried=false;box.innerHTML=p.text?'<b class="'+(p.who==='You'?'you':'them')+'">'+(p.who||'Narrator')+'</b>: '+p.text.replace(/[<&]/g,c=>c==='<'?'&lt;':'&amp;'):'';box.classList.remove('on');await new Promise(r=>this.done=r)}
-  removeEventListener('keydown',skip);removeEventListener('pointerdown',skip);this.strike();this.drop();box.hidden=hint.hidden=true;box.textContent='';box.style.transition='';document.body.classList.remove('scene','gold');this.on=false
+  removeEventListener('keydown',skip);removeEventListener('pointerdown',skip);removeEventListener('padfamily',say);this.strike();this.drop();box.hidden=hint.hidden=true;box.textContent='';box.style.transition='';document.body.classList.remove('scene','gold');this.on=false
  }
  step(dt){
   if(!this.scene)return;const p=this.picture,long=p.seconds||8;if(this.hurried&&this.age>.25)this.t0=performance.now()-long*1000;this.hurried=false

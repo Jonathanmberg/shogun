@@ -101,7 +101,7 @@ async function boot(){
  const land=new Land({scene,kit,world,map,player,fight,effects,hud,go,film})
  mini.cam=land.cam=fight.cam=cam;mini.land=land
  land.way=new Way(scene,map);land.way.onArrive=()=>world.hush||effects.ring(player.pos.clone().setY(player.pos.y+.1),'#f1e7cf',4,.9)
- land.steer=()=>({on:down(held,'up'),back:down(held,'down'),aim:cursor()})
+ land.steer=()=>pad.tilt>0?{on:true,stick:pad.tilt,aim:pushed().multiplyScalar(6)}:{on:down(held,'up'),back:down(held,'down'),aim:cam.forward(6)}
  // Programs for something new are made beside the game, never in the frame that shows it first.
  fight.warm=o=>{const r=lens.renderer,was=r.getRenderTarget();try{r.setRenderTarget(lens.full);return r.compileAsync(o,camera,scene).catch(()=>{})}catch{}finally{r.setRenderTarget(was)}}
  land.lens=lens;land.camera=camera;land.moves=moves;campfire(land);stories(land);fortress(land,map.site('Shogun’s Temple'));finale(land);prologue(land);places(land);territories(land);hunted(land);hamlet(land);rift(land);curse(land);commanders(land);canoes(land);rock(land);letters(land)
@@ -125,17 +125,31 @@ async function boot(){
   const on=a=>Number(down(held,a))
   if(player.rooted)return input.set(0,0,0)
   // The left stick, analog: the tilt decides walk or run (player.js). Keys still work beside it.
-  if(pad.tilt>0){player.tilt=pad.tilt;return input.set(pad.x,0,pad.y).normalize().applyAxisAngle(new V(0,1,0),cam.yaw)}
+  if(pad.tilt>0){player.tilt=pad.tilt;return input.copy(pushed())}
   player.tilt=1
   input.set(on('right')-on('left'),0,on('down')-on('up'))
   // W A S D go where the camera looks. Keys a test put in feel.held without a key event go along the world axes (W = -z, D = +x).
   if(input.lengthSq())input.normalize().applyAxisAngle(new V(0,1,0),(window.feel?.testAxes??![...held].some(c=>keyed.has(c)))?0:cam.yaw)
   return input
  }
+ // Where the left stick points out in the world.
+ const pushed=()=>new V(pad.x,0,pad.y).normalize().applyAxisAngle(new V(0,1,0),cam.yaw)
  // Where the player aims: where the camera looks (the old cursor on the ground, now the middle of the screen).
- function cursor(){return cam.forward(6)}
+ function cursor(){return onPad()?sought():cam.forward(6)}
+ // Nobody points with a pad. A cut goes to the man the stick leans toward; else to the nearest one, so leaning away from him is still a step back
+ // and a cut; and with nobody near it goes where the stick or your face points.
+ const AIM={reach:7.5,unseen:3.4,lean:1.05,close:4.6}
+ function sought(){
+  const P=player.pos,to=pad.tilt>.25?pushed():null;let best=null,least=1e9
+  for(const e of fight.enemies){
+   if(e.dead!==undefined||e.unseen_||e.kneels||e.ally||e.fake||Math.abs(e.pos.y-P.y)>3)continue
+   const d=e.pos.clone().sub(P).setY(0),far=d.length();if(far>AIM.reach||far<.01||!e.aware&&far>AIM.unseen)continue;d.divideScalar(far)
+   const off=to?d.angleTo(to):0,s=!to?far:off<AIM.lean?far*.6+off*2.4:far<AIM.close?20+far:1e9;if(s<least){least=s;best=d}}
+  return (best||to||new V(Math.sin(player.yaw),0,Math.cos(player.yaw))).multiplyScalar(6)
+ }
  const free=()=>!paused&&!menu.open&&!player.locked&&!player.dead
- function eagle(){if(!has('Eagle Eye'))return hud.toast('You have not learned to see yet.');eye=5;effects.ring(player.pos.clone().setY(player.pos.y+.1),'#e6e3d6',has('Through Walls')?24:13,.9)
+ // (L3 goes in by itself when you push the stick hard, so a pad is told nothing.)
+ function eagle(){if(!has('Eagle Eye'))return onPad()?undefined:hud.toast('You have not learned to see yet.');eye=5;effects.ring(player.pos.clone().setY(player.pos.y+.1),'#e6e3d6',has('Through Walls')?24:13,.9)
   trail=null;if(has('Tracks')){const foes=fight.alive.filter(e=>!e.aware),near=foes.sort((a,b)=>a.pos.distanceTo(player.pos)-b.pos.distanceTo(player.pos))[0],camps=land.camps.filter(([n,id,days])=>!(state.flags['clear:'+id]>now()-days)).map(([n])=>map.site(n)).sort((a,b)=>Math.hypot(a.x-player.pos.x,a.y-player.pos.z)-Math.hypot(b.x-player.pos.x,b.y-player.pos.z))[0];trail=near?near.pos:camps&&new V(camps.x,0,camps.y)}
   if(has('Borrowed Eyes')){const e=fight.alive.filter(e=>!e.aware&&e.pos.distanceTo(player.pos)>10&&e.pos.distanceTo(player.pos)<70).sort((a,b)=>b.pos.distanceTo(player.pos)-a.pos.distanceTo(player.pos))[0];if(e)borrowed={e,t:3}}
  }
@@ -291,7 +305,7 @@ async function boot(){
   $('#power').style.setProperty('--f',fight.power*100+'%');$('#power b').hidden=fight.power<1
   $('#pain').style.opacity=Math.max(fight.pain*.8,player.dead?.5:player.hp<=1?.16:0)
   // Death: one dark line, the key to rise small under it. A new line each time you fall.
-  {const on=player.dead&&!land.quiet&&deadFor>1.2&&!land.waking,el=$('#say'),k=on?FALLEN[fallen%FALLEN.length]+'|'+keyName('interact'):'';if(el.dataset.k!==k){el.dataset.k=k;el.replaceChildren();if(on){const b=document.createElement('b'),m=document.createElement('small');b.textContent=killer?.rank?.lose||FALLEN[fallen%FALLEN.length];m.textContent=keyName('interact')+'  ·  rise';el.append(b,m)}}if(!on&&el.dataset.was==='1')fallen++;el.dataset.was=on?'1':''}
+  {const on=player.dead&&!land.quiet&&deadFor>1.2&&!land.waking,el=$('#say'),up=onPad()?padName('ok'):keyName('interact'),k=on?FALLEN[fallen%FALLEN.length]+'|'+up:'';if(el.dataset.k!==k){el.dataset.k=k;el.replaceChildren();if(on){const b=document.createElement('b'),m=document.createElement('small');b.textContent=killer?.rank?.lose||FALLEN[fallen%FALLEN.length];m.textContent=up+'  ·  rise';el.append(b,m)}}if(!on&&el.dataset.was==='1')fallen++;el.dataset.was=on?'1':''}
   // Someone you can talk to: the key over his head, like the marks over enemies. Other uses keep the line at the bottom.
   const u=free()&&!hud.talking?land.near():null,tm=talkMark();$('#use').hidden=!u||!!u.person;if(u&&!u.person)$('#use span').textContent=u.label()
   if(u?.person){const q=u.person;V4.copy(q.pos);V4.y+=1.95*(q.size||1);V4.project(camera);tm.hidden=V4.z>1||Math.abs(V4.x)>1.1||Math.abs(V4.y)>1.1;if(!tm.hidden){tm.style.transform=`translate(${(V4.x+1)/2*innerWidth}px,${(1-V4.y)/2*innerHeight}px)`;mark(tm.firstChild,{key:keyName('interact')});tm.lastChild.textContent=q.name}}else tm.hidden=true

@@ -9,6 +9,7 @@
 import * as THREE from 'three'
 import {move} from './fighter.js'
 import {state,armorHas} from './state.js'
+import {EARLY,ease} from './early.js'
 
 // ---- tuning (old values in brackets) ----
 export const AWARE={
@@ -16,6 +17,7 @@ export const AWARE={
  sneakSee:4.8,     // m, sight range when you are crouched [6]
  grassSee:1.8,     // m, crouched with cover under you but not hidden [2.2]
  cone:.55,         // cos of the half angle he sees in: about 57 deg [.45, about 63 deg]
+ wary:.08,         // ...and the men of a clan you are at war with: nearly all that is in front of them
  rate:1.05,        // alarm a second once he notices you [1.3]
  close:2.3,        // ...and under 4 m [3]
  hear:{sneak:.9,walk:2.4,run:5},   // m [1.1, 3, 6]
@@ -87,7 +89,7 @@ export function perceive(e,dt,player,far,fight,time,world,sense,has){
  let hear=(sneaking?AWARE.hear.sneak:player.run>.5?AWARE.hear.run:AWARE.hear.walk)*(has('Soft Step')?.5:1)*(world?.deckAt(player.pos.x,player.pos.z)?has('Rope Walker')?.4:1.5:1)
  const k=sense(e,player,world,see,hear);see=k.see;hear=k.hear;if(e.search_)k.rate=player.concealed?.7:1.6
  const vis=onScreen(e,time)
- const eyes=vis&&ahead>AWARE.cone&&far<see&&clear(e,player,dt)
+ const eyes=vis&&ahead>(e.wary?AWARE.wary:AWARE.cone)&&far<see&&clear(e,player,dt)
  // For a breath after a silent kill nobody understands what they saw. That breath is for the next one.
  const noticed=!player.dead&&!(fight.silentTime>1.9)&&!(player.hidden>0)&&(eyes||far<hear)
  let a=Math.max(0,Math.min(1,(e.alarm||0)+(noticed?dt*(far<4?AWARE.close:AWARE.rate)*k.rate*(armorHas('Darkness')?.5:1):-dt*.5*k.decay)))
@@ -159,7 +161,7 @@ export function beat(e,dt,player,fight,face,time){
  if(fighting(fight,player,time,e)){end(e,fight,.3);return false}
  s.t+=dt;e.goal=face;e.alarm=1
  if(s.t>=s.dur&&s.said<0){s.said=s.t;if(!human(e)||!line(e,time))s.said=s.t-AWARE.tail}
- if(s.said>=0&&s.t>=s.said+AWARE.tail){end(e,fight,.35+Math.random()*.35);return false}
+ if(s.said>=0&&s.t>=s.said+AWARE.tail){end(e,fight,.35+Math.random()*.35+EARLY.start*ease(e));return false}
  if(e.move)return false
  e.locomote(dt,{dir:e.dir,speed:0,run:0,sneak:0},face,.2);return true
 }

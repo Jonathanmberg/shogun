@@ -49,7 +49,9 @@ export class Hud{
   addEventListener('keydown',e=>{if(!this.next)return;const n=this.choices?.length
    // A talk with somebody (land.chat): you keep your legs. E goes on or takes the choice; arrows, the wheel or a number pick it. Every other key stays yours.
    if(this.free){const ok=['Enter','KeyE'].includes(e.code)||is(e.code,'interact');if(n&&e.code==='ArrowUp')this.select((this.option+n-1)%n);else if(n&&e.code==='ArrowDown')this.select((this.option+1)%n);else if(n&&+e.key>=1&&+e.key<=n)this.done(+e.key-1);else if(ok){if(!e.repeat)this.done(n?this.option:undefined)}else return;e.preventDefault();e.stopImmediatePropagation();return}
-   if(n){if(['ArrowUp','KeyW'].includes(e.code))this.select((this.option+n-1)%n);else if(['ArrowDown','KeyS'].includes(e.code))this.select((this.option+1)%n);else if(['Enter','KeyE','Space'].includes(e.code)&&!e.repeat)this.done(this.option);else if(+e.key>=1&&+e.key<=n)this.done(+e.key-1);else return}
+   if(n){if(['ArrowUp','KeyW'].includes(e.code))this.select((this.option+n-1)%n);else if(['ArrowDown','KeyS'].includes(e.code))this.select((this.option+1)%n);else if(['Enter','KeyE','Space'].includes(e.code)&&!e.repeat)this.done(this.option);else if(+e.key>=1&&+e.key<=n)this.done(+e.key-1)
+    // In a shop the last line is Leave: Esc, or ○ on a pad, is that line.
+    else if(e.code==='Escape'&&$('#talk').classList.contains('shop')){if(!e.repeat)this.done(n-1)}else return}
    else if(['Enter','KeyE','Space','KeyF'].includes(e.code)&&!e.repeat)this.done();else return
    e.preventDefault();e.stopImmediatePropagation()},true)
   addEventListener('wheel',e=>{const n=this.choices?.length;if(!n||!this.free||performance.now()-(this.wheelAt||0)<90)return;this.wheelAt=performance.now();this.select((this.option+(e.deltaY>0?1:n-1))%n)},{passive:true})

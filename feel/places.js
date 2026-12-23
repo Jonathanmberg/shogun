@@ -26,6 +26,7 @@ const fresh=(q,...pools)=>{pools=pools.filter(a=>a?.length);const all=pools.flat
 export const chat=(...own0)=>{const f=async(t,q)=>{const v=x=>(x||[]).filter(l=>voiced(l,q.name)),own=v(own0),town=v(small[trust(q.village)]);if(!own.length&&!town.length)return;const a=own.length&&Math.random()<.65?fresh(q,own,town):fresh(q,town,own);await t.say(q.name,a)};f.lines=[...own0,...Object.values(small).flat()];return f}
 const guardRoute=[[-9,0],[9,0],[0,9]]
 import {ladyKnown} from './strength.js'
+import {name as keyName} from './keys.js'
 const bowed=move([[900,'Fixing_Kneeling',.4,.41]],{stay:true,grip:0,fade:.35})
 export function places(land){
  const S=n=>land.map.site(n),fight=land.fight
@@ -201,7 +202,7 @@ export function places(land){
   c.person({name:'Suzu the hunter',look:dress('woman',2,{robe:'#4f5c41'}),dx:2,dz:-3,yaw:1,talk:async(t,q)=>{
    if(state.quests.grove===1&&c.groups.some(g=>g.id==='cutters'&&!g.done))await t.say(q.name,'Four of them. Two with spears by the path. You will hear the knife before you see it.')
    else if(!state.flags.suzu){if(state.quests.grove!==2){await t.say(q.name,'Stand still. You have walked past four people to get here. They are all still watching you.');const i=await t.ask(q.name,'They cut the grove for spears. I cut them for the grove. Help me and I will show you how to see.',['Help her','Not today']);if(i===0){state.quests.grove=1;note('Bamboo Grove','Suzu wants the spear cutters in the Bamboo Grove dead.');c.group('cutters',[['Spearman',14,9],['Spearman',-13,8],['Knife Thrower',12,-13],['Recruit',-12,-10]],{again:99,reward:()=>{state.quests.grove=2;land.hud.toast('Return to Suzu.')}})}}
-    if(state.quests.grove===2){state.flags.suzu=true;await t.say(q.name,'The grove is louder. Good.');if(!has('Eagle Eye')){learn('Eagle Eye',true);t.toast('Learned Eagle Eye. Press V.')}else land.point('Suzu nods once.')}}
+    if(state.quests.grove===2){state.flags.suzu=true;await t.say(q.name,'The grove is louder. Good.');if(!has('Eagle Eye')){learn('Eagle Eye',true);t.toast('Learned Eagle Eye. Press '+keyName('eagle')+'.')}else land.point('Suzu nods once.')}}
    else await t.say(q.name,'Stalks that are cut stay cut. People grow back.')}})
  })
  site('Kirisawa Marshes',c=>{

@@ -5,7 +5,8 @@ import * as THREE from 'three'
 import {moves} from './player.js'
 import {has} from './state.js'
 import {mark} from './prompt.js'
-import {name as keyName} from './keys.js'
+import {name as keyName,onPad} from './keys.js'
+import {faces} from './pad.js'
 
 // ---- tuning ----
 export const MULTI={
@@ -54,8 +55,8 @@ export class Multikill{
  can(){return this.targets().length>=MULTI.least}
  start(){
   const list=this.targets();if(list.length<MULTI.least)return false
-  // Distinct random digits in no order at all: the sequence itself is the order.
-  const pool=[1,2,3,4,5,6,7,8,9];for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}
+  // Distinct random digits in no order at all: the sequence itself is the order. A pad has no digits: there it is nine of its buttons (pad.js).
+  const pool=onPad()?faces():[1,2,3,4,5,6,7,8,9];for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}
   const digits=pool.slice(0,list.length)
   const p=this.player;this.was={rooted:p.rooted,locked:p.locked}
   this.list=list.map((e,i)=>({e,d:digits[i],hit:false}));this.phase='show';this.t=0;this.got=0;this.keyT=0;this.red=0;this.next=0;this.cur=null
@@ -67,10 +68,14 @@ export class Multikill{
  key(ev){
   if(!this.phase)return false
   if(this.phase==='show'||this.phase==='input'){
-   const m=/^(?:Digit|Numpad)([0-9])$/.exec(ev.code||'');if(!m)return true
-   const want=this.list[this.got];if(+m[1]===want.d){want.hit=true;this.got++;this.keyT=0;if(this.got===this.list.length)this.done()}else this.done()
+   const m=/^(?:Digit|Numpad)([0-9])$/.exec(ev.code||'');if(m)this.press(+m[1])
   }
   return true
+ }
+ // One answer: a digit, or the sign of a pad's button.
+ press(d){
+  if(this.phase!=='show'&&this.phase!=='input')return
+  const want=this.list[this.got];if(d===want.d){want.hit=true;this.got++;this.keyT=0;if(this.got===this.list.length)this.done()}else this.done()
  }
  // Input is over: right, wrong or too slow.
  done(){

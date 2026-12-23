@@ -3,7 +3,9 @@
 // every system that asks "was dash pressed, is block held" works unchanged (keys.js names, game.js handlers). Two things
 // are analog and go straight in: the left stick (game.js read(): walk at a small tilt, run at full) and the right stick
 // (cam.turn, the mouse's own path, so every camera clamp still holds).
-// Layout: □ cut, R2 dash, ✕ use, △ block (hold: raise the stance), R3 crouch, R1 finish, L1 sword magic, L2 a man on his knees.
+// Layout (Jonathan, 2026-12-23: "circle will be execution, x dash, block is still triangle, controls like any other game like this"):
+// □ cut, ✕ dash, △ block (hold: raise the stance), ○ finish him, R2 use and talk, L2 a man on his knees, L1 sword magic, R1 change stance (hold: hide your face),
+// R3 crouch, L3 eagle eye, d-pad ← ↑ → the three arts, ↓ what you carry, touchpad map, Options menu.
 import {K,device,setFamily,onPad,padName,name as keyName} from './keys.js'
 
 const DZ=.15,TRIG_ON=.2,TRIG_OFF=.12,HOLD=.45,REPEAT0=.34,REPEAT=.085
@@ -37,43 +39,58 @@ function mouse(type,button){const f=window.feel,el=f?.canvas||document.body,e=ne
 // ---- where we are: playing, or a screen that wants arrows and Enter
 const vis=s=>{const e=document.querySelector(s);return !!e&&!e.hidden}
 export function mode(){
- const f=window.feel;if(!f||vis('#title'))return 'ui'
+ const f=window.feel;if(!f||vis('#title')||vis('#endcard')||vis('#strike'))return 'ui'
  if(f.pause?.open||f.menu?.open||f.hud?.next&&!f.hud.free||f.land?.reading||f.film?.on)return 'ui'
  return 'game'
 }
 
 // ---- per button: what it sent, so a release always matches its press even if the screen changed in between.
 const down=new Map() // button -> {t, mode, up:fn, held:fn(dt,t), fired}
-let sneakOn=false,last=0,stickDir=null,uiDir=null,uiT=0,turnT=0,lostAt=0,pausedByUs=false,rumbleWrapped=false
+let sneakOn=false,was='ui',picked=false,stickDir=null,uiDir=null,uiT=0,turnT=0,lostAt=0,pausedByUs=false,rumbleWrapped=false
 function release(i){const s=down.get(i);if(!s)return;down.delete(i);s.up?.()}
-function releaseAll(){for(const i of [...down.keys()])release(i);setStick(null);if(sneakOn){sneakOn=false;key('keyup',K.sneak)}pad.x=pad.y=pad.tilt=pad.rx=pad.ry=0}
+function letGo(){for(const i of [...down.keys()])release(i);setStick(null);pad.x=pad.y=pad.tilt=pad.rx=pad.ry=0}
+function releaseAll(){letGo();if(sneakOn){sneakOn=false;key('keyup',K.sneak)}}
 
 // A tap that turns into something else when held: tap fires on release, hold fires once at HOLD seconds.
 const tapHold=(onTap,onHold)=>({held(dt,t){if(!this.fired&&t>=HOLD){this.fired=true;onHold()}},up(){if(!this.fired)onTap()}})
-const plain=code=>({start(){key('keydown',code)},up(){key('keyup',code)}})
+const plain=code=>({start(){key('keydown',code)},up(){key('keyup',code)}}),once=(...c)=>({start(){tap(...c)}})
 
+// What Multikill writes over their heads for a pad, and the button that answers it (multikill.js). As many as it can ask for.
+const FACE=[[B.left,'tech1'],[B.up,'tech2'],[B.right,'tech3'],[B.down,'item'],[B.square,'attack'],[B.triangle,'block'],[B.circle,'back'],[B.cross,'ok'],[B.r1,'next']]
+export const faces=()=>FACE.map(([,a])=>padName(a))
 function gameButton(i){
- const f=window.feel
+ const f=window.feel,hud=f?.hud,multi=f?.fight?.multi
+ if(i===B.home)return {start:halt}
+ if(multi?.on){const n=FACE.find(q=>q[0]===i);return n?{start(){multi.press(padName(n[1]))}}:null}
+ // You lie dead: ✕ gets you up.
+ if(f?.player?.dead)return i===B.cross||i===B.r2?plain(K.interact):i===B.options?tapHold(()=>tap(K.menu),()=>tap('Escape')):null
+ // Two men talking before they fight (stare.js): ✕ ends it as the cut does.
+ if(f?.land?.stare?.on&&i===B.cross)return {start(){mouse('mousedown',0)},up(){mouse('mouseup',0)}}
+ // A talk you can walk out of: the d-pad picks, ✕ takes it or goes on, the stick still walks.
+ if(hud?.free&&hud.next){if(i===B.cross)return once('Enter');if(hud.choices&&(i===B.up||i===B.down))return once(i===B.up?'ArrowUp':'ArrowDown')}
+ // The two answers over a man on his knees: their own buttons work at once. ✕ is a dash until the d-pad has picked one, so nobody answers by dashing.
+ if(!vis('#mercy'))picked=false
+ else if(i===B.up||i===B.down)return {start(){picked=true;tap(i===B.up?'ArrowUp':'ArrowDown')}}
+ else if(i===B.cross&&picked)return {start(){picked=false;tap('Enter')}}
  switch(i){
-  case B.r2:return plain(K.dash)
-  case B.cross:return plain(K.interact)
-  case B.r1:return plain(K.finish)
+  case B.cross:return plain(K.dash)
+  case B.r2:return plain(K.interact)
+  case B.circle:return plain(K.finish)
   case B.l2:return plain(K.rift)
   case B.l3:return plain(K.eagle)
-  // A choice in a talk you can walk out of: the d-pad picks, ✕ takes it, the stick still walks.
-  case B.up:return f?.hud?.free&&f.hud.choices||vis('#mercy')?{start(){tap('ArrowUp')}}:plain(K.tech2)
+  case B.up:return plain(K.tech2)
   case B.left:return plain(K.tech1)
   case B.right:return plain(K.tech3)
   case B.square:return {start(){mouse('mousedown',0)},up(){mouse('mouseup',0)}}
   // △: block at once; still held after a moment, the sword rises (the right mouse button's stance). Letting go then is not a second block.
   case B.triangle:return {start(){key('keydown',K.block)},held(dt,t){if(!this.poised&&t>.18){this.poised=true;mouse('mousedown',2)}},up(){if(this.poised){const p=window.feel?.player;if(p&&p.poisedAt<.18)p.poisedAt=.18;mouse('mouseup',2)}key('keyup',K.block)}}
-  case B.circle:return tapHold(()=>tap(K.stance),()=>tap(K.hide))
+  case B.r1:return tapHold(()=>tap(K.stance),()=>tap(K.hide))
   case B.l1:return tapHold(()=>tap(K.magic),()=>tap(K.magic,{shift:true}))
-  case B.down:if(f?.hud?.free&&f.hud.choices||vis('#mercy'))return {start(){tap('ArrowDown')}};return tapHold(()=>tap(K.item),()=>{dispatchEvent(new WheelEvent('wheel',{deltaY:100}));this_repeat(B.down)})
+  case B.down:return tapHold(()=>tap(K.item),()=>{dispatchEvent(new WheelEvent('wheel',{deltaY:100}));this_repeat(B.down)})
   case B.share:case B.touch:return tapHold(()=>tap(K.map),()=>tap(K.camera))
   case B.options:return tapHold(()=>tap(K.menu),()=>tap('Escape'))
   // R3: crouch on, crouch off (RDR2). The Shift key stays down while crouched.
-  case B.r3:return {start(){sneakOn=!sneakOn;key(sneakOn?'keydown':'keyup',K.sneak)}}
+  case B.r3:return {start(){sneakOn=!(sneakOn&&f?.held?.has(K.sneak));key(sneakOn?'keydown':'keyup',K.sneak)}}
  }
  return null
 }
@@ -82,19 +99,24 @@ function this_repeat(i){const s=down.get(i);if(!s)return;s.every=.5;s.held=funct
 
 function uiButton(i){
  const f=window.feel,menu=f?.menu,tab=menu?.open?menu.tab:-1
+ // A letter in your hands: ✕ or ○ puts it down, △ goes where it leads. (Never ✕: that would change what you are after by reflex.)
+ if(f?.land?.reading)return [B.cross,B.circle,B.options].includes(i)?once('Escape'):i===B.triangle?once('KeyF'):null
+ // The golden pictures: ✕ turns to the next. ○ or Options held leaves all of them, so a thumb at rest never throws the story away.
+ if(f?.film?.on)return i===B.cross?once('Enter'):i===B.circle||i===B.options?tapHold(()=>{},()=>tap('Escape')):null
+ // The mark that closes in at the anvil: any of the four.
+ if(vis('#strike'))return [B.cross,B.circle,B.square,B.triangle].includes(i)?once('Enter'):null
+ // The map: the d-pad goes from point to point.
+ if(tab===1&&i>=B.up&&i<=B.right)return {start(){menu.chart.jump(i===B.right?1:i===B.left?-1:0,i===B.down?1:i===B.up?-1:0)}}
  switch(i){
   case B.cross:return {start(){tap('Enter')}}
   case B.circle:return {start(){tap('Escape')}}
   case B.l1:return tab>=0?{start(){tap('KeyQ')}}:null
   case B.r1:return tab>=0?{start(){tap('KeyE')}}:null
-  // Gear: △ is the next look of the First Shogun's armor. Arts: □ △ R2 put the art in slot 1 2 3. Map: △ takes the mark away, L2/R2 zoom.
-  case B.square:return tab===4?{start(){tap('Digit1')}}:null
-  case B.triangle:return tab===4?{start(){tap('Digit2')}}:tab===0?{start(){tap('Period')}}:tab===1?{start(){tap('KeyX')}}:null
-  case B.r2:return tab===4?{start(){tap('Digit3')}}:tab===1?{start(){tap('Equal')},held(dt,t){if(t>.3&&(this.z=(this.z||0)+dt)>.12){this.z=0;tap('Equal')}}}:null
-  case B.l2:return tab===1?{start(){tap('Minus')},held(dt,t){if(t>.3&&(this.z=(this.z||0)+dt)>.12){this.z=0;tap('Minus')}}}:null
+  // Gear: △ is the next look of the First Shogun's armor. Map: △ takes the mark away; L2 and R2 zoom (poll, as far as you press them).
+  case B.triangle:return tab===0?{start(){tap('Period')}}:tab===1?{start(){tap('KeyX')}}:null
   case B.share:case B.touch:return tab>=0?{start(){tap(K.map)}}:null
-  // Options leaves any screen: the menu, the pause (with its pages), a scene (skip).
-  case B.options:return {start(){if(menu?.open)tap(K.menu);else if(f?.pause?.open)f.pause.toggle(false);else if(f?.film?.on)tap('Escape')}}
+  // Options leaves the menu and the pause, with whatever page is open in it.
+  case B.options:return {start(){if(menu?.open)tap(K.menu);else if(f?.pause?.open)f.pause.toggle(false)}}
  }
  return null
 }
@@ -139,6 +161,22 @@ function notice(on){
  n.hidden=!on
 }
 
+// ---- something else is in front. On a Mac the PS button can open the Games folder over the game: the fight waits, and the buttons belong to
+// whatever is in front now. You stay crouched.
+let behind=false,haltAt=-1e9
+function halt(){const f=window.feel,n=performance.now();if(!onPad()||!f||n-haltAt<400||mode()!=='game'||f.land?.staged||f.hud?.talking)return;haltAt=n;tap('Escape')}
+addEventListener('blur',()=>{behind=true;if(onPad()){letGo();halt()}})
+
+// ---- the screen stays on. A computer does not count a pad as somebody being there, and would go dark in the middle of a fight.
+const REST=600 // seconds after the last button before it may sleep again
+let lock=null,asking=false,lastTouch=-1e9
+function awake(){
+ const on=onPad()&&performance.now()-lastTouch<REST*1000&&!document.hidden
+ if(on&&!lock&&!asking&&navigator.wakeLock){asking=true;navigator.wakeLock.request('screen').then(l=>{lock=l;l.addEventListener('release',()=>{if(lock===l)lock=null})}).catch(()=>{}).finally(()=>{asking=false})}
+ else if(!on&&lock){const l=lock;lock=null;l.release().catch(()=>{})}
+}
+setInterval(awake,2000)
+
 // ---- rumble: light, a hit taken or a finisher, never anything else
 export function rumble(strong=.35,weak=.25,ms=140){
  if(!padOpts.rumble||!onPad())return;const g=list().find(g=>g.index===pad.index);try{g?.vibrationActuator?.playEffect?.('dual-rumble',{duration:ms,strongMagnitude:strong,weakMagnitude:weak})}catch{}
@@ -162,13 +200,23 @@ export function poll(dt=1/60){
  pad.id=g.id
  const ax=g.axes||[],bt=g.buttons||[],[lx,ly,lt]=dead(ax[0]||0,ax[1]||0),[rx,ry,rt]=dead(ax[2]||0,ax[3]||0)
  const pressed=i=>{const b=bt[i];if(!b)return false;const v=typeof b==='object'?b.value??(b.pressed?1:0):b,was=down.has(i);if(i===B.l2||i===B.r2)return v>(was?TRIG_OFF:TRIG_ON);return typeof b==='object'?!!b.pressed||v>.5:v>.5}
+ if(behind){
+  if(!document.hasFocus()){if(down.size||stickDir)letGo();halt();return}
+  // You are back. What you still hold closed the other window: it is no press in here.
+  behind=false;was='ui';for(let i=0;i<bt.length;i++)if(pressed(i))down.set(i,{t:0})
+ }
  let touched=lt>0||rt>0
  for(let i=0;i<bt.length;i++)if(pressed(i))touched=true
  // A pad family chosen in Options wins over the guess from the pad's name.
  if(touched&&!choosing())setFamily(['ps','xbox'].includes(localStorage.getItem('controls.pad'))?localStorage.getItem('controls.pad'):family(g.id))
  if(!onPad()&&!touched){pad.x=pad.y=pad.tilt=pad.rx=pad.ry=0;return}
+ if(touched)lastTouch=performance.now()
  if(f?.cam)f.cam.pad=onPad()
  const m=mode()
+ // The menu and the pause make the game forget what was held. You were crouched, so you still are; you do not lie down dead crouched.
+ if(sneakOn&&f?.player?.dead){sneakOn=false;key('keyup',K.sneak)}
+ if(m==='game'&&was==='ui'&&sneakOn&&!f?.held?.has(K.sneak))key('keydown',K.sneak)
+ was=m
  // buttons
  for(let i=0;i<bt.length;i++){
   const on=pressed(i),s=down.get(i)
@@ -189,10 +237,15 @@ export function poll(dt=1/60){
   }else turnT=0
  }else{
   if(stickDir)setStick(null);pad.x=pad.y=pad.tilt=pad.rx=pad.ry=0
-  const nx=dpx||(Math.abs(lx)>.5?Math.sign(lx):0),ny=dpy||(Math.abs(ly)>.5?Math.sign(ly):0)
-  uiNav(nx,ny,dt)
+  const menu=f?.menu,reading=!!f?.land?.reading,chart=menu?.open&&menu.tab===1&&!reading?menu.chart:null,trig=i=>{const b=bt[i];return typeof b==='object'?b?.value||0:b||0}
+  // The map: the stick moves the cross, and the triggers bring it closer as hard as you press.
+  if(chart){uiDir=null;if(lt)chart.glide(lx,ly,dt);else chart.settle(dt);const z=trig(B.r2)-trig(B.l2);if(Math.abs(z)>.06)chart.zoom(Math.exp(z*2.1*dt),chart.cross||undefined)}
+  // Nothing to walk through while a picture is up or a letter is open (there both sticks turn the sheet).
+  else if(f?.film?.on||vis('#strike')||reading)uiDir=null
+  else{const nx=dpx||(Math.abs(lx)>.5?Math.sign(lx):0),ny=dpy||(Math.abs(ly)>.5?Math.sign(ly):0);uiNav(nx,ny,dt)}
   // The right stick scrolls a long page (the controls list, a journal entry, a letter).
-  if(Math.abs(ry)>0){const el=[...document.querySelectorAll('#pause section,#menu .about,#menu .paths,#talk.letter,#inspect')].find(e=>e.offsetParent&&e.scrollHeight>e.clientHeight+2);if(el)el.scrollTop+=ry*900*dt}
+  const roll=ry||(reading?ly||dpy*.7:0)
+  if(roll){const el=[...document.querySelectorAll('#letter .paper,#pause section,#menu .about,#menu .paths,#inspect,.withopts .opts')].find(e=>e.offsetParent&&e.scrollHeight>e.clientHeight+2);if(el)el.scrollTop+=roll*900*dt}
  }
  if(f?.cam)f.cam.pad=onPad()
 }
@@ -209,7 +262,6 @@ document.head.append(Object.assign(document.createElement('style'),{textContent:
 body.pad,body.pad *{cursor:none!important}
 #padlost{position:fixed;left:50%;top:38%;transform:translateX(-50%);z-index:60;padding:16px 30px;background:#060b0cf2;border:1px dotted #7b8884;text-align:center;pointer-events:none}
 #padlost b{display:block;font-weight:400;font-size:18px;letter-spacing:1px;color:#f0e2b4}#padlost span{display:block;margin-top:4px;font-size:13px;color:#b9b3a3}
-body.pad #page.map .sheet::after{content:"+";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:26px;color:#f0e2b4;text-shadow:0 0 6px #000;pointer-events:none}
 `}))
 
 // Its own loop, so the title, menus and pause (where the game loop rests) answer the pad too.

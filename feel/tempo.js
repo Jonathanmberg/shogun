@@ -6,6 +6,7 @@
 import {parried,hop,blows} from './enemy.js'
 import {pose} from './stances.js'
 import {back,feet} from './schools.js'
+import {EARLY,ease} from './early.js'
 const rnd=(a,b)=>a+(b-a)*Math.random(),BACK=4.3
 // What each guard promises. high: a red blow is in it (dash). point: a blue one (block late). tail and side: ordinary cuts (block).
 export const guardOf=list=>{const b=list.find(b=>b.red&&!b.parry)||list.find(b=>b.parry);return !b?(list.length>2?'side':'tail'):b.parry?'point':'high'}
@@ -38,7 +39,7 @@ export function tempo(e,fight,{haste=1.2,strings=[2,3],tired=.8,rest=[.05,.22],h
   if(!list||e.away_||e.stalking)return
   // Straight out of the clash he does not take a guard first (bounty.js).
   if(e.hot_||!fresh&&far()<4.2){const h=e.hot_;e.hot_=fresh=false;if(h)e.cross_=far()>2.4;return e.begin(list)}
-  fresh=false;g={t:0,list,guard:guardOf(list),hold:rnd(...hold),ph:e.phase_}
+  fresh=false;g={t:0,list,guard:guardOf(list),hold:rnd(...hold)*(1+EARLY.hold*ease(e)),ph:e.phase_}
   if(far()<3.3){e.stand_=null;back(e,away(),far(),hop)}
  }
  // His own feet while he holds it.
@@ -63,7 +64,7 @@ export function tempo(e,fight,{haste=1.2,strings=[2,3],tired=.8,rest=[.05,.22],h
   // Scenes take him out of the fight. Nothing here touches him then.
   if(!e.aware||e.sig_){was=false;return}
   const now=!!e.pattern||e.attacking;if(!now)e.cross_=false
-  if(was&&!now&&(e.opened||--left<=0)){if(!e.opened&&!e.move)e.stun(tired/.65);left=pick();fresh=true;e.wait=rnd(.05,.25)}
+  if(was&&!now&&(e.opened||--left<=0)){if(!e.opened&&!e.move)e.stun(tired*(1+EARLY.hold*ease(e))/.65);left=pick();fresh=true;e.wait=rnd(.05,.25)}
   was=now
   // His answer to a cut he turned aside (duel.js has its own).
   if(!e.duel&&e.counter_>0&&(e.counter_-=dt)<=0&&!e.pattern&&!e.attacking&&!e.away_&&!P.dead){e.counter_=0;g=null;e.stand_=null;e.begin([blows.cutA(.5)])}

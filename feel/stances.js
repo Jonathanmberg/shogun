@@ -61,7 +61,7 @@ document.head.append(Object.assign(document.createElement('style'),{textContent:
 #pause section.stances p{display:flex;align-items:center;gap:14px;margin:12px 0}
 #pause section.stances p i{font:400 24px/1 "Noto Serif JP","Hiragino Mincho ProN",serif;font-style:normal;width:28px;text-align:center;color:#e9e4d2}
 #pause section.stances p span{flex:1;display:block}#pause section.stances p span b{display:block;font-weight:400;color:#f2eee2}#pause section.stances p span small{display:block;color:#a39b88;font-size:12px;margin-top:2px}
-#pause section.stances p.locked{opacity:.45}#pause section.stances p button{min-width:86px}#pause section.stances p.on button{border-color:#e4b65c;color:#e4b65c}
+#pause section.stances p.locked{opacity:.45}#pause section.stances p button{min-width:86px}#pause section.stances p.on button{border-color:#e4b65c;color:#e4b65c}#pause section.stances p button{padding:6px 14px;text-align:center}#pause section.stances p button.at{box-shadow:inset 0 0 0 1px #f2eee2;color:#f2eee2}
 `}))
 export function show(swapped){
  let el=document.querySelector('#stance')
@@ -70,13 +70,20 @@ export function show(swapped){
  if(swapped){el.classList.remove('swap');void el.offsetWidth;el.classList.add('swap')}
 }
 // Pause > Stances.
+// Its keys (pause.js): up and down choose among those you know, Enter puts one on.
 export function page(box,toast){
+ let at=current()
  const draw=()=>{
   box.innerHTML='<h3>Stances</h3>'+STANCES.map(s=>{const ok=unlocked(s.id),on=current()===s.id
-   return `<p class="${ok?'':'locked'} ${on?'on':''}"><i>${s.sign||'·'}</i><span><b>${s.name}</b><small>${ok?s.text:'Locked. '+s.how}</small></span>${ok?`<button data-st="${s.id}">${on?'Worn':'Take it'}</button>`:''}</p>`}).join('')+`<p><span><small>${keyName('stance')} changes stance in play.</small></span></p>`
+   return `<p class="${ok?'':'locked'} ${on?'on':''}"><i>${s.sign||'·'}</i><span><b>${s.name}</b><small>${ok?s.text:'Locked. '+s.how}</small></span>${ok?`<button data-st="${s.id}"${s.id===at?' class="at"':''}>${on?'Worn':'Take it'}</button>`:''}</p>`}).join('')+`<p><span><small>${keyName('stance')} changes stance in play.</small></span></p>`
  }
- box.onclick=e=>{const b=e.target.closest('button[data-st]');if(!b)return;e.stopPropagation();if(equip(b.dataset.st)){save();toast?.(byId[b.dataset.st].name+' stance.');draw()}}
+ const take=id=>{at=id;if(equip(id)){save();toast?.(byId[id].name+' stance.')}draw()}
+ box.onclick=e=>{const b=e.target.closest('button[data-st]');if(!b)return;e.stopPropagation();take(b.dataset.st)}
  draw()
+ return {key(e){const l=owned(),i=Math.max(0,l.findIndex(s=>s.id===at)),d=['ArrowUp','KeyW'].includes(e.code)?-1:['ArrowDown','KeyS'].includes(e.code)?1:0
+  if(d){at=l[(i+d+l.length)%l.length].id;draw();return true}
+  if(['Enter','Space','KeyE'].includes(e.code)){if(at!==current())take(at);return true}
+  return false}}
 }
 // ---- the pose ----
 // Each guard, relative to his feet and facing (x: his left, y: up, d: forward), in meters for a man of size 1.

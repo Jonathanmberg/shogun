@@ -64,7 +64,7 @@ export class World{
  deckAt(x,z){let best=null;for(const d of this.decks){const dx=x-d.x,dz=z-d.z,c=Math.cos(d.a),s=Math.sin(d.a);if(Math.abs(dx*c-dz*s)<d.hx&&Math.abs(dx*s+dz*c)<d.hz&&(!best||d.y>best.y))best=d}return best}
  open(x,z){return !!this.deckAt(x,z)||this.map.open(x,z)}
  // Is there something solid between two points?
- hidden(a,b,tall=0){const n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/.5);for(let i=1;i<n;i++){const x=a.x+(b.x-a.x)*i/n,z=a.z+(b.z-a.z)*i/n;for(const s of this.solids.get(Math.floor(x/8)+','+Math.floor(z/8))||[]){if(tall&&!s.tall)continue;const dx=x-s.x,dz=z-s.z;if(s.r!==undefined?Math.hypot(dx,dz)<s.r:(()=>{const c=Math.cos(s.a||0),q=Math.sin(s.a||0);return Math.abs(dx*c-dz*q)<s.hx&&Math.abs(dx*q+dz*c)<s.hz})())return true}}return false}
+ hidden(a,b,tall=0){const n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/.5);for(let i=1;i<n;i++){const x=a.x+(b.x-a.x)*i/n,z=a.z+(b.z-a.z)*i/n;for(const s of this.solids.get(Math.floor(x/8)+','+Math.floor(z/8))||[]){if(s.low||tall&&!s.tall)continue;const dx=x-s.x,dz=z-s.z;if(s.r!==undefined?Math.hypot(dx,dz)<s.r:(()=>{const c=Math.cos(s.a||0),q=Math.sin(s.a||0);return Math.abs(dx*c-dz*q)<s.hx&&Math.abs(dx*q+dz*c)<s.hz})())return true}}return false}
  // Would somebody this wide be standing in a house, a fence, a cart?
  inside(x,z,r){for(const s of this.solids.get(Math.floor(x/8)+','+Math.floor(z/8))||[]){const dx=x-s.x,dz=z-s.z;if(s.r!==undefined){const m=s.r+r;if(dx*dx+dz*dz<m*m)return true;continue}const c=Math.cos(s.a||0),q=Math.sin(s.a||0);if(Math.abs(dx*c-dz*q)<s.hx+r&&Math.abs(dx*q+dz*c)<s.hz+r)return true}return false}
  // ---- solid things ----

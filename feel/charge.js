@@ -3,6 +3,7 @@
 // Nothing else fills it: no hits, no blocks, no dodges. Nothing empties it either: not time, not death, not leaving the game.
 import {state,has} from './state.js'
 import {stanceMul} from './stances.js'
+import {name as keyName} from './keys.js'
 export const CHARGE={
  kills:8,     // lives one Q costs
  captain:2,   // a captain counts for this many
@@ -19,8 +20,8 @@ export const paid=n=>{state.charge=Math.min(need(),(state.charge||0)+n)}
 // ---- under your health: one stroke for every life ----
 let was=''
 export function drawCharge(el,streak,near){
- const n=need(),on=Math.floor(charge()+1e-6),all=on>=n,k=n+'|'+on+'|'+(streak>2?streak:'')+'|'+(!on&&!near)
+ const n=need(),on=Math.floor(charge()+1e-6),all=on>=n,q=keyName('finish'),k=q+'|'+n+'|'+on+'|'+(streak>2?streak:'')+'|'+(!on&&!near)
  if(k===was)return;was=k
  if(el.childElementCount!==n+2){el.innerHTML='<b>Q</b>'+'<i>/</i>'.repeat(n)+'<span></span>'}
- el.hidden=false;el.classList.toggle('off',!on&&!near&&!(streak>2));el.classList.toggle('full',all);[...el.querySelectorAll('i')].forEach((x,i)=>x.classList.toggle('on',i<on));el.lastChild.textContent=streak>2?'×'+streak:''
+ el.hidden=false;if(el.firstChild.textContent!==q)el.firstChild.textContent=q;el.classList.toggle('off',!on&&!near&&!(streak>2));el.classList.toggle('full',all);[...el.querySelectorAll('i')].forEach((x,i)=>x.classList.toggle('on',i<on));el.lastChild.textContent=streak>2?'×'+streak:''
 }
