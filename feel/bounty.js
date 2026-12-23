@@ -56,7 +56,7 @@ export function bounties(land){
    const v=P.vel&&Math.hypot(P.vel.x,P.vel.z)>.5?Math.atan2(P.vel.x,P.vel.z):P.yaw
    for(const d of [24,20,28])for(const o of [0,.3,-.3,.6,-.6,1,-1]){const a=v+o,X=P.pos.x+Math.sin(a)*d,Z=P.pos.z+Math.cos(a)*d;if(x==null&&world.open(X,Z)&&E.ground(X,Z,5,2)&&Math.abs(world.height(X,Z)-P.pos.y)<2.5){x=X;z=Z}}
    if(x==null)return null}
-  const F=state.flags,n=F.bounties||0,old=(state.scarred||=[]).findIndex(b=>b.at<=(state.played||0)),b=old>=0&&(land.scarred_||Math.random()<.65)?state.scarred.splice(old,1)[0]:null,e=fight.spawn(rank(n,b),x,z,{aware:false,danger:0});e.bounty=true;e.back_=b;e.look_=b?b.look:n;e.noCounter=true;e.draw(false);e.guard=0
+  const F=state.flags,n=F.bounties||0,old=(state.scarred||=[]).findIndex(b=>b.at<=(state.played||0)),b=old>=0&&(land.scarred_||Math.random()<.65)?state.scarred.splice(old,1)[0]:null,e=fight.spawn(rank(n,b),x,z,{aware:false,danger:0});e.bounty=true;e.back_=b;e.kind_=b?b.look:n;e.noCounter=true;e.draw(false);e.guard=0
   e.damage=b=>(b?.big?1.35:1)*(.9+.05*level())+.3*danger(x,z)
   // What he carries: the next island you do not know about.
   const id=ISLE_LETTERS.find(i=>!F['paper:'+i]&&!F['drop:'+i]);e.owner_={id:id?'(order) '+id:'bounty',key:'clear:bounty',members:[e],reward(){}}
@@ -70,10 +70,10 @@ export function bounties(land){
   if(on){if(on.e.aware||on.own||duel)return null;const i=fight.enemies.indexOf(on.e);if(i>=0){on.e.remove();fight.enemies.splice(i,1)}state.flags.bountyAt=(state.played||0)+120;on=null}
   const e=fight.spawn({...rank(0),captain:false,...o.rank,hp:o.exact||Math.round((o.rank?.hp||9)*1.8+2*level())},x,z,{aware:false,danger:0});e.bounty=e.waits_=true;e.noCounter=true;e.draw(false);e.guard=0;e.damage=()=>o.damage||.6;e.owner_={id:'waits',key:'clear:waits',members:[e],reward(){}}
   e.patrol=function(dt){const d=flat(P.pos.clone().sub(this.pos)),near=d.length()<26;this.locomote(dt,{dir:this.dir,speed:0,run:0,sneak:0},near?Math.atan2(d.x,d.z):this.yaw,.12)}
-  on={e,n:0,t:0,said:true,id:null,own:o.own};return e}
+  land.lastcut?.arm(e,{quick:true});on={e,n:0,t:0,said:true,id:null,own:o.own};return e}
  const speak=text=>voiced(text,'Bounty Hunter')?voice({who:'Bounty Hunter',label:'Samurai',text}):Promise.resolve()
  // Which of them he is: the look he was given, or (a man who waits) the first.
- const kindOf=(e,n)=>Number.isInteger(e.look_)?e.look_:Number.isInteger(n)?n:0
+ const kindOf=(e,n)=>Number.isInteger(e.kind_)?e.kind_:Number.isInteger(n)?n:0
  // ---- the two of you ----
  // Which side to look from: the one with the least standing between the lens and the two of you, now and after the cut.
  const sideOf=(yaw,mid,far)=>{let best=90,low=1e9;for(const q of [90,-90]){const a=yaw+q*Math.PI/180,c=new V(mid.x+Math.sin(a)*far,P.pos.y+2,mid.z+Math.cos(a)*far);let n=Math.max(0,world.height(c.x,c.z)-P.pos.y-1.2)*2
@@ -97,7 +97,7 @@ export function bounties(land){
   if(o.at)mid.set(o.at.x,0,o.at.z).lerp(P.pos.clone().lerp(e.pos,.5).setY(0),.35)
   // A step to the marks is not seen. More than a step is a cut in the film, never a man who jumps.
   const was=P.pos.clone(),his=e.pos.clone();e.stop?.(.1);P.pos.copy(mid).addScaledVector(d,-gap/2);e.pos.copy(mid).addScaledVector(d,gap/2);for(const q of [P,e]){q.pos.y=world.height(q.pos.x,q.pos.z);q.sure=null;q.lift=0;for(const c of q.cloths)c.first=true}
-  e.speed=0;e.aware=false;e.wait=9;e.fixed=false;land.trail_=P.pos.clone();start({e,n:o.n??1,boss:o,t:0,said:true,cut:was.distanceTo(P.pos)>.7||his.distanceTo(e.pos)>.9});return true}
+  e.speed=0;e.aware=false;e.wait=9;e.fixed=false;land.trail_=P.pos.clone();start({e,n:o.n??1,boss:o,t:0,said:true,cut:o.cut||was.distanceTo(P.pos)>.7||his.distanceTo(e.pos)>.9});return true}
  // The fight that follows is counted from what he has left, and after a won clash he does not wait: he comes round with the blade.
  const on_=(e,D,won)=>{D.boss.done?.(won);if(e.dead!==undefined)return;if(e.parts){if(!e.low)e.phase_=1;e.parts()}if(won){e.hot_=true;e.wait=.1}}
  const PI_=Math.PI,torn=move([[.34,'Hit_Chest',0,.33],[.7,'Idle_No_Loop',.1,.8]],{grip:0,fade:.04,reel:true})
@@ -108,7 +108,7 @@ export function bounties(land){
   if(duel.lit!==null&&now-duel.lit<=BOUNTY.window*(state.sword==='Mumei'?1.5:1))win();else lose(duel.lit===null)}
  const release_=()=>{star.visible=false;P.refuse=P.rooted=P.noDraw=false;P.onRefuse=null;P.stop(.06);document.body.classList.remove('standoff')}
  const win=()=>{
-  const {e}=duel,D=duel,B=!!D.boss;D.over=true;release_();D.won=true;D.shot.cut=false
+  const {e}=duel,D=duel,B=!!D.boss;D.over=true;release_();D.won=true;D.shot.cut=false;e.measured_=!B
   // You go through him and past him. The picture goes to where the two of you meet and stays there, so the cut and the fall are both in it.
   {const d=flat(e.pos.clone().sub(P.pos)).normalize(),s=D.shot;s.at=e.pos.clone().addScaledVector(d,.35).setY(e.pos.y+.4);s.pull=B?.13:.09;s.distance=B?10.4:8.8}
   // One cut, through and past. Then nothing: both of you stand with your backs to each other. Then he bleeds, and he turns round.
@@ -119,7 +119,7 @@ export function bounties(land){
   // heel in it, he bleeds meanwhile, and he is already coming round. On the road the two of you do stand there: that one he loves.
   if(B){fight.later(.17,()=>{if(P.move===through)P.reach(1.2,d,P.t,P.t+.42)});fight.later(.4,()=>{if(P.move===through)P.goal=Math.atan2(e.pos.x-P.pos.x,e.pos.z-P.pos.z)})}
   else fight.later(.3,()=>{if(e.dead!==undefined)return;P.ready();P.play(past)})
-  fight.later(B?.34:1.15,()=>{if(e.dead!==undefined)return;const at=fight.chest(e);e.hp=Math.max(.5,e.hp-(D.boss?Math.min(e.max*(D.boss.take??.325),e.hp*.5):e.max*.5));e.fx.flash.value=1;e.play(torn);if(B)e.reach(.8,d.clone().negate(),0,.3);fx.burst(at,{count:80,color:'#ff3b2e',speed:5.5,up:.8,dir:d});fx.slash(at,.9,{length:3,width:.14,color:'#ff6a50',life:.3});sfx.play('blood',{at:e});hud.boss(e,D.boss?.s)})
+  fight.later(B?.34:1.15,()=>{e.measured_=false;if(e.dead!==undefined)return;const at=fight.chest(e);e.hp=Math.max(.5,e.hp-(D.boss?Math.min(e.max*(D.boss.take??.325),e.hp*.5):e.max*.5));e.fx.flash.value=1;e.play(torn);if(B)e.reach(.8,d.clone().negate(),0,.3);fx.burst(at,{count:80,color:'#ff3b2e',speed:5.5,up:.8,dir:d});fx.slash(at,.9,{length:3,width:.14,color:'#ff6a50',life:.3});sfx.play('blood',{at:e});hud.boss(e,D.boss?.s)})
   fight.later(B?.68:2.1,()=>{if(P.move===past)P.stop(.2);P.safe=B?.65:.8;if(!B||P.move===through||!P.move)P.goal=Math.atan2(e.pos.x-P.pos.x,e.pos.z-P.pos.z);end();if(e.dead===undefined)B?on_(e,D,true):stand(e)})
  }
  // Too early, or too late: the blades meet in the middle and nobody is cut.
@@ -146,10 +146,10 @@ export function bounties(land){
  const kill=fight.onKill;fight.onKill=e=>{kill?.(e);if(!e.bounty)return;if(e.waits_){const o=on;if(o?.e===e){on=null;o.own?.(e)}return}const F=state.flags;F.bounties=(F.bounties||0)+1;F.bountyAt=later();const c=30+10*F.bounties;state.coins+=c;hud.float('+'+c+' coins');if(!on?.id&&give('Star Iron'))hud.float('Star Iron');on=null
   // Cut down is not always dead. Only an execution is sure.
   if(!(fight.doomed===e&&P.move===moves.execute)&&Math.random()<.35)scar(e);changed();save()}
- const scar=(e,more=0)=>{(state.scarred||=[]).push({look:e.look_||0,scars:Math.min(3,(e.back_?.scars||0)+1+more),at:(state.played||0)+rnd(600,1300)});while(state.scarred.length>4)state.scarred.shift()}
+ const scar=(e,more=0)=>{(state.scarred||=[]).push({look:e.kind_||0,scars:Math.min(3,(e.back_?.scars||0)+1+more),at:(state.played||0)+rnd(600,1300)});while(state.scarred.length>4)state.scarred.shift()}
  const spared=(e,shamed)=>{const F=state.flags;F.bounties=(F.bounties||0)+1;F.bountyAt=later();on=null;if(!shamed||Math.random()<.7)scar(e,shamed?1:0);else (state.brokenMen||=[]).push({name:'The samurai',color:'#5a4a2a',at:0})
   if(e.owner_?.id?.startsWith('(order)'))land.paper?.(e.owner_.id.slice(8),'He drops what he carried and goes.')}
- land.bounty={clash,come,wait,spared,scar,get on(){return on},get duel(){return duel},press,BOUNTY}
+ land.bounty={clash,sideOf,come,wait,spared,scar,get on(){return on},get duel(){return duel},press,BOUNTY}
  let look=3
  land.systems.push(dt=>{
   {const q=hud.foe;if(q?.bounty&&(q.dead!==undefined||q.kneels||P.dead||!q.aware||!fight.enemies.includes(q)||q.pos.distanceTo(P.pos)>45))hud.boss(null)}
@@ -164,6 +164,8 @@ export function bounties(land){
    return}
   if(on){
    const {e}=on;if(duel?.boss)return;if(e.dead!==undefined||!fight.enemies.includes(e)){on=null;return}
+   // He is dying in his own picture (lastcut.js): nothing wakes him.
+   if(e.dying_)return
    const d=e.pos.distanceTo(P.pos);if(d>75&&!e.aware){const i=fight.enemies.indexOf(e);e.remove();fight.enemies.splice(i,1);if(!on.own)state.flags.bountyAt=(state.played||0)+120;on=null;return}
    if(e.aware){if(!e.armed_)stand(e);return}
    if(e.hp<e.max-.01){e.aware=true;return}

@@ -162,7 +162,7 @@ export function rouse(e,s,fight){
   if(n%4===2){n++;e.begin(EXTRA[(n>>2)%2]());return}
   const key=s.build?'':s.choose(e,low,n,e.pos.distanceTo(p.pos)),list=s.build?s.build(p,low):s.patterns[key];n++
   if(key==='knock')for(const t of [0,.16])fight.later(t,()=>{if(e.dead===undefined)fight.effects.burst(fight.chest(e),{count:24,color:s.look.trail,speed:4,life:.3})})
-  const b=s.borrowed?.[key];if(b){const c=swords[b[0]].color;e.trail.mesh.material.color.set(c);fight.effects.ring(e.pos.clone().setY(e.pos.y+.1),c,2.6,.5);if(!(e.told||=new Set()).has(key)){e.told.add(key);if(performance.now()-(e.wordAt_||0)>6500)e.word?.(s.name+': '+b[1])}}
+  const b=s.borrowed?.[key];if(b){const c=swords[b[0]].color;e.trail.mesh.material.color.set(c);fight.effects.puff(e.pos,c,2.2,26);if(!(e.told||=new Set()).has(key)){e.told.add(key);if(performance.now()-(e.wordAt_||0)>6500)e.word?.(s.name+': '+b[1])}}
   // Ayame steps away before her lunge, so chasing her is a mistake.
   if(s.retreat){const d=e.pos.clone().sub(p.pos).setY(0).normalize();e.pos.addScaledVector(d,.2)}
   e.begin(list)

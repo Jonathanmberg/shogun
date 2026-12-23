@@ -68,7 +68,7 @@ function wire(land){
   const P=land.player.pos
   for(const v of HELD){if(f['raid:'+v]||f['free:'+v])continue;const s=land.map.site(v);if(!s||Math.hypot(s.x-P.x,s.y-P.z)>60)continue
    f['raid:'+v]=true;if(!state.track&&!f.point)state.track='free:'+v;land.lastGoal=null;changed();land.goalNow();land.raidCard_=v;break}
-  if(land.busy||land.reading||land.hud.foe)return
+  if(land.busy||land.reading||land.hud.foe||land.shot||land.bounty?.duel)return
   if(land.raidCard_){const v=land.raidCard_;land.raidCard_=null;const g=land.goals().find(q=>q.id==='free:'+v);if(g&&!f['free:'+v]){land.hud.card({big:short(v),small:'Under attack',lines:[g.why],color:RED,goal:g.text});return}}
   for(const sin of Object.keys(GATES)){
    // Taken: the Sin is unlocked. Track him unless you are following something else.
@@ -162,6 +162,6 @@ export function tell(land,g){
 }
 // What you know of the seven, for the journal.
 export function seven(){
- return lands.filter(l=>l.sin).map(l=>{const s=sinOf(l.sin),gone=dead(l);return {name:s.name,title:s.title,sin:s.sin,land:l.name,place:s.place,color:l.color,dead:gone,line:gone?(s.end?.[0]||'').replace(/^[^:]+:\s*/,'“')+(s.end?.[0]?'”':''):SEVEN[s.sin],tracked:state.track===s.sin}})
+ return lands.filter(l=>l.sin).map(l=>{const s=sinOf(l.sin),gone=dead(l);return {name:s.name,title:s.title,sin:s.sin,land:l.name,place:s.place,color:l.color,dead:gone,far:!gone&&!unlocked(s.sin),line:gone?(s.end?.[0]||'').replace(/^[^:]+:\s*/,'“')+(s.end?.[0]?'”':''):SEVEN[s.sin],tracked:state.track===s.sin}})
 }
 export {landAt}

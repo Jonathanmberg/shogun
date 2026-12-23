@@ -24,7 +24,7 @@ export function duel(e,fight,{phases=true,onPhase=null,lines=[],segs=4,allow,ope
  e.strain=(k)=>{
   if(e.dead!==undefined)return
   e.posture=Math.min(1,e.posture+k);calm=0
-  if(e.posture>=1){e.posture=0;e.freeT_=3;e.pattern=null;fight.effects.ring(at(),'#f3eedb',4.5,.6);fight.effects.burst(fight.chest(e),{count:46,color:'#f3eedb',speed:4.5,life:.6});fight.slow=Math.max(fight.slow,.4);e.stun(2.6,true);e.broke_=true}
+  if(e.posture>=1){e.posture=0;e.freeT_=3;e.pattern=null;fight.onBroken?.(e);fight.effects.burst(fight.chest(e),{count:46,color:'#f3eedb',speed:4.5,life:.6});fight.slow=Math.max(fight.slow,.4);e.stun(2.6,true);e.broke_=true}
  }
  // The three parts of the fight, counted from the health he has now (after the clash that opens it, bounty.js).
  e.parts=()=>{const h=e.hp,p=e.phase_;e.marks_=[p<2?h*2/3:1e9,p<2?h/3:p<3?h/2:1e9]}
@@ -57,7 +57,7 @@ export function duel(e,fight,{phases=true,onPhase=null,lines=[],segs=4,allow,ope
  }
  const update=e.update.bind(e)
  e.update=(dt,...a)=>{
-  update(dt,...a);if(e.kneels){e.counter_=0;return}
+  update(dt,...a);if(e.kneels||e.dying_){e.counter_=0;return}
   body();if(e.dead!==undefined||!e.aware)return
   e.clock_+=dt;if(e.freeT_>0)e.freeT_-=dt;if(!e.opened)e.openCuts_=0
   // His answer to a cut he turned aside: one quick blue cut, parryable.
@@ -80,8 +80,9 @@ export function duel(e,fight,{phases=true,onPhase=null,lines=[],segs=4,allow,ope
    e.phase_=ph;e.posture=0;e.pattern=null;e.stop?.(.15)
    // He steps back and gathers himself. He does not come for you while he does.
    const away=e.pos.clone().sub(P.pos).setY(0);if(away.lengthSq()<1e-4)away.set(0,0,1);away.normalize();back={dir:away,left:2.4,v:2.4/.45}
-   e.wait=Math.max(e.wait,1.6);fight.effects.ring(at(),e.trail?.mesh.material.color.getStyle()||'#ffffff',6,.8)
-   const l=lines[ph-2],t=fight.between?.(e,l)||0;if(t)e.wait=Math.max(e.wait,t+.35);if(l)t?fight.later(.55,()=>{if(e.dead===undefined)e.word?.(l)}):e.word?.(l)
+   e.wait=Math.max(e.wait,1.6);fight.effects.puff(at(),e.trail?.mesh.material.color.getStyle()||'#ffffff',4.5,46)
+   // With something to say the picture goes to him (duelfeel.js). With nothing to say it is his eyes (glare.js), and the fight goes on.
+   const l=lines[ph-2];fight.onPart?.(e,l);const t=l||!fight.onPart?fight.between?.(e,l)||0:0;if(t)e.wait=Math.max(e.wait,t+.35);if(l)t?fight.later(.55,()=>{if(e.dead===undefined)e.word?.(l)}):e.word?.(l)
    onPhase?.(ph)
   }
  }

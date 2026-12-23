@@ -2,12 +2,12 @@
 // after a fight, after his own death, and now and then on the road for no reason at all.
 // Nothing here is ever shown without a recorded voice.
 import {state,save} from './state.js'
-import {say,files} from './voice.js'
+import {say,files,speaking} from './voice.js'
 const SETS={grave:3,hang:2,burn:2,field:2,hurt:3,back:3,many:3,cap:2,duel:2,quiet:2,free:2,shame:1},WALK=Array.from({length:12},(_,i)=>'me_'+(i+1)),pick=a=>a[Math.floor(Math.random()*a.length)]
 export const MUTTER={gap:38,walk:[210,420],again:1500}
 export function mutter(land){
  const {fight,player:P,hud,map}=land,said=()=>(state.said||={}),now=()=>state.played||0
- const calm=()=>state.flags.prologue&&!land.busy&&!land.quiet&&!land.reading&&!land.staged&&!land.shot&&!hud.foe&&!land.bounty?.duel&&!hud.talking&&!P.dead&&!land.waking
+ const calm=()=>state.flags.prologue&&!land.busy&&!land.quiet&&!land.reading&&!land.staged&&!land.shot&&!hud.foe&&!land.bounty?.duel&&!hud.talking&&!speaking()&&!P.dead&&!land.waking&&!P.locked&&!fight.enemies.some(e=>e.kneels&&e.dead===undefined)
  let gap=8,want=null,walk=120,tick=0,streak=[],low=false,met=new Set()
  // The one of the set he has not said yet, or, after a long while, the one he said longest ago.
  const next=l=>{const ok=l.filter(i=>files.has(i)),fresh=ok.filter(i=>said()[i]===undefined);if(fresh.length)return pick(fresh);const old=ok.filter(i=>now()-said()[i]>MUTTER.again).sort((a,b)=>said()[a]-said()[b]);return old[0]||null}

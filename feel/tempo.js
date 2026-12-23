@@ -16,7 +16,7 @@ export function tempo(e,fight,{haste=1.2,strings=[2,3],tired=.8,rest=[.05,.22],h
  let left=pick(),fresh=true,was=false,puff=0,g=null,row=0,rowAt=-9,clock=0
  e.haste=haste;e.eager=true;e.upright=true;e.ring=2.2;e.rank={...e.rank,rest,near:Math.max(e.rank.near||0,9)}
  e.form=(dt,up,mv)=>pose(e,dt,up,mv,e.stand_||'none')
- const deflected=e.deflected.bind(e),update=e.update.bind(e),stun=e.stun.bind(e),struck=e.struck,choose=e.choose
+ const deflected=e.deflected.bind(e),update=e.update.bind(e),stun=e.stun.bind(e),struck=e.struck,choose=e.choose?.bind(e)
  // long: his guard is broken (duel.js) or something holds him (the Rift). Everything else is only a stagger.
  e.stun=(t=1,long)=>{g=null;e.stand_=null;stun(long||t>=2.2?Math.max(1.5,t*.8):Math.max(.6,Math.min(1.1,t*.65)))}
  e.deflected=from=>{

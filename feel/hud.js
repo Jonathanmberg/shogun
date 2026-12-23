@@ -1,6 +1,7 @@
 // Everything drawn over the world: bars, names, dialogue, letters and timers.
 import {state} from './state.js'
 import {keyText,onPad,padName,is} from './keys.js'
+import {seal} from './icons.js'
 const $=s=>document.querySelector(s),el=(tag,cls,text='')=>{const e=document.createElement(tag);e.className=cls;e.textContent=text;return e}
 // The goal line and the card. A soft dark wash behind them keeps them readable over snow and lantern light.
 document.head.append(Object.assign(document.createElement('style'),{textContent:`
@@ -16,7 +17,9 @@ document.head.append(Object.assign(document.createElement('style'),{textContent:
 #goalcard p{margin:4px 0 0;font-size:14px;line-height:1.45;color:#ddd6c4}#goalcard p:last-child{color:#9f9a8b;margin-top:8px}
 .menu #goalcard,.scene #goalcard,.paused #goalcard{visibility:hidden}
 /* The camera puts the player low on screen, so prompts sit at the very bottom, on the line of the health bars, never on him. */
-#hint{bottom:22px}#place{z-index:4}body.titled #marks,body.titled #tags{opacity:.25;transition:opacity .3s}body.fallen #marks,body.fallen #tags,body.fallen #goal{visibility:hidden}#hint.yield{visibility:hidden}body.dark #marks,body.dark #tags,body.dark #charms,body.dark #use,body.dark #goal,body.dark #hint,body.dark #task,body.dark #goalcard{visibility:hidden}#use{bottom:max(74px,7.4vh)}
+#hint{bottom:22px}#place{z-index:4}body.titled #marks,body.titled #tags{opacity:.25;transition:opacity .3s}body.fallen #marks,body.fallen #tags,body.fallen #goal{visibility:hidden}#hint.yield{visibility:hidden}body.dark #marks,body.dark #tags,body.dark #charms,body.dark #use,body.dark #goal,body.dark #hint,body.dark #task,body.dark #goalcard{visibility:hidden}#use{bottom:max(74px,7.4vh);transition:bottom .16s}
+/* While somebody speaks, the prompt stands above the words. */
+body:has(#sub.on) #use{bottom:max(116px,12.2vh)}
 #sub{bottom:max(62px,6.5vh)}
 /* Boss fights: only the boss name and bar on top, his lines, and your own bars. No goal, no key hints. */
 body.bossfight #hint,body.bossfight #goal,body.bossfight #place,body.bossfight #task,body.bossfight #goalcard{visibility:hidden!important}
@@ -71,8 +74,10 @@ export class Hud{
  close(){if(!this.next)$('#talk').hidden=true}
  // Short lines over the action that do not stop the game.
  sub(who,text,seconds=3.6){const s=$('#sub');s.textContent=(who?who+': ':'')+text;s.classList.add('on');clearTimeout(this.timers.sub);this.timers.sub=setTimeout(()=>s.classList.remove('on'),seconds*1000)}
- toast(text){const t=el('div','toast',text);$('#toasts').append(t);setTimeout(()=>t.classList.add('off'),7500);setTimeout(()=>t.remove(),8200);while($('#toasts').children.length>4)$('#toasts').firstChild.remove()}
- float(text){const t=el('div','gain','+ '+text.replace(/^\+/,''));$('#gains').append(t);setTimeout(()=>t.remove(),2400)}
+ // While somebody great dies nothing is written on the picture (lastcut.js). What there was to say comes when the colour is back.
+ held(f){if(!document.body.classList.contains('lastcut'))return false;(this.notes_||=[]).push(f);this.timers.notes||=setInterval(()=>{if(document.body.classList.contains('lastcut'))return;clearInterval(this.timers.notes);this.timers.notes=null;const l=this.notes_;this.notes_=[];for(const f of l)f()},120);return true}
+ toast(text){if(this.held(()=>this.toast(text)))return;const t=el('div','toast',text);$('#toasts').append(t);setTimeout(()=>t.classList.add('off'),7500);setTimeout(()=>t.remove(),8200);while($('#toasts').children.length>4)$('#toasts').firstChild.remove()}
+ float(text){if(this.held(()=>this.float(text)))return;const t=el('div','gain','+ '+text.replace(/^\+/,''));$('#gains').append(t);setTimeout(()=>t.remove(),2400)}
  title(big,small,cls=''){if(cls!=='sin'&&this.naming())return this.wait(()=>this.title(big,small,cls));if(this.cardOn&&cls==='sin'){clearTimeout(this.timers.card);$('#goalcard').className='';this.carding=null;this.cardOn=false}if(this.cardOn){this.pendingTitle=[big,small,cls,$('#place').style.getPropertyValue('--land')];return}this.titleAt=performance.now();document.body.classList.add('titled');clearTimeout(this.timers.titled);this.timers.titled=setTimeout(()=>document.body.classList.remove('titled'),this.fast?1:5000);if(cls==='land')this.landShown=this.titleAt;if(cls==='sin')this.sinShown=this.titleAt;const p=$('#place');p.className='';void p.offsetWidth;$('#place b').textContent=big;{const q=/^<s>(.*)<\/s>$/.exec(small||'');$('#place span').replaceChildren(q?el('s','gone',q[1]):small||'')}p.className='on '+cls}
  // A place name is dropped during a boss fight and just after it, and when it was shown in the last three minutes.
  place(name,trust){const t=performance.now(),seen=this.placeAt||(this.placeAt={});if(this.foe||t-(this.bossAt??-1e9)<8000||t-(seen[name]??-1e9)<180000)return;seen[name]=t;this.title(name,trust||'')}
@@ -84,8 +89,11 @@ export class Hud{
   let q=$('#place .fear');if(!q){q=el('div','fear');$('#place').append(q)}q.hidden=fear===undefined;if(fear!==undefined){const n=Math.round(fear/5);q.replaceChildren(el('i','','Fear'),el('u','','|'.repeat(n)),el('s','','·'.repeat(20-n)))}
   $('#place').style.setProperty('--land','#ff5f4d')}
  sin(name,text){this.title(name,text,'sin')}
+ // A village is free: its name in the middle, and a red seal pressed down beside it. It waits for any other title to go first.
+ freed(name){clearTimeout(this.timers.free);if(this.naming()||performance.now()-(this.titleAt||-1e9)<4600||document.body.classList.contains('scene')||document.body.classList.contains('menu')){this.freeing=true;this.timers.free=setTimeout(()=>this.freed(name),300);return}
+  if(this.cardOn){clearTimeout(this.timers.card);$('#goalcard').className='';this.carding=null;this.cardOn=false}this.freeing=false;this.title(name,'Free','free');this.landShown=this.titleAt;const s=seal('解放'),q=s.cloneNode();q.getContext('2d').drawImage(s,0,0);q.className='seal';$('#place b').append(q)}
  // One big title at a time: a village name waits while a land banner (or one queued behind the goal card) is up, and for 6 s after it.
- titleBusy(){const t=performance.now();return !!(this.cardOn||this.pendingTitle||this.naming()||this.talking||t-(this.landShown??-1e9)<6000||t-(this.sinShown??-1e9)<6000)}
+ titleBusy(){const t=performance.now();return !!(this.freeing||this.cardOn||this.pendingTitle||this.naming()||this.talking||t-(this.landShown??-1e9)<6000||t-(this.sinShown??-1e9)<6000)}
  timer(text,part=1){const t=$('#timer');t.hidden=!text;if(text){t.firstElementChild.textContent=text;t.lastElementChild.style.setProperty('--p',Math.max(0,Math.min(1,part))*100+'%')}}
  boss(e,s){if(e){const p=$('#place');if(!p.classList.contains('sin'))p.className=''}else if(this.foe)this.bossAt=performance.now();this.foe=e;$('#boss').hidden=!e;document.body.classList.toggle('bossfight',!!e);if(e)$('#boss b').textContent=s?s.name+' · '+s.title:e.name}
  pain(){this.pain_=1}

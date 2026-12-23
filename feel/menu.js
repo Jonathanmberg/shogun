@@ -1,7 +1,8 @@
 // The menu: gear, map, skills and journal. Black, quiet, and only what is needed.
 import {state,has,rank,cost,blocked,learn,changed,FIRST,swordMagic,armorMagic,save} from './state.js'
 import {skills,tabs_ as branches,MASTERY,items,armors,swords,magics} from './data.js'
-import {picture,frame} from './icons.js'
+import {picture,frame,hanging} from './icons.js'
+import {SIGN} from './stare.js'
 import {held,letter,inkOf} from './letters.js'
 import {looked,COLORS} from './points.js'
 import {CLANS} from './clanmen.js'
@@ -23,9 +24,12 @@ document.head.append(Object.assign(document.createElement('style'),{textContent:
 #page.map .now b{display:block;font-weight:400;font-size:16px;color:#f4ecd8}#page.map .now span{display:block;margin-top:2px;font-size:13px;color:#b9b09c}
 .about.seven,.about.now{align-self:center;max-height:78vh;overflow:auto;scrollbar-width:none}
 .about h3{margin:18px 0 4px;font-weight:400;font-size:12px;letter-spacing:3px;color:#7d7667;text-transform:uppercase}.about p.also{margin:3px 0;color:#a39b88}.about p.small{font-size:12px;margin-top:16px}
-.about .sin{margin:10px 0 0;padding-left:14px;border-left:2px solid var(--c)}.about .sin b{font:400 17px/1.2 "Spectral SC",Copperplate,serif;letter-spacing:3px;color:var(--c)}
-.about .sin i{display:inline;margin-left:12px;font-style:normal;font-size:12px;color:#8f887a;letter-spacing:.5px}.about .sin p{margin:2px 0 0;font-size:13px;line-height:1.4;color:#b9b09c}
-.about .sin.dead{opacity:.45;border-left-style:dotted}.about .sin.dead b{text-decoration:line-through;text-decoration-thickness:1px}.about .sin.on b::after{content:"  ◆ following";font:400 11px "Game Mono",Menlo,monospace;letter-spacing:1px;color:#e4b65c}
+#page.notes .about.seven{grid-column:2/4;max-height:none;overflow:visible;justify-self:center}
+.flags{display:flex;gap:min(1.5vw,24px);justify-content:center}.flag{position:relative;width:min(8.2vw,17vh,122px);text-align:center;transition:filter .3s,opacity .3s}.flag canvas{display:block;width:100%;height:auto;transform-origin:50% 0;animation:hangs .7s cubic-bezier(.2,.7,.2,1) calc(var(--i)*.06s) backwards,sways calc(5s + var(--i)*.7s) ease-in-out calc(1s + var(--i)*.3s) infinite alternate}
+@keyframes hangs{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 0 -2% 0)}}@keyframes sways{from{transform:rotate(-.55deg)}to{transform:rotate(.65deg)}}
+.flag b{position:absolute;left:-1vw;right:-1vw;top:88%;font:400 clamp(13px,1.15vw,19px)/1.2 "Spectral SC",Copperplate,serif;letter-spacing:.14em;color:var(--c);opacity:.75;transition:opacity .2s}.flag.dead b{color:#8d8778;text-decoration:line-through;text-decoration-color:#e2362a;text-decoration-thickness:1.5px}.flag.far b{color:#8d8778;opacity:.5}
+.flag.on canvas{filter:drop-shadow(0 0 14px var(--c))}.flag.told b{opacity:1;text-shadow:0 0 16px var(--c)}.flag.told canvas{filter:brightness(1.25) drop-shadow(0 0 10px color-mix(in srgb,var(--c) 45%,transparent))}
+.about .who{margin:min(3.4vh,30px) auto 0;text-align:center;min-height:118px;max-width:620px}.about .who b{display:block;font:400 clamp(22px,2.1vw,34px)/1.1 "Spectral SC",Copperplate,serif;letter-spacing:.14em;color:var(--c)}.about .who i{display:block;font:400 15px/1.5 "Spectral SC",Copperplate,serif;letter-spacing:.14em;color:#cfc8b6}.about .who span{display:block;font-size:12px;letter-spacing:.5px;color:#8f887a}.about .who p{margin:10px 0 0;font-size:14px;line-height:1.5;color:#ddd6c4}
 .paths .gap{margin-bottom:14px}
 .looks{position:absolute;inset:0;pointer-events:none}.looks button{position:absolute;top:22%;width:52px;height:64px;font-size:44px;line-height:56px;color:#d9d0bb;pointer-events:auto;transition:color .15s,text-shadow .15s}.looks button:first-child{left:4px}.looks button:nth-child(2){right:4px}.looks button:hover{color:#fff;text-shadow:0 0 18px #fff}
 .looks span{position:absolute;left:0;right:0;bottom:14px;text-align:center;font-size:14px;letter-spacing:1px;color:#d9d0bb}
@@ -65,6 +69,7 @@ export class Menu{
    else if(this.tab===1){const d={KeyA:[-1,0],ArrowLeft:[-1,0],KeyD:[1,0],ArrowRight:[1,0],KeyW:[0,-1],ArrowUp:[0,-1],KeyS:[0,1],ArrowDown:[0,1]}[k];if(d)this.chart.pan(...d);else if(k==='Equal')this.chart.zoom(1.3);else if(k==='Minus')this.chart.zoom(1/1.3);else if(k==='Backspace'||k==='KeyX')this.land.way.clear();else if(k==='Enter'||k==='Space'){const c=this.chart;if(c.W)c.click([c.W/2,c.H/2],0)}else return}
    else if(this.tab===4&&/^(Digit|Numpad)[1-3]$/.test(k))this.put(+k.slice(-1)-1)
    else if(this.tab===2&&['ArrowLeft','KeyA'].includes(k)){this.branch=(this.branch+branches.length-1)%branches.length;this.aim();this.draw()}else if(this.tab===2&&['ArrowRight','KeyD'].includes(k)){this.branch=(this.branch+1)%branches.length;this.aim();this.draw()}
+   else if(this.tab===3&&this.pages()[this.entry]?.seven&&/^(ArrowLeft|ArrowRight|KeyA|KeyD)$/.test(k))this.turn?.(k==='ArrowLeft'||k==='KeyA'?-1:1)
    else if(this.tab===0&&(k==='BracketLeft'||k==='BracketRight'||k==='Comma'||k==='Period'))this.looks(k==='BracketLeft'||k==='Comma'?-1:1)
    else if(this.tab===0&&/^(Arrow|Key[WASD])/.test(k))this.move({ArrowLeft:-1,KeyA:-1,ArrowRight:1,KeyD:1,ArrowUp:-4,KeyW:-4,ArrowDown:4,KeyS:4}[k]||0)
    else if(['ArrowUp','KeyW'].includes(k))this.step(-1);else if(['ArrowDown','KeyS'].includes(k))this.step(1);else if(k==='Enter'||k==='Space')this.tab===0?this.act():$('#menu .act')?.click();else return
@@ -84,6 +89,7 @@ export class Menu{
   f?.style.setProperty('--aura','#'+this.stage.air.color.value.getHexString());this.stage.draw(at,dt);if((this.tab===2||this.tab===4)&&this.stage.play?.on)this.hints();if(this.tab===1)this.chart.draw(dt)
  }
  draw(){
+  this.stage.bare=false
   const b=$('#page');b.replaceChildren();b.className=['gear','map','tree','notes','arts','arts stand'][this.tab];document.querySelectorAll('#menu nav button').forEach((x,i)=>x.classList.toggle('on',ORDER[i]===this.tab));$('#menu').dataset.tab=this.tab
   $('#menu .points').textContent=this.tab===2?state.points+(state.points===1?' point':' points'):this.tab===0?state.coins+' coins':'';$('#menu footer').textContent=onPad()?[P('ok')+' wear or use   ·   '+P('back')+' back   ·   '+P('magic')+' '+P('finish')+' change page',P('move')+' move   ·   '+P('ok')+' set your mark at the cross   ·   '+P('block')+' take it away   ·   '+P('rift')+' '+P('attack')+' zoom','← → change path   ·   '+P('ok')+' unlock',P('magic')+' '+P('finish')+' change page',P('interact')+' '+P('block')+' '+P('attack')+': put it on '+P('tech1')+' '+P('tech2')+' '+P('tech3'),P('ok')+' take the stance   ·   '+P('stance')+' changes it in play'][this.tab]:['Click to wear or use   ·   Drag him to turn','Click: set your mark   ·   Right click: take it away   ·   Scroll: closer   ·   Drag: move','A and D change path   ·   Enter: unlock','','W and S choose   ·   1 2 3: put it on that key','W and S choose   ·   Enter: take it   ·   '+keyName('stance')+' changes it in play'][this.tab]
   ;[this.gear,this.map,this.tree,this.journal,this.arts,this.stances][this.tab].call(this,b);for(const e of b.querySelectorAll('.frame'))frame(e,e.classList.contains('slot')?.8:1)
@@ -165,7 +171,7 @@ export class Menu{
  // What the small scene needs written over it: the key, the marks and the prompts.
  hints(){
   const v=$('#menu .scene'),p=this.stage.play;if(!v||!p)return;const [over,pips,key,bag]=v.children,P=p.P,w=p.show||'',fill=(n,max,c)=>Array.from({length:Math.round(max)},(_,i)=>'<i class="'+c+'" style="--f:'+Math.max(0,Math.min(1,n-i)).toFixed(2)+'"></i>').join('')
-  p.words(this.stage.camera,innerWidth,innerHeight,over);const s=(w.includes('hp')?'<p>'+fill(P.hp,p.most?.hp||4,'hp')+'</p>':'')+(w.includes('stamina')?'<p>'+fill(P.stamina,p.most?.stamina||3,'st')+'</p>':'')+(w.includes('resolve')?'<p>'+fill(P.resolve,5,'re')+'</p>':'');if(pips.innerHTML!==s)pips.innerHTML=s
+  p.words(this.stage.camera,innerWidth,innerHeight,over);const s=(w.includes('hp')?'<p>'+fill(P.hp,p.most?.hp||4,'hp')+'</p>':'')+(w.includes('stamina')?'<p>'+fill(P.stamina,p.most?.stamina||3,'st')+'</p>':'')+(w.includes('lives')&&p.lives?'<p class="lives">'+Array.from({length:p.lives[1]},(_,i)=>'<i class="li'+(i<Math.floor(p.lives[0]+1e-6)?' on':'')+'">/</i>').join('')+'</p>':'');if(pips.innerHTML!==s)pips.innerHTML=s
   key.hidden=!p.pressed;if(p.pressed)key.textContent=p.pressed.text;bag.hidden=!p.pockets
  }
  // What you are doing, why, where, and what else waits.
@@ -176,9 +182,13 @@ export class Menu{
   const rest=land.goals().filter(o=>o!==g&&o.id!==g?.id).slice(0,6);if(rest.length){d.append(E('h3','','Also'));for(const o of rest)d.append(E('p','also',o.text))}
   d.append(E('p','dim small','Pick another on the map to follow it.'))
  }
+ // Seven banners. The ones you have been to are cut through.
  sevenPage(d){
-  d.classList.add('seven');d.append(E('h2','','The Seven'),E('p','dim','The Shogun’s commanders. Each holds a land. Each has your name.'))
-  for(const s of seven()){const r=E('div','sin'+(s.dead?' dead':'')+(s.tracked?' on':''));r.style.setProperty('--c',s.color);r.append(E('b','',s.name),E('i','',s.title+' · '+s.sin+' · '+s.land),E('p','',s.dead?'Dead. '+s.line:s.line));d.append(r)}
+  const l=seven(),row=E('div','flags'),who=E('div','who'),first=l.find(s=>s.tracked)||l.find(s=>!s.dead)||l[l.length-1];d.classList.add('seven');d.append(row,who)
+  const tell=s=>{this.told=s.sin;who.style.setProperty('--c',s.color);who.replaceChildren(E('b','',s.name),E('i','',s.title),E('span','',s.sin+' · '+s.land+(s.tracked?' · ◆ following':'')),E('p','',s.line));for(const q of row.children)q.classList.toggle('told',q.sin===s.sin)}
+  l.forEach((s,i)=>{const q=E('div','flag'+(s.dead?' dead':'')+(s.tracked?' on':'')+(s.far?' far':''));q.sin=s.sin;q.style.setProperty('--c',s.color);q.style.setProperty('--i',i);const c=hanging(SIGN[s.sin],s.color,{cut:s.dead,far:s.far}),v=c.cloneNode();v.getContext('2d').drawImage(c,0,0);q.append(v,E('b','',s.name));q.onmouseenter=()=>tell(s);row.append(q)})
+  this.turn=n=>{const i=l.findIndex(s=>s.sin===this.told);tell(l[(i+n+l.length)%l.length])}
+  tell(first)
  }
  // ---- journal ----
  // Two pages that are always there once the story starts: what you are doing now and why, and the seven. Then what was written down.
@@ -186,7 +196,7 @@ export class Menu{
  journal(b){
   const all=this.pages();if(this.entry>=all.length)this.entry=0
   const l=E('div','paths');b.append(l);all.forEach((j,i)=>{const r=E('button',(i===this.entry?'on':'')+(i===1&&j.seven?' gap':''),j.title);r.onclick=()=>{this.entry=i;this.draw()};l.append(r)})
-  const j=all[this.entry],d=E('div','about');b.append(d)
+  const j=all[this.entry],d=E('div','about');b.append(d);this.stage.bare=!!j?.seven
   if(j?.now)this.nowPage(d);else if(j?.seven)this.sevenPage(d)
   else{d.append(E('h2','',j?.title||'Nothing written yet'));if(j)d.append(E('p','',j.text),E('p','dim','Day '+j.day));if(j?.paper&&this.land.readLetter){const r=E('button','act','Read the letter');r.onclick=()=>this.land.readLetter(j.paper);d.append(r)}}
   const m=state.rivals||[];if(m.length){const k=E('div','killers');k.append(E('h3','','Men who killed you'));for(const o of [...m].sort((a,b)=>b.wins-a.wins))k.append(E('p','',o.name+' '+o.title+'  '+'/'.repeat(o.wins)));b.append(k)}

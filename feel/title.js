@@ -340,7 +340,7 @@ addEventListener('keydown',e=>{
 const pending=sessionStorage.getItem('titleGo');sessionStorage.removeItem('titleGo')
 
 // ---------- running it ----------
-let view=null,shown=false,started=0,leaving=0,last=performance.now(),clock=0,frames=0,since=0
+let view=null,shown=false,started=0,leaving=0,last=performance.now(),clock=0,frames=0,since=0,drawn=0
 title.fps=0
 const splash=$('#splash')
 function revealed(){if(!splash||splash.classList.contains('gone'))return true;return parseFloat(getComputedStyle(splash).opacity)<.98}
@@ -350,9 +350,10 @@ function frame(t){
  if(!started&&revealed())started=t
  const fade=leaving?0:started?Math.min(1,(t-started)/1900):0
  if(started)music.update(dt,{})
- view.render(clock,fade*fade*(3-2*fade))
+ // Sixty pictures a second, also on a screen that could show more; twenty when another window is in front.
+ if(t-drawn>(document.hasFocus()?12:45)){drawn=t;view.render(clock,fade*fade*(3-2*fade));frames++}
  if(!shown&&started&&ready()&&t-started>(pending?200:900)){shown=true;if(pending)begin(pending==='new'?'new':'continue');else{main();el.classList.add('ready')}}
- frames++;if(t-since>1000){title.fps=Math.round(frames*1000/(t-since));frames=0;since=t}
+ if(t-since>1000){title.fps=Math.round(frames*1000/(t-since));frames=0;since=t}
  requestAnimationFrame(frame)
 }
 if(title.on){view=build();title.view=view;requestAnimationFrame(frame)}

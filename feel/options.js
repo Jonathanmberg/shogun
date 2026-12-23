@@ -26,6 +26,7 @@ function apply(){
  const v=num('voice.volume',1);voiceVol.voice=BASE.voice*v;voiceVol.vox=BASE.vox*v
  document.body.classList.toggle('nosubs',localStorage.getItem('subs.off')==='1')
  document.body.classList.toggle('bigtext',localStorage.getItem('ui.text')==='large')
+ document.body.classList.toggle('fps',localStorage.getItem('ui.fps')==='1')
 }
 apply()
 const tick=(n='ui_open',v=.45)=>{try{sfx.play(n,{volume:v})}catch{}}
@@ -82,6 +83,7 @@ export class Options{
    {label:'Fullscreen',kind:'toggle',get:()=>localStorage.getItem('fullscreen')==='1',set:v=>{localStorage.setItem('fullscreen',v?'1':'0')}},
    {label:/Mac/.test(navigator.platform)?'Cmd + F also switches fullscreen':'F11 also switches fullscreen',kind:'info'},
    {label:'Graphics',kind:'pick',values:[['auto','Auto'],['high','High'],['low','Low (weak computers)']],get:()=>localStorage.getItem('gfx')||'auto',set:v=>{localStorage.setItem('gfx',v);dispatchEvent(new Event('graphics'))}},
+   {label:'Frame counter',kind:'toggle',get:()=>localStorage.getItem('ui.fps')==='1',set:v=>{localStorage.setItem('ui.fps',v?'1':'0');apply()}},
    {label:'Text size',kind:'pick',values:[['normal','Normal'],['large','Large (TV)']],get:()=>localStorage.getItem('ui.text')==='large'?'large':'normal',set:v=>{localStorage.setItem('ui.text',v);apply()}},
    {label:'Back',back:true}]}
   if(name==='keys'&&onPad())return {title:(device.family==='ps'?'PlayStation':'Xbox')+' buttons',cls:'keys pad',rows:[

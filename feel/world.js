@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import {clouds,glyphs,hash,hero,pool,atlas,ROWS,day} from './ascii.js'
 import {mirrorHead,mirrorUniforms} from './mirror.js'
 import {models,material,stoneMaterial,isKept} from './nature.js'
-const FIELD=46,BLADES=120000,SIZE=32,TEX=256
+import {thrift} from './thrift.js'
+const FIELD=46,BLADES=120000,SIZE=32,TEX=256,PATCH=10
 const V=THREE.Vector3
 // Ground tint, grass root, grass tip, grass height and tree mix for each region.
 // Nearly gray. Only grain, blossom and ash have a color of their own.
@@ -64,6 +65,8 @@ export class World{
  open(x,z){return !!this.deckAt(x,z)||this.map.open(x,z)}
  // Is there something solid between two points?
  hidden(a,b,tall=0){const n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/.5);for(let i=1;i<n;i++){const x=a.x+(b.x-a.x)*i/n,z=a.z+(b.z-a.z)*i/n;for(const s of this.solids.get(Math.floor(x/8)+','+Math.floor(z/8))||[]){if(tall&&!s.tall)continue;const dx=x-s.x,dz=z-s.z;if(s.r!==undefined?Math.hypot(dx,dz)<s.r:(()=>{const c=Math.cos(s.a||0),q=Math.sin(s.a||0);return Math.abs(dx*c-dz*q)<s.hx&&Math.abs(dx*q+dz*c)<s.hz})())return true}}return false}
+ // Would somebody this wide be standing in a house, a fence, a cart?
+ inside(x,z,r){for(const s of this.solids.get(Math.floor(x/8)+','+Math.floor(z/8))||[]){const dx=x-s.x,dz=z-s.z;if(s.r!==undefined){const m=s.r+r;if(dx*dx+dz*dz<m*m)return true;continue}const c=Math.cos(s.a||0),q=Math.sin(s.a||0);if(Math.abs(dx*c-dz*q)<s.hx+r&&Math.abs(dx*q+dz*c)<s.hz+r)return true}return false}
  // ---- solid things ----
  solid(s,owner){
   s.owner=owner;const r=s.r??Math.hypot(s.hx,s.hz)
@@ -98,7 +101,9 @@ export class World{
  // A way round for someone chasing across ground they cannot climb (enemies, followers): null while the straight line
  // works; otherwise the next point of a short walk on a 1 m grid, by the same rule as can(), recomputed every 1.5 s.
  detour(who,to,far){
-  const p=who.pos;if(far<2.5||far>70){who._det=null;return null}
+  const p=who.pos;if(far<2.5||far>70){who._det=null;who.walls_=false;return null}
+  if(who.blockedFor>.3)who.walls_=true
+  if(who.walls_)return this.around(who,to,far)
   let x=p.x,z=p.z,ok=true;const n=Math.ceil(Math.min(far,8)/.6),dx=(to.x-x)/far*.6,dz=(to.z-z)/far*.6
   for(let i=0;i<n&&ok;i++){if(!this.can(x,z,x+dx,z+dz))ok=false;x+=dx;z+=dz}
   if(ok){who._det=null;return null}
@@ -119,6 +124,30 @@ export class World{
   const clear=(t)=>{let x=p.x,z=p.z;const L=Math.hypot(t.x-x,t.z-z),n=Math.max(1,Math.ceil(L/.3));for(let k=0;k<n;k++){const nx=x+(t.x-p.x)/n,nz=z+(t.z-p.z)/n;if(!this.can(x,z,nx,nz))return false;x=nx;z=nz}return true}
   for(let j=Math.min(q.length-1,i+10);j>i;j--)if(clear(q[j]))return q[j]
   return q[i]
+ }
+ // The same round houses, fences and carts, for somebody who has run into one (blockedFor, fighter.js): half a metre at a time and
+ // as wide as he is, until the straight way is free again.
+ around(who,to,far){
+  const p=who.pos,R=.32*(who.size||1)-.02,S=.5,M=10,free=()=>{who.walls_=false;who._det=null;return null};if(far>45)return free()
+  // Nothing in the way from a to b (the first skip metres and everything past most do not count).
+  const line=(ax,az,bx,bz,most=99,skip=0)=>{const L=Math.hypot(bx-ax,bz-az),l=Math.min(L,most),n=Math.max(1,Math.ceil(l/.3));let x=ax,z=az;for(let k=1;k<=n;k++){const t=k/n*l/(L||1),nx=ax+(bx-ax)*t,nz=az+(bz-az)*t;if(!this.can(x,z,nx,nz)||t*L>skip&&this.inside(nx,nz,R))return false;x=nx;z=nz}return true}
+  if(line(p.x,p.z,to.x,to.z,Math.min(14,far-.8),.3))return free()
+  const now=performance.now();let d=who._det
+  if(!d||!d.walls||now-d.t>(d.path?1500:3000)||Math.hypot(d.tx-to.x,d.tz-to.z)>3){
+   const x0=Math.min(p.x,to.x)-M,z0=Math.min(p.z,to.z)-M,W=Math.ceil((Math.abs(p.x-to.x)+2*M)/S),D=Math.ceil((Math.abs(p.z-to.z)+2*M)/S),from=new Int32Array(W*D).fill(-2),kind=new Int8Array(W*D),q=[]
+   const X=k=>x0+(k%W+.5)*S,Z=k=>z0+((k/W|0)+.5)*S,at=(x,z)=>{const i=Math.floor((x-x0)/S),j=Math.floor((z-z0)/S);return i<0||j<0||i>=W||j>=D?-1:j*W+i}
+   // 1 open, 2 something stands there, 3 ground that depends on where you come from (can).
+   const what=k=>kind[k]||(kind[k]=this.inside(X(k),Z(k),R)?2:this.map.stop(X(k),Z(k))||!this.open(X(k),Z(k))?3:1)
+   for(let a=-2;a<3;a++)for(let b=-2;b<3;b++){const k=at(p.x+a*S,p.z+b*S);if(k>=0&&from[k]===-2&&what(k)!==2&&line(p.x,p.z,X(k),Z(k),99,.3)){from[k]=-1;q.push(k)}}
+   let end=-1;for(let h=0;h<q.length&&h<9000;h++){const k=q[h],x=X(k),z=Z(k),L=Math.hypot(x-to.x,z-to.z);if(L<1.6&&line(x,z,to.x,to.z,Math.max(.05,L-.6))){end=k;break}
+    const i=k%W,j=k/W|0;for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){const ii=i+a,jj=j+b;if(ii<0||jj<0||ii>=W||jj>=D)continue;const m=jj*W+ii;if(from[m]!==-2)continue;const w=what(m);if(w===2||w===3&&!this.can(x,z,X(m),Z(m)))continue;from[m]=k;q.push(m)}}
+   let path=null;if(end>=0){path=[];for(let k=end;k>=0;k=from[k])path.push({x:X(k),z:Z(k)});path.reverse()}
+   d=who._det={t:now,tx:to.x,tz:to.z,path,i:0,walls:true}
+  }
+  const q=d.path;if(!q)return null
+  while(d.i<q.length-1&&Math.hypot(q[d.i].x-p.x,q[d.i].z-p.z)<.6)d.i++
+  for(let j=Math.min(q.length-1,d.i+18);j>d.i;j--)if(line(p.x,p.z,q[j].x,q[j].z,99,.3))return q[j]
+  return q[d.i]
  }
  can(x,z,px,pz){
   if(this.map.stop(px,pz)&&!this.map.stop(x,z)&&!this.deckAt(px,pz))return false
@@ -234,10 +263,14 @@ export class World{
   const blade=new THREE.BufferGeometry()
   blade.setAttribute('position',new THREE.Float32BufferAttribute([-.5,0,0,.5,0,0,-.5,.5,0,.5,.5,0,-.5,.94,0,.5,.94,0,0,.9,0,-1.5,.95,0,1.5,.95,0,0,1,0],3))
   blade.setAttribute('normal',new THREE.Float32BufferAttribute(Array(10).fill([0,1,0]).flat(),3));blade.setIndex([0,1,2,2,1,3,2,3,4,4,3,5,6,8,7,7,8,9])
-  const seed=new Float32Array(BLADES*4);for(let i=0;i<seed.length;i++)seed[i]=Math.random()
-  const g=new THREE.InstancedBufferGeometry().copy(blade);g.instanceCount=BLADES;g.setAttribute('seed',new THREE.InstancedBufferAttribute(seed,4))
+  // The blades lie sorted by the patch they stand in (PATCH x PATCH over the field), so each picture only asks for the patches it can show (mow, below).
+  const loose=new Float32Array(BLADES*4),seed=new Float32Array(BLADES*4),first=this.first=new Uint32Array(PATCH*PATCH+1);for(let i=0;i<loose.length;i++)loose[i]=Math.random()
+  const patch=i=>Math.min(PATCH-1,loose[i*4+1]*PATCH|0)*PATCH+Math.min(PATCH-1,loose[i*4]*PATCH|0)
+  for(let i=0;i<BLADES;i++)first[patch(i)+1]++;for(let i=0;i<PATCH*PATCH;i++)first[i+1]+=first[i]
+  {const next=first.slice();for(let i=0;i<BLADES;i++){const k=next[patch(i)]++*4;for(let e=0;e<4;e++)seed[k+e]=loose[i*4+e]}}
+  const blades=new THREE.InstancedInterleavedBuffer(seed,4)
   this.u.roots={value:names.map(n=>new THREE.Color(regions[n][1]))};this.u.tips={value:names.map(n=>new THREE.Color(regions[n][2]))}
-  const mat=new THREE.MeshLambertMaterial({color:'#ffffff',side:THREE.DoubleSide})
+  const mat=new THREE.MeshLambertMaterial({color:'#ffffff',side:THREE.DoubleSide});mat.holes=false
   mat.onBeforeCompile=s=>{
    Object.assign(s.uniforms,this.u,{day})
    s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>
@@ -261,7 +294,46 @@ export class World{
      vTint=mix(roots[kind],tips[kind]*(.7+.6*patchy),.25+.75*t)*(.07+.38*seed.z*seed.z)*lamp(base,player.xz)*(t>.89?1.5:1.);`)
    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vTint;').replace('#include <color_fragment>','diffuseColor.rgb*=vTint;')
   }
-  this.grass=new THREE.Mesh(g,mat);this.grass.frustumCulled=false;this.grass.receiveShadow=true;this.scene.add(this.grass)
+  this.grass=new THREE.Group();this.grass.material=mat
+  for(let k=0;k<PATCH*PATCH;k++){
+   const g=new THREE.InstancedBufferGeometry();g.index=blade.index;g.setAttribute('position',blade.attributes.position);g.setAttribute('normal',blade.attributes.normal)
+   g.setAttribute('seed',new THREE.InterleavedBufferAttribute(blades,4,first[k]*4));g.instanceCount=0
+   const m=new THREE.Mesh(g,mat);m.frustumCulled=false;m.matrixAutoUpdate=false;m.receiveShadow=true;m.visible=false;this.grass.add(m)
+  }
+  this.scene.add(this.grass);const was=this.scene.onBeforeRender,mow=this.mow.bind(this);this.scene.onBeforeRender=function(r,s,camera,...rest){was?.call(this,r,s,camera,...rest);mow(camera)}
+ }
+ // Only the patches of grass this camera can see, and only where grass grows at all. Two thirds of the blades stood behind the camera
+ // or on bare ground and were worked out for nothing. Neighbours in a row go in one draw. thrift.on=false draws them all (for tests).
+ mow(camera){
+  const tiles=this.grass.children,first=this.first,P=PATCH,N=P*P,M=this.mown||={lo:new Float32Array(N),hi:new Float32Array(N),tall:new Float32Array(N),see:new Uint8Array(N),span:[[],[]],at:new V(1e9,0,0),version:-1,blades:0,draws:0,view:new THREE.Frustum(),m:new THREE.Matrix4()}
+  if(!this.grass.visible)return
+  for(const t of tiles)t.visible=false
+  M.blades=M.draws=0;const show=(a,b)=>{const t=tiles[a];t.visible=true;t.geometry.instanceCount=first[b+1]-first[a];M.blades+=t.geometry.instanceCount;M.draws++}
+  if(!thrift.on)return show(0,N-1)
+  const c=this.u.center.value,s=FIELD/P,D=this.data,far=FIELD/2
+  // Where each row and column of patches lies now. The field moves with the player, so one of them can be cut in two, one half at each end.
+  for(const [e,at] of [[0,c.x],[1,c.z]])for(let i=0;i<P;i++){const u=((i*s-at)%FIELD+FIELD)%FIELD,l=(M.span[e][i]||=[0,0,0,0,0]);l[0]=1;l[1]=at-far+u;l[2]=l[1]+s;if(u+s>FIELD){l[0]=2;l[2]=at+far;l[3]=at-far;l[4]=at-far+u+s-FIELD}}
+  if(M.version!==this.near.version||Math.hypot(M.at.x-c.x,M.at.z-c.z)>.5){
+   M.version=this.near.version;M.at.copy(c)
+   for(let k=0;k<N;k++){
+    const X=M.span[0][k%P],Z=M.span[1][k/P|0];let lo=1e9,hi=-1e9,tall=0
+    for(let i=0;i<X[0];i++)for(let j=0;j<Z[0];j++)for(let z=Math.floor(Z[1+j*2])-1,z1=Math.ceil(Z[2+j*2])+1;z<=z1;z++)for(let x=Math.floor(X[1+i*2])-1,x1=Math.ceil(X[2+i*2])+1;x<=x1;x++){const q=((z&TEX-1)*TEX+(x&TEX-1))*4,y=D[q],h=D[q+1];if(y<lo)lo=y;if(y>hi)hi=y;if(h>tall)tall=h}
+    M.lo[k]=lo;M.hi[k]=hi;M.tall[k]=tall
+   }
+  }
+  const pl=M.view.setFromProjectionMatrix(M.m.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera.coordinateSystem).planes
+  const g=this.u.gust.value,w=this.u.laneW.value,bend=.4+Math.hypot(g.x,g.y)+1.2*Math.hypot(w.x,w.y)*w.z,hero=this.u.player.value,un=this.u.unseen.value
+  const out=(x0,x1,y0,y1,z0,z1)=>{for(const {normal:n,constant:d} of pl)if(n.x*(n.x>0?x1:x0)+n.y*(n.y>0?y1:y0)+n.z*(n.z>0?z1:z0)+d<0)return true;return false}
+  for(let k=0;k<N;k++){
+   // Tallest blade: height * 1.55 * 1.3 (the shader above). Under .05 it draws nothing.
+   const h=M.tall[k]*2.02,X=M.span[0][k%P],Z=M.span[1][k/P|0];M.see[k]=0;if(h<.05)continue
+   for(let i=0;i<X[0]&&!M.see[k];i++)for(let j=0;j<Z[0];j++){
+    let r=.1+h*bend;const x0=X[1+i*2],x1=X[2+i*2],z0=Z[1+j*2],z1=Z[2+j*2],by=(p,q)=>p.x>x0-q&&p.x<x1+q&&p.z>z0-q&&p.z<z1+q
+    if(by(hero,.8))r+=1.5*h;if(un.y>.001&&by(un,1.3))r+=2.4*h*un.y
+    if(!out(x0-r,x1+r,M.lo[k]-.1,M.hi[k]+h+.1,z0-r,z1+r)){M.see[k]=1;break}
+   }
+  }
+  for(let r=0;r<P;r++){let a=-1,b=-1;for(let q=0;q<P;q++){if(!M.see[r*P+q])continue;if(a>=0&&q-b>2){show(r*P+a,r*P+b);a=-1}if(a<0)a=q;b=q}if(a>=0)show(r*P+a,r*P+b)}
  }
  makeWater(){
   this.makeCreeks()

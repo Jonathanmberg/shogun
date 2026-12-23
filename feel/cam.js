@@ -203,7 +203,7 @@ export class Cam{
   return {need:Math.min(14,need),t:tb}
  }
  // Put the camera. h: the borrowed shot ({k, pitch, yaw, distance, ahead}), k 0 free, 1 the shot.
- place(camera,{focus,h,away,tilt=0,map}){
+ place(camera,{focus,h,away,tilt=0,map,dt=.01}){
   const k=h.k,mix=THREE.MathUtils.lerp
   const fov=mix(CAM.fov,CAM.shotFov,k);if(Math.abs(camera.fov-fov)>1e-4){camera.fov=fov;camera.updateProjectionMatrix()}
   this.eye(focus,away,A,C,this.pitch+tilt)
@@ -211,6 +211,7 @@ export class Cam{
   // The free view's lens stands at one fixed height above the feet: the full-arm height at this pitch and CAM.distance (5.25 m at the default; indoors too),
   // whatever the arm, a roof, a slope or water does (the feet sink when wading, the lens goes with them). Not in the map/wide tilt.
   if(Math.abs(tilt)<1){const keep=this.inside;this.inside=0;this.eye(focus,CAM.distance,G,H,this.pitch,true);this.inside=keep;const feet=this.playerRef?this.playerRef.y:focus.y;C.y=H.y-focus.y+feet}
+  const R0=this.playerRef||focus,fx=C.x-R0.x,fy=C.y,fz=C.z-R0.z
   if(k>0){
    // The shot the way scenes have always framed it: from the look point, 0.8 above the focus.
    const p=h.pitch*D,y=h.yaw*D;B.copy(focus).add(F.set(...h.ahead));B.y+=.8
@@ -224,15 +225,18 @@ export class Cam{
    }
   }
   // Keep the lens off the ground: the ground under it and a step around it, so a slope never cuts the near plane.
-  const floor=(x,z)=>{let g=map.height(x,z)+1.5;for(let i=0;i<6;i++){const q=i*1.047;g=Math.max(g,map.height(x+Math.cos(q)*1.3,z+Math.sin(q)*1.3)+1.1)}return g}
+  // A scene that says so (shot.low) may look from down in the grass.
+  const near=k>.5&&this.landRef?.shot?.low,floor=(x,z)=>{if(near)return map.height(x,z)+.4;let g=map.height(x,z)+1.5;for(let i=0;i<6;i++){const q=i*1.047;g=Math.max(g,map.height(x+Math.cos(q)*1.3,z+Math.sin(q)*1.3)+1.1)}return g}
   // A hillside behind the player: the arm comes in at the same height (never lifts), down to 2 m; the slope between is thinned out by the
   // ground shader (hill). Comes in at once, goes back out slowly. Only past that does the lens rise off the ground.
-  if(Math.abs(tilt)<1&&k<1){const P=this.playerRef||focus,ox=C.x-P.x,oz=C.z-P.z;let s=1
-   for(let i=0;i<24&&floor(P.x+ox*s,P.z+oz*s)>C.y;i++)s=Math.max(2/Math.max(2,Math.hypot(ox,oz)),s-.04)
-   this.hs=this.hs==null||s<this.hs?s:this.hs+(s-this.hs)*.06;
-   // A staged close shot (shot.keep) holds its own distance: the hill rule fades out as the shot takes over.
-   const sh=this.landRef?.shot;if(sh)this.keep_=!!sh.keep;else if(k<=0)this.keep_=false
-   const q=this.keep_?mix(this.hs,1,Math.min(1,k*1.6)):this.hs;C.x=P.x+ox*q;C.z=P.z+oz*q}
+  if(Math.abs(tilt)<1&&k<1){const P=this.playerRef||focus,reach=(x,y,z)=>{let s=1;for(let i=0;i<24&&floor(P.x+x*s,P.z+z*s)>y;i++)s=Math.max(2/Math.max(2,Math.hypot(x,z)),s-.04);return s},give=(was,s)=>was==null||s<was?s:was+(s-was)*follow(.16,dt)
+   // hs is worked out for the free view itself, also while a scene has the lens: a low shot that let go left the arm at 2 m, and the lens dived past your shoulder.
+   this.hs=give(this.hs,reach(fx,fy,fz));let q=this.hs
+   if(k>0){
+    // A staged close shot (shot.keep) holds its own distance; any other comes in for a hill as well. When the scene lets go, what it had fades out.
+    const sh=this.landRef?.shot,ox=C.x-P.x,oz=C.z-P.z;if(sh)this.hq=sh.keep?1:give(this.hq,reach(ox,C.y,oz))
+    q=mix(this.hs,this.hq??1,Math.min(1,k*1.6));C.x=P.x+ox*q;C.z=P.z+oz*q}
+   else{this.hq=null;C.x=P.x+fx*q;C.z=P.z+fz*q}}
   const g=floor(C.x,C.z)
   camera.position.copy(C);camera.position.y=Math.max(C.y,g);camera.lookAt(A);clothEye.copy(camera.position)
   // The lens inside a house the player is not in, or that house standing between lens and player (the player in its doorway,

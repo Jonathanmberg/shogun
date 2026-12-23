@@ -27,6 +27,10 @@ Each commander waits in an arena of his own: a toll bridge, a graveyard gate, a 
 
 Every fight with a commander opens with a clash of blades. Win it and he loses a third of his life; lose it and you lose half of yours. Each one has his own stance, his own way with the sword and one great attack nobody else has. Some of its blows you block, others you have to dash away from.
 
+You see him before the fight does: he turns, he says what he has to say, and just before his great attack his eyes fill the screen. And every duel ends the same way, whether he's a commander, a samurai or a captain on his knees: the world goes black and red for the last cut.
+
+Your own strongest blow has to be earned. Kill, and it fills. Nothing else fills it.
+
 Two more kinds of enemy are worth looking for:
 
 - **The clans:** the Ash Crows, the Iron Oxen, the White Foxes and the Black Eels. Cut down a clan's banners and its leader comes out to meet you.
@@ -42,7 +46,7 @@ You also learn sword stances:
 
 - **Sun:** your cuts do more damage.
 - **Moon:** you get longer to block, and the enemy's attacks come slower.
-- **Ox:** your finishing blow and special ability fill faster.
+- **Ox:** your strongest blow takes one kill less, and Blood fills faster.
 
 There is no marker line on the ground. When you have somewhere to go, the wind blows that way through the grass.
 
@@ -60,9 +64,9 @@ The main story takes about 5–7 hours, and about 20 hours if you explore everyt
 
 Get the file for your computer from the [latest release](../../releases/latest).
 
-- **Mac (Apple Silicon):** `Shogun-0.15.0-mac-arm64.dmg`. Open it and drag Shogun into Applications.
-- **Mac (Intel):** `Shogun-0.15.0-mac-x64.dmg`. Open it and drag Shogun into Applications.
-- **Windows:** `Shogun-Setup-0.15.0.exe`. Run it to install.
+- **Mac (Apple Silicon):** `Shogun-0.16.0-mac-arm64.dmg`. Open it and drag Shogun into Applications.
+- **Mac (Intel):** `Shogun-0.16.0-mac-x64.dmg`. Open it and drag Shogun into Applications.
+- **Windows:** `Shogun-Setup-0.16.0.exe`. Run it to install.
 
 The first time you open it, your computer may warn you about it.
 

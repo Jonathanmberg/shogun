@@ -59,8 +59,10 @@ export function prologue(land){
  const ui=(()=>{const s=document.createElement('style');s.textContent=`
   body.opening #hint{bottom:12%}
   body.opening #name{font-family:"Spectral SC",serif;font-weight:400}
-  body.opening #sub p,body.scene #sub p{width:fit-content;margin:6px auto;padding:6px 26px;color:#f3eee3;background:linear-gradient(90deg,#0000,#000000b8 14%,#000000b8 86%,#0000);text-shadow:0 1px 3px #000}
-  body.opening #sub b.them,body.scene #sub b.them{color:#b9a49a;font-weight:500}
+  /* No box behind what is said in the world. Only on the bright gold paper it needs something dark to stand on. */
+  body.scene #sub p{color:#f3eee3;text-shadow:0 0 3px #000,0 1px 5px #000,0 0 10px #000,0 0 18px #000}
+  body.opening #sub p,body.gold #sub p{width:fit-content;margin:6px auto;padding:6px 26px;color:#f3eee3;background:linear-gradient(90deg,#0000,#000000b8 14%,#000000b8 86%,#0000);text-shadow:0 1px 3px #000}
+  body.opening #sub b.them,body.gold #sub b.them{color:#b9a49a;font-weight:500}
   #hint.broken{color:#ff8a72;border-color:#b3282c}#hint.broken b{border-color:#ff8a72}#hint.shake{animation:shake .32s}@keyframes shake{20%{transform:translateX(calc(-50% - 9px))}50%{transform:translateX(calc(-50% + 7px))}80%{transform:translateX(calc(-50% - 4px))}}`;document.head.append(s)
   return {}})()
 

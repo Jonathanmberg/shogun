@@ -195,7 +195,7 @@ export function gate(e,dt,player,fight,face,target,time){
  // Out of the frame: never a blow. One who has never been on screen does not run at you either: he walks in.
  e.wait=Math.max(e.wait,.25)
  if(e.engaged_)return false
- const to=new THREE.Vector3(player.pos.x-e.pos.x,0,player.pos.z-e.pos.z),far=to.length();to.normalize()
+ const to=new THREE.Vector3(player.pos.x-e.pos.x,0,player.pos.z-e.pos.z),far=to.length();if(e.way_)to.set(e.way_.x-e.pos.x,0,e.way_.z-e.pos.z);to.normalize()
  e.locomote(dt,{dir:to,speed:far>2.5?1.25:0,run:0,sneak:0},face,.2);return true
 }
 // Unaware again (a campfire, a script): the next waking gets its turn and draw again.

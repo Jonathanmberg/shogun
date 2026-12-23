@@ -106,10 +106,10 @@ export function signature(e,name,fight){
  const answer=s=>{
   const d=s.v?new V(-s.v.x,0,-s.v.z).normalize():to().negate(),at=chest().addScaledVector(d,.65),tight=P.t<.18
   P.goal=Math.atan2(d.x,d.z);sfx.parry(at,tight);fx.burst(at,{count:tight?44:26,color:'#9fe6ff',speed:7,size:.1,dir:d});fx.slash(at,rnd(.1,.6),{length:tight?2.8:1.8,color:'#bdefff',life:.18});if(tight)fx.slash(at,rnd(1.6,2),{length:1.6,color:'#bdefff',life:.18})
-  P.gain(1);P.fill(tight?1:.5);P.afterBlock=1.6;P.reach(.18,d.negate(),P.t,P.t+.1);e.strain?.(tight?.25:.1);fight.freeze=Math.max(fight.freeze,tight?.07:.045);fight.shake=Math.max(fight.shake,.09);if(tight)fight.slow=Math.max(fight.slow,.2);w&&(w.met=(w.met||0)+1);s.met?.()}
+  P.gain();P.afterBlock=1.6;P.reach(.18,d.negate(),P.t,P.t+.1);e.strain?.(tight?.25:.1);fight.freeze=Math.max(fight.freeze,tight?.07:.045);fight.shake=Math.max(fight.shake,.09);if(tight)fight.slow=Math.max(fight.slow,.2);w&&(w.met=(w.met||0)+1);s.met?.()}
  // Out of the way of a red one: time slows, and it costs him.
  const slip=s=>{
-  s.past=true;P.gain(1);e.strain?.(.2);const l=Math.max(0,s.eta),k=.35,q=fight.slow=Math.max(fight.slow,.32);P.safe=Math.max(P.safe,(l<=q*k?l/k:q+l-q*k)+.14);fx.burst(chest(),{count:26,color:RED,speed:3,life:.5,size:.12})}
+  s.past=true;P.gain();e.strain?.(.2);const l=Math.max(0,s.eta),k=.35,q=fight.slow=Math.max(fight.slow,.32);P.safe=Math.max(P.safe,(l<=q*k?l/k:q+l-q*k)+.14);fx.burst(chest(),{count:26,color:RED,speed:3,life:.5,size:.12})}
  const fly=dt=>{
   const dash=P.dashedAt<was-1e-6&&P.dashedAt<.1;was=P.dashedAt
   // His own red blow: a dash in time carries you past it, however slow the world runs meanwhile.
@@ -123,7 +123,7 @@ export function signature(e,name,fight){
     if(s.eta<=0&&!P.dead){s.done=true
      // Out of its way once is out of its way.
      if(s.red){if(s.past);else if(P.safe>0||P.dashedAt<DASH)slip(s);else{wound(s);s.hit?.()}}
-     else if(P.move===moves.block&&P.t<BLOCK)answer(s);else if(P.safe>0)P.gain(1);else{wound(s);s.hit?.()}}}
+     else if(P.move===moves.block&&P.t<BLOCK)answer(s);else if(P.safe>0)P.gain();else{wound(s);s.hit?.()}}}
    s.draw?.(dt,s)}
   for(let i=air.length-1;i>=0;i--)if(air[i].t>air[i].life||air[i].gone){air[i].off?.();air.splice(i,1)}}
  // The mark over whoever is next. who: a likeness instead of himself.
@@ -142,7 +142,7 @@ export function signature(e,name,fight){
  const kit=make(k)
  fight.warm?.(box)
  const quit=()=>{if(!w)return;const o=w;w=null;e.stand_=null;e.twirl_=0;e.askAt_=null;if(e.move&&(e.move.stay||e.move.keys&&!e.move.attack))e.stop(.18);if(o.gone){e.fx.gone.value=0;o.gone=false}k.tint(k.ink);sfx.burn(0);if(o.hush)sfx.still(false);kit.clear?.();for(const s of air)if(!s.done||s.when)s.gone=true;next=clock+rnd(14,18)}
- const start=n=>{if(w)quit();e.pattern=null;e.counter_=0;e.stand_=null;e.hot_=false;w={t:0,ph:e.phase_,light:.4,shut:.2,fast:4.5,k:n||Math.min(3,Math.max(1,e.phase_||1))};w.run=kit.run(w.k);return true}
+ const start=n=>{if(w)quit();e.pattern=null;e.counter_=0;e.stand_=null;e.hot_=false;w={t:0,ph:e.phase_,light:.4,shut:.2,fast:4.5,k:n||Math.min(3,Math.max(1,e.phase_||1))};w.run=kit.run(w.k);fight.onGreat?.(e);return true}
  // For tests: this one, now. n: as if in that part of the fight.
  e.signature=start;Object.defineProperty(e,'sig_',{get:()=>!!w});Object.defineProperty(e,'sigAir_',{get:()=>air});e.sigLog_=()=>w&&{t:w.t,k:w.k,soon:w.soon,met:w.met||0}
  // Something bigger than this has happened: he is dead or broken, you are, or somebody takes him out of the fight.
@@ -150,7 +150,7 @@ export function signature(e,name,fight){
  const lights=dt=>{const W=Fighter.world;night+=((w?w.shut:0)-night)*Math.min(1,dt*(w?w.fast:3.2));if(!w&&night<.01)night=0;fight.night=night;if(!W)return
   if(w){dim??=W.flood??1;W.flood=w.light;W.flood_=(W.flood_??1)+(w.light-(W.flood_??1))*Math.min(1,dt*w.fast)}
   else if(dim!==null){W.flood=dim;W.flood_+=(dim-W.flood_)*Math.min(1,dt*3.2);if(Math.abs(dim-W.flood_)<.03)dim=null}}
- const update=e.update.bind(e),choose=e.choose,struck=e.struck,stun=e.stun,strain=e.strain,deflected=e.deflected,damage=e.damage,remove=e.remove.bind(e),pace=e.pace_,edge=e.edge
+ const update=e.update.bind(e),choose=e.choose?.bind(e)||(()=>e.begin()),struck=e.struck,stun=e.stun,strain=e.strain,deflected=e.deflected,damage=e.damage,remove=e.remove.bind(e),pace=e.pace_,edge=e.edge
  e.pace_=dt=>w?w.walk?.(dt)||{dir:e.dir,speed:0}:pace?.(dt)
  e.choose=(p,f)=>{if(w)return;if(clock>=next&&far()<10&&!e.trick_?.()&&!(P.hidden>0)&&!P.dead&&!(Math.abs(e.twirl_||0)>.3&&Math.abs(e.twirl_)<TAU-.3))return start();choose(p,f)}
  e.update=(dt,p,time,wi,...a)=>{now=time;wind=wi

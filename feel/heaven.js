@@ -65,6 +65,8 @@ export function heaven(e,fight){
   // Nobody else may touch you while he is up there.
   if(live&&b?.kills&&e.t<b.contact)for(const o of fight.hostile)if(o!==e&&!o.attacking)o.wait=Math.max(o.wait,.7)
   // ---- leaps ----
+  // He comes down a step short of you, never inside you.
+  const beside=()=>{const d=from.clone().sub(P.pos).setY(0),n=d.length();return n>.05?P.pos.clone().addScaledVector(d,Math.min(1.2,n)/n):P.pos.clone()}
   let lift=0
   if(live&&e.move?.air_){const u=Math.min(1,e.t/e.move.air_);lift=e.move.up_*4*u*(1-u)} // a long step back through the air (schools.js)
   if(live&&b?.leap&&e.t<b.contact){
@@ -72,12 +74,12 @@ export function heaven(e,fight){
    if(t<0){
     // Gathering. Everything white around him is pulled in.
     if(b.kills)for(let i=0;i<2;i++){const a=rnd(0,6.283),r=rnd(2.2,3.6),p=new V(e.pos.x+Math.sin(a)*r,e.pos.y+rnd(.1,2.4),e.pos.z+Math.cos(a)*r);fx.burst(p,{count:1,color:Math.random()<.35?RED:'#ffffff',speed:.1,dir:e.pos.clone().setY(e.pos.y+1.1).sub(p).multiplyScalar(60),up:0,fall:0,life:.6,size:.12})}
-    from.copy(e.pos);to.copy(b.at||P.pos)
+    from.copy(e.pos);to.copy(b.at||beside())
    }else{
     if(!left_){left_=true;fx.ring(from.clone().setY(from.y+.1),'#ffffff',b.kills?7:3.5,.5);fx.burst(from.clone().setY(from.y+.2),{count:b.kills?70:30,color:'#e8eef1',speed:5,up:3,life:.7});fight.shake=b.kills?.16:.08}
     // He follows you in the air, then commits. After that he no longer turns.
     const lock=b.kills?.62:.3
-    if(b.at)to.copy(b.at);else if(left>lock){const d=P.pos.clone().sub(to).setY(0),m=Math.min(d.length(),(b.kills?9:7)*dt);if(m>.001)to.addScaledVector(d.normalize(),m)}
+    if(b.at)to.copy(b.at);else if(left>lock){const d=beside().sub(to).setY(0),m=Math.min(d.length(),(b.kills?9:7)*dt);if(m>.001)to.addScaledVector(d.normalize(),m)}
     if(b.kills){const up=Math.min(1,t/.4),down=left/.26;lift=b.leap*Math.min(ease(up),down<1?down:1);e.pos.lerpVectors(from,to,ease(t/(b.air-lock)))}
     else{lift=b.leap*4*u*(1-u);e.pos.lerpVectors(from,to,ease(Math.min(1,u*1.15)))}
     e.sure=null;e.pos.y=H(e.pos.x,e.pos.z)
@@ -96,7 +98,7 @@ export function heaven(e,fight){
     const k=run*ease((e.t+dt-go)/RUSH);slide(dir,Math.max(0,k-gone));gone=Math.max(k,.001);e.lean+=(.8-e.lean)*Math.min(1,dt*18)
     for(let i=0;i<3;i++)fx.burst(e.pos.clone().addScaledVector(dir,-Math.random()*1.5).setY(e.pos.y+rnd(.3,1.6)),{count:1,color:pale,speed:.5,up:.2,fall:0,life:.6,size:.12})
     const d=P.pos.clone().sub(from).setY(0),along=d.dot(dir),side=d.addScaledVector(dir,-along).length(),real=e.pos.clone().sub(from).setY(0).dot(dir)
-    if(!passed&&!P.dead&&along>-.4&&along<real+1.2&&along<run+.8){passed=true;if(b.parry&&side<b.wide&&P.move===moves.block&&P.t<.5){const at=P.pos.clone().setY(P.pos.y+1.3);fx.burst(at,{count:70,color:'#9fe6ff',speed:8});fx.slash(at,.1,{length:9,color:'#bdefff',life:.4});P.gain(2);P.perfect=true;fight.freeze=.2;fight.shake=.14;e.parried_=(e.parried_||0)+1;e.stun(2)}else if(side<b.wide&&!(P.safe>0))wound(b)}
+    if(!passed&&!P.dead&&along>-.4&&along<real+1.2&&along<run+.8){passed=true;if(b.parry&&side<b.wide&&P.move===moves.block&&P.t<.5){const at=P.pos.clone().setY(P.pos.y+1.3);fx.burst(at,{count:70,color:'#9fe6ff',speed:8});fx.slash(at,.1,{length:9,color:'#bdefff',life:.4});P.gain();P.perfect=true;fight.freeze=.2;fight.shake=.14;e.parried_=(e.parried_||0)+1;e.stun(2)}else if(side<b.wide&&!(P.safe>0))wound(b)}
    }
   }
   else if(run&&!b?.run){run=0;fight.sky=false}
@@ -113,8 +115,8 @@ export function heaven(e,fight){
    const r=P.pos.clone().sub(w.m.position).setY(0),along=r.dot(w.d),side=r.addScaledVector(w.d,-along).length(),edge=Math.sqrt(Math.max(0,4-side*side))
    if(Math.random()<.7)fx.burst(w.m.position.clone().addScaledVector(w.d,1.6),{count:1,color:pale,speed:1.2,up:.3,fall:1,life:.4,size:.1})
    if(!w.done&&side<1.95&&Math.abs(along-edge)<.55&&!P.dead){
-    if(P.move===moves.block&&P.t<.45){w.done=true;w.go=99;const at=P.pos.clone().setY(P.pos.y+1.2);fx.burst(at,{count:46,color:'#9fe6ff',speed:7});fx.slash(at,.3,{length:2.4,color:'#bdefff'});P.gain(1);fight.freeze=.07;fight.shake=.08}
-    else if(P.safe>0){w.done=true;P.gain(1)}
+    if(P.move===moves.block&&P.t<.45){w.done=true;w.go=99;const at=P.pos.clone().setY(P.pos.y+1.2);fx.burst(at,{count:46,color:'#9fe6ff',speed:7});fx.slash(at,.3,{length:2.4,color:'#bdefff'});P.gain();fight.freeze=.07;fight.shake=.08}
+    else if(P.safe>0){w.done=true;P.gain()}
     else{w.done=true;wound({})}
    }
    w.m.material.opacity=Math.min(1,(17-w.go)/5)

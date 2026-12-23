@@ -24,7 +24,8 @@ export class Gore{
   return t
  }
  copy(e,t){const a=e.bones_,b=t.bones_;for(let i=0;i<a.length;i++){b[i].position.copy(a[i].position);b[i].quaternion.copy(a[i].quaternion);b[i].scale.copy(a[i].scale)}}
- blood(at,n,dir,up=1.2){this.fight.effects.burst(at,{count:n,color:'#d8261c',speed:2.4,dir,up,fall:2.2,life:.9,size:.09})}
+ // quiet: a scene draws its own (lastcut.js).
+ blood(at,n,dir,up=1.2){if(this.quiet)return;this.fight.effects.burst(at,{count:n,color:'#d8261c',speed:2.4,dir,up,fall:2.2,life:.9,size:.09})}
  // Stabbed through the chest, the blade dragged up and out: he comes apart down the middle.
  split(e){
   if(!this.can(e))return;const t=this.twin(e),g={kind:'split',e,t,age:0,base:new M(),side:Math.random()<.5?1:-1}
@@ -58,7 +59,7 @@ export class Gore{
   if(kind==='head')this.behead(e,from);else if(kind==='waist')this.halve(e,from);else if(kind==='split')this.split(e);else return
   const g=this.list[n];if(!g)return;g.much=blood
   // Past a point it does not stay on him: it goes over everyone standing near.
-  if(blood>1.5){const at=this.fight.chest(e);for(let i=0;i<14;i++){const a=i*.449,d=new V(Math.sin(a),0,Math.cos(a));this.fight.effects.burst(at,{count:Math.round(5*blood),color:i%3?'#d8261c':'#8e1a16',speed:3+2*blood*Math.random(),dir:d,up:1.6,fall:3,life:1.1,size:.1})}}
+  if(blood>1.5&&!this.quiet){const at=this.fight.chest(e);for(let i=0;i<14;i++){const a=i*.449,d=new V(Math.sin(a),0,Math.cos(a));this.fight.effects.burst(at,{count:Math.round(5*blood),color:i%3?'#d8261c':'#8e1a16',speed:3+2*blood*Math.random(),dir:d,up:1.6,fall:3,life:1.1,size:.1})}}
  }
  // One flat cut across the middle. The legs stand a moment longer than the rest of him.
  halve(e,from){

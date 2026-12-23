@@ -83,9 +83,11 @@ export function hunted(land){
  // ---------------- soldiers who run ----------------
  land.onAlert=e=>{if(level()<4||!has('Cold Stare')||e.rank.boss||e.rank.ghost||e.rival)return;for(const o of fight.alive)if(o.group===e.group&&['Recruit','Spearman','Knife Thrower'].includes(o.rank.name)&&!o.brave_){o.brave_=true;if(Math.random()<.45){o.fleeing=30;if(!land.ranT||now()-land.ranT>.004){land.ranT=now();hud.sub('A soldier','It is him.',2.4)}}}}
  // ---------------- hunters ----------------
- let wait=150
+ let wait=150,still=0
  const hunt=()=>{
-  const n=level()>3?4:3,a=Math.random()*6.283,id='hunters'+Math.floor(now()*1e5)
+  const n=level()>3?4:3,id='hunters'+Math.floor(now()*1e5),free=b=>{const x=P.pos.x+Math.sin(b)*17,z=P.pos.z+Math.cos(b)*17;return world.open(x,z)&&!world.hidden({x,z},P.pos)}
+  // From the side where most of them have open ground to you: nobody starts behind a wall.
+  let a=0,most=-1;for(let t=0;t<12&&most<n;t++){const q=Math.random()*6.283;let k=0;for(let i=0;i<n;i++)if(free(q+i*.22))k++;if(k>most){most=k;a=q}}
   for(let i=0;i<n;i++){const b=a+i*.22,x=P.pos.x+Math.sin(b)*17,z=P.pos.z+Math.cos(b)*17;if(!world.open(x,z))continue;const e=fight.spawn(i===1?'Hunter Knives':'Hunter',x,z,{aware:true,group:id});e.wait=1.5+i*.7;e.fadeIn=.8;e.onFall=()=>{if(!fight.alive.some(o=>o!==e&&o.group===id)){f().hunters=Math.min(6,(f().hunters||0)+1);state.coins+=25;hud.float('+25 coins')}}}
   hud.sub('Samurai',pick(['White robe. Straw hat. That is the one.','Keep the head whole.','Nobody told us he was alone.']),3)
  }
@@ -93,7 +95,7 @@ export function hunted(land){
  land.systems.push(dt=>{
   if(P.hooded){P.hat.rotation.x+=(.42-P.hat.rotation.x)*Math.min(1,dt*8);if(P.drawn||P.dashing>0||P.move)land.hide(false)}else if(P.hat.rotation.x>.001&&!P.dead)P.hat.rotation.x*=1-Math.min(1,dt*8)
   if(land.quiet||land.busy||P.dead)return
-  const l=level();if(l>(f().heard||0)&&!fight.near(P.pos,20)&&!hud.foe){f().heard=l;const [a,b]=told[l];hud.sin(a,b);sheet?.dispose();sheet=null;save()}
+  const l=level();still=fight.near(P.pos,20)?0:still+dt;if(l>(f().heard||0)&&still>1.2&&!hud.foe&&!land.bounty?.duel&&!land.staged&&!land.shot&&!hud.titleBusy()){f().heard=l;const [a,b]=told[l];hud.sin(a,b);sheet?.dispose();sheet=null;save()}
   if(l<3||fight.alive.length)return
   wait-=dt;if(wait>0)return
   if(map.where(P.pos.x,P.pos.z)||P.hooded||P.pos.y<.4){wait=20;return}

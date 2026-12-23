@@ -163,8 +163,8 @@ export class Enemy extends Fighter{
   if(this.haunt&&!this.hush_&&this.dead===undefined&&fight){this.haunt(dt,fight.effects,time);for(const [g,v,x] of this.turning)g.rotation[x]+=v*dt}
   const target=this.aimAt||(this.foe&&this.foe.dead===undefined&&!this.foe.remove_?this.foe:player),r=this.rank
   const to=target.pos.clone().sub(this.pos).setY(0),far=to.length();to.normalize()
-  // Round a bank too steep to climb instead of pressing into its foot (world.js detour).
-  {const w=this.dead===undefined&&Fighter.world?.detour?.(this,target.pos,far);if(w)to.set(w.x-this.pos.x,0,w.z-this.pos.z).normalize()}
+  // Round a bank too steep to climb, or a house, instead of pressing into it (world.js detour). Only on his way to somebody: whoever swings, stares or flees looks where he must.
+  this.way_=this.dead===undefined&&this.aware&&!this.move&&!this.spot_&&!(this.fleeing>0)&&Fighter.world?.detour?.(this,target.pos,far)||null;if(this.way_)to.set(this.way_.x-this.pos.x,0,this.way_.z-this.pos.z).normalize()
   const face=Math.atan2(to.x,to.z),turn=r.slowTurn
   this.backward=false;if(this.hopped>0)this.hopped-=dt;if(this.slowed)this.slowed=Math.max(0,this.slowed-dt)
   if(this.dead!==undefined){
@@ -218,7 +218,7 @@ export class Enemy extends Fighter{
    // Turning to a fight he just joined, or not yet in the frame (awareness.js).
   }else{
    this.wait-=dt*(this.calm>0?0:1);this.calm-=dt
-   const dir=new V(),gap=far-this.ring
+   const dir=new V(),gap=this.way_?Math.max(.4,far-this.ring):far-this.ring
    if(gap>.35)dir.copy(to)
    else{dir.set(to.z*this.side,0,-to.x*this.side).addScaledVector(to,gap*1.2);if(gap<-.5)this.backward=true}
    dir.normalize()

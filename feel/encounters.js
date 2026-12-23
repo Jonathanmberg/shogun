@@ -22,7 +22,7 @@ import {paint} from './nature.js'
 import {glow,solidMaterial} from './structures.js'
 import {LETTERS,carry,placeOf} from './letters.js'
 import {GATES,unlocked} from './missions.js'
-import {files as voiced,say as voice} from './voice.js'
+import {files as voiced,say as voice,speaking} from './voice.js'
 const V=THREE.Vector3,PI=Math.PI,f=()=>state.flags,pick=a=>a[Math.floor(Math.random()*a.length)]
 
 // ---------------- spoken lines (plan/thanks-lines.md) ----------------
@@ -214,7 +214,7 @@ export function encounters(land){
  const thank=async(p,k)=>{
   if(p.thanked_)return;p.thanked_=true;p.lift=0;p.stop(.3);p.bound=true;p.home.copy(p.pos)
   p.face0=p.goal=Math.atan2(P.pos.x-p.pos.x,P.pos.z-p.pos.z);p.work='Idle_Loop'
-  await new Promise(r=>setTimeout(r,600));p.stop(.2);p.work='Yes';const list=THANKS[k]||THANKS.man,n=pick(list)
+  await new Promise(r=>setTimeout(r,600));for(let i=0;i<50&&speaking();i++)await new Promise(r=>setTimeout(r,100));p.stop(.2);p.work='Yes';const list=THANKS[k]||THANKS.man,n=pick(list)
   await speak('thanks_'+n,'A villager',THANK_TEXT[n]);await new Promise(r=>setTimeout(r,900))
   p.stop(.2);p.work='Idle_Loop';p.bound=false
   flee(p,k)

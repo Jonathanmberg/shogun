@@ -72,7 +72,7 @@ export function isles(land){
     if(!any()){man.work='Yes';man.stop(.3);await speak('The old man','Not yet.');hud.toast('The black rock gives arts for heads. '+PRICE[STEP].n+' '+PRICE[STEP].many+' for '+STEP+'.');land.timers.push({t:1.6,r:()=>{man.work='Sitting_Idle_Loop';man.stop(.5)}});return}
     land.trial('Try your arts on the straw men','Nothing has to rest here.');teach()}})
   c.tick(dt=>{
-   if(!school)return;const p=P,T=land.tech;school.t+=dt;p.resolve=5;p.resolveAge=0;p.stamina=p.maxStamina
+   if(!school)return;const p=P,T=land.tech;school.t+=dt;p.stamina=p.maxStamina
    for(const n in T.cool)if(T.cool[n]>.8)T.cool[n]=.8
    if(flat(p.pos,{x:X,z:Z})>19||p.dead)over()
   })
@@ -159,7 +159,7 @@ export function isles(land){
   {const was=c.onLeave;c.onLeave=()=>{was?.();leave()}}
   c.use({dx:0,dz:0,r:4.4,label:()=>'Go into the water',when:()=>!bath&&!fight.near(P.pos,25),act:async()=>{
    P.release();P.draw(false);P.stop(.1);const first=!f().soaked;await new Promise(r=>bath={t:0,s:0,x:P.pos.x,z:P.pos.z,yaw:Math.atan2(X-P.pos.x,Z-P.pos.z)||0,r});if(P.dead)return
-   f().soaked=f().spring=f().water=true;P.hp=P.maxHp;P.stamina=P.maxStamina;P.resolve=5
+   f().soaked=f().spring=f().water=true;P.hp=P.maxHp;P.stamina=P.maxStamina
    hud.title('The black water',first?'One more health. And it will bring you back from death once.':'It will bring you back from death once.','land');changed();save()}})
  })
 

@@ -3,7 +3,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {glyphs} from './ascii.js'
 import {Fighter,move,follow,wrap,smooth} from './fighter.js'
 import {has,state,blade,armorHas} from './state.js'
-import {pose as stancePose,meterGain} from './stances.js'
+import {pose as stancePose} from './stances.js'
 const V=THREE.Vector3
 
 // Measured from the reference clips. Distances in meters, times in seconds.
@@ -84,7 +84,7 @@ export class Player extends Fighter{
   this.at(0,0,Math.PI)
  }
  reset(){
-  this.move=null;this.hp=this.maxHp;this.stamina=this.maxStamina;this.resolve=0;this.exec=0;this.disarmed=0;this.streak=0;this.grabbed=null;this.hidden=0;this.healing=0;
+  this.move=null;this.hp=this.maxHp;this.stamina=this.maxStamina;this.disarmed=0;this.streak=0;this.grabbed=null;this.hidden=0;this.healing=0;
   this.cooldown=0;this.dashing=0;this.safe=0
   this.poised=false;this.raised=this.gather=this.tear=0;this.tearKey=false;this.reeds=0;this.reedT=0
   this.combo=0;this.comboTime=0;this.walled=0;this.dashedAt=9;this.flow=0;this.queued=null;this.pressed=null;this.calmFor=9;this.dead=false
@@ -92,9 +92,11 @@ export class Player extends Fighter{
  get maxHp(){return tune.health+(has('Hard Living')?1:0)+(state.plated?.[state.armor]?1:0)+(armorHas('Death')?1:0)+(state.flags.soaked?1:0)}
  get maxStamina(){return tune.stamina+(has('Deep Breath')?1:0)}
  get dashLength(){return tune.dash+(has('Long Step')?2:0)}
- // The execution meter (fight.js EXEC ticks): blocks, perfect parries, hits and kills fill it. Full, Q executes.
- fill(n){const max=8;if(n>0)n*=(this.keen_||1)*(this.fillRate??1);this.exec=Math.max(0,Math.min(max,(this.exec||0)+n));this.execAge=0}
- gain(n){if(n>0)n*=this.keen_||1;if(n>0&&this.resolve<5)n=meterGain(this,n);this.resolve=Math.max(0,Math.min(5,this.resolve+n));this.resolveAge=0}
+ // The lives Q is paid for with (charge.js). They are remembered with everything else.
+ get exec(){return state.charge||0}
+ set exec(n){state.charge=n}
+ // Something went your way: the count of cuts in a row goes on.
+ gain(){this.gainAge=0}
  // The guard of the stance he wears, while the sword is drawn and nothing else moves him.
  form(dt,up,mv){stancePose(this,dt,up,mv)}
  get poiseTime(){return has('High Stance')?.75:1.1}
@@ -173,7 +175,7 @@ export class Player extends Fighter{
  parry(yaw){this.ready();this.play(moves.block);this.goal=yaw;this.pressed=this.queued=null}
  hurt(from,amount=1){
   if(this.tearKey){this.tearKey=false;this.poised=false}
-  this.gather=this.tear=0;this.hp-=amount;if(this.hp<.06)this.hp=0;this.safe=.7;this.healing=0;this.gain(-2);this.streak=0;this.pressed=this.queued=null
+  this.gather=this.tear=0;this.hp-=amount;if(this.hp<.06)this.hp=0;this.safe=.7;this.healing=0;this.streak=0;this.pressed=this.queued=null
   const away=this.pos.clone().sub(from).setY(0).normalize();this.goal=Math.atan2(-away.x,-away.z)
   if(this.hp<=0){this.dead=true;this.play(moves.death);this.reach(.5,away,0,.3)}
   else{this.play(moves.hurt);this.reach(.45,away,0,.2)}
@@ -186,24 +188,25 @@ export class Player extends Fighter{
   else this.dir.set(Math.sin(this.yaw),0,Math.cos(this.yaw))
   this.goal=Math.atan2(this.dir.x,this.dir.z);this.pressed=this.queued=null
   const end=this.pos.clone().addScaledVector(this.dir,this.dashLength);Fighter.world?.sweep(this.pos,end,.32)
-  this.freeze(end.sub(this.pos))
+  // One copy for every step of the way: a dash that a wall or a big man cuts short leaves fewer, not a heap.
+  const way=end.sub(this.pos);this.freeze(way,Math.max(2,Math.min(tune.ghosts,Math.round(way.length()/.8))))
   this.stop(.08)
   this.dashing=tune.dashTime;this.lean=1;this.dashedAt=0;this.dashFrom=this.pos.clone()
   return true
  }
  update(dt,input,sneak,time,wind,fight,aim){
+  // A blow lights you up for a moment (bounty.js), and only for a moment.
+  this.fx.flash.value*=Math.pow(.5,dt/.05)
   if(this.grabbed||this.locked)input=input.clone().set(0,0,0)
   this.wish=input.clone();if(this.wish.lengthSq())this.wish.normalize();this.dashedAt=(this.dashedAt??9)+dt;this.flow=(this.flow||0)-dt;if(this.comboTime<=0)this.walled=0
   this.crouch=sneak=sneak||!!this.tearKey;this.reedT-=dt;this.poisedAt=(this.poisedAt||0)+dt
   const up=this.inStance,slow=up&&this.crouch?this.tearing?.()||0:0;if(slow){this.ready();const was=this.tear;this.tear=Math.min(1,this.tear+dt/slow);if(was<1&&this.tear>=1){this.onTorn?.();this.tear=0;this.tearKey=false;this.poised=false;this.onRift(aim||new V(Math.sin(this.yaw),0,Math.cos(this.yaw)))}}else{this.tear=0;if(up){this.ready();if(this.raised>.6&&this.gather<1){this.gather=Math.min(1,this.gather+dt/this.poiseTime);if(this.gather>=1)this.onGathered?.()}}}
   this.raised=(this.raised||0)+((up?1:0)-(this.raised||0))*follow(up?.09:.07,dt)
   const moving=input.lengthSq()>0&&!this.dead,danger=fight.near(this.pos,9)
-  this.cooldown-=dt;this.safe-=dt;this.comboTime-=dt;this.breath=(this.breath||0)-dt;if(this.breath<=0)this.stamina=Math.min(this.maxStamina,this.stamina+dt*(this.rest||1)*(armorHas('Possession')?1.4:1)/(this.bitter>0?tune.recover*2:tune.recover));this.bitter-=dt;this.hidden-=dt;this.resolveAge=(this.resolveAge||0)+dt;this.execAge=(this.execAge||0)+dt
+  this.cooldown-=dt;this.safe-=dt;this.comboTime-=dt;this.breath=(this.breath||0)-dt;if(this.breath<=0)this.stamina=Math.min(this.maxStamina,this.stamina+dt*(this.rest||1)*(armorHas('Possession')?1.4:1)/(this.bitter>0?tune.recover*2:tune.recover));this.bitter-=dt;this.hidden-=dt;this.gainAge=(this.gainAge||0)+dt
   // A yellow blow took the sword out of your hand: it comes back after a moment.
   if(this.disarmed>0){this.disarmed-=dt;this.sword.visible=false;if(this.disarmed<=0){this.disarmed=0;this.sword.visible=this.drawn}}
-  // The meter keeps through a fight and empties slowly once it is over. Full, it stays full until you use it.
-  if(this.execAge>10&&!danger&&this.exec>0&&this.exec<8-1e-6){this.exec=Math.max(0,this.exec-dt*.5)}
-  if(this.resolveAge>7&&!danger&&this.resolve>0){this.resolve--;this.resolveAge=5}if(this.resolveAge>4)this.streak=0
+  if(this.gainAge>4)this.streak=0
   this.stillFor=this.speed<.1&&!this.move?(this.stillFor||0)+dt:0
   if(this.healing>0){this.healing-=dt;if(moving&&!has('Field Dressing'))this.healing=0;else if(this.healing<=0){this.hp=Math.min(this.maxHp,this.hp+1);this.onHealed?.()}}
   this.calmFor=danger?0:this.calmFor+dt

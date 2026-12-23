@@ -29,7 +29,7 @@ class Cords extends Cloth{
 }
 // Shared armor pieces. Everything hangs on a bone in the model's rest pose: x to the side, y up, z forward.
 export function forge(f,prop,glyphs,std){
- const mats={},mat=(c,{glow,gap=.34,cell=[.026,.044]}={})=>mats[c+glow+gap]||=glyphs(glow?new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide}):std(c,{roughness:.55,metalness:.25}),{cell,gap,space:'rest'})
+ const mats={},mat=(c,{glow,gap=.34,cell=[.026,.044],line}={})=>mats[c+glow+gap+line]||=glyphs(glow?new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide}):std(c,{roughness:.55,metalness:.25}),{cell,gap,space:'rest',line})
  const K={mat,
   put:(bone,g,m,at,r,parent)=>{const q=new THREE.Mesh(g,m);q.rotation.order='YXZ';if(r)q.rotation.set(...r);if(parent){q.position.set(...at);parent.add(q);q.castShadow=true}else prop(bone,q,at);return q},
   // Overlapping rows, each with a bright lower edge.
@@ -48,9 +48,12 @@ export function forge(f,prop,glyphs,std){
  f.hangs=[];f.turning=[]
  const hang=(c,bone)=>{c.bone=bone;f.hangs.push(c);f.cloths.push(c);f.scene.add(c.mesh);return c}
  Object.assign(K,{
-  glow:(c,gap=.55)=>mat(c,{glow:true,gap}),
+  // (line: horns and crests say that they are bright by themselves, like steel does. lens.js neg.)
+  glow:(c,gap=.55)=>mat(c,{glow:true,gap,line:gap<1?1.12:1}),
   // Two lit eyes that can be seen from the far camera.
-  eyes:(c,at=[0,.1,.15],w=.05,r=.25)=>{for(const s of [1,-1])K.put('head',new THREE.BoxGeometry(w,.016,.02),K.glow(c,1),[s*.052+at[0],at[1],at[2]],[0,s*.25,s*r])},
+  eyes:(c,at=[0,.1,.15],w=.05,r=.25)=>[1,-1].map(s=>K.put('head',new THREE.BoxGeometry(w,.016,.02),K.glow(c,1),[s*.052+at[0],at[1],at[2]],[0,s*.25,s*r])),
+  // Eyes that are shut until he means it: they open with the band across the screen (glare.js) and stay lit.
+  asleep:(...a)=>{f.asleep=K.eyes(...a);for(const m of f.asleep)m.visible=false},
   // A strip of cloth pinned at the top. flare widens the lower end.
   strip:(bone,[x,y,zz],w,len,color,{flare=1,a=0,rows=11,cols=3,gap=.2,lit,shape=0}={})=>hang(new Cloth({cols,rows,closed:false,drag:.985,passes:4,shape,material:glyphs(lit?new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide}):std(color),{cell:[.022,.037],gap}),
    rest:(u,v,o)=>{const k=(u-.5)*w*(1+(flare-1)*v);return o.set(x+Math.cos(a)*k+Math.sin(a)*.06*v,y-len*v,zz-Math.sin(a)*k+Math.cos(a)*.06*v).multiplyScalar(z)}}),bone),
@@ -76,8 +79,8 @@ export function forge(f,prop,glyphs,std){
    for(let i=0;i<4;i++){const a=1,t=.158+.019*i,b=.178+.024*i;put(new THREE.CylinderGeometry(t,b,.042,24,1,true,a,PI*2-2*a),m,[0,-.02-.034*i,0]);put(new THREE.CylinderGeometry(b+.002,b+.003,.009,24,1,true,a,PI*2-2*a),L,[0,-.04-.034*i,0])}
    for(const s of [1,-1]){put(new THREE.BoxGeometry(.055,.07,.012),m,[s*.155,-.035,.1],[0,s*.75,s*-.12]);put(new THREE.BoxGeometry(.03,.03,.016),M,[s*.158,-.035,.104],[0,s*.75,s*-.12])}},
   // Iron half mask. The eyes are all you see of the face.
-  menpo:(color,eye,{full=false,moustache}={})=>{K.put('head',new THREE.SphereGeometry(.126,18,12,0,PI,full?.9:1.62,full?1.7:.98),mat(color,{gap:.4,cell:[.016,.026]}),[0,.095,.022]);K.put('head',new THREE.ConeGeometry(.017,.05,4),mat(color),[0,.085,.15],[-.25,0,0]);K.put('head',new THREE.BoxGeometry(.062,.01,.012),K.glow('#0b0808',1),[0,.038,.135]);K.eyes(eye,[0,.112,.138],.034,.22);if(moustache)for(const s of [1,-1])K.put('head',new THREE.ConeGeometry(.012,.07,4),mat(moustache,{gap:.5}),[s*.035,.052,.142],[0,0,s*1.9])
-   K.put('neck',new THREE.CylinderGeometry(.1,.15,.07,18,1,true,-1.5,3),mat(color),[0,.035,.025])},
+  menpo:(color,eye,{full=false,moustache}={})=>{const mask=K.put('head',new THREE.SphereGeometry(.126,18,12,0,PI,full?.9:1.62,full?1.7:.98),mat(color,{gap:.4,cell:[.016,.026]}),[0,.095,.022]);K.put('head',new THREE.ConeGeometry(.017,.05,4),mat(color),[0,.085,.15],[-.25,0,0]);K.put('head',new THREE.BoxGeometry(.062,.01,.012),K.glow('#0b0808',1),[0,.038,.135]);const lids=K.eyes(eye,[0,.112,.138],.034,.22);if(moustache)for(const s of [1,-1])K.put('head',new THREE.ConeGeometry(.012,.07,4),mat(moustache,{gap:.5}),[s*.035,.052,.142],[0,0,s*1.9])
+   K.put('neck',new THREE.CylinderGeometry(.1,.15,.07,18,1,true,-1.5,3),mat(color),[0,.035,.025]);return {mask,lids}},
    // A cloth hood: an arch over the brow, a soft crease along the top, and a fold that falls back to the nape. The face stays in the dark.
   hood:(color,edge,{mantle=true,face='#050507'}={})=>{
    const H=f.hat,m=mat(color,{gap:.2,cell:[.02,.034]}),R=[[.118,.116,.262,.03],[.098,.13,.281,.018],[.05,.143,.298,.006],[-.01,.149,.304,0],[-.066,.146,.296,-.012],[-.108,.138,.272,-.026],[-.136,.126,.234,-.04],[-.152,.112,.184,-.046],[-.158,.098,.124,-.044],[-.156,.086,.058,-.036],[-.15,.074,-.01,-.02],[-.146,.05,-.074,0]],U=22,low=-.078,p=[],uv=[],ix=[]
@@ -150,7 +153,9 @@ export const wear={
  },
  // You, in the same hat and scarf, with a polished mask and mended plates.
  Envy(K,f,A){
-  const S='#f4fbff';K.gosoku('#48685a',A,{w:.23,rows:4,len:.33});K.put('head',new THREE.SphereGeometry(.128,20,14,0,PI,.75,1.85),K.glow('#e9fff4',.7),[0,.09,.02]);for(let i=0;i<5;i++)K.put('head',new THREE.BoxGeometry(.004,.05+.022*(i%3),.006),K.glow('#234a39',1),[-.035+.02*i,.1-.012*i,.147],[0,0,.5-i*.5]);K.eyes('#173126',[0,.115,.142],.032,.12)
+  const S='#f4fbff';K.gosoku('#48685a',A,{w:.23,rows:4,len:.33});const mask=K.put('head',new THREE.SphereGeometry(.128,20,14,0,PI,.75,1.85),K.glow('#e9fff4',.7),[0,.09,.02]);for(let i=0;i<5;i++)K.put('head',new THREE.BoxGeometry(.004,.05+.022*(i%3),.006),K.glow('#234a39',1),[-.035+.02*i,.1-.012*i,.147],[0,0,.5-i*.5]);
+  // Black holes in a white face. Only close up, in the band (glare.js), something burns in them and the mask is in the dark.
+  f.masked=[[mask,'#e9fff4',.27],[K.eyes('#173126',[0,.115,.142],.032,.12)[0],'#6affc4',1.5]]
   for(let i=0;i<18;i++){const a=i*2.4;K.put('spine003',new THREE.BoxGeometry(.007,.05+.07*(i%4)/3,.007),K.glow(S,.95),[Math.sin(a)*.17,-.16+.28*((i*.37)%1),Math.cos(a)*.145],[0,a,(i%5-2)*.5])}
   for(let i=0;i<9;i++){const a=i*.9;K.put(0,new THREE.BoxGeometry(.006,.006,.1+.07*(i%3)),K.glow(A,.9),[Math.sin(a)*.2,.056,Math.cos(a)*.2],[.3,a+(i%2?.3:-.3),0],f.hat)}
   K.ground(A,1.2);const t=often();f.haunt=(dt,fx)=>t(dt,15,()=>fx.burst(spot(f,rnd(.35,.85),rnd(.2,1.9)),{count:1,color:Math.random()<.7?A:S,speed:.1,up:.1,fall:-.1,life:.6,size:.07}))

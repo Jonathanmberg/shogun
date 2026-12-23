@@ -25,6 +25,8 @@ import {shades} from './shades.js'
 import {seconds} from './seconds.js'
 import {lore} from './lore.js'
 import {lamps} from './lamps.js'
+import {stares} from './stare.js'
+import {glares} from './glare.js'
 import {kin} from './kin.js'
 const PI=Math.PI,pick=a=>a[Math.floor(Math.random()*a.length)],f=()=>state.flags
 const lying=move([[900,'Death01',2.38,2.39]],{stay:true,grip:0,fade:0})
@@ -248,8 +250,8 @@ export function territories(land){
    for(const e of g.members)if(e.dead===undefined&&e!==o){if(fear&&!fight.stays(e)){e.pattern=null;e.stop(.1);e.fleeing=99;e.ran=true}e.aware=true}
    // The village is free once his men are gone too: dead, or run far enough to be out of the fight (QA r2b: it was called free with three still standing).
    // Game time: this is polled once per running frame, so a pause (no frames) does not count; each step is capped at .1 s.
-   let waited=0,last=performance.now();const gone=()=>g.members.every(e=>e===o||e.dead!==undefined||!fight.enemies.includes(e))
-   land.timers.push({f:()=>{const n=performance.now();waited+=Math.min(100,n-last);last=n;return gone()||waited>30000},r:()=>{befriend(name,2);land.point(name+' is free.',f()['again:'+name]?0:2);f()['again:'+name]=true;{const s=scenes.find(s=>s.land===landAt(c.X,c.Z).id);if(s&&!state.found.includes(s.name)){state.found.push(s.name);hud_(s.name+' is on your map now.')}}
+   let waited=0,last=performance.now();const gone=()=>g.members.every(e=>e===o||e.dead!==undefined||!fight.enemies.includes(e))&&!fight.hostile.some(e=>e.pos.distanceTo(P.pos)<22)&&!land.staged
+   land.timers.push({f:()=>{const n=performance.now();waited+=Math.min(100,n-last);last=n;return gone()||waited>30000},r:()=>{befriend(name,2);land.hud.freed(name.replace(/ (Village|Harbor)$/,''));land.point('');f()['again:'+name]=true;{const s=scenes.find(s=>s.land===landAt(c.X,c.Z).id);if(s&&!state.found.includes(s.name)){state.found.push(s.name);hud_(s.name+' is on your map now.')}}
     for(const p of kneel){p.bound=false;p.stop(.3);[p.work,p.route]=p.was}save()}})
   }
   c.tick(()=>{for(const e of g.members)if(e.ran&&e.dead===undefined&&e.pos.distanceTo(P.pos)>24&&fight.enemies.includes(e)){e.remove();fight.enemies.splice(fight.enemies.indexOf(e),1)}})
@@ -479,5 +481,5 @@ export function territories(land){
  shades(land)
  seconds(land);lamps(land);lore(land)
  kin(land)
- isles(land);uprisings(land);gibbets(land);wayside(land);bounties(land);armorer(land);life(land)
+ isles(land);uprisings(land);gibbets(land);wayside(land);stares(land);glares(land);bounties(land);armorer(land);life(land)
 }

@@ -20,10 +20,10 @@ const controls=()=>{if(onPad())return padRows();const k=keyName,w=k('up')+' '+k(
  ['Eagle eye',k('eagle')],['Change stance',k('stance')],['Hide your face',k('hide')],['Gear',k('gear')],['Map',k('map')],['Menu',k('menu')],['Camera',k('camera')],['Music',k('music')],['Pause','Esc']]}
 const HOW=[
  ['The land','Eight lands, each held by one of the seven commanders, and the temple at the centre. Go anywhere. The far lands are the hardest.'],
- ['Fighting','Cut, block at the last moment, dash out. A blocked man opens up. Q finishes a man when he is open and you have Resolve.'],
+ ['Fighting','Cut, block at the last moment, dash out. A blocked man opens up, and then your cuts go deep.'],
  ['Sword strings','Four cuts, and the fourth turns all the way round. Hold the second or third to break a guard. Cut out of a dash and you go through him. Cut right after a clean block and he gets the point.'],
- ['Resolve','The diamonds under your health. Kills and clean blocks fill them. Executions and some combat arts spend them.'],
- ['Bosses','They strike in quick strings, then tire. Watch the ground: red marks where they will land. Hit them when they are winded.'],
+ ['Finish him','The strokes under your health. Every man you kill lights one, a captain two, a samurai or a Sin three. When all of them are lit, Q finishes whoever stands in front of you. A captain loses half his life to it, or goes to his knees if he has no more than that, and then you decide.'],
+ ['Bosses','They strike in quick strings, then tire. A blade that flashes red cannot be blocked: dash. Your sword always hurts them, and most of all when they are winded.'],
  ['Sneaking','Shift to crouch. In tall grass you are hard to see. Come up behind a man who has not seen you, or wait for him in the grass, and Q kills him without a sound. A captain only loses half his health, and then he fights you.'],
  ['People','Press E to talk. You are never held there: walk away whenever you like. Whoever you save is not gone.'],
  ['Growing','Points from kills and freed villages buy skills in the menu, and a skill always works. Combat arts are taught by people out in the land. Choose three for 1, 2 and 3 on the Arts page. Die, and you lose half the points you have not spent.'],

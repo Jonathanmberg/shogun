@@ -7,7 +7,12 @@ const shipped=app.isPackaged
 if(shipped&&process.platform!=='darwin')Menu.setApplicationMenu(null)
 // The smoke test gets a throwaway profile, so it can never touch a real save.
 if(process.env.SHOGUN_SMOKE)app.setPath('userData',mkdtempSync(join(tmpdir(),'shogun-smoke-')))
+// Opened a second time (easily done on Windows): the game that is already open comes to the front. Two of them would write over each other's save.
+const alone=!!process.env.SHOGUN_SMOKE||app.requestSingleInstanceLock()
+if(!alone)app.quit()
+app.on('second-instance',()=>{const w=BrowserWindow.getAllWindows()[0];if(!w)return;if(w.isMinimized())w.restore();w.focus()})
 app.whenReady().then(()=>{
+ if(!alone)return
  const smoke=process.env.SHOGUN_SMOKE // Packaging test only: a file path. Unset for players, so this does nothing.
  // Never pass fullscreen:false: on a Mac that switches full screen off for good, the green button and Options too.
  const win=new BrowserWindow({width:1440,height:900,fullscreenable:true,...(!smoke&&wasFull()?{fullscreen:true}:{}),backgroundColor:'#050808',title:'Shogun',show:!smoke,autoHideMenuBar:shipped,webPreferences:{sandbox:true,devTools:!shipped,spellcheck:false,backgroundThrottling:false}})

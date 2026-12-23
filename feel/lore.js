@@ -9,7 +9,7 @@ import {landAt} from './territories.js'
 import {rand} from './world.js'
 import {dress} from './people.js'
 import {beckon} from './ritelight.js'
-import {say,files} from './voice.js'
+import {say,files,speaking} from './voice.js'
 import {lines} from './lines.js'
 const V=THREE.Vector3,text=new Map(lines.map(l=>[l.id,l])),LANDS=['plains','war','cedar','blossom','shore','snow','west','shogun']
 const ASK=['What happened here?','Why is it dark?']
@@ -40,7 +40,7 @@ export function lore(land){
    if((spark-=dt)<0&&Math.hypot(P.pos.x-p.pos.x,P.pos.z-p.pos.z)<50){spark=.2;fx.burst(p.pos.clone().setY(p.pos.y+.4+Math.random()*1.4),{count:1,color:'#bcd6e2',speed:.2,up:.5,fall:-.3,life:1.7,size:.07,spread:.4})}
    if(fade){fade+=dt;p.fx.gone.value=Math.min(1,.25+fade/2.6);if(fade>2.6){p.gone_=true;p.root.visible=false;p.talk=null;p.pos.y-=50}}})}))
  // ---- his own thoughts ----
- const quietNow=()=>state.flags.prologue&&!land.busy&&!land.quiet&&!land.reading&&!hud.foe&&!land.bounty?.duel&&!hud.talking&&!P.dead&&!fight.near(P.pos,30)&&!land.staged
+ const quietNow=()=>state.flags.prologue&&!land.busy&&!land.quiet&&!land.reading&&!hud.foe&&!land.bounty?.duel&&!hud.talking&&!speaking()&&!P.dead&&!fight.near(P.pos,30)&&!fight.enemies.some(e=>e.kneels&&e.dead===undefined)&&!land.staged&&!land.shot&&!P.locked
  const rock=map.sites.find(s=>/rock/i.test(s.name)),near=(s,d)=>s&&Math.hypot(P.pos.x-s.x,P.pos.z-s.y)<d
  let lands_=null,since=0,gap=0,look=1
  const wants=()=>{const id=landAt(P.pos.x,P.pos.z)?.id,at=map.where(P.pos.x,P.pos.z)?.name

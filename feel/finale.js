@@ -21,7 +21,7 @@ import {glyphs} from './ascii.js'
 import {courtDress} from './arenas/court.js'
 import {lands,dead as fallen} from './territories.js'
 import * as sfx from './sfx.js'
-import {endCard} from './endcard.js'
+import {endCard,across} from './endcard.js'
 import {HEIGHT} from './fortress.js'
 import {K,name as keyName} from './keys.js'
 const V=THREE.Vector3,PI=Math.PI,{cutA,cutB,over,thrust}=blows
@@ -39,7 +39,9 @@ const shed=f=>{const near=motes(f,6,.9);let d=0,m=0;return (dt,fx)=>{
 function white(K,f,style=2){
  const L=K.glow(LACE,.6);K.gosoku(PLATE,LACE,{w:.29,rows:6,len:.42})
  if(style<2){if(style)K.hood('#e9edef',LACE);for(const s of [1,-1])K.strip('spine003',[s*.075,.08,.19],.035,.42,LACE,{flare:1.2,cols:2,rows:7,gap:.25});return}
- K.kabuto(PLATE,LACE,LACE);K.menpo('#f4f6f8','#15181b',{full:true,moustache:'#ffffff'})
+ K.kabuto(PLATE,LACE,LACE);const {mask,lids}=K.menpo('#f4f6f8','#15181b',{full:true,moustache:'#ffffff'})
+ // His eyes are holes. Only close up, in the band (glare.js), there is light in them, and the mask is in the dark.
+ f.masked=[[mask,'#c9d6dd',.3],[lids[0],'#ffffff',1.8]]
  // A fan of seven flat blades on the brow, the middle one tallest.
  for(let i=-3;i<=3;i++){const h=.36-.055*Math.abs(i),s=new THREE.Shape();s.moveTo(-.013,0);s.lineTo(-.02,h*.8);s.lineTo(0,h);s.lineTo(.02,h*.8);s.lineTo(.013,0);K.put(0,new THREE.ShapeGeometry(s),L,[i*.016,.055,.175-.004*Math.abs(i)],[0,0,-i*.27],f.hat)}
  K.put(0,new THREE.CylinderGeometry(.034,.034,.016,20).rotateX(PI/2),L,[0,.07,.182],0,f.hat)
@@ -86,7 +88,7 @@ function rouse(e,fight,raise,crack){
  e.choose=p=>{
   const far=e.pos.distanceTo(p.pos)
   const q=e.hp/e.max,phase=(e.phase_||1)-1
-  if(phase>part){part=phase;n=0;fight.effects.ring(at(),magics.Death.color,8,.9);if(phase===1)raise();else crack()}
+  if(phase>part){part=phase;n=0;fight.effects.puff(at(),magics.Death.color,6,70);if(phase===1)raise();else crack()}
   // At half health he goes up for the first time. After that he does it whenever he has had time to gather himself.
   const kill=q<=.5&&clock-last>(phase===2?20:26)
   // Like the Cursed Samurai he goes out and comes back with the sword up. And he walks: one step, one more, one more (steps.js).
@@ -97,14 +99,14 @@ function rouse(e,fight,raise,crack){
   if(far>5&&!special[key]&&!['Darkness','gale','hammer','hunt'].includes(key))key=['leap','gale','pass','storm'][n%4]
   if(kill)last=clock
   now=magic[key]?key:null;e.rank.blinks=key==='Darkness'
-  const c=now?magics[now].color:LACE;e.trail.mesh.material.color.set(c);if(now){fight.effects.ring(at(),c,3,.5);fight.effects.burst(fight.chest(e),{count:26,color:c,speed:3,life:.5})}
+  const c=now?magics[now].color:LACE;e.trail.mesh.material.color.set(c);if(now){fight.effects.puff(at(),c,2.4,30);fight.effects.burst(fight.chest(e),{count:26,color:c,speed:3,life:.5})}
   e.begin(special[key]?special[key]():(own[key]||storm[key]||magic[key])(p))
  }
  tempo(e,fight,{haste:1.25,strings:[2,4],tired:.7,hold:[.35,1]})
  duel(e,fight,{segs:6,lines:['The First Shogun: I have had a hundred sons. I wore them all.','The First Shogun: Go to your family. Leave the body.'],onPhase:ph=>{if(ph===3)e.haste+=.05}});e.perfectWin=.17;e.redLead=.4;e.guardRate=.2;
 e.rank.lose='You kneel, at last.'
  // A wound from him costs whatever that magic costs.
- e.landed=()=>{if(now==='Blood'){e.hp=Math.min(e.max,e.hp+1);fight.effects.burst(fight.chest(e),{count:30,color:magics.Blood.color,speed:2,fall:-1})}if(now==='Curse')fight.power=0;if(now==='Torment'){P.resolve=0;P.stamina=0}}
+ e.landed=()=>{if(now==='Blood'){e.hp=Math.min(e.max,e.hp+1);fight.effects.burst(fight.chest(e),{count:30,color:magics.Blood.color,speed:2,fall:-1})}if(now==='Curse')fight.power=0;if(now==='Torment')P.stamina=0}
  e.damage=b=>{const gap=5-armorTier();return b.kills?P.maxHp*.6:gap<=0?(b.big?1.6:1.05):gap===1?(b.big?4.4:3.4):(b.big?6:4.4)}
  // The swords of everybody who fell for him (signature.js).
  signature(e,'First',fight)
@@ -167,7 +169,7 @@ export function finale(land){
   const first=()=>{
    phase='first';rouse(e,fight,raise,()=>court||=crack())
    fx.ring(at(e.pos),LACE,11,1.2);fx.burst(fight.chest(e),{count:120,color:LACE,speed:4,fall:-1,life:1.4});fight.shake=.15;hud.sin('The First Shogun','');land.glance(e.pos,2.6);P.hp=P.maxHp
-   const me=e;land.timers.push({t:1.6,r:async()=>{if(e!==me||P.dead)return;await hud.say('The First Shogun','I wanted your son. I will wear you instead.');if(e!==me||P.dead)return;await hud.say('You','You will not wear my son.');if(e!==me||P.dead||phase!=='first')return;me.met_=true;const was=me.patrol;land.bounty.clash(me,{guard:'firstclash',at:{x:c.X,z:c.Z},n:7,gap:6,done:()=>{if(e!==me||me.dead!==undefined)return;me.patrol=was;me.stop?.(.15);me.aware=true;me.wait=.5;hud.boss(me)}})}})
+   const me=e;land.timers.push({t:1.6,r:async()=>{if(e!==me||P.dead)return;const filmed=await land.stare.talk(me,['The First Shogun: I wanted your son. I will wear you instead.','You: You will not wear my son.'],{at:{x:c.X,z:c.Z},gap:6,sign:land.stare.SIGN.First,name:'The First Shogun'});if(e!==me||P.dead||phase!=='first')return;me.met_=true;const was=me.patrol;land.bounty.clash(me,{guard:'firstclash',at:filmed?null:{x:c.X,z:c.Z},cut:filmed,n:7,gap:6,done:()=>{if(e!==me||me.dead!==undefined)return;me.patrol=was;me.stop?.(.15);me.aware=true;me.wait=.5;hud.boss(me)}})}})
    // He does not fall to a wound. What ends him comes after.
    const die=e.die;e.die=function(...a){if(this.final)return die.apply(this,a);this.hp=.5;if(!this.ending&&!P.dead){this.ending=true;last(this)}}
   }
@@ -177,13 +179,16 @@ export function finale(land){
    const T=land.world.height(c.X,c.Z+1),parts=[];for(let i=0;i<7;i++)for(let j=0;j<8;j++){const x=-12+i*4,z=-13+j*4,q=new Builder(land.world,'slab '+i+' '+j);q.frame(c.X+x,c.Z+z);const y0=T-q.origin.y;q.box(0,y0-.5,0,3.86,.515,3.86,['#8d8980','#7f7b73','#989489'][(i*5+j*3)%3]);for(const s of [-1,1])q.box(s*.97,y0+.012,0,.05,.012,3.8,'#4a4742');q.box(0,y0+.012,0,3.8,.012,.05,'#4a4742');q.finish();parts.push({q,d:Math.hypot(x,z-1)+rnd(-.6,.6),x:c.X+x,z:c.Z+z,v:0,y:0,s:rnd(.7,1.5),r:[rnd(-.16,.16),rnd(-.1,.1),rnd(-.16,.16)]})}
    const hole=new THREE.Mesh(new THREE.PlaneGeometry(190,190).rotateX(-PI/2),new THREE.MeshBasicMaterial({color:'#000000'}));hole.position.set(c.X,T+.004,c.Z);hole.renderOrder=1;hole.visible=false;land.scene.add(hole)
    if(corpse){fight.puff(corpse,60);pull(corpse);corpse=null}
+   // The walls, the lamps and his throne go down with it: in the end there is only the stone you stand on.
+   const walls=c.b.group;let fall=0
    R=16.5;let t=0;fight.shake=.3;if(land.fort_)land.fort_.b.group.visible=false;land.shot={pitch:46,yaw:0,distance:17,fog:[17,34],ease:1.4}
-   return {step(dt){t+=dt;R=Math.max(8.2,16.5-t*.34);hole.visible=t>.4
+   return {hold:false,step(dt){t+=dt;if(!this.hold)R=Math.max(8.2,16.5-t*.34);hole.visible=t>.4
+     if(t>1.6&&walls.visible){fall=Math.min(5,fall+dt*1.1);walls.position.y-=fall*dt;if(fall<4)fight.shake=Math.max(fight.shake,.035);if(Math.random()<dt*22){const s=Math.random()<.5?1:-1,w=Math.random()<.6;fx.burst(w?new V(c.X+13.6*s,T+.2,c.Z+rnd(-14,14)):new V(c.X+rnd(-13,13),T+.2,c.Z+(s>0?14.4:-14)),{count:14,color:'#c9c4b8',speed:2,up:1.2,life:1.1,spread:1.4})}if(walls.position.y<-14)walls.visible=false}
      for(const p of parts){if(p.d<R+1.7&&!p.v)continue;if(!p.v){p.v=.01;fight.shake=Math.max(fight.shake,.05);fx.burst(new V(p.x,T,p.z),{count:26,color:'#c9c4b8',speed:2.4,up:1,life:.9,spread:1.6})}
       p.v=Math.min(4.2*p.s,p.v+dt*1.5*p.s);p.y+=p.v*dt;const g=p.q.group,k=Math.min(1,p.y/6);g.position.y=p.y;g.visible=p.y<34
       g.position.x=(p.x-c.X)*.02*p.y;g.position.z=(p.z-c.Z)*.02*p.y}
      if(Math.random()<dt*50){const a=rnd(0,6.283),r=rnd(R,R+13);fx.burst(new V(c.X+Math.sin(a)*r,T-.2,c.Z+1+Math.cos(a)*r),{count:1,color:Math.random()<.3?'#ffffff':'#7f8a8e',speed:.2,up:3.4,fall:-1.2,life:2.6,size:rnd(.07,.14)})}
-    },remove(){for(const p of parts)p.q.remove();land.scene.remove(hole);hole.geometry.dispose();land.shot=null;if(land.fort_)land.fort_.b.group.visible=true}}
+    },remove(){walls.position.y=0;walls.visible=true;for(const p of parts)p.q.remove();land.scene.remove(hole);hole.geometry.dispose();land.shot=null;if(land.fort_)land.fort_.b.group.visible=true}}
   }
   // ---- the last half minute ----
   const last=async q=>{
@@ -215,10 +220,14 @@ export function finale(land){
    // Only the Rift ends him: the key it is on.
    let go=false;const press=ev=>{if(ev.type==='keydown'?ev.repeat||ev.code!==K[land.tech?.riftKey||'rift']&&ev.code!==K.rift:!ev.shiftKey)return;go=true};addEventListener('pointerdown',press);addEventListener('keydown',press);await until(()=>go);removeEventListener('pointerdown',press);removeEventListener('keydown',press)
    document.body.classList.add('scene');hud.hint(null);up=false;q.raised=0;P.yaw=P.goal=a;q.yaw=q.goal=a+PI;const far=D()+2.4;P.play(land.moves.reed);P.reach(far,away,0,.13);q.play(land.moves.reed);q.reach(far,away.clone().negate(),0,.13);await wait(.06)
-   // Black before the steel lands. Only the line of the cut is left on the dark.
+   // White, and out of the white the last red picture there is (lastcut.js): the two of you back to back, and one line through everything. Then the light
+   // goes out, and only the line is left on the dark.
    const cam=window.feel?.camera,scr=v=>{if(!cam)return [innerWidth/2,innerHeight/2];const s=v.clone().project(cam);return [(s.x+1)/2*innerWidth,(1-s.y)/2*innerHeight]}
    const ends=[scr(at(P.pos,1.15)),scr(at(q.pos,1.15))];if(Math.hypot(ends[1][0]-ends[0][0],ends[1][1]-ends[0][1])<40)ends[1]=[ends[0][0]+100,ends[0][1]+6]
-   hud.dark(true);const choice=endCard(...ends);q.final=true;q.remove();fight.hold=false;fight.reset();gone();P.safe=0;P.raised=0
+   const NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg'),ray=document.createElementNS(NS,'line');svg.id='lastline';svg.append(ray);sfx.play('rift_cut',{volume:1,clean:true})
+   const red=!land.lastcut||land.lastcut.on||!land.lens?.last?null:await land.lastcut.page(q,{dir:away,seconds:3.8,line:l=>{across(...l).forEach((v,i)=>ray.setAttribute(['x1','y1','x2','y2'][i],v));if(!svg.parentNode)document.body.append(svg)}});let choice
+   if(red?.ends){choice=endCard(...red.ends,{drawn:true});svg.remove();await wait(1.05);hud.dark(true);red.clear()}else{red?.clear();svg.remove();hud.dark(true);choice=endCard(...ends)}
+   q.final=true;q.remove();fight.hold=false;fight.reset();gone();P.safe=0;P.raised=0
    note('The Shogun','It is done.');changed();save()
    if(await choice==='menu'){sessionStorage.setItem('skipCard','1');location.reload();return}
    await land.grave(true)
@@ -233,8 +242,10 @@ export function finale(land){
   c.tick(dt=>{
    // They walk behind you, and at the steps they turn around.
    if(folk.length){const clear=!fight.hostile.length,up=P.pos.z<c.Z+44.6;if(up&&!turned&&clear){turned=true;for(const p of folk){p.follow_=new V(p.line[0],0,p.line[1]);p.home.set(p.line[0],0,p.line[1]);p.face0=0}}else if(!turned&&clear&&P.pos.z<c.Z+64)for(const [i,p] of folk.entries())if(!p.follow_&&p.pos.distanceTo(P.pos)>4.5+i*.35)p.follow_=new V(P.pos.x+(i%4-1.5)*1.5,0,P.pos.z+3.4+Math.floor(i/4)*1.5)}
+   // What falls goes on falling while the two of you finish it. The edge stays where it is then.
+   if(court){court.hold=!!f().shogun;court.step(dt)}
    if(f().shogun)return
-   const d=Math.hypot(P.pos.x-c.X,P.pos.z-c.Z);court?.step(dt)
+   const d=Math.hypot(P.pos.x-c.X,P.pos.z-c.Z)
    if(!phase&&P.pos.z<c.Z+42&&Math.abs(P.pos.x-c.X)<20&&!land.busy&&!P.dead&&state.sins>6)stand()
    if(phase==='wait'&&P.pos.z<c.Z+11&&!land.busy&&!land.staged){
     phase='told';const me=e;(async()=>{if(!f().told300&&!told){told=true;staged(true);await hud.fade(1);f().told300=true;save();await hud.fade(0);await land.film.play(years);staged(false)}if(e!==me||P.dead)return;first()})()}

@@ -65,6 +65,8 @@ export function rift(land){
  const mighty=e=>e.rank.boss||e.rank.captain||e.rival||e.max>5.5
  land.tear=(at,dir,o)=>{const t=new Tear(land,at,dir,o);tears.push(t);fight.freeze=Math.max(fight.freeze,t.full?HANG:.1);fight.shake=Math.max(fight.shake,.05);return t}
  land.shut=t=>{t.hold=false;t.t=Math.max(t.hang,t.life-.02)}
+ // His own end begins with a cut in the film (lastcut.js): whatever is open is gone in it, and so is every soldier it had hold of.
+ land.shutAll=e=>{for(const t of tears){if(!t.shut)for(const o of t.held)if(o!==e&&o.dead===undefined&&fight.enemies.includes(o)&&!mighty(o))taken(o);t.held=[];t.remove()}tears=[]}
  fight.onTear=()=>{
   // The line starts at the steel and runs both ways from it, across the picture: always from side to side with a slight slant,
   // whichever way he faces (Jonathan, 2026-12-22: "its too vertical").
@@ -148,7 +150,7 @@ export function rift(land){
   const fourth=()=>{
    const e=foe=fight.spawn({name:'The Fourth',hp:16,span:1.2,rest:[.7,1.2],pace:2.1,boss:true,skilled:true,armored:true,spirit:true,openRate:.95,patterns:[[cutA(.5,{next:.3}),cutB(.5,{big:true})],[cutB(.5,{next:.75}),cutA(.45,{big:true})]],far:2.9,near:9,look:{...ghost,size:1.45,robe:'#b6d3b0',trail:'#cdeec4',lite:false,set:'Fourth'}},X+3,Z-20,{aware:false});e.noCounter=true;heaven(e,fight);let n=0
    e.patrol=function(dt){this.locomote(dt,{dir:this.dir,speed:0,run:0,sneak:0},Math.atan2(P.pos.x-this.pos.x,P.pos.z-this.pos.z),.3)};e.damage=b=>b.big?1.7:1.15
-   e.choose=p=>{n++;if(n%3===0){e.play(move([[.7,'Sword_Idle',0,.7],[.5,'Sword_Regular_B',.14,.5]],{stance:.7,fade:.2}));const v=p.vel.clone().multiplyScalar(.5);land.foeTear(p.pos.x+v.x,p.pos.z+v.z,1.05);if(e.hp<8)fight.later(1.1,()=>{if(e.dead===undefined&&!P.dead)land.foeTear(P.pos.x,P.pos.z,.95)});return}e.begin(n%4===1&&e.pos.distanceTo(p.pos)>3.5?special.charge(1.05):undefined)};tempo(e,fight,{haste:1.1,strings:[2,3],tired:1.8})
+   e.choose=p=>{n++;if(n%3===0){e.play(move([[.7,'Sword_Idle',0,.7],[.5,'Sword_Regular_B',.14,.5]],{stance:.7,fade:.2}));const v=p.vel.clone().multiplyScalar(.5);land.foeTear(p.pos.x+v.x,p.pos.z+v.z,1.05);if(e.hp<8)fight.later(1.1,()=>{if(e.dead===undefined&&!P.dead)land.foeTear(P.pos.x,P.pos.z,.95)});return}e.begin(n%4===1&&e.pos.distanceTo(p.pos)>3.5?special.charge(1.05):undefined)};tempo(e,fight,{haste:1.1,strings:[2,3],tired:1.8});land.lastcut?.arm(e,{way:'kesa'})
    // He carried heads of his own. The rock takes those too.
    e.onFall=()=>{foe=null;hud.boss(null);f().fourth=true;const at=fight.chest(P);fx.burst(at,{count:60,color:'#cdeec4',speed:2.4,fall:-1,life:1.4});land.point('',2);land.after(1.6,()=>{for(let i=0;i<3;i++)took('captain',hud);if(!f().rift)hud.toast('He carried three captains’ heads.');changed();save()});save()}
    return e}

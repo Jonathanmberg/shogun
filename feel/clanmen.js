@@ -59,6 +59,7 @@ wear['set:Fox']=(K,f)=>{
  K.put('head',new THREE.SphereGeometry(.13,16,12,0,PI*2,0,PI*.56).rotateX(PI/2).scale(1,1.12,1),W,[0,.085,.03]);K.put('head',new THREE.ConeGeometry(.05,.16,7).rotateX(PI/2+.2),W,[0,.045,.2]);K.put('head',new THREE.SphereGeometry(.018,8,6),D,[0,.032,.28])
  for(const s of [1,-1]){K.put('head',new THREE.ConeGeometry(.045,.17,4),W,[s*.082,.25,.03],[0,0,-s*.2]);K.put('head',new THREE.ConeGeometry(.024,.11,4),R,[s*.082,.245,.05],[0,0,-s*.2]);K.put('head',new THREE.BoxGeometry(.06,.013,.02),D,[s*.055,.105,.15],[0,s*.4,s*.45]);K.put('head',new THREE.BoxGeometry(.05,.01,.02),R,[s*.085,.05,.125],[0,s*.7,s*.3])}
  K.put('neck',new THREE.TorusGeometry(.12,.024,6,20),R,[0,.0,.01],[PI/2-.12,0,0]);for(const s of [1,-1])K.strip('neck',[s*.05,-.02,.14],.045,.5,'#d8342c',{flare:1.4,rows:9,lit:true})
+ K.asleep('#ff4a34',[0,.107,.158],.05,.42)
  // Tails. You can tell how many it has fooled.
  const n=[1,2,5,9][t];for(let i=0;i<n;i++){const a=(i-(n-1)/2)*(n>5?.24:.34);K.strip('hips',[Math.sin(a)*.14,.06,-.17-.02*Math.cos(a)],.1,.62+.1*t-.05*Math.abs(i-(n-1)/2),i%2?'#efe7d8':'#ffffff',{flare:1.9,a,rows:10,gap:.15})}
  if(t>1){const g=often();f.haunt=(dt,fx)=>g(dt,t>2?10:4,()=>{const a=rnd(0,6.283),r=rnd(.5,1);fx.burst(new V(f.pos.x+Math.sin(a)*r,f.pos.y+rnd(.4,1.7),f.pos.z+Math.cos(a)*r),{count:1,color:Math.random()<.5?'#9fd8ff':'#d6f2ff',speed:.12,up:.35,fall:-.2,life:1.1,size:.11})})}

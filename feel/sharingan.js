@@ -1,6 +1,6 @@
 // Mangekyō Sharingan. The last thing a man learns (Jonathan, 2026-12-21, new look 2026-12-22): from one frame to the next there is
 // only red and black (lens.js), every sound is gone except a rattling bell, everyone else is held in slow time,
-// and for five seconds he is the only one who moves. Executions come faster while it lasts.
+// and for five seconds he is the only one who moves. His executions are quicker while it lasts.
 import {say as voice,voiced} from './voice.js'
 import * as sfx from './sfx.js'
 import {still as musicStill} from './music.js'
@@ -15,7 +15,6 @@ export const EYE={
  foe:.14,       // how fast everyone else moves
  boss:.28,      // a Sin or a Shogun is held less
  world:.3,      // wind, grass, cloth
- meter:3,       // the execution meter and Resolve fill this many times faster
  execute:1.7,   // his own executions run this much faster
  sins:5         // how many Sins must be dead before it can be learned
 }
@@ -34,5 +33,5 @@ export function tickEye(real,F){
   if((eye.bell-=real)<=0&&eye.t>.3){eye.bell+=EYE.toll;sfx.play('rattle_bell',{clean:true,jitter:.03})}
   if((eye.t-=real)<=0)shutEye();else if(p.dead)shutEye()}
  if(eye.open)eye.time.value+=real
- p.keen_=eye.on?EYE.meter:1
+ p.keen_=eye.on?3:1
 }

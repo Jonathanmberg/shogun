@@ -70,17 +70,19 @@ export function curse(land){
    // Your sword does it, all of it (Jonathan, 2026-12-23). The Rift is still the best thing you have against him: it takes more and holds him.
    const start=()=>{
     e=make(X,Z-6,true);e.home=new V(X,P.pos.y,Z);e.fadeIn=1;e.fx.gone.value=1;e.word=()=>{}
-    const step=e.update;e.update=(dt,...a)=>{step(dt,...a);if(e&&!e.low&&e.hp<=e.max*.5){e.low=true;e.haste+=.07;blow(e);fight.shake=.15}
+    const step=e.update;e.update=(dt,...a)=>{step(dt,...a);if(e&&!e.low&&e.hp<=e.max*.5){e.low=true;e.haste+=.07;blow(e);land.glare?.show(e);fight.shake=.15}
      // The air closes slower here: he is not from this side either.
      const T=land.tech;if(T?.cool?.[RIFT]>9)T.cool[RIFT]=9}
     // Nothing kills him. When there is nothing left of him the air opens by itself and takes him back.
-    e.die=()=>{e.hp=.01;if(ending||P.dead)return;ending=true;const d=e.pos.clone().sub(P.pos).setY(0).normalize();const t=land.tear(e.pos.clone().addScaledVector(d,1.6).setY(e.pos.y+1.9),d,{wide:4.6});t.slant=.12;end(t)}
+    // First the red picture, like everybody else (lastcut.js). Out of the white after it comes the air.
+    const open=()=>{if(P.dead||!e){ending=false;return}const d=e.pos.clone().sub(P.pos).setY(0).normalize();const t=land.tear(e.pos.clone().addScaledVector(d,1.6).setY(e.pos.y+1.9),d,{wide:4.6});t.slant=.12;end(t)}
+    e.die=()=>{e.hp=.01;if(ending||P.dead)return;ending=true;const L=land.lastcut;L?.can(e)?L.begin(e,{way:'rise',then:open},[],()=>{}):open()}
     e.onTorn=t=>{t.held.push(e);if(ending)return;e.fx.flash.value=1;e.hp-=e.max*.2;if(e.hp<=0)e.die();else e.stun(2.6)}
    }
    c.tick(()=>{
     if(f().cursed2)return;const d=Math.hypot(P.pos.x-X,P.pos.z-Z);if(!f().rift)return
     if(!e&&d<22&&!P.dead&&!land.busy)start()
-    if(!e)return;if(!begun&&Math.hypot(P.pos.x-e.pos.x,P.pos.z-e.pos.z)<9&&!land.busy&&!P.dead){begun=true;const me=e,was=e.patrol,go=()=>{if(e!==me||me.dead!==undefined)return;me.patrol=was;me.stop?.(.15);me.aware=true;me.wait=.7;hud.boss(me)};land.bounty.clash(me,{guard:'cursedclash',one:true,at:{x:X,z:Z},n:8,done:go})}
+    if(!e)return;if(!begun&&Math.hypot(P.pos.x-e.pos.x,P.pos.z-e.pos.z)<9&&!land.busy&&!P.dead){begun=true;const me=e,was=e.patrol,go=()=>{if(e!==me||me.dead!==undefined)return;me.patrol=was;me.stop?.(.15);me.aware=true;me.wait=.7;hud.boss(me)};land.stare.show(me,{at:{x:X,z:Z},gap:5.8,sign:land.stare.SIGN.Cursed,seconds:2}).then(filmed=>{if(e===me&&me.dead===undefined&&!P.dead)land.bounty.clash(me,{guard:'cursedclash',one:true,at:filmed?null:{x:X,z:Z},cut:filmed,n:8,done:go});else begun=false})}
     if((P.dead&&!land.staged)||d>30)drop()
    })
   })}

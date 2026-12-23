@@ -93,3 +93,37 @@ export function sign(text){
  for(let y=0;y<W;y+=6.5)for(let x=0;x<W;x+=5)if(d[((y|0)*W+(x|0))*4+3]>110){o.globalAlpha=.35+.65*rnd(x,y);o.fillText('=+xo%#8B'[rnd(y,x)*8|0],x*2,y*2)}
  return c
 }
+const MINCHO='"Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif'
+// Which spots of a w by h field belong to these characters, one under the other.
+const inkAt=(text,w,h,size,y0,gap,wide=1)=>{const s=canvas(w,h),g=s.getContext('2d',{willReadFrequently:true});g.font='900 '+size+'px '+MINCHO;g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';[...text].forEach((c,i)=>{g.setTransform(wide,0,0,1,w/2,y0+i*gap);g.fillText(c,0,0)});const d=g.getImageData(0,0,w,h).data;return (x,y)=>d[((y|0)*w+(x|0))*4+3]>110}
+// A square red seal with the characters left out of the red. Pressed by hand: here and there it did not take.
+export function seal(text){
+ const key='seal'+text;if(made.has(key))return made.get(key)
+ const W=264,c=canvas(W,W),o=c.getContext('2d'),ink=inkAt(text,W,W,116,W/2-(text.length-1)*56+6,112,text.length>1?1.55:1.9);o.font='bold 10px "Game Mono",Menlo,Consolas,monospace';o.textAlign='center';o.textBaseline='middle'
+ for(let y=8;y<W-4;y+=6)for(let x=6;x<W-4;x+=5){
+  const e=Math.min(x,y,W-x,W-y),q=Math.min(x,W-x)+Math.min(y,W-y);if(q<26||e<9&&rnd(x,y)<.35||ink(x,y)||e>17&&e<23)continue
+  if(rnd(x*.13|0,y*.11|0)<.035)continue;o.globalAlpha=.62+.38*rnd(y,x);o.fillStyle=rnd(x,y+3)<.2?'#ff6a55':'#e2362a';o.fillText('%#8B@&'[rnd(y,x+5)*6|0],x,y)}
+ made.set(key,c);return c
+}
+// A long banner on a rod with a sign down its middle (menu.js, The Seven). cut: somebody has been here with a sword. far: not his turn yet.
+export function hanging(text,color,{cut=false,far=false}={}){
+ const key='hang'+text+color+cut+far;if(made.has(key))return made.get(key)
+ const W=232,H=640,D=96,c=canvas(W,H+D),o=c.getContext('2d'),ink=inkAt(text,W,H,178,200,196);o.textAlign='center';o.textBaseline='middle';o.font='bold 13px "Game Mono",Menlo,Consolas,monospace'
+ for(let y=34;y<H;y+=10)for(let x=16;x<W-12;x+=8){
+  // The lower edge is worn.
+  if(y>H-14-70*Math.pow(rnd(x*.09|0,3),2)-12*rnd(x,5))continue
+  const on=ink(x,y),side=x<22||x>W-22,r=rnd(x,y);if(!on&&!side&&r<.12)continue
+  o.globalAlpha=on?(far?.2+.16*r:cut?.42+.3*r:.62+.38*r):side?(far?.2:.42):far?.05+.05*r:.09+.1*r;o.fillStyle=on?(cut?'#a39c8c':far?'#a9a294':color):side?(cut||far?'#8d8778':color):'#9a9384';o.fillText((on?'=+xo%#8B':'.:-=+;:~')[rnd(y,x)*8|0],x,y)}
+ o.globalAlpha=far?.45:1;o.fillStyle='#8f7a56';for(let x=4;x<W;x+=8)for(const y of [18,27])o.fillText('=',x,y);o.fillStyle='#c9bfa8';for(let i=0;i<9;i++){o.globalAlpha=(far?.3:.7);o.fillRect(W/2-i*11,1+i*1.7,8,1.6);o.fillRect(W/2+i*11-8,1+i*1.7,8,1.6)}
+ if(!cut){made.set(key,c);return c}
+ // The lower half is on its way down.
+ const n=canvas(W,H+D),p=n.getContext('2d'),yl=H*.64,yr=H*.43,half=(low)=>{p.beginPath();p.moveTo(-20,low?H+D:0);p.lineTo(-20,yl+(yl-yr)*20/W);p.lineTo(W+20,yr-(yl-yr)*20/W);p.lineTo(W+20,low?H+D:0);p.closePath();p.clip()}
+ p.save();half(false);p.drawImage(c,0,0);p.restore()
+ p.save();p.translate(W/2+9,H*.55+58);p.rotate(.085);p.translate(-W/2,-H*.55);half(true);p.globalAlpha=.5;p.drawImage(c,0,0);p.restore()
+ // The cut, and what ran down from it.
+ p.textAlign='center';p.textBaseline='middle';p.font='bold 17px "Game Mono",Menlo,Consolas,monospace';p.shadowColor='#ff2a1c';p.shadowBlur=10;p.fillStyle='#ff4a38'
+ for(let x=-4;x<W+6;x+=7){const u=x/W,y=yl+(yr-yl)*u;p.globalAlpha=.75+.25*rnd(x,1);p.fillText('=-~%'[rnd(x,2)*4|0],x,y);if(rnd(x,4)<.6)p.fillText('-',x,y+7)}
+ p.font='bold 12px "Game Mono",Menlo,Consolas,monospace';p.shadowBlur=4;p.fillStyle='#d8281c'
+ for(let x=14;x<W-10;x+=8){const l=rnd(x,11);if(l<.55)continue;const y=yl+(yr-yl)*x/W,m=(l-.5)*230;for(let k=8;k<m;k+=10){p.globalAlpha=.95*(1-k/m);p.fillText('|:;!'[rnd(x,k)*4|0],x,y+k)}}
+ made.set(key,n);return n
+}

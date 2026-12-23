@@ -2,14 +2,19 @@
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:#050808;overflow:hidden;font:14px/1.5 "Game Mono",Menlo,Consolas,monospace;color:var(--ink)}
 canvas{display:block}[hidden]{display:none!important}button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:left}
 #hud{position:fixed;inset:auto 0 0;padding:24px 28px;display:flex;justify-content:space-between;align-items:end;pointer-events:none}
-#health,#stamina,#resolve{display:flex;gap:5px;margin-top:8px;align-items:center}
+#health,#stamina{display:flex;gap:5px;margin-top:8px;align-items:center}
 #health i{width:33px;height:9px;background:linear-gradient(90deg,var(--red) var(--f),#3a2322 var(--f))}
-#stamina i{width:33px;height:4px;background:linear-gradient(90deg,#e9ece6 var(--f),#2a3534 var(--f))}
-#resolve i{width:11px;height:11px;transform:rotate(45deg) scale(.8);border:1px solid #6f7c78;margin-right:3px}#resolve i.on{background:#f0e2b4;border-color:#f0e2b4}
-#resolve span{margin-left:8px;color:#f0e2b4}
+#stamina i{width:33px;height:4px;background:linear-gradient(90deg,#e9ece6 var(--f),#2a3534 var(--f))}#stamina.broken i{animation:broken .9s ease-out}@keyframes broken{0%,35%{background:#ff5f4d;box-shadow:0 0 10px #ff5f4d}}
+/* The lives Q is paid for with (charge.js): a stroke for each. */
+#charge{display:flex;align-items:center;height:15px;margin-top:9px;font:700 16px/15px Menlo,monospace}
+#charge.off{visibility:hidden}#charge b{display:none;color:#ff4a38;margin-right:8px}#charge.full b{display:block}
+#charge i{display:block;width:11px;font-style:normal;color:#5a6562}#charge i.on{color:#e0382c;animation:struck .55s ease-out}
+#charge.full i{color:#ff4a38;text-shadow:0 0 8px #ff3a2890}
+#charge span{margin-left:9px;color:#f0e2b4;font-weight:400;font-size:13px}
+@keyframes struck{0%{color:#fff;transform:translateY(-5px) scale(1.7)}45%{color:#ff6a50;transform:none}100%{color:#e0382c}}
 #power{display:flex;gap:9px;align-items:center;margin-top:9px;color:var(--dim)}#power b{font:700 12px/1 Inter,Helvetica,Arial,sans-serif;color:#f6f5ef;background:#050607;border:2px solid #e9e8e2;border-radius:5px;padding:3px 6px;animation:bounce .46s ease-in-out infinite alternate}#power i{width:150px;height:5px;background:linear-gradient(90deg,var(--c) var(--f),#222b2b var(--f))}
 #quick{display:flex;gap:8px}#quick div{min-width:54px;padding:5px 8px;border:1px dotted var(--line);background:#060b0cb0;text-align:center;font-size:12px}#quick b{display:block;color:var(--dim);font-weight:400}
-#task{position:fixed;left:28px;top:24px;max-width:340px;color:var(--ink);text-shadow:0 1px 4px #000}#info{position:fixed;right:28px;top:24px;color:#5f6b68;font-size:12px}
+#task{position:fixed;left:28px;top:24px;max-width:340px;color:var(--ink);text-shadow:0 1px 4px #000}#info{position:fixed;right:28px;top:24px;color:#5f6b68;font-size:12px;display:none}.fps #info{display:block}
 #pain{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 45%,#a0201a)}
 .tag{position:fixed;left:0;top:0;width:0;pointer-events:none;font-size:11px;color:#df8a72}.tag span{position:absolute;transform:translate(-50%,-100%);letter-spacing:2px;white-space:nowrap}
 .tag u{position:absolute;transform:translate(-50%,-28px);text-decoration:none;white-space:nowrap;color:#e8c878}
@@ -68,6 +73,7 @@ canvas{display:block}[hidden]{display:none!important}button{font:inherit;color:i
 #film{position:fixed;left:8vw;right:8vw;bottom:8.2%;text-align:center;font:500 min(24px,2.4vw)/1.35 Inter,"Helvetica Neue",Arial,sans-serif;color:#efe9dc;text-shadow:0 0 3px #000,0 2px 3px #000,0 0 12px #000;opacity:0;transition:opacity .45s;pointer-events:none}#skip{position:fixed;right:28px;bottom:18px;font-size:11px;color:#6d6149;pointer-events:none}#film.on{opacity:1}
 .scene #hud,.scene #task,.scene #info,.scene #tags,.scene #boss,.scene #goal,.scene #use,.scene #place{visibility:hidden}
 #name{position:fixed;inset:0 0 42%;display:grid;place-items:center;font-size:min(150px,15vw);letter-spacing:.22em;padding-left:.22em;color:#f4f1e6;text-shadow:0 0 34px #000,0 0 90px #000;pointer-events:none;opacity:0}#name.on{animation:name 7s forwards}@keyframes name{0%{opacity:0;letter-spacing:.34em}14%,70%{opacity:1}100%{opacity:0;letter-spacing:.2em}}
+#place.free{inset:14% 0 auto}#place.free b{display:inline-block;position:relative;font-size:46px;letter-spacing:9px;color:#f1ece0}#place.free span{display:block;margin-top:2px;font-size:17px;letter-spacing:5px;color:#c9c2b0!important}#place .seal{position:absolute;left:100%;top:50%;height:112px;margin:-54px 0 0 10px;transform:rotate(-7deg);opacity:0;animation:stamp .3s cubic-bezier(.3,0,.2,1) .85s both}@keyframes stamp{0%{opacity:0;transform:rotate(2deg) scale(2.3)}62%{opacity:1;transform:rotate(-7deg) scale(.93)}100%{opacity:1;transform:rotate(-7deg)}}
 #place.land{inset:13% 0 auto}#place.land b{font-size:44px;letter-spacing:9px;color:var(--land)}#place.land span{font-size:17px;letter-spacing:3px}
 /* Held up to the light: the poster fills the middle of the screen over a dark wash; the world and its marks wait under it (QA r4 #1). */
 #inspect{position:fixed;inset:0;z-index:7;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:radial-gradient(ellipse at center,#020303d8 0,#020303f0 70%)}#inspect[hidden]{display:none}#inspect canvas{height:70vh;width:auto;max-width:90vw;object-fit:contain;filter:drop-shadow(0 18px 40px #000) drop-shadow(0 0 26px #d9c08a33)}
@@ -77,7 +83,7 @@ body.inspecting #marks,body.inspecting #tags,body.inspecting #use,body.inspectin
 
 /* The skill, acted out under its words. */
 div.scene{position:relative;height:min(42vh,380px);margin-top:18px}div.scene .over{position:absolute;inset:0;pointer-events:none}div.scene .over .tag{position:absolute}div.scene .mark{zoom:.82}
-div.scene .pips{position:absolute;left:0;bottom:4px}div.scene .pips p{display:flex;gap:5px;margin:5px 0 0}div.scene .pips i{width:24px;height:6px;background:linear-gradient(90deg,var(--k) calc(var(--f)*100%),#2a2722 0)}div.scene .hp{--k:#cf6a52}div.scene .st{--k:#f1ece0}div.scene .pips .re{--k:#e8c878;width:8px;height:8px;transform:rotate(45deg);margin-right:3px}
+div.scene .pips{position:absolute;left:0;bottom:4px}div.scene .pips p{display:flex;gap:5px;margin:5px 0 0}div.scene .pips i{width:24px;height:6px;background:linear-gradient(90deg,var(--k) calc(var(--f)*100%),#2a2722 0)}div.scene .hp{--k:#cf6a52}div.scene .st{--k:#f1ece0}div.scene .pips .lives{gap:3px}div.scene .pips .li{width:auto;height:auto;background:none;font:700 15px/14px Menlo,monospace;color:#5a6562}div.scene .pips .li.on{color:#ff4a38}
 div.scene kbd{position:absolute;right:0;bottom:0;font:inherit;font-size:13px;color:#f4ecd8;padding:5px 11px;border:1px solid #f4ecd866;background:#0a0b0acc;animation:tap .25s}div.scene kbd[hidden]{display:none}@keyframes tap{0%{background:#f4ecd8;color:#000}}
 div.scene .pockets{position:absolute;right:4%;top:6%;display:grid;grid-template-columns:repeat(4,26px);gap:5px}div.scene .pockets[hidden]{display:none}div.scene .pockets i{height:26px;border:1px dotted #6d675b}div.scene .pockets i:nth-child(n+21){border-color:#f4ecd8;box-shadow:0 0 12px #f4ecd855;animation:breathe2 1.6s infinite}
 div.scene .over .tag u{font-size:14px}
@@ -159,6 +165,9 @@ div.scene .over .tag u{font-size:14px}
 #endcard{position:fixed;inset:0;z-index:60;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity 1.1s}
 #endcard svg{position:absolute;inset:0;width:100%;height:100%}
 #endcard line{stroke:#fff;stroke-width:2.2;stroke-dasharray:1;stroke-dashoffset:1;filter:drop-shadow(0 0 5px #fffa);animation:endcut .16s cubic-bezier(.2,.8,.3,1) forwards,endglow 3.5s .6s forwards}
+/* The line that is already there: the picture behind it goes out. #lastline is the same line while the picture still stands. */
+#endcard.drawn{animation:lightsout 1s ease-in both}#endcard.drawn line{animation:endglow 3.5s 1.4s forwards;stroke-dashoffset:0}@keyframes lightsout{from{background:#0000}to{background:#000}}
+#lastline{position:fixed;inset:0;z-index:40;width:100%;height:100%;pointer-events:none}#lastline line{stroke:#fff;stroke-width:2.2;filter:drop-shadow(0 0 5px #fffa)}
 @keyframes endcut{to{stroke-dashoffset:0}}@keyframes endglow{to{stroke-width:1.1;opacity:.7}}
 #endcard .name{position:relative;display:flex;flex-direction:column;align-items:center;gap:10px;opacity:0;transition:opacity 2s}
 #endcard .name i{font:400 64px/1 "Yuji Syuku",serif;font-style:normal;color:#7d1a1d;letter-spacing:10px}
@@ -190,5 +199,18 @@ body.gold #pain{visibility:hidden}
 
 /* The clash: the two of them and nothing else. */
 .clashing #task,.clashing #goalcard,.clashing #minimap,.clashing #mini,.clashing #map-mini{opacity:0!important;transition:opacity .25s}
-/* lastcut.js: the picture is pale, so what is said is written in ink. */
-body.scene.lastcut #sub p{color:#141210;text-shadow:none;background:linear-gradient(90deg,#ebe7e000,#ebe7e0d9 14%,#ebe7e0d9 86%,#ebe7e000)}body.scene.lastcut #sub b.them{color:#8e1216}
+/* lastcut.js: nothing on the picture but the two of them. It is pale, so what is said is written in ink. */
+body.lastcut #toasts,body.lastcut #gains,body.wordless #sub,body.fell #pain{visibility:hidden}
+body.scene.lastcut #sub p{color:#141210;text-shadow:0 0 2px #ebe7e0,0 0 4px #ebe7e0,0 0 8px #ebe7e0,0 0 13px #ebe7e0,0 0 20px #ebe7e0}body.scene.lastcut #sub b.them{color:#8e1216}
+body.fell #say{inset:auto 0 9%}/* Lighten: over the white of a cloak it is as if the sign stood behind him. */body.fell #sign{mix-blend-mode:lighten}body.fell #sign::before{display:none}body.fell #sign.one canvas,body.fell #sign canvas{height:min(44vh,26vw)}body.fell #sign.one canvas{height:min(28vh,17vw)}
+body.scene.lastcut.fell #sub p{color:#efe9dc;text-shadow:0 1px 5px #000}body.scene.lastcut.fell #sub b.them{color:#ff5f4d}
+
+/* Who he is (stare.js): his sign, written in letters, beside his face, and his name under it. */
+#sign{position:fixed;left:7vw;top:47%;transform:translateY(-50%);pointer-events:none;opacity:0;transition:opacity .5s;z-index:5}#sign.left{left:auto;right:7vw;text-align:right}#sign[hidden]{display:none}
+#sign::before{content:'';position:fixed;z-index:-1;left:-12vw;top:-60vh;width:62vw;height:220vh;background:linear-gradient(90deg,rgba(0,0,0,.86),rgba(0,0,0,.62) 42%,transparent)}#sign.left::before{left:auto;right:-12vw;background:linear-gradient(270deg,rgba(0,0,0,.86),rgba(0,0,0,.62) 42%,transparent)}
+#sign canvas{display:inline-block;height:min(54vh,32vw);width:auto;clip-path:inset(0 0 100% 0)}#sign.one canvas{height:min(38vh,23vw)}#sign.on{opacity:1}#sign.on canvas{animation:signdown 1.1s cubic-bezier(.2,.7,.2,1) forwards}#sign.off{opacity:0;transition:opacity .35s}#sign.off canvas{clip-path:none}
+#sign p{margin:1.6vh 0 0 .6vw;text-shadow:0 1px 8px #000;opacity:0}#sign.on p{opacity:1;transition:opacity .9s .55s}#sign b{display:block;font:400 clamp(24px,2.5vw,40px)/1.1 "Spectral SC",Copperplate,serif;letter-spacing:.14em;color:#ff5f4d;white-space:nowrap}#sign span{display:block;margin-top:.6vh;font:400 clamp(12px,1.05vw,17px)/1.3 "Spectral SC",Copperplate,serif;letter-spacing:.16em;color:#c9665a;white-space:nowrap}#sign b:empty,#sign span:empty{display:none}
+@keyframes signdown{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 0 0 0)}}
+/* (It stays a moment longer than the scene, or the map and the mission flash up in the cut to the clash.) */
+.paused #sign,.menu #sign{visibility:hidden}
+.stare #hud,.stare #task,.stare #tags,.stare #boss,.stare #goal,.stare #use,.stare #place,.stare #toasts,.stare #gains,.stare #hint{visibility:hidden}

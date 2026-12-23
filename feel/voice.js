@@ -35,6 +35,8 @@ export const speaking=()=>ducked>0
 const live=new Set();let mute_=false
 export function still(v){mute_=!!v;for(const a of live)fade(a)}
 const fade=a=>{clearInterval(a.fade_);a.fade_=setInterval(()=>{const to=mute_&&!a.clean_?0:a.full_;a.volume=Math.max(0,Math.min(1,a.volume+(to-a.volume)*.3));if(Math.abs(a.volume-to)<.02){a.volume=to;clearInterval(a.fade_)}},30)}
+// Whoever is in the middle of a word stops, and his words go (stare.js: from here on it is a film).
+export function hush(){for(const a of live){clearInterval(a.fade_);a.fade_=setInterval(()=>{a.volume*=.6;if(a.volume<.03){clearInterval(a.fade_);a.pause();a.dispatchEvent(new Event('ended'))}},30)}show('','')}
 function play(file,{vol=volume.voice,ducks=true,onLength,clean=false}={}){
  if(!have.has(file))return {done:Promise.resolve(0),stop(){}}
  const a=new Audio('voices/'+file+'.mp3');a.volume=Math.max(0,Math.min(1,vol));let over=false,end;a.full_=a.volume;a.clean_=clean;live.add(a);if(mute_&&!clean)a.volume=0

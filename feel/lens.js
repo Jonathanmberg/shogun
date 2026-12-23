@@ -2,12 +2,13 @@
 import * as THREE from 'three'
 import {bare,hash,atlas,ROWS} from './ascii.js'
 import {eye} from './sharingan.js'
+import {choose,order} from './thrift.js'
 // How far the strip of the other side reaches: wide and low, like a view through a slit.
 const SLIT=[3072,240],V=THREE.Vector3
 const vert='varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}'
 export class Lens{
  constructor(renderer){
-  this.renderer=renderer;this.full=new THREE.WebGLRenderTarget(2,2,{type:THREE.HalfFloatType,samples:4,depthTexture:new THREE.DepthTexture(2,2)})
+  this.renderer=renderer;renderer.setOpaqueSort(order);this.full=new THREE.WebGLRenderTarget(2,2,{type:THREE.HalfFloatType,samples:4,depthTexture:new THREE.DepthTexture(2,2)})
   this.tears=[];this.torn=[0,1].map(()=>new THREE.WebGLRenderTarget(2,2,{type:THREE.HalfFloatType,depthBuffer:false}))
   this.beyond=new THREE.WebGLRenderTarget(...SLIT,{type:THREE.HalfFloatType,samples:4});this.eye=new THREE.PerspectiveCamera(13,SLIT[0]/SLIT[1],.3,220)
   const t=()=>new THREE.WebGLRenderTarget(2,2,{type:THREE.HalfFloatType,depthBuffer:false});this.a=t();this.b=t()
@@ -59,7 +60,7 @@ export class Lens{
     }
     gl_FragColor=vec4(k,c.a);}`,Object.fromEntries(['map','deep','beyond','unit','reach','grown','high','hair','bits','age','time','depth','slope','seed','drawn','near'].map(n=>[n,v(0)]).concat([['stand',v(0)],['man',v(new THREE.Vector4(0,0,1,1))],['size',v(new THREE.Vector2())],['range',v(new THREE.Vector2())],['mid',v(new THREE.Vector2())],['along',v(new THREE.Vector2(1,0))],['color',v(new THREE.Color())]])))
   this.last=m(`varying vec2 v;uniform sampler2D map,glow,deep;uniform vec2 px,range;uniform float fogNear,fogFar,dim,drain,night,red,redT,turn;
-   uniform sampler2D letters;uniform vec4 kill,sun,stand;uniform mat4 back;
+   uniform sampler2D letters;uniform vec4 kill,sun,stand;uniform mat4 back;uniform float neg;uniform vec4 band;uniform vec3 bandc,bandt;
    float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
    float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);}
    float z(vec2 p){float d=texture2D(deep,p).r;return range.x*range.y/(range.y-d*(range.y-range.x));}
@@ -70,10 +71,13 @@ export class Lens{
    // One lightness, two inks: grey on paper, or everything from black over red to white.
    vec3 ink_(float L,float heat){vec3 r=mix(vec3(.055,.0,.008),vec3(.27,.008,.012),smoothstep(0.,.17,L));r=mix(r,vec3(.66,.035,.02),smoothstep(.15,.40,L));r=mix(r,vec3(.84,.17,.07),smoothstep(.40,.60,L));r=mix(r,vec3(.95,.57,.36),smoothstep(.60,.80,L));r=mix(r,vec3(1.,.96,.91),smoothstep(.80,1.,L));
     return mix(vec3(L)*vec3(1.,.985,.965),r,heat);}
-   void main(){vec4 c=texture2D(map,v);float me=z(v),line=0.;
+   void main(){
+    // Only a slanted band of this picture is wanted (glare.js). band: its middle, how high, how slanted, how far it has opened (its sign: from which side).
+    float bd=0.;if(band.w!=0.){bd=abs(v.y-band.x-(v.x-.5)*band.z)/max(band.y,1e-4);if(bd>1.||(band.w>0.?v.x:1.-v.x)>abs(band.w))discard;}
+    vec4 c=texture2D(map,v);float me=z(v),line=0.;
     // Drawn on the near side of an edge, only around things that ask for it.
     if(c.a>.2&&me<fogFar){float far=max(max(z(v+vec2(px.x,0.)),z(v-vec2(px.x,0.))),max(z(v+vec2(0.,px.y)),z(v-vec2(0.,px.y))));line=smoothstep(.18,.45,far-me)*min(c.a,1.)*(1.-smoothstep(fogNear,fogFar,me));}
-    vec3 k=c.rgb+vec3(.30,.31,.33)*line+texture2D(glow,v).rgb*.95;
+    vec3 k=c.rgb+vec3(.30,.31,.33)*line+texture2D(glow,v).rgb*(band.w!=0.?.5:.95);
     vec2 e=v-.5;k*=1.-.55*smoothstep(.35,.95,length(e)*1.25);
     k=mix(k,vec3(dot(k,vec3(.3,.59,.11))),drain);k*=1.-dim*(.35+.6*smoothstep(.06,.34,length(e*vec2(1.5,1.))));
     // Lights out: only what shines by itself is left (signature.js).
@@ -114,22 +118,39 @@ export class Lens{
      // Too much light, and it comes back.
      float over=kill.z;L=mix(L,1.,clamp(over*(1.+.6*L)-man*.55*(1.-over)*over*3.,0.,1.));
      vec3 col=ink_(L,H);float r_=redness*(1.-H)*(1.-over)*(1.-clamp(away,0.,1.)*.8)*(1.-sky);col=mix(col,vec3(.70,.035,.025)*(.45+.75*smoothstep(.02,.35,c.r)),r_*max(drop,.85));
+     // And when it is you who falls (lastcut.js fall), the same thing turned inside out: black, written in white. The two of you are the paper, your legs go down into the dark, and only blood has a colour.
+     if(neg>0.){
+      float M=.010+.05*A*A+ink*(.03+.30*A*A),G=mix(.010,.12,lit)+shine*sun.w*(.015+.40*lit),N=mix(mix(.022+.05*lit,G,low),M,clamp(away,0.,1.)),
+       // (Steel says so itself, by its alpha. neg above 1: you lie on the ground, and down there it must be light enough to see you.)
+       W=mix(.95-.66*smoothstep(.04,.42,max(g,.55*max(c.r,max(c.g,c.b))))-.30*line,.97,smoothstep(1.02,1.09,c.a))*mix(mix(.30,1.,smoothstep(-.05,.95,up)),1.,clamp(neg-1.,0.,1.));
+      N=mix(N,mix(W,M,.7*exp(-max(up,0.)*4.2)*smoothstep(.38,.8,noise(vec2(v.x*px.y/px.x*3.1+kill.w*.09,v.y*5.-kill.w*.03)))),man);
+      float rr=max(drop,redness*(1.-man)*(1.-sky)*low*(1.-smoothstep(2.5,5.,near)));
+      vec3 nc=mix(vec3(N)*vec3(1.,.985,.955),vec3(.82,.02,.03)*(.35+.9*smoothstep(.02,.35,c.r)),rr)*(1.-over);col=mix(col,nc,min(neg,1.));}
      k=mix(k,pow(max(col,0.),vec3(2.2)),kill.x);}
     // The moment it shuts, everything is turned inside out: what was dark is red, what was light is black.
     if(turn>0.){float g=dot(k,vec3(.3,.5,.2));k=mix(k,vec3(1.,0.,.003)*(1.-smoothstep(.02,.3,g)),turn);}
-    gl_FragColor=vec4(k,1.);\n#include <colorspace_fragment>\n}`,{turn:v(0),red:eye.red,redT:eye.time,map:v(this.full.texture),glow:v(this.a.texture),deep:v(this.full.depthTexture),px:v(new THREE.Vector2()),range:v(new THREE.Vector2()),fogNear:v(24),fogFar:v(50),dim:v(0),drain:v(0),night:v(0),
+    if(band.w!=0.){
+     // bandt: from which distance on it is background, a clock, and how much his eyes flare up at first.
+     // (A white mask is paper, not a lamp: only colored light flares, and paper stays below the light of the eyes.)
+     float hi_=max(k.r,max(k.g,k.b)),pale=(1.-smoothstep(.12,.4,1.-min(k.r,min(k.g,k.b))/max(hi_,1e-3)))*smoothstep(1.02,1.09,c.a);k*=mix(1.,min(1.,.5/max(hi_,1e-3)),pale);k+=k*bandt.z*(1.-pale)*smoothstep(.55,1.2,hi_);
+     float far_=smoothstep(bandt.x,bandt.x+.15,me),u_=px.x/px.y,sz=px.y*17.,y_=(v.y-(v.x-.5)*band.z)/sz,row=floor(y_),q_=hash(vec2(row,3.)),
+      run_=v.x/(sz*u_*.62)+bandt.y*(26.+46.*q_)*(band.w>0.?-1.:1.),i_=floor(run_),seg=noise(vec2(i_*.085+q_*40.,row*7.3));
+     vec2 f_=vec2(fract(run_),fract(y_));float st_=floor(mix(3.,14.,hash(vec2(i_,row)))),ch_=textureLod(letters,vec2((floor(hash(vec2(i_,row+9.))*16.)+.03+f_.x*.94)/16.,(${(ROWS-1).toFixed(1)}-st_+f_.y)/${ROWS.toFixed(1)}),1.).r;
+     k=mix(k,(bandc*.9+.10)*ch_*smoothstep(.52,.86,seg)*(.35+.9*q_)*(.25+.75*smoothstep(.10,.34,abs(v.x-.5))),far_);
+     float ed=(1.-bd)*band.y/px.y;k*=smoothstep(2.,22.,ed);k=mix(k,bandc*1.5+.25,(1.-smoothstep(1.4,2.6,ed)));}
+    gl_FragColor=vec4(k,1.);\n#include <colorspace_fragment>\n}`,{turn:v(0),band:v(new THREE.Vector4(0,0,0,0)),bandc:v(new THREE.Color()),bandt:v(new THREE.Vector3()),red:eye.red,redT:eye.time,map:v(this.full.texture),glow:v(this.a.texture),deep:v(this.full.depthTexture),px:v(new THREE.Vector2()),range:v(new THREE.Vector2()),fogNear:v(24),fogFar:v(50),dim:v(0),drain:v(0),night:v(0),
     // lastcut.js. kill: how much of it, how red, how white, its clock. sun: where the light is on the screen, how wide, how strong. stand: the middle of the two of you and how far it reaches.
-    letters:v(atlas),kill:v(new THREE.Vector4()),sun:v(new THREE.Vector4(.5,.55,.5,1)),stand:v(new THREE.Vector4(0,0,0,4)),back:v(new THREE.Matrix4())})
+    letters:v(atlas),kill:v(new THREE.Vector4()),sun:v(new THREE.Vector4(.5,.55,.5,1)),stand:v(new THREE.Vector4(0,0,0,4)),back:v(new THREE.Matrix4()),neg:v(0)})
  }
  // Four-sample antialiasing only below 1.75 pixels per point: on a retina screen at full resolution it costs a third of the frame and shows nothing.
- size(w,h){const smp=w>=innerWidth*1.5?0:4;if(this.full.samples!==smp){this.full.dispose();this.full.samples=smp}this.full.setSize(w,h);this.W=w;this.H=h;for(const t of this.torn)t.setSize(w,h);const a=Math.max(1,w>>2),b=Math.max(1,h>>2);this.a.setSize(a,b);this.b.setSize(a,b);this.bright.uniforms.px.value.set(1/w,1/h);this.w=a;this.h=b;const t=Math.max(1,Math.round(h/900));this.last.uniforms.px.value.set(t/w,t/h)}
+ size(w,h){const smp=w>=innerWidth*1.5-2?0:4;if(this.full.samples!==smp){this.full.dispose();this.full.samples=smp}this.full.setSize(w,h);this.W=w;this.H=h;for(const t of this.torn)t.setSize(w,h);const a=Math.max(1,w>>2),b=Math.max(1,h>>2);this.a.setSize(a,b);this.b.setSize(a,b);this.bright.uniforms.px.value.set(1/w,1/h);this.w=a;this.h=b;const t=Math.max(1,Math.round(h/900));this.last.uniforms.px.value.set(t/w,t/h)}
  pass(m,to){this.quad.material=m;this.renderer.setRenderTarget(to);this.renderer.render(this.quad,this.camera)}
  // The same land from low on the ground, under a sun that is not ours.
  other(scene,camera,t){
   const r=this.renderer,e=this.eye,f=scene.fog,keep=[f.color.getHex(),f.near,f.far,scene.background],look=new V(0,0,-1).applyQuaternion(camera.quaternion).setY(0).normalize()
   e.position.copy(t.at).addScaledVector(look,-1.2);e.position.y+=.75;e.lookAt(e.position.clone().add(look).setY(e.position.y+.05));e.updateMatrixWorld()
   f.color.setRGB(1,1,1);f.near=14;f.far=85;scene.background=f.color.clone();bare.value=1
-  const a=r.shadowMap.autoUpdate;r.shadowMap.autoUpdate=false;r.setRenderTarget(this.beyond);r.render(scene,e);r.shadowMap.autoUpdate=a
+  const a=r.shadowMap.autoUpdate;r.shadowMap.autoUpdate=false;choose(scene,e,r,this.full);r.setRenderTarget(this.beyond);r.render(scene,e);r.shadowMap.autoUpdate=a
   bare.value=0;f.color.setHex(keep[0]);f.near=keep[1];f.far=keep[2];scene.background=keep[3]
  }
  // Every open tear is cut into the finished picture, so it crosses the whole screen no matter how far it reaches.
@@ -154,13 +175,24 @@ export class Lens{
   }
   return from
  }
- render(scene,camera){
-  const r=this.renderer,u=this.last.uniforms;r.setRenderTarget(this.full);r.render(scene,camera);const seen=this.cut(scene,camera);u.map.value=seen
-  // The shadow map is already drawn. The passes below must not draw it again.
-  const keep=r.shadowMap.autoUpdate;r.shadowMap.autoUpdate=false
+ // A second, small picture over the finished one: only the rows it needs are drawn.
+ band(scene,camera,o){
+  const r=this.renderer,u=this.last.uniforms,f=this.full,keep=[r.autoClear,r.shadowMap.autoUpdate,u.night.value,u.dim.value,u.fogNear.value,u.fogFar.value],reach=o.half+Math.abs(o.slant)*.5+.01,y0=Math.max(0,Math.floor((o.mid-reach)*this.H)),y1=Math.min(this.H,Math.ceil((o.mid+reach)*this.H))
+  r.shadowMap.autoUpdate=false;f.scissorTest=true;f.scissor.set(0,y0,this.W,y1-y0);const g0=Math.max(0,(y0>>2)-14),g1=Math.min(this.h,(y1>>2)+14);for(const t of [this.a,this.b]){t.scissorTest=true;t.scissor.set(0,g0,this.w,g1-g0)}
+  try{camera.updateMatrixWorld();choose(scene,camera,r,f);r.setRenderTarget(f);r.render(scene,camera);u.map.value=f.texture;this.halo(f.texture)
+   u.range.value.set(camera.near,camera.far);u.night.value=u.dim.value=0;u.band.value.set(o.mid,o.half,o.slant,Math.max(1e-3,o.wipe)*(o.side<0?-1:1));u.bandc.value.copy(o.color);u.bandt.value.set(o.behind,o.t,o.flare);r.autoClear=false;this.pass(this.last,null)
+  }finally{f.scissorTest=false;f.scissor.set(0,0,this.W,this.H);for(const t of [this.a,this.b]){t.scissorTest=false;t.scissor.set(0,0,this.w,this.h)}u.band.value.set(0,0,0,0);[r.autoClear,r.shadowMap.autoUpdate,u.night.value,u.dim.value,u.fogNear.value,u.fogFar.value]=keep}
+ }
+ halo(seen){
   this.bright.uniforms.map.value=seen;this.pass(this.bright,this.a)
   this.blur.uniforms.map.value=this.a.texture;this.blur.uniforms.px.value.set(1/this.w,0);this.pass(this.blur,this.b)
   this.blur.uniforms.map.value=this.b.texture;this.blur.uniforms.px.value.set(0,1/this.h);this.pass(this.blur,this.a)
+ }
+ render(scene,camera){
+  const r=this.renderer,u=this.last.uniforms;camera.updateMatrixWorld();choose(scene,camera,r,this.full);r.setRenderTarget(this.full);r.render(scene,camera);const seen=this.cut(scene,camera);u.map.value=seen
+  // The shadow map is already drawn. The passes below must not draw it again.
+  const keep=r.shadowMap.autoUpdate;r.shadowMap.autoUpdate=false
+  this.halo(seen)
   if(u.kill.value.x>0)u.back.value.multiplyMatrices(camera.matrixWorld,camera.projectionMatrixInverse)
   u.range.value.set(camera.near,camera.far);if(scene.fog){u.fogNear.value=scene.fog.near;u.fogFar.value=scene.fog.far}
   this.pass(this.last,null);r.shadowMap.autoUpdate=keep

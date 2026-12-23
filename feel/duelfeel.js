@@ -24,6 +24,7 @@ export function duelfeel(land){
  fight.between=(e,line)=>{
   if(P.dead||land.shot||land.staged||land.busy||!fight.enemies.includes(e))return 0
   const t=line?3.9:1.9,d=e.pos.clone().sub(P.pos).setY(0).normalize(),yaw=Math.atan2(d.x,d.z)*180/Math.PI,side=Math.random()<.5?1:-1
+  for(const g of P.ghosts)g.mesh.visible=false // no trail of your last dash in front of him
   P.release?.();P.pressed=P.queued=null;P.poise?.(false);P.rooted=true;P.refuse=true;P.onRefuse=null;P.safe=Math.max(P.safe,t+.5);P.goal=yaw*Math.PI/180
   const s=land.shot={pitch:5,yaw:yaw+180+side*34,distance:5.4,at:e.pos.clone().setY(e.pos.y+.75),ease:.2,fog:[16,46]}
   document.body.classList.add('standoff')

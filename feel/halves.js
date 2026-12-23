@@ -21,7 +21,7 @@ const turns={
   return {
    choose(){if(++n%2)return false;const far=e.hp<e.max*.28?2:1;e.play(flips(e));e.wait=3;for(let i=0;i<far;i++)toss(.16+i*.35);return true},
    tick(dt){for(const q of coins){q.t+=dt;const T=.95,u=Math.min(1,Math.max(0,q.t/T));q.m.visible=q.t>0;q.m.position.lerpVectors(q.from,q.to,u);q.m.position.y+=4.2*4*u*(1-u)*.5;q.m.rotation.x+=dt*(u<1?22:0);if(u>=1)q.m.rotation.x=0
-     if(q.t>0){q.beat-=dt;if(q.beat<=0){q.beat=.16;fx.ring(up(q.to,.06),'#ffd45a',u<1?.6+1.6*u:2.2,.25)}}
+     if(q.t>0){q.beat-=dt;if(q.beat<=0){q.beat=.07;fx.burst(up(u<1?q.m.position:q.to,.12),{count:u<1?2:3,color:'#ffd45a',speed:u<1?.3:.8,up:u<1?0:1.6,fall:u<1?.5:.2,life:.5,size:.11})}}
      if(u>=1&&!q.down){q.down=true;fx.burst(up(q.to,.1),{count:26,color:'#ffd45a',speed:3,up:2,life:.5});const go=()=>{if(e.dead!==undefined||P.dead)return;e.begin(special.leap({low:.3,air:.55,up:3.4,reach:2.3,stick:coins.filter(o=>!o.down).length?.2:1.4,at:q.to}))};if(!e.blow)go();else{q.again=go}}
      if(q.again&&!e.blow&&!e.opened){q.again();q.again=null}
      if(q.t>3.2&&!q.again){scene.remove(q.m);q.gone=true}}
@@ -35,7 +35,7 @@ const turns={
   const alive=()=>men.filter(m=>m.dead===undefined&&fight.enemies.includes(m))
   return {
    tick(dt){clock+=dt;if(clock>24&&!beats&&calls<3&&alive().length<1&&!e.blow){clock=0;beats=3;next=.1;calls++;if(!e.move)e.play(strikes(e))}
-    if(beats&&(next-=dt)<=0){next=.62;beats--;fx.ring(up(at,.12),'#ff5a3c',9-beats*2,.9);fx.burst(up(at,1),{count:24,color:'#c9a078',speed:4,life:.5});fight.shake=Math.max(fight.shake,.14)
+    if(beats&&(next-=dt)<=0){next=.62;beats--;for(let j=0;j<44;j++){const w=j/44*6.283;fx.burst(up(at,1.1),{count:1,color:j%3?'#c9a078':'#ff8a5c',speed:2,dir:new V(Math.sin(w)*6.4,.3,Math.cos(w)*6.4),up:0,fall:.4,life:.7,size:.13})}fight.shake=Math.max(fight.shake,.14)
      const i=Math.floor(rnd(0,30)),s=i%2?1:-1,row=i>>1,x=c.X+s*(6+1.7*(row%3)),z=c.Z-6.6+Math.floor(row/3)*2.4+.9,m=fight.spawn('Hollow Guard',x,z,{aware:true,danger:0});m.emerge();m.group='dead';m.wait=1.6+(2-beats)*1.1;fx.burst(new V(x,k.H(x,z)+.2,z),{count:34,color:'#8a7253',speed:3,up:3,life:.8});men.push(m)}},
    busy:()=>beats>0,
    off(){for(const m of alive())m.die();men=[];beats=0;clock=24;calls=0}}
@@ -116,7 +116,7 @@ const turns={
 }
 export function half(land,c,e,s){
  const {fight,player:P,effects:fx,world}=land,H=(x,z)=>world.height(x,z),k={fight,P,fx,world,scene:land.scene,H,high:H(c.X,c.Z)+.42},make=turns[s.sin];if(!make)return
- const it=make(c,e,k),first=e.choose,step=e.update,gone=e.remove;let on=false
+ const it=make(c,e,k),first=e.choose?.bind(e)||(()=>e.begin()),step=e.update,gone=e.remove;let on=false
  const off=()=>{if(on){on=false;it.off()}}
  e.choose=p=>{if(on&&it.hold?.())return;if(on&&it.choose?.(p))return;first(p)}
  e.update=(dt,...a)=>{const want=!!e.low&&e.aware&&e.dead===undefined&&!P.dead;if(want&&!on){on=true;it.start?.()}else if(!want)off();if(on){if(!e.sig_||it.always)it.tick(dt);else it.rest?.(dt)}step(dt,...a)}

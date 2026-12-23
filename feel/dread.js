@@ -47,8 +47,10 @@ export function dread(land){
  // ================= the Shogun's own =================
  const LOOK={robe:'#15161b',body:'#0c0c0f',accent:'#8e1f1a',hat:'#101014',rim:'#c23a30',steel:'#f3e9e6',trail:'#ff5a48',lite:true,bare:true,mask:'#1c1c22',weapon:'katana'}
  const assassin=(n,i)=>({name:'Assassin',hp:3+n*2,rest:[1-.14*n,1.7-.2*n],pace:2.6+.22*n,skilled:n>1,armored:n>2,elite:true,captain:n>2&&!i,patterns:[[cutA(.52-.03*n,{next:.24}),cutB(.46)],[thrust(.72,{next:.26}),cutA(.46)],...(n>1?[[cutA(.44,{next:.2}),cutB(.42,{next:.2}),over(.7,{red:true,big:true})]]:[])],look:{...LOOK,size:1+.04*n}})
- const send=n=>{const N=[0,1,2,3][n],back=P.yaw+Math.PI,L=[];for(let i=0;i<N;i++){const a=back+(i-(N-1)/2)*.8;for(const d of [11,13,9]){const x=P.pos.x+Math.sin(a)*d,z=P.pos.z+Math.cos(a)*d;if(!world.open(x,z)||Math.abs(world.height(x,z)-P.pos.y)>2.5)continue
-   const e=fight.spawn(assassin(n,i),x,z,{aware:true,group:'assassins',danger:0});e.siege_=true;e.wait=.9+i*.5;e.fadeIn=.5;e.damage=()=>1+.15*n;fx.burst(e.pos.clone().setY(e.pos.y+.8),{count:40,color:'#3b3f46',speed:2.4,life:.9,size:.16});if(n>1){heaven(e,fight);tempo(e,fight,{haste:1.05+.04*n,strings:[1,2],tired:.8});let k=i;e.choose=()=>e.begin(++k%4===0?special.leap?.()||undefined:undefined)}L.push(e);break}}
+ // Behind you, with open ground all the way to you: one who starts behind a wall never arrives.
+ const place=(a0,L)=>{for(const o of [0,.5,-.5,1,-1,1.6,-1.6])for(const d of [11,13,9]){const x=P.pos.x+Math.sin(a0+o)*d,z=P.pos.z+Math.cos(a0+o)*d;if(Math.abs(world.height(x,z)-P.pos.y)>2.5||L.some(q=>Math.hypot(q.pos.x-x,q.pos.z-z)<1.6))continue;let k=0;while(k<8&&world.open(x+(P.pos.x-x)*k/8,z+(P.pos.z-z)*k/8))k++;if(k===8&&!world.hidden({x,z},P.pos))return [x,z]}return null}
+ const send=n=>{const N=[0,1,2,3][n],back=P.yaw+Math.PI,L=[];for(let i=0;i<N;i++){const at=place(back+(i-(N-1)/2)*.8,L);if(at){const [x,z]=at
+   const e=fight.spawn(assassin(n,i),x,z,{aware:true,group:'assassins',danger:0});e.siege_=true;e.wait=.9+i*.5;e.fadeIn=.5;e.damage=()=>1+.15*n;fx.burst(e.pos.clone().setY(e.pos.y+.8),{count:40,color:'#3b3f46',speed:2.4,life:.9,size:.16});if(n>1){heaven(e,fight);tempo(e,fight,{haste:1.05+.04*n,strings:[1,2],tired:.8});let k=i;e.choose=()=>e.begin(++k%4===0?special.leap?.()||undefined:undefined)}L.push(e)}}
   if(L.length)sfx.play('knife',{at:L[0]});return L}
  // ================= taking back what you freed =================
  const siegeOn=()=>state.siege&&f()['free:'+state.siege.v]?state.siege:null

@@ -54,7 +54,7 @@ export class Stage{
   if(page===2||page===4)this.play?.on&&this.play.step(Math.min(dt,1/30));else if(this.play?.on)this.rehearse(null)
   const c=this.tint||new THREE.Color('#fff');this.air.color.value.lerp(page===0||page===5?c:new THREE.Color('#b9b09c'),follow(.4,dt));this.rim.color.copy(this.air.color.value).lerp(new THREE.Color('#fff'),.35);this.rim.intensity=3+5*this.surge
   this.air.time.value=t;this.air.near.value+=((page===0||page===5?1:0)-this.air.near.value)*follow(.3,dt);this.air.surge.value=this.surge
-  this.fadeWall=(this.fadeWall||0)+(1-(this.fadeWall||0))*follow(.9,dt);this.wall.material.opacity=this.fadeWall*(.013+.004*Math.sin(t*.7))*(page===1?0:1)
+  this.fadeWall=(this.fadeWall||0)+(1-(this.fadeWall||0))*follow(.9,dt);this.veil=(this.veil??1)+((this.bare?0:1)-(this.veil??1))*follow(.12,dt);this.wall.material.opacity=this.fadeWall*this.veil*(.013+.004*Math.sin(t*.7))*(page===1?0:1)
  }
  // at: middle of the figure and height of its frame, in css pixels.
  draw(at,dt=0){
@@ -67,6 +67,6 @@ export class Stage{
   const size=unit*1.16;this.wall.scale.set(size,size,1);this.wall.position.set(on?.0:unit*w/h*.22,1.12,-3)
   if((this.page===2||this.page===4)&&at&&this.play?.on){this.wall.visible=false;this.points.visible=false;this.rimless=this.rim.intensity;this.key.position.set(-3,7,4);const k=this.key.shadow.camera;if(k.right!==6){k.left=k.bottom=-6;k.right=k.top=6;k.far=20;k.updateProjectionMatrix()}this.play.shoot(c,at,w,h,r.domElement.height,dt)}else{this.wall.visible=this.points.visible=true;const k=this.key.shadow.camera;if(k.right===6){this.key.position.set(-3,4,4);k.left=k.bottom=-2;k.right=2;k.top=2.4;k.far=12;k.updateProjectionMatrix()}}
   this.air.scale.value=r.domElement.height*(1/Math.tan(c.fov*Math.PI/360))*.5
-  hero.value.set(0,0,0);this.man?.finish();const u=this.lens.last.uniforms,keep=[u.dim.value,u.drain.value,u.night.value];u.dim.value=u.drain.value=u.night.value=0;this.lens.render(this.scene,c);[u.dim.value,u.drain.value,u.night.value]=keep
+  hero.value.set(0,0,0);this.man?.finish();const u=this.lens.last.uniforms,keep=[u.dim.value,u.drain.value,u.night.value],K=u.kill.value,red=K.x;u.dim.value=u.drain.value=u.night.value=K.x=0;this.lens.render(this.scene,c);[u.dim.value,u.drain.value,u.night.value]=keep;K.x=red
  }
 }

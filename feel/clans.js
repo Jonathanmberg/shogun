@@ -134,14 +134,16 @@ export function clans(land){
 
  // ================= one who waits for you =================
  // He stands. When you are close enough both of you take your marks, and it opens with the clash.
- function stander(c,{x,z,id,make,begin,end,far=34,guard}){
-  let e=null,on=false,over=false,cool=0;const put=()=>{e=make();e.noCounter=true;e.patrol=function(dt){const d=P.pos.clone().sub(this.pos).setY(0),near=d.length()<30;this.locomote(dt,{dir:this.dir,speed:0,run:0,sneak:0},near?Math.atan2(d.x,d.z):this.yaw,.12)};on=false
+ function stander(c,{x,z,id,make,begin,end,far=34,guard,face}){
+  let e=null,on=false,over=false,cool=0;const put=()=>{e=make();e.noCounter=true;e.sign_=face?.sign;e.patrol=function(dt){const d=P.pos.clone().sub(this.pos).setY(0),near=d.length()<30;this.locomote(dt,{dir:this.dir,speed:0,run:0,sneak:0},near?Math.atan2(d.x,d.z):this.yaw,.12)};on=false
     e.onFall=()=>{if(over)return;over=true;hud.boss(null);end(e)}}
   const drop=()=>{if(e){const i=fight.enemies.indexOf(e);if(i>=0){e.remove();fight.enemies.splice(i,1)}if(hud.foe===e)hud.boss(null)}e=null}
   put();const was=c.onLeave;c.onLeave=()=>{was?.();drop()}
   c.tick(dt=>{if(over)return;cool-=dt;if(!e||!fight.enemies.includes(e)&&e.dead===undefined){if(!P.dead&&!over&&cool<0)put();return}
    if(P.dead||!live())return;const d=flat(e.pos,P.pos)
-   if(!on){if(e.aware){e.aware=false;e.alarm=0;e.spot_=null}if(d<8.5&&!P.boat&&!land.busy&&!land.shot&&!P.move&&!fight.near(P.pos,12)&&!hud.foe){on=true;if(id)meet(id);if(!land.bounty.clash(e,{guard:guard||CLANS[id].guard,done:()=>{if(e.dead!==undefined)return;delete e.patrol;if(e.move)e.stop(.15);e.draw(true);e.aware=true;e.alarm=1;e.wait=.5;begin(e);hud.boss(e)}}))on=false}return}
+   if(!on){if(e.aware){e.aware=false;e.alarm=0;e.spot_=null}if(d<8.5&&!P.boat&&!land.busy&&!land.shot&&!P.move&&!fight.near(P.pos,12)&&!hud.foe){on=true;if(id)meet(id);const me=e,clash=filmed=>{if(e!==me||e.dead!==undefined||P.dead||!land.bounty.clash(e,{guard:guard||CLANS[id].guard,cut:filmed,done:()=>{if(e.dead!==undefined)return;delete e.patrol;if(e.move)e.stop(.15);e.draw(true);e.aware=true;e.alarm=1;e.wait=.5;begin(e);hud.boss(e)}}))on=false}
+     // The first time you stand in front of him you see who he is (stare.js).
+     if(face&&!f()['met:'+face.key]){f()['met:'+face.key]=true;land.stare.show(e,{gap:5.8,...face}).then(clash)}else clash()}return}
    if(e.aware&&d>far&&!e.kneels){drop();cool=2}
    if(e.kneels&&hud.foe===e)hud.boss(null)})
   return {get e(){return e}}}
@@ -161,7 +163,7 @@ export function clans(land){
   if(sworn(id)){E.fireAt(c,c.X,c.Z,{});const l=[[2.3,0,-PI/2],[-1.6,1.7,2.4],[-1.4,-1.9,.6]];l.forEach(([x,z,a],i)=>friend(c,id,i,x,z,a,i===0?'Sitting_Talking_Loop':'Sitting_Idle_Loop'));c.use({dx:0,dz:2.2,r:2.4,label:()=>'Rest by their fire',when:()=>!fight.near(P.pos,20),act:()=>land.rest()});return}
   if(!open)return
   const S=C(id);let boss=null
-  const st=stander(c,{x:c.X,z:c.Z-3,id,far:40,make:()=>{const n=level(),e=fight.spawn(headRank(id,n),c.X,c.Z-3,{aware:false,danger:0,yaw:0});e.home=new V(c.X,e.pos.y,c.Z);e.damage=b=>(b?.big?1.4:1.05)*(.95+.05*n);boss=e;e.sworn_=()=>swear(e);return e},begin:e=>lord(e,fight,level()),
+  const st=stander(c,{x:c.X,z:c.Z-3,id,far:40,face:{key:id,sign:CLANS[id].mark,name:CLANS[id].head},make:()=>{const n=level(),e=fight.spawn(headRank(id,n),c.X,c.Z-3,{aware:false,danger:0,yaw:0});e.home=new V(c.X,e.pos.y,c.Z);e.damage=b=>(b?.big?1.4:1.05)*(.95+.05*n);boss=e;e.sworn_=()=>swear(e);return e},begin:e=>lord(e,fight,level()),
    end:e=>{S.head='dead';flag.cut();const art=TAUGHT[id][2];learn(art,true);grantPoint(3,CLANS[id].head+' is dead.');hud.float(art);land.dread?.add(20,'clan');note(CLANS[id].name,'I killed the one who led them. I took what '+(id==='Fox'||id==='Eel'?'she':'he')+' knew.');fate(id)}})
   // Let stand: on his feet, one bow, and his men are yours.
   const swear=e=>{if(!e.kneels||S.head)return;e.kneels=false;S.head='sworn';hud.boss(null);e.stop?.(.2);e.aware=false;e.wait=1e9;e.held_by=true;e.patrol=function(dt){this.speed=0;this.goal=Math.atan2(P.pos.x-this.pos.x,P.pos.z-this.pos.z);this.look(dt,.15);this.tick(dt)}

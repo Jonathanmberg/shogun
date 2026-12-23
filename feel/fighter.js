@@ -233,9 +233,10 @@ export class Fighter{
   const got=Math.hypot(this.pos.x-this.sure.x,this.pos.z-this.sure.z)/dt,want=this.intent||0
   if(want>.3&&got<Math.min(.35,want*.3))this.blockedFor=(this.blockedFor||0)+dt;else if(got>.3||want<.1)this.blockedFor=0
   if(this.blockedFor>.15){
-   // Free again if a small step the way he wants to go would get through.
+   // Free again if a small step would bring him forward (between two rocks it only pushes him about), unless it is somebody else who stands there (against_, fight.js).
+   const o=this.against_,by=!!o&&!(o.dead>0)&&o.dead!==true&&(o.pos.x-this.pos.x)*this.dir.x+(o.pos.z-this.pos.z)*this.dir.z>.35&&Math.hypot(o.pos.x-this.pos.x,o.pos.z-this.pos.z)<.6*(this.size+o.size)
    const t={x:this.pos.x+this.dir.x*.2,z:this.pos.z+this.dir.z*.2};w.sweep(this.pos,t,.32*this.size)
-   if(Math.hypot(t.x-this.pos.x,t.z-this.pos.z)>.15){this.blockedFor=0;return}
+   if(!by&&(t.x-this.pos.x)*this.dir.x+(t.z-this.pos.z)*this.dir.z>.07){this.blockedFor=0;return}
    this.speed=Math.min(this.speed,got)
   }
  }
@@ -327,7 +328,7 @@ export class Fighter{
   const sword=this.sword=new THREE.Group(),edge=[]
   const shape=new THREE.PlaneGeometry(1,.034,12,1).rotateY(-Math.PI/2),sp=shape.attributes.position
   for(let i=0;i<sp.count;i++){const a=sp.getZ(i)+.5;sp.setXYZ(i,0,sp.getY(i)*(a>.95?.35:1)+.045*a*a,.14+a*.78)}
-  const steel=new THREE.Mesh(shape,glyphs(new THREE.MeshBasicMaterial({color:look.steel,side:THREE.DoubleSide}),{cell:[.045,.04],gap:.6,exact:true}))
+  const steel=new THREE.Mesh(shape,glyphs(new THREE.MeshBasicMaterial({color:look.steel,side:THREE.DoubleSide}),{cell:[.045,.04],gap:.6,exact:true,line:1.12}))
   const held=tube(.017,.27,'#c9c6ba');held.rotation.x=Math.PI/2
   const disk=tube(.044,.012,'#c7a15a');disk.rotation.x=Math.PI/2;disk.position.z=.135
   if(this.weapon==='spear'){

@@ -150,17 +150,18 @@ export function stories(land){
    // You are here, and not ready: somebody before you was not either.
    {const w=unlocked(s.sin)&&lacking();if(w){const id='last:'+s.sin+':'+(w==='lady'?'lady':w==='armorer'?'armor':'wearer'),A=ARENAS[s.sin],b=A.board,x=c.X+A.dx+(b?b[0]+2.6:3.4),z=c.Z+A.dz+(b?b[1]+1.4:7.2);if(!state.flags['paper:'+id])land.lastLetter(c,x,z,id,()=>!begun)}}
    const bring=(x,z,yaw)=>{
-   e=fight.spawn(rankOf(s),x,z,{aware:false,yaw:yaw??(s.sin==='Lust'?PI:0),fixed:!s.walks});e.sin_=s.sin;e.word=l=>{e.wordAt_=performance.now();const [who,...r]=l.split(': ');hud.sub(who,r.join(': '),3.6)};e.patrol=function(dt){if(!this.move)this.play({Greed:counting,Gluttony:eating,Sloth:sitting,Lust:brushing,Envy:folded,Pride:waiting}[s.sin]);this.tick(dt)}
+   e=fight.spawn(rankOf(s),x,z,{aware:false,yaw:yaw??(s.sin==='Lust'?PI:0),fixed:!s.walks});e.sin_=s.sin;e.word=l=>{e.wordAt_=performance.now();const [who,...r]=l.split(': ');hud.sub(who,r.join(': '),3.6)};const rests={Greed:counting,Gluttony:eating,Sloth:sitting,Lust:brushing,Envy:folded,Pride:waiting}[s.sin];e.patrol=function(dt){if(!this.move&&rests)this.play(rests);this.tick(dt)}
    rouse(e,s,fight);half(land,c,e,s);e.struckWas=e.struck;e.struck=function(...a){if(this.aware)return this.struckWas(...a);if(!unlocked(s.sin)){if(!land.busy&&!P.dead)land.run(locked);return 'blocked'}if(!begun&&!P.dead)begin();return 'blocked'};c.boss=e;e.onFall=fell;land.lastcut?.arm(e,{way:WAY[s.sin],words:s.end})}
    const gone=()=>{if(e&&fight.enemies.includes(e)){e.remove();fight.enemies.splice(fight.enemies.indexOf(e),1)}hud.boss(null)}
    c.onLeave=()=>{land.world.hush=false;gone()}
    // Nobody asks to be fought (Jonathan, 2026-12-23: "when he sees you. then you start the fight"). He sees you, gets up, says what he has to say
    // while he walks onto his ground, and it starts. You keep your legs and your sword the whole time: the first cut starts it too.
-   let called=false,bowed=0,lost=false
+   let called=false,bowed=0,lost=false,said_=0
+   const thin=()=>{if(armorTier()<s.tier)hud.toast('Your armor is thin for this. A heavy blow can kill you.')}
    const faces=()=>{const a=Math.atan2(P.pos.x-e.pos.x,P.pos.z-e.pos.z)-e.yaw;return Math.cos(a)>.1}
    const sees=()=>{if(!e||e.dead!==undefined||P.dead||land.busy||land.staged||P.hidden>0)return false;const d=Math.hypot(P.pos.x-e.pos.x,P.pos.z-e.pos.z),low=(P.sneak||0)>.5;return d<(low?4.5:7.5)||faces()&&d<(low?8:14)||Math.hypot(P.pos.x-AX,P.pos.z-AZ)<(low?5:8.5)}
    const notice=async()=>{
-    called=true;const me=e,on=()=>e===me&&called&&!begun&&me.dead===undefined&&!P.dead,speak=async l=>{const [who,...r]=l.split(': ');await hud.say(who,r.join(': '))}
+    called=true;const me=e,on=()=>e===me&&called&&!begun&&me.dead===undefined&&!P.dead
     e.stop?.(.45);e.fixed=false;e.draw(true);land.glance(e.pos,1.6);let ready=false,step=0,since=0,last=99,stuck=0,jumped=0
     // Onto his ground, then slowly at you. He stops a sword's length and a half away.
     e.patrol=function(dt){
@@ -174,23 +175,26 @@ export function stories(land){
       q.y=land.world.height(q.x,q.z);this.stand_=null;this.goal=Math.atan2(q.x-this.pos.x,q.z-this.pos.z);this.begin(special.leap({low:.5,air:.85,up:s.sin==='Lust'?4.4:3,reach:2.4,stick:.3,at:q}));return}
      const go=off>6.5?home:D>5.2?to:null;this.stand_=go&&off>6.5?null:'side'
      this.locomote(dt,{dir:go?go.clone().normalize():this.dir,speed:go?(off>6.5?2.3:1.25):0,run:0,sneak:0},off>6.5?undefined:face,.18)
-     if(!begun&&!land.busy&&(ready&&off<7.5&&D<8.5||D<2.6&&step++>40))begin()}
-    if(armorTier()<s.tier)hud.toast('Your armor is thin for this. A heavy blow can kill you.')
+     if(!begun&&!land.busy&&(ready&&off<7.5&&D<8.5||D<2.6&&step++>40))begin(true)}
     if(s.sin==='Pride'){await wait(.5);if(!on())return;e.stop(.2);e.play(bow(2.2));bowed=1;await wait(2.4);if(!on())return}
-    if(!s.walks)for(const l of s.lines){if(!on())return;await speak(l)}
     // He bowed and you let him: he respects that, once.
-    if(s.sin==='Pride'&&on()){P.hp=P.maxHp;await speak(s.name+': Polite. It will not help you.')}
-    ready=true
+    if(s.sin==='Pride')P.hp=P.maxHp
+    else await wait(1.1)
+    if(on())ready=true
    }
    // Locked (missions.js GATES): he will not fight you until his order has been found in his village.
    const locked=async t=>{const l=LOCKED[s.sin]||'',i=l.indexOf(': ');await t.say(i>0?l.slice(0,i):'',i>0?l.slice(i+2):l);hud.toast(notYet(s.sin))}
    const A=ARENA[s.sin],AX=c.X+A[0],AZ=c.Z+A[1],SO=standoff(s.sin,c.X,c.Z),IDLE=idleAt(s.sin,c.X,c.Z)
-   const begin=()=>{if(begun)return;begun=true;if(hud.talking)hud.done();const early=bowed===1&&!!P.move;called=true;bowed=2;e.stop(.3);e.draw(true);if(early)e.word(s.name+': Good.');e.arena={x:AX,z:AZ,r:9};meet()}
+   // talk: he has come to you by himself, so first it is said (stare.js, filmed). Strike him before that and there is nothing to say.
+   const begin=talk=>{if(begun)return;begun=true;if(hud.talking)hud.done();const early=talk!==true&&bowed===1&&!!P.move,polite=talk===true&&bowed===1;called=true;bowed=2;e.stop(.3);e.draw(true);if(early)e.word(s.name+': Good.');e.arena={x:AX,z:AZ,r:9}
+    if(talk!==true)return meet()
+    const me=e,lines=s.lines.slice(said_);said_=0;if(polite)lines.unshift(s.name+': Polite. It will not help you.')
+    land.stare.talk(me,lines,{at:{x:AX,z:AZ},gap:6.4,sign:land.stare.SIGN[s.sin],name:s.name,title:s.title,far:s.sin==='Pride'?1.12:1}).then(filmed=>{if(e===me&&begun&&me.dead===undefined&&!P.dead)meet(filmed)})}
    // First the two of you, still, and one light on his blade (bounty.js clash). Then the fight.
-   const meet=(then)=>{const me=e;e.met_=true;hud.boss(null);const go=()=>{if(e!==me||me.dead!==undefined)return;delete me.patrol;me.stop?.(.15);me.aware=true;me.fixed=false;me.wait=.6;me.stand_=null;hud.boss(me,s);land.trail_=P.pos.clone();then?.()}
-    land.bounty.clash(me,{s,guard:me.school?.clash,one:me.school?.one,at:{x:AX,z:AZ},n:ORDER_.indexOf(s.sin),gap:6.4,done:go})}
+   const meet=filmed=>{const me=e;e.met_=true;hud.boss(null);const go=()=>{if(e!==me||me.dead!==undefined)return;delete me.patrol;me.stop?.(.15);me.aware=true;me.fixed=false;me.wait=.6;me.stand_=null;hud.boss(me,s);land.trail_=P.pos.clone()}
+    land.bounty.clash(me,{s,guard:me.school?.clash,one:me.school?.one,at:filmed?null:{x:AX,z:AZ},cut:filmed,n:ORDER_.indexOf(s.sin),gap:6.4,done:go})}
    // The standoff, under a short fade: both on open ground, 4.5 m apart, facing each other.
-   const stage=async t=>{await t.fade(1);e.stop?.(.1);e.at(SO.boss.x,SO.boss.z,SO.boss.yaw);land.go?land.go(SO.you.x,SO.you.z,SO.you.yaw):P.at(SO.you.x,SO.you.z,SO.you.yaw);land.trail_=P.pos.clone();await t.fade(0)}
+   const stage=async t=>{if(land.dark_)land.dark_=false;else await t.fade(1);e.stop?.(.1);e.at(SO.boss.x,SO.boss.z,SO.boss.yaw);land.go?land.go(SO.you.x,SO.you.z,SO.you.yaw):P.at(SO.you.x,SO.you.z,SO.you.yaw);land.trail_=P.pos.clone();await t.fade(0)}
    let comes=null
    if(s.walks){
     // Nobody waits here.
@@ -200,29 +204,30 @@ export function stories(land){
     }})
     // Stand on his ground and he comes up the road. You do not have to read anything.
     comes=()=>{
-     bring(c.X+1,c.Z-32);let said=0,ready=false,close=0;const me=e;
+     bring(c.X+1,c.Z-32);said_=0;let said=0,ready=false,close=0;const me=e;
      // One line after the other, however fast you walk at him. He does not start before he is done, unless you walk into him.
-     const talk=async()=>{for(const l of s.lines){if(e!==me||begun||me.dead!==undefined||P.dead)return;const [who,...r]=l.split(': ');await hud.say(who,r.join(': '))}ready=true}
-     seen=called=true;hud.sin(s.name+', '+s.title,s.habit);land.glance(e.pos,4);e.draw(true)
+     // The first one on the road. The rest when he stands in front of you (begin).
+     const talk=async()=>{const [who,...r]=s.lines[0].split(': ');said_=1;await hud.say(who,r.join(': '));if(e===me)ready=true}
+     seen=called=true;thin();hud.sin('',s.habit);land.glance(e.pos,4);e.draw(true)
      e.patrol=function(dt){
       const to=P.pos.clone().sub(this.pos).setY(0),D=to.length(),outside=this.pos.z<c.Z-8.2&&P.pos.z>c.Z-9,g=outside?new V(c.X-this.pos.x,0,c.Z-7.5-this.pos.z):to
       const go=D>5.4;this.stand_=go?null:'side';this.locomote(dt,{dir:go?g.normalize():this.dir,speed:go?(D>14?2.6:1.7):0,run:0,sneak:0},go?undefined:Math.atan2(to.x,to.z),.2);if(!said&&D<28){said=1;talk()}
-      close=D<2.6?close+dt:0;if(!land.busy&&!begun&&(ready&&D<8||close>.6))begin()
+      close=D<2.6?close+dt:0;if(!land.busy&&!begun&&(ready&&D<8||close>.6))begin(true)
      }
     }
    // Until his order is read he is somewhere else: his ground stands empty and you cannot stumble on him. Read it, and he is here.
    }else if(unlocked(s.sin))bring(IDLE.x,IDLE.z,IDLE.yaw)
    c.tick(dt=>{
     const d=far(c);if(P.dead)lost=true;const over=lost&&(!P.dead||land.waking);if(!P.dead)lost=false
-    if(!e&&!s.walks&&(d>22||land.retry?.sin===s.sin&&!P.dead)&&unlocked(s.sin))bring(IDLE.x,IDLE.z,IDLE.yaw)
-    // Lost to him a moment ago (game.js wake): straight back into the duel, no words, from the phase you reached.
-    const r=land.retry;if(r?.sin===s.sin&&e&&!s.walks&&!begun&&e.dead===undefined&&!land.busy&&!P.dead&&!land.waking){land.retry=null;land.run(async t=>{await stage(t);if(r.phase>1){e.phase_=r.phase;e.hp=e.max*(r.phase===2?2/3:1/3);e.low=true}begin()})}land.world.hush=d<26&&!!e&&e.dead===undefined
+    if(!e&&(s.walks?land.retry?.sin===s.sin&&!P.dead:d>22||land.retry?.sin===s.sin&&!P.dead)&&unlocked(s.sin))bring(IDLE.x,IDLE.z,IDLE.yaw)
+    // Lost to him a moment ago (game.js wake): straight back into the duel, no words, from the phase you reached. (Isamu does not walk up the road twice.)
+    const r=land.retry;if(r?.sin===s.sin&&e&&!begun&&e.dead===undefined&&!land.busy&&!P.dead&&!land.waking){land.retry=null;land.run(async t=>{await stage(t);if(r.phase>1){e.phase_=r.phase;e.hp=e.max*(r.phase===2?2/3:1/3);e.low=true}begin()})}land.world.hush=d<26&&!!e&&e.dead===undefined
     if(comes&&!e&&unlocked(s.sin)&&!P.dead&&!land.busy&&!land.waking&&Math.hypot(P.pos.x-AX,P.pos.z-AZ)<11)comes()
     if(!e)return
     if(!called&&!begun&&!s.walks&&!land.waking&&!land.retry&&sees())notice()
     // You left before he reached you: he goes back to what he was doing.
     if(called&&!begun&&!s.walks&&e.dead===undefined&&(over||d>34)){called=false;bowed=0;gone();e=null;return}
-    if(!seen&&d<19){seen=true;hud.sin(s.name+', '+s.title,s.habit);land.glance(e.pos,3.2)}
+    if(!seen&&d<19){seen=true;thin();hud.sin('',s.habit);land.glance(e.pos,3.2)}
     if(s.walks&&e.dead===undefined&&(over||d>38)){begun=false;gone();e=null;return}
     if(begun&&e.dead===undefined&&(over||d>30)){begun=called=false;bowed=0;gone();e=null}
    })

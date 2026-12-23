@@ -1,7 +1,7 @@
 // Stances. You learn them by killing Sins and wear one at a time (Menu > Stances, or the stance key).
 // Every bonus a stance gives is read through stanceMul(): fight.js, duel.js and player.js ask it, nothing else knows the numbers.
 //  Normal: nothing.   Sun: +5% damage.   Moon: the perfect block window is 10% longer and their blows wind up 10% slower.
-//  Ox: Resolve (Finish him, techniques) and the sword magic bar need 10% less to fill.
+//  Ox: Q costs one life less (charge.js), and the sword magic bar needs 10% less to fill.
 // The pose (the guard you stand in with the sword drawn) is in form(): player.js calls it from Fighter.pose (fighter.js).
 import * as THREE from 'three'
 import {hold,shoulders} from './arms.js'
@@ -13,7 +13,7 @@ export const STANCES=[
  {id:'normal',name:'Normal',sign:'',need:0,text:'No bonus.'},
  {id:'sun',name:'Sun',sign:'日',need:1,text:'Your cuts do 5% more damage.',how:'Kill the first Sin.'},
  {id:'moon',name:'Moon',sign:'月',need:3,text:'The perfect block lasts 10% longer, and their blows come 10% slower.',how:'Kill three Sins.'},
- {id:'ox',name:'Ox',sign:'牛',need:5,text:'Resolve and Blood magic fill with 10% less.',how:'Kill five Sins.'}]
+ {id:'ox',name:'Ox',sign:'牛',need:5,text:'Q needs one kill less, and Blood magic fills with 10% less.',how:'Kill five Sins.'}]
 const byId=Object.fromEntries(STANCES.map(s=>[s.id,s]))
 // damage: times what a cut does. perfect: times the perfect-block window (and the guard-up window). windup: times how long their blows take. meter: times what a full meter needs.
 export const MUL={normal:{},sun:{damage:1.05},moon:{perfect:1.1,windup:1.1},ox:{meter:.9}}
@@ -27,11 +27,6 @@ export function cycle(player){
  const list=owned();if(list.length<2)return 'You know no other stance yet.'
  if(player&&(player.move||player.dashing>0||player.dead))return null
  const i=list.findIndex(s=>s.id===current()),next=list[(i+1)%list.length];equip(next.id);return next
-}
-// Ox: every point of a meter is worth 1/0.9 of one. Whole Resolve points stay whole: the extra collects and pays out one point at a time.
-export function meterGain(p,n){
- const k=1/stanceMul('meter');if(n<=0||k===1)return n
- p.meterCarry_=(p.meterCarry_||0)+n*(k-1);const extra=Math.floor(p.meterCarry_+1e-9);p.meterCarry_-=extra;return n+extra
 }
 // Moon: blows wind up slower. Every blow starts in Enemy.swing, so its rate is set there; this runs after it.
 export function slowWindups(Enemy){
