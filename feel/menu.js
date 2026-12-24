@@ -1,7 +1,8 @@
 // The menu: gear, map, skills and journal. Black, quiet, and only what is needed.
 import {KEPT,told} from './kept.js'
 import {state,has,rank,cost,blocked,learn,changed,FIRST,magic,save} from './state.js'
-import {skills,tabs_ as branches,MASTERY,items,armors,swords,magics} from './data.js'
+import {skills,tabs_ as branches,MASTERY,items,armors,swords,magics,LESS} from './data.js'
+import {weak,need,next} from './strength.js'
 import {picture,frame,hanging} from './icons.js'
 import {SIGN} from './stare.js'
 import {held,letter,inkOf} from './letters.js'
@@ -115,12 +116,14 @@ export class Menu{
  mark(){const t=this.things[this.pick];document.querySelectorAll('#menu .grid .slot').forEach((s,i)=>s.classList.toggle('on',i===this.pick));this.tell(...(t||[]));clearTimeout(this.try_);this.try_=setTimeout(()=>{if(!this.open||this.tab)return;const t=this.things[this.pick];this.stage.wear(t?.[0]==='armor'?t[1]:state.armor,t?.[0]==='sword'?t[1]:state.sword)},t?110:260)}
  move(d){const n=this.things.length;if(!n||!d)return;this.pick=this.pick===null?0:Math.max(0,Math.min(n-1,this.pick+d));this.mark();document.querySelectorAll('#menu .grid .slot')[this.pick]?.scrollIntoView({block:'nearest'})}
  tell(kind,name){
-  const l=this.line;if(!l)return;l.replaceChildren();if(!kind)return l.classList.remove('on')
+  const l=this.line;if(!l)return;l.replaceChildren()
+  // Nothing picked: here it says when what you wear is too weak for the next one, and what to do about it.
+  if(!kind){const w=weak();if(!w)return l.classList.remove('on');l.append(E('b','low','Your armor is too weak for '+next()+'.'),E('p','',w));l.classList.add('on');return}
   if(kind==='letter'){const L=letter(name);l.append(E('b','',L.title),E('p','',L.to),E('p','','Read it again, or go where it leads.'));l.classList.add('on');return}
   if(kind==='kept'){const [n,t]=told(name);l.append(E('b','',n),E('p','',t));l.classList.add('on');return}
   // What the rock put in is in all of them.
   const in_=(kind==='armor'||kind==='sword')&&name!==FIRST?state.rites:[]
-  l.append(E('b','',name+(kind==='thing'?'':kind==='armor'?' armor':' sword')),E('p','',(kind==='armor'?armors:kind==='sword'?swords:items)[name].text));if(in_.length){const p=E('p','');for(const m of in_){const s=E('span','',m);s.style.color=magics[m].color;p.append(s,' ')}l.append(p);const n=in_.at(-1),q=E('p','',magics[n].set);q.style.color=magics[n].color;l.append(q)}l.classList.add('on')
+  l.append(E('b','',name+(kind==='thing'?'':kind==='armor'?' armor':' sword')),E('p','',(kind==='armor'?armors:kind==='sword'?swords:items)[name].text));if(kind==='armor'&&name!==FIRST){const t=armors[name].tier,low=t<need();if(t>1)l.lastChild.append(' Soldiers hurt you '+Math.round(100*LESS*(t-1))+'% less.');if(low)l.lastChild.append(E('span','low',' Too weak for '+next()+'.'))}if(in_.length){const p=E('p','');for(const m of in_){const s=E('span','',m);s.style.color=magics[m].color;p.append(s,' ')}l.append(p);const n=in_.at(-1),q=E('p','',magics[n].set);q.style.color=magics[n].color;l.append(q)}l.classList.add('on')
  }
  act(){
   const t=this.things[this.pick];if(!t)return;const [kind,n]=t,land=this.land

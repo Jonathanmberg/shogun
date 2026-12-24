@@ -40,6 +40,7 @@ When you die, you wake close to where you fell. Once five of the commanders are 
 More people are worth looking for:
 
 - **The clans:** the Ash Crows, the Iron Oxen, the White Foxes and the Black Eels. Leave their banners alone and some of their camps let you pass. Cut one down and all of that clan attacks you on sight. Cut down all of them and its leader comes out to meet you.
+- **The armorer:** after each of the first four commanders he knows a man who wears better armor. Beat that man and it's yours. The line on the left takes you there, and it's worth it: commanders cut right through plain steel.
 - **The masters:** eight swordsmen who each wait alone somewhere in the wild.
 - **The ones in no story:** some of the people you kill carry a letter, and a letter leads you to somebody who lives far from every road. A monk with a bell for a head who can only hear you. A ferryman with an anchor. A man made of paper. Every one of them fights by a rule of his own and leaves something that stays with you. Against one of them your sword never gets through: you block and wait until he lifts his blade, and then you dive under it.
 - **Two who fight with wood:** an old man who can copy every commander, and a lady who copies you. Nobody dies there, and you learn from it.
@@ -92,9 +93,9 @@ The main story takes about five hours if you go straight for it, and a lot longe
 
 Get the file for your computer from the [latest release](../../releases/latest).
 
-- **Mac (Apple Silicon):** `Shogun-0.21.0-mac-arm64.dmg`. Open it and drag Shogun into Applications.
-- **Mac (Intel):** `Shogun-0.21.0-mac-x64.dmg`. Open it and drag Shogun into Applications.
-- **Windows:** `Shogun-Setup-0.21.0.exe`. Run it to install.
+- **Mac (Apple Silicon):** `Shogun-0.21.1-mac-arm64.dmg`. Open it and drag Shogun into Applications.
+- **Mac (Intel):** `Shogun-0.21.1-mac-x64.dmg`. Open it and drag Shogun into Applications.
+- **Windows:** `Shogun-Setup-0.21.1.exe`. Run it to install.
 
 The first time you open it, your computer may warn you about it.
 

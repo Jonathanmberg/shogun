@@ -19,7 +19,7 @@ function every(land){
  if(state.sins>0||state.rites.length){
   add('rock','rock',[...ROCK],NAME,null,full()||artFull()||opens().length>0&&!art()&&!f['arts:'+state.sins])
   for(const [k,name] of [['master','The old man'],['witch','The Lady of Seven Flames']])add(k,'person',[ISLES[k][2],ISLES[k][3]],name+' · practice fight')
-  if(nextArmor()&&land.armorerAt)add('armorer','person',[...land.armorerAt],'The armorer',null,armorOpen()&&!hunting())}
+  if(nextArmor()&&land.armorerAt)add('armorer','person',[...land.armorerAt],armorOpen()&&!hunting()?'The armorer · better armor':'The armorer',null,armorOpen()&&!hunting())}
  {const a=hunting();if(a&&land.wearersAt)add('armor:'+a,'armor',[...land.wearersAt[a]],'Better armor')}
  // A place shows once you have walked in its land, and is gone when it is done.
  for(const m in PLACES){if(f['place:'+m])continue;const [name,n]=PLACES[m],s=land.map.site(name),l=s&&landAt(s.x,s.y)?.id;if(s&&(state.found.includes(name)||l&&f['seen:'+l]))add('place:'+m,'place',[s.x,s.y],name+' · '+n+' skill points')}
@@ -34,7 +34,7 @@ export function point(land,id){
  if(id.startsWith('clan:'))return land.clans?.mission(id)||null
  if(id==='forbidden'||id.startsWith('hidden:'))return land.hidden?.mission(id)||null
  const p=every(land).find(p=>p.pick===id);if(!p)return null
- const g=(text,why='')=>({id:p.id,at:p.at,color:p.color,text,why,name:p.text})
+ const g=(text,why='')=>({id:p.id,at:p.at,color:p.color,text,why,name:p.text.split(' · ')[0]})
  if(id==='rock')return g(asked()&&!full()?'Go to the black rock':'Go back to the black rock',full()||artFull()?'It is enough.':'')
  if(id==='armorer')return g('Go to the armorer','He knows where better armor is.')
  if(id.startsWith('armor:'))return g(state.flags['won:'+id.slice(6)]?'Take the armor':'Take the armor from the man who wears it','He stands alone. Beat him.')

@@ -9,10 +9,11 @@ import {dress} from './people.js'
 import {seat} from './routines.js'
 import {move} from './fighter.js'
 import {PLACES} from './points.js'
-import {state,save,note,give,take,count,befriend,has,changed,now,tier,learn,armorTier,grantPoint,FIRST} from './state.js'
+import {state,save,note,give,take,count,befriend,has,changed,now,tier,learn,grantPoint,FIRST} from './state.js'
 import {magics,skills,swords} from './data.js'
 import {ORDER as ORDER_,sins,rankOf,rouse} from './sins.js'
 import {unlocked,LOCKED,notYet} from './missions.js'
+import {weak} from './strength.js'
 import * as sfx from './sfx.js'
 import {beckon} from './ritelight.js'
 import {standing} from './shades.js'
@@ -155,7 +156,8 @@ export function stories(land){
    // Nobody asks to be fought (Jonathan, 2026-12-23: "when he sees you. then you start the fight"). He sees you, gets up, says what he has to say
    // while he walks onto his ground, and it starts. You keep your legs and your sword the whole time: the first cut starts it too.
    let called=false,bowed=0,lost=false,said_=0
-   const thin=()=>{if(armorTier()<s.tier)hud.toast('Your armor is thin for this. Every blow costs you twice.')}
+   // Too weak for this one: it says so each time, also when you come back after losing.
+   const thin=()=>{const w=weak(s.tier);if(w)hud.toast('Your armor is too weak for this fight. '+w)}
    const faces=()=>{const a=Math.atan2(P.pos.x-e.pos.x,P.pos.z-e.pos.z)-e.yaw;return Math.cos(a)>.1}
    const sees=()=>{if(!e||e.dead!==undefined||P.dead||land.busy||land.staged||P.hidden>0)return false;const d=Math.hypot(P.pos.x-e.pos.x,P.pos.z-e.pos.z),low=(P.sneak||0)>.5;return d<(low?4.5:7.5)||faces()&&d<(low?8:14)||Math.hypot(P.pos.x-AX,P.pos.z-AZ)<(low?5:8.5)}
    const notice=async()=>{
@@ -219,7 +221,7 @@ export function stories(land){
     const d=far(c);if(P.dead)lost=true;const over=lost&&(!P.dead||land.waking);if(!P.dead)lost=false
     if(!e&&(s.walks?land.retry?.sin===s.sin&&!P.dead:d>22||land.retry?.sin===s.sin&&!P.dead)&&unlocked(s.sin))bring(IDLE.x,IDLE.z,IDLE.yaw)
     // Lost to him a moment ago (game.js wake): straight back into the duel, no words, from the phase you reached. (Isamu does not walk up the road twice.)
-    const r=land.retry;if(r?.sin===s.sin&&e&&!begun&&e.dead===undefined&&!land.busy&&!P.dead&&!land.waking){land.retry=null;land.run(async t=>{await stage(t);if(r.phase>1){e.phase_=r.phase;e.hp=e.max*(r.phase===2?2/3:1/3);e.low=true}begin()})}land.world.hush=d<26&&!!e&&e.dead===undefined
+    const r=land.retry;if(r?.sin===s.sin&&e&&!begun&&e.dead===undefined&&!land.busy&&!P.dead&&!land.waking){land.retry=null;thin();land.run(async t=>{await stage(t);if(r.phase>1){e.phase_=r.phase;e.hp=e.max*(r.phase===2?2/3:1/3);e.low=true}begin()})}land.world.hush=d<26&&!!e&&e.dead===undefined
     if(comes&&!e&&unlocked(s.sin)&&!P.dead&&!land.busy&&!land.waking&&Math.hypot(P.pos.x-AX,P.pos.z-AZ)<11)comes()
     if(!e)return
     if(!called&&!begun&&!s.walks&&!land.waking&&!land.retry&&sees())notice()

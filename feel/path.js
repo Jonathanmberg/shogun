@@ -10,6 +10,7 @@ import {quarry,town,tale,nextSin,unlocked} from './missions.js'
 import {rite,asked,tally,full,ask,art,artFull,opens,PRICE} from './heads.js'
 import {ROCK,NAME} from './rock.js'
 import {point,COLORS} from './points.js'
+import {armorOpen,hunting,weak,next} from './strength.js'
 import {say} from './voice.js'
 import * as sfx from './sfx.js'
 export const PATH={
@@ -33,6 +34,11 @@ export function path(land){
  const place=v=>{const s=map.site(v);return s?[s.x,s.y]:null}
  // A samurai has to be among the last twenty: one of them waits (posts.js keeps him there while the rock asks).
  const samurai=()=>land.posts?.nearest?.()||null
+ // ---- better armor: after each of the first four Sins, before the mission of the next land ----
+ // The armorer knows one more man who wears it, and you beat that man for it (Jonathan, 2026-12-24: "make sure people know that they should get better armor too").
+ const gear=()=>{if(F().shogun||!armorOpen())return null
+  const h=hunting(),g=point(land,h?'armor:'+h:'armorer'),n=next()
+  return g&&(h?g:{...g,why:'You need better armor. '+(weak()?n[0].toUpperCase()+n.slice(1)+' cuts through what you wear.':'Every Sin hits harder than the last.')})}
  // ---- the next step of the story ----
  const step=()=>{
   const f=F();if(!f.prologue||!f.seven)return null
@@ -41,7 +47,9 @@ export function path(land){
   if(r&&!full())return tally().heads<r.n?{id:'heads',text:'Take heads for the black rock',why:'Every man you kill counts.',at:camp(),color:COLORS.rock,name:'His men'}
    :{id:'heads',text:'Take a samurai’s head',why:'One of them is waiting for you.',at:samurai(),color:COLORS.rock,name:'A samurai'}
   if(r)return {id:'rock',text:'Go back to the black rock',why:'It is enough.',at:[...ROCK],color:COLORS.rock,name:NAME}
-  const t=tale();if(t)return {color:RED,...t.step(land)}
+  // A mission you are in the middle of goes first.
+  const t=tale(),g=gear();if(g&&!(t&&f['part:'+t.def.id]))return g
+  if(t)return {color:RED,...t.step(land)}
   const n=nextSin();if(n)return {id:'order:'+n,text:'Make a soldier talk',why:'Beat one of them. He knows where '+who(n).name+' is.',at:camp(false,n),color:RED,name:'His men'}
   const q=quarry();if(q){const s=who(q);return {id:q,text:'Kill '+s.name+', Sin of '+q,at:s.at,color:RED,name:s.name}}
   return !f.shogun&&!land.over_&&(f.duel||f.templeOpen)?{id:'shogun',text:'Climb the temple steps',why:'He wants to fight you himself. He will wait.',at:place('Shogun’s Temple'),color:'#ffffff',name:'The Shogun'}:null}

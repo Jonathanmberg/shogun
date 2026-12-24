@@ -6,7 +6,7 @@ import {spared} from './lonely.js'
 import {sets} from './sins.js'
 import {armors,LESS} from './data.js'
 import {dress} from './people.js'
-import {ARMORS,nextArmor,armorOpen,hunting} from './strength.js'
+import {ARMORS,nextArmor,armorOpen,hunting,weak,next} from './strength.js'
 import {beckon} from './ritelight.js'
 import {say as voice,voiced} from './voice.js'
 import * as sfx from './sfx.js'
@@ -50,7 +50,10 @@ export function armorer(land){
    K.make(c);let man=null,wait=0;const y=world.height(c.X,c.Z),want=()=>f()['hunt:'+a]&&!state.armors.includes(a)
    const take=()=>{state.armors.push(a)
     state.armor=a;P.hp=P.maxHp;land.refreshLook();fx.ring(P.pos.clone().setY(P.pos.y+.1),S.rim,7,1.1);fx.burst(fight.chest(P),{count:60,color:S.rim,speed:2.4,up:1,life:1.1,size:.1});sfx.play('skill',{volume:.8})
-    hud.title(a+' armor','Soldiers hurt you '+Math.round(100*LESS*(armors[a].tier-1))+'% less','land');changed();save();land.lastGoal=null;land.goalNow()}
+    hud.title(a+' armor','Soldiers hurt you '+Math.round(100*LESS*(armors[a].tier-1))+'% less.'+(weak()?'':' It holds against '+next()+'.'),'land')
+    // Whoever is late, with more than one of them waiting, does not have to walk back to the armorer each time.
+    const n=nextArmor();if(n&&armorOpen()){f()['hunt:'+n]=true;land.refresh('wearer '+n)}
+    changed();save();land.lastGoal=null;land.goalNow()}
    let spot=null
    const won=e=>{f()['won:'+a]=true;spot=[e.pos.x,e.pos.z];lay();save()}
    const lay=()=>{const [x,z]=spot||[c.X,c.Z];beckon(land,c,x,world.height(x,z)+.7,z,S.rim,()=>!state.armors.includes(a),2.4,2.8);c.use({x,z,r:2.4,label:()=>'Take the armor',when:()=>!state.armors.includes(a),act:async()=>take()})}

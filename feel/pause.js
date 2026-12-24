@@ -17,10 +17,11 @@ const controls=()=>{if(onPad())return padRows();const k=keyName,w=k('up')+' '+k(
  ['Finish him',k('finish')],['Kill from behind','Sneak, then '+k('finish')],['A man on his knees',k('finish')+' kill, '+k('rift')+' humiliate or interrogate'],
  ['Combat arts',k('tech1')+'  '+k('tech2')+'  '+k('tech3')],['Items','Wheel to choose, '+k('item')+' to use'],['Sneak',k('sneak')],['Interact',k('interact')],
  ['Eagle eye',k('eagle')],['Change stance',k('stance')],['Hide your face',k('hide')],['Gear',k('gear')],['Map',k('map')],['Menu',k('menu')],['Camera',k('camera')],['Music',k('music')],['Pause','Esc']]}
-// Short, and the most important first: it has to fit on one page (three columns when there is room).
+// Short, and the most important first: it fits on one page. With the large text of a TV it scrolls (wheel, right stick).
 const HOW=[
  ['What to do','The line on the left always says what comes next. Free the town. Do what has to be done there. Make a soldier talk. Kill the Sin he names.'],
  ['The black rock','After every Sin a voice says how many heads it wants. Bring them and kneel: one more magic in your sword and your armor, for good. After three Sins it teaches arts too. The Forbidden art is not there. A man with red eyes has it.'],
+ ['Better armor','After each of the first four Sins the armorer knows a man who wears better armor. Beat him and it is yours. If your armor is too weak, a Sin kills you with two or three blows.'],
  ['Fighting','Cut. Block while the mark over him is bright. Dash out of what is red. A blocked man is open, and then your cuts go deep.'],
  ['Three in a row','Three cuts that land while nobody touches you, and your blade takes light: the next one counts double.'],
  ['The stance cut','Hold right click, then click. It goes through any guard and leaves him open. It rests four seconds. Every stance has its own.'],
@@ -50,7 +51,7 @@ export class Pause{
   if(what==='stances'){this.sub=stancePage(this.page,t=>this.toast(t));return}
   if(what==='options'){this.opts=new Options(this.page,{where:'pause',back:()=>this.show(null),toast:t=>this.toast(t)});return}
   const rows=what==='controls'?controls().map(([a,b])=>`<p><span>${a}</span><kbd>${b}</kbd></p>`):HOW.map(([a,b])=>`<p><b>${a}</b>${sayKeys(onPad()?b.replace('click a place to mark it','choose a place to mark it'):b)}</p>`)
-  this.page.innerHTML=`<h3>${what==='controls'?'Controls':'How to play'}</h3>`+rows.join('')
+  this.page.innerHTML=`<h3>${what==='controls'?'Controls':'How to play'}</h3><div class="cols">`+rows.join('')+'</div>'
  }
  act(a){
   if(a==='resume')this.toggle(false)
