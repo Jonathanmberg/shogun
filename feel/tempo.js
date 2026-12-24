@@ -15,6 +15,8 @@ export const guardOf=list=>{const b=list.find(b=>b.red&&!b.parry)||list.find(b=>
 export function tempo(e,fight,{haste=1.2,strings=[2,3],tired=.8,rest=[.05,.22],hold=[.45,1.15],bite=.5,rows=3}={}){
  const P=fight.player,pick=()=>Math.round(rnd(...strings)),far=()=>Math.hypot(e.pos.x-P.pos.x,e.pos.z-P.pos.z),away=()=>e.pos.clone().sub(P.pos).setY(0).normalize()
  let left=pick(),fresh=true,was=false,puff=0,g=null,row=0,rowAt=-9,clock=0
+ // Another stance has another breath (senders.js).
+ e.retune=o=>{({haste,strings,tired,hold}={haste,strings,tired,hold,...o});e.haste=haste}
  e.haste=haste;e.eager=true;e.upright=true;e.ring=2.2;e.rank={...e.rank,rest,near:Math.max(e.rank.near||0,9)}
  e.form=(dt,up,mv)=>pose(e,dt,up,mv,e.stand_||'none')
  const deflected=e.deflected.bind(e),update=e.update.bind(e),stun=e.stun.bind(e),struck=e.struck,choose=e.choose?.bind(e)

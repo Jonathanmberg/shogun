@@ -4,13 +4,14 @@ import * as THREE from 'three'
 import {Fighter,follow,move} from './fighter.js'
 import {glyphs} from './ascii.js'
 import {Player,moves,tune} from './player.js'
-import {Fight} from './fight.js'
+import {Fight,grand} from './fight.js'
 import {Effects} from './effects.js'
 import {skills,skillOf} from './data.js'
 import {inside} from './state.js'
 import {need} from './charge.js'
 import {mark} from './prompt.js'
 import {shoulder,chiburi,flickTarget} from './techniques.js'
+import {Thread} from './thread.js'
 import {ORDER,FOCUS,DOUBLE,STEP,begin,deathStep} from './forms.js'
 const V=THREE.Vector3,PI=Math.PI,E=PI/2,X=new V(1,0,0),rise=move([[1.5,'LayToIdle',0,1.53]],{grip:0,fade:.2})
 const mat=(c,cell=[.05,.08])=>glyphs(new THREE.MeshStandardMaterial({color:c,roughness:1}),{cell,space:'rest',gap:.3})
@@ -43,6 +44,9 @@ const acts={
  *'High Stance'(s){s.place(-2.6,0);const e=s.foe('Heavy',1.4,0);yield .3;yield*stance(s,e);yield 1.6},
  *'Reed Cutter'(s){s.place(-3,0);const l=[s.foe('Recruit',-.4,0,{hp:1.2}),s.foe('Recruit',1.4,.2,{hp:1.2})];s.low=true;yield .6;reed(s,l[0]);yield 1.8},
  *'Falling Sky'(s){const l=[s.foe('Recruit',1,0),s.foe('Recruit',.8,1.2),s.foe('Recruit',.8,-1.2)];yield .3;yield*stance(s,l[0]);yield 1.8},
+ // One falls, then through the others, and all of them fall when you stand still.
+ *'Red Thread'(s){s.span=7.4;s.place(-3,.1);s.look.set(.1,.8,0);const a=s.foe('Recruit',-1.9,0,{hp:.4,max:.4});for(const [x,z] of [[.2,-1.1],[1.5,.9],[2.9,-.7]])s.foe('Recruit',x,z,{hp:1.6,max:1.6});yield .6;cut(s,a);yield()=>s.thread.on;yield .25
+  for(let i=0;i<3;i++){const e=s.thread.on?.next;if(!e)break;s.say(e,onPad()?keyCap('Click'):'Click');yield .3;s.speech.delete(e);s.key('Click');s.thread.go();yield .32}yield 3.1},
  *'Second Reed'(s){s.place(-2.4,0);const e=s.foe('Heavy',0,0,{hp:6,max:6});s.low=true;yield .5;reed(s,e);yield .62;reed(s,e);yield 1.6},
  *'Unbroken Circle'(s){s.place(0,0);const l=[[1.5,0],[-.9,1.3],[-.9,-1.3]].map(([x,z])=>s.foe('Recruit',x,z));yield .5;for(const e of l)e.begin();yield*guard(s,l[0]);yield 2},
  *'Ground Execution'(s){s.show='lives';s.P.exec=6;const a=s.foe('Recruit',.7,-.5,{hp:.5,max:.5});s.foe('Heavy',1.5,.6);yield .6;cut(s,a);yield 1;yield*kill(s);yield 1.2},
@@ -103,8 +107,8 @@ export class Rehearsal{
   Object.assign(this,{scene,kit,look:new V(),eye:new V(),span:5,size:5,t:0,tags:[],bits:[],wind:new V(.6,0,-.2),input:new V(),aim:X.clone(),speech:new Map()})
   this.reach={value:1};this.floor=new THREE.Mesh(new THREE.CircleGeometry(13,60).rotateX(-E),glyphs(new THREE.MeshStandardMaterial({color:'#7d7a70',roughness:1}),{cell:[.07,.1],space:'rest',gap:.2,exact:true,line:0,fragment:'float far=length(vWorld.xz*vec2(.72,1.2));if(hash(id+9.)<smoothstep(1.2,4.6,far))discard;outgoingLight*=.5*smoothstep(5.,.6,far);'}));this.floor.receiveShadow=true;this.floor.visible=false;scene.add(this.floor)
   this.white=new THREE.Color('#7d7a70');const was=Fighter.world;Fighter.world=null
-  this.state={skills:['Timed Block'],points:0,coins:0,bag:{},armor:'Akatsuki',sword:'Akatsuki',onSword:{},onArmor:{},flags:{},rivals:[],marked:{},kills:0,charge:0,trust:{},cheap:{},magics:[],temper:{},plated:{}}
-  inside(this.state,()=>{this.P=new Player(scene,kit);this.fx=new Effects(scene);this.F=new Fight(scene,kit,this.P,this.fx);this.F.hold=true});Fighter.world=was;this.hide(true)
+  this.state={skills:['Timed Block'],points:0,coins:0,bag:{},armor:'Akatsuki',sword:'Akatsuki',rites:[],given:null,tally:{heads:0,sam:0},art:null,bank:0,flags:{},rivals:[],marked:{},kills:0,charge:0,trust:{},cheap:{},temper:{},plated:{}}
+  inside(this.state,()=>{this.P=new Player(scene,kit);this.fx=new Effects(scene);this.F=new Fight(scene,kit,this.P,this.fx);this.F.hold=true;this.thread=new Thread({fight:this.F,player:this.P,effects:this.fx,land:{},scene,grand,free:()=>true})});Fighter.world=was;this.hide(true)
  }
  // ---- what the scripts use ----
  place(x,z){this.P.at(x,z,E)}
@@ -122,7 +126,7 @@ export class Rehearsal{
  // ---- running ----
  get parts(){const P=this.P;return [P.root,...P.props,...P.cloths.map(c=>c.mesh),this.floor,this.fx.points,this.fx.blood.mesh]}
  hide(on){if(on){this.clear();for(const m of this.parts)m.visible=false;P_trail(this.P).visible=false}else for(const m of this.parts)m.visible=true;this.on=!on}
- clear(){inside(this.state,()=>this.F.reset());for(const m of this.bits){this.scene.remove(m);m.geometry?.dispose()}this.bits=[];this.speech.clear();for(const p of [...this.fx.pools,...this.fx.waves,...this.fx.lines])p.visible=false;for(const s of this.fx.s)s.life=0;this.fx.blood.clear();for(const g of this.P.ghosts)g.mesh.visible=false}
+ clear(){this.thread.clear();inside(this.state,()=>this.F.reset());for(const m of this.bits){this.scene.remove(m);m.geometry?.dispose()}this.bits=[];this.speech.clear();for(const p of [...this.fx.pools,...this.fx.waves,...this.fx.lines])p.visible=false;for(const s of this.fx.s)s.life=0;this.fx.blood.clear();for(const g of this.P.ghosts)g.mesh.visible=false}
  wear(look){this.dress=look;this.P.redress(look)}
  play(name){this.name=name;this.again()}
  again(){const was=Fighter.world;Fighter.world=null;try{this.begin()}finally{Fighter.world=was}}
@@ -141,7 +145,7 @@ export class Rehearsal{
    if(this.script){this.waited+=real;if(!this.need||(typeof this.need==='number'?this.waited>=this.need:this.need()||this.waited>4))this.go()}else if((this.over+=real)>.7)return this.restart=true
    let dt=F.freeze>0?real*.04:real;F.freeze-=real;P.covered=false;F.update(dt);const w=this.run?99:0;if(w)P.walking=9
    P.update(dt,this.input,this.low,this.t,this.wind,F,this.aim);if(F.slow>0){F.slow-=real;dt*=.35}
-   for(const e of [...F.enemies,...F.allies])e.update(dt,P,this.t,this.wind,F);F.shake=0
+   for(const e of [...F.enemies,...F.allies])e.update(dt*this.thread.pace(e),P,this.t,this.wind,F);F.shake=0
    if(this.dark)for(const e of this.dark)e.fx.gone.value=1;if(this.lit)for(const e of this.lit)e.fx.gone.value*=1-follow(.25,real);if(this.ghost)P.fx.gone.value+=(.72-P.fx.gone.value)*follow(.2,real)
    this.blue_=!!this.prompt&&F.blue(this.prompt);this.sway?.();this.fx.floor=.03;P.finish();for(const e of [...F.enemies,...F.allies])e.finish()
    this.lives=[P.exec,need()]

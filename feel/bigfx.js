@@ -1,8 +1,8 @@
-// What the great attacks are made of (signature.js): coins, crescents, fire, stones, lanterns, a blade as long as a house. All of it is letters.
+// What the great attacks are made of (signature.js): coins, crescents, fire, stones, lanterns, a sign written into the air. All of it is letters.
 // Everything is built once, when the boss comes, and only shown when he needs it: nothing new has to be made in the middle of a fight.
 import * as THREE from 'three'
 import {glyphs} from './ascii.js'
-import {Trail} from './effects.js'
+import {glsl} from './mantle.js'
 const V=THREE.Vector3,TAU=Math.PI*2,rnd=(a,b)=>a+(b-a)*Math.random(),M=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(),S=new V()
 const glow=(color,o={})=>new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,...o})
 const NONE=M.clone().makeScale(0,0,0)
@@ -13,15 +13,53 @@ export function crescent(color='#ffffff'){
  const m=new THREE.Mesh(arc,glyphs(glow(color),{cell:[.07,.115],gap:.34,...EDGE,fragment:'float ed_=clamp(vEdge,0.,1.);if(hash(id+5.)>.12+ed_*1.55)discard;outgoingLight*=.14+.5*ed_*ed_+1.5*smoothstep(.7,1.,ed_);outgoingLight=mix(outgoingLight,vec3(1.35),.6*smoothstep(.84,1.,ed_));'}))
  m.frustumCulled=false;m.visible=false;return m}
 // ---- a wall of fire that runs over the ground: tongues of flame shoulder to shoulder, each of them turned to the eye, so it is fire from every side ----
-const WIDE=6.6,TALL=3.5,HALF=.9
-export function firewall(n=22){
- const u={now:{value:0},rise:{value:0}},plane=new THREE.PlaneGeometry(HALF*2,TALL).translate(0,TALL/2,0),P=plane.attributes.position,uv=plane.attributes.uv;for(let i=0;i<P.count;i++)uv.setXY(i,P.getX(i),P.getY(i))
+const WIDE=6.6,TALL=3.5,HALF=.9,HOT={deep:[.5,.035,.008],mid:[1.05,.27,.04],core:[1.25,.95,.55]}
+// n tongues of flame. half, tall: how big one is. fire: its colors, from the edge to the heart. own: each keeps its own flicker while it moves.
+export const tongues=(n,{half=HALF,tall=TALL,cell=[.085,.14],fire=HOT,own}={})=>{
+ const u={now:{value:0},rise:{value:0}},plane=new THREE.PlaneGeometry(half*2,tall).translate(0,tall/2,0),P=plane.attributes.position,uv=plane.attributes.uv;for(let i=0;i<P.count;i++)uv.setXY(i,P.getX(i),P.getY(i))
+ if(own)plane.setAttribute('seed',new THREE.InstancedBufferAttribute(Float32Array.from({length:n},()=>rnd(0,40)),1))
  // Each letter burns or does not: the shape is decided once for a whole letter.
- const m=new THREE.InstancedMesh(plane,glyphs(new THREE.MeshBasicMaterial({color:'#ffffff',side:THREE.DoubleSide}),{cell:[.085,.14],gap:.34,uniforms:u,vertexHead:'varying float vSeed;',vertex:'{vec3 r_=normalize((vec4(viewMatrix[0][0],0.,viewMatrix[2][0],0.)*modelMatrix).xyz);transformed=r_*position.x+vec3(0.,position.y,0.);}\n#ifdef USE_INSTANCING\nvSeed=instanceMatrix[3].x*3.7+instanceMatrix[3].z*9.1;\n#endif',fragmentHead:'uniform float now,rise;varying float vSeed;',fragment:`vec2 c_=(id+.5)*cell;float k_=c_.y/(${TALL.toFixed(2)}*max(.02,rise)*(.8+.2*sin(now*6.5+vSeed*2.))),w_=${(HALF*.84).toFixed(3)}*sqrt(max(0.,1.-k_))*(.78+.22*sin(k_*9.-now*11.+vSeed*5.)),b_=1.-abs(c_.x-.24*k_*sin(k_*5.-now*8.+vSeed))/max(.02,w_);
+ const m=new THREE.InstancedMesh(plane,glyphs(new THREE.MeshBasicMaterial({color:'#ffffff',side:THREE.DoubleSide}),{cell,gap:.34,uniforms:u,vertexHead:(own?'attribute float seed;':'')+'varying float vSeed;',vertex:'{vec3 r_=normalize((vec4(viewMatrix[0][0],0.,viewMatrix[2][0],0.)*modelMatrix).xyz);transformed=r_*position.x+vec3(0.,position.y,0.);}\n#ifdef USE_INSTANCING\nvSeed='+(own?'seed':'instanceMatrix[3].x*3.7+instanceMatrix[3].z*9.1')+';\n#endif',fragmentHead:'uniform float now,rise;varying float vSeed;',fragment:`vec2 c_=(id+.5)*cell;float k_=c_.y/(${tall.toFixed(2)}*max(.02,rise)*(.8+.2*sin(now*6.5+vSeed*2.))),w_=${(half*.84).toFixed(3)}*sqrt(max(0.,1.-k_))*(.78+.22*sin(k_*9.-now*11.+vSeed*5.)),b_=1.-abs(c_.x-${(.24*half/HALF).toFixed(3)}*k_*sin(k_*5.-now*8.+vSeed))/max(.02,w_);
    if(k_>1.||b_<0.||hash(id+floor(now*12.)+floor(vSeed))<.08+.5*k_*k_)discard;
-   float q_=b_*(1.-.72*k_);outgoingLight=mix(vec3(.5,.035,.008),mix(vec3(1.05,.27,.04),vec3(1.25,.95,.55),smoothstep(.42,.86,q_)),smoothstep(.04,.34,q_));`}),n)
- for(let i=0;i<n;i++){const row=i%2,x=((i>>1)+.5+row*.5)/(n/2+.5)*WIDE-WIDE/2,z=rnd(.82,1.18)*(1-.3*Math.pow(Math.abs(x)/(WIDE/2),3));m.setMatrixAt(i,M.compose(S.set(x,0,-.55*row+rnd(-.16,.16)),Q.identity(),new V(z,z*rnd(.8,1.12),z)))}
+   float q_=b_*(1.-.72*k_);outgoingLight=mix(${glsl(fire.deep)},mix(${glsl(fire.mid)},${glsl(fire.core)},smoothstep(.42,.86,q_)),smoothstep(.04,.34,q_));`}),n)
  m.frustumCulled=false;m.visible=false;return {m,u}}
+export function firewall(n=22,fire){
+ const {m,u}=tongues(n,{fire})
+ for(let i=0;i<n;i++){const row=i%2,x=((i>>1)+.5+row*.5)/(n/2+.5)*WIDE-WIDE/2,z=rnd(.82,1.18)*(1-.3*Math.pow(Math.abs(x)/(WIDE/2),3));m.setMatrixAt(i,M.compose(S.set(x,0,-.55*row+rnd(-.16,.16)),Q.identity(),new V(z,z*rnd(.8,1.12),z)))}
+ return {m,u}}
+// ---- the same fire in a ring that runs outward over the stone. Its edge is red: get through it. ----
+export class FireRing{
+ constructor(rings=4,n=54,fire){const {m,u}=tongues(rings*n,{half:.46,tall:1.5,cell:[.058,.096],fire,own:true});this.m=m;this.u=u;u.rise.value=1;this.per=n;this.l=Array.from({length:rings},()=>null);this.z=Array.from({length:rings*n},()=>[rnd(-.32,.32),rnd(-.2,.12),rnd(.72,1.18)]);for(let i=0;i<rings*n;i++)m.setMatrixAt(i,NONE)}
+ go(at,{speed=8,far=10}={}){const i=this.l.findIndex(q=>!q),k=i<0?0:i;this.m.visible=true;return this.l[k]={k,at:at.clone(),r:.45,speed,far}}
+ update(dt,fx,floor){
+  if(!this.m.visible)return
+  let live=0;this.u.now.value+=dt
+  this.l.forEach((q,k)=>{if(!q)return;live++;q.r+=q.speed*dt;const out=Math.min(1,(q.r-.3)*1.1,(q.far-q.r)*.9),n=this.per,w=Math.max(.34,Math.min(1.5,Math.PI*2*q.r/n/.46*.86))
+   for(let j=0;j<n;j++){const [da,dr,h]=this.z[k*n+j],a=(j+da)/n*TAU,r=q.r+dr,x=q.at.x+Math.sin(a)*r,z=q.at.z+Math.cos(a)*r;this.m.setMatrixAt(k*n+j,out>.02?M.compose(S.set(x,floor(x,z),z),Q.identity(),new V(w,Math.max(.05,out)*h,w)):NONE)}
+   for(let i=0;i<4;i++){const a=rnd(0,TAU),x=q.at.x+Math.sin(a)*q.r,z=q.at.z+Math.cos(a)*q.r;fx.burst(new V(x,floor(x,z)+rnd(.05,.6),z),{count:1,color:i?'#ffffff':'#ff4a26',speed:.8,up:2.2,fall:-.6,life:.6,size:.13})}
+   if(q.r>=q.far){for(let j=0;j<n;j++)this.m.setMatrixAt(k*n+j,NONE);this.l[k]=null}})
+  this.m.instanceMatrix.needsUpdate=true;if(!live)this.m.visible=false}
+ clear(){this.l.fill(null);for(let i=0;i<this.m.count;i++)this.m.setMatrixAt(i,NONE);this.m.instanceMatrix.needsUpdate=true;this.m.visible=false}
+}
+// ---- the end of the world: nothing at all on every side, and one sun in it that gives no light. It hangs where it hangs, however far you walk. ----
+const FARSUN=50,SUN=8.4
+export class BlackSun{
+ // way: which way it hangs from you (flat), up: how high, in degrees.
+ constructor(way=new V(0,0,-1),up=-2.5){
+  const g=this.g=new THREE.Group(),u=this.u={now:{value:0},k:{value:0},wild:{value:1}},R=SUN+9.5;this.way=way.clone().normalize().multiplyScalar(Math.cos(up*Math.PI/180)*FARSUN).setY(Math.sin(up*Math.PI/180)*FARSUN)
+  this.dome=new THREE.Mesh(new THREE.SphereGeometry(60,24,14),new THREE.MeshBasicMaterial({color:'#000000',side:THREE.BackSide,fog:false}));this.dome.frustumCulled=false
+  const ring=new THREE.PlaneGeometry(R*2,R*2),P=ring.attributes.position,uv=ring.attributes.uv;for(let i=0;i<P.count;i++)uv.setXY(i,P.getX(i),P.getY(i))
+  // Its rim is written as thin as it can be, and what streams off it gets thinner the further out it is.
+  this.ring=new THREE.Mesh(ring,glyphs(new THREE.MeshBasicMaterial({color:'#ffffff',transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}),{cell:[.27,.45],exact:true,gap:.12,uniforms:u,fragmentHead:'uniform float now,k,wild;',
+   fragment:`vec2 c_=(id+.5)*cell;float r_=length(c_)-${SUN.toFixed(2)},a_=atan(c_.y,c_.x);
+    float n_=.5*sin(a_*5.+now*.16)+.32*sin(a_*11.-now*.23+2.)+.26*sin(a_*23.+now*.41+1.),L_=(1.6+4.6*pow(clamp(.5+.5*n_,0.,1.),2.2))*wild;
+    float ray_=clamp(1.-r_/L_,0.,1.),b_=(1.5*exp(-max(0.,r_)*2.1)+.62*ray_*ray_)*k;
+    if(r_<-.12||b_<.05||hash(id+floor(now*2.2+hash(id)*7.))<.62-1.25*b_)discard;
+    outgoingLight=vec3(.9,.95,1.)*b_;`}));this.ring.frustumCulled=false;this.ring.position.copy(this.way);this.ring.lookAt(0,0,0);this.dome.renderOrder=-3;this.ring.renderOrder=-2;g.add(this.dome,this.ring);g.visible=false}
+ // on: 0 not there, 1 there. wild: how far it burns outward.
+ update(dt,eye,on,wild=1){const u=this.u;u.now.value+=dt;u.k.value+=(on-u.k.value)*(1-Math.exp(-dt/1.4));u.wild.value+=(wild-u.wild.value)*(1-Math.exp(-dt/1.2));if(eye)this.g.position.copy(eye)}
+ dispose(){this.g.parent?.remove(this.g);for(const m of [this.dome,this.ring]){m.geometry.dispose();m.material.dispose()}}
+}
 // ---- money. rest: hangs round him. line: drawn up in a row. shot: on its way to you. ----
 export class Coins{
  constructor(n=24){
@@ -64,19 +102,40 @@ export function lantern(){
  const g=new THREE.Group(),skin=new THREE.MeshBasicMaterial({color:'#ffb25e',side:THREE.DoubleSide}),paper=new THREE.Mesh(new THREE.SphereGeometry(.3,16,10),glyphs(skin,{cell:[.055,.08],space:'rest',gap:.78,fragment:'outgoingLight*=.55+.65*(1.-abs(vRest.y)/.34);if(abs(fract(vRest.y*9.)-.5)>.42)outgoingLight*=.35;'})),dark=glyphs(new THREE.MeshBasicMaterial({color:'#4a3524'}),{cell:[.05,.05],space:'rest',gap:.4})
  paper.scale.set(1,1.22,1);for(const y of [-.36,.36]){const c=new THREE.Mesh(new THREE.CylinderGeometry(.13,.13,.07,12),dark);c.position.y=y;g.add(c)}
  g.add(paper);for(const o of g.children)o.frustumCulled=false;g.visible=false;return {m:g,skin,t:0,on:0,want:0,at:new V()}}
-// ---- the sword grown long. Sits in his hand like the real one (its length runs along +Z from the grip). ----
-export class LongBlade{
- constructor(scene,L=6.6,color='#ffffff'){
-  this.L=L;this.k=0;this.m=new THREE.Group();const quad=(w,turn)=>{const g=new THREE.BufferGeometry(),p=[],uv=[],ix=[],n=30;for(let i=0;i<=n;i++){const u=i/n,x=w*(u>.9?(1-u)*10:1)*(.55+.45*u);p.push(-x,0,u,x,0,u);uv.push(u*L,0,u*L,2*x);if(i<n){const b=i*2;ix.push(b,b+1,b+2,b+2,b+1,b+3)}}g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(ix);if(turn)g.rotateZ(Math.PI/2);return g}
-  this.core=glyphs(glow('#ffffff'),{cell:[.07,.1],gap:.85});this.aura=glyphs(glow(color),{cell:[.075,.12],gap:.28,fragment:'if(hash(id+floor(vSheet.x*.2)+3.)<.3)discard;outgoingLight*=.5;'})
-  for(const t of [0,1]){this.m.add(new THREE.Mesh(quad(.075,t),this.core),new THREE.Mesh(quad(.3,t),this.aura))}for(const o of this.m.children)o.frustumCulled=false;this.m.visible=false
-  // The path it leaves in the air: as wide as the blade is long.
-  this.trail=new Trail(scene,color);this.trail.mesh.material=glyphs(glow(color),{cell:[.09,.15],gap:.35,vertexHead:'attribute float age;varying float vAge;',vertex:'vAge=age;',fragmentHead:'varying float vAge;',fragment:`float e_=clamp(vSheet.y/${(L-1.2).toFixed(2)},0.,1.),t_=clamp(vAge,0.,1.);if(vAge>=1.||hash(id+5.)<t_*1.35-e_*.5+.12)discard;outgoingLight*=(.12+.35*e_*e_+1.3*smoothstep(.93,1.,e_))*(1.-t_)*(1.-t_);outgoingLight=mix(outgoingLight,vec3(1.2),.6*smoothstep(.96,1.,e_)*(1.-t_));`})}
- // Follow his hand. Call edge() as often as the cut is sampled.
- hold(e){const g=e.sword.parent;this.m.position.copy(g.position);this.m.quaternion.copy(g.quaternion);this.m.scale.set(1,1,Math.max(.001,this.L*this.k));this.m.visible=this.k>.02}
- edge(e){if(this.k<.5)return;const q=e.frame('handR',new THREE.Quaternion()),p=e.bone.handR.getWorldPosition(new V()),z=new V(0,0,1).applyQuaternion(q);this.trail.add(p.clone().addScaledVector(z,1.2),p.clone().addScaledVector(z,this.L*this.k))}
- color(c){this.aura.color.set(c);this.trail.mesh.material.color.set(c)}
- update(dt){this.trail.update(dt*.62)}
+// ---- a sign written into the air with a sword. Every stroke grows while he draws it, hangs there, and leaves when he lets it go. ----
+// x to the right of the one who reads it, y up, in the order a hand writes them. way: the cut that draws it (seen from his side of it, schools.js).
+const STROKES={
+ '人':[{way:'back',p:[[.05,.94],[.0,.34],[-.3,-.28],[-.88,-.86]]},{way:'kesa',p:[[.0,.36],[.22,-.16],[.52,-.55],[.95,-.84]]}],
+ '大':[{way:'flat',p:[[-.92,.28],[0,.33],[.92,.42]]},{way:'back',p:[[.02,.98],[.0,.32],[-.3,-.3],[-.88,-.88]]},{way:'kesa',p:[[.02,.3],[.22,-.18],[.52,-.57],[.95,-.86]]}],
+ '天':[{way:'flat',p:[[-.64,.78],[0,.82],[.66,.89]]},{way:'flat',p:[[-.94,.14],[0,.19],[.94,.28]]},{way:'back',p:[[.02,.8],[.0,.18],[-.3,-.38],[-.88,-.92]]},{way:'kesa',p:[[.03,.16],[.22,-.27],[.52,-.63],[.95,-.9]]}]}
+// How a brush gets wide and narrow on its way: level, falling to the left, falling to the right.
+const WIDE_={flat:u=>.115*(.76+.3*Math.pow(Math.abs(2*u-1),1.5))*Math.sqrt(Math.min(1,u/.04,(1-u)/.03)),back:u=>.15*(1-.94*Math.pow(u,1.5))*Math.sqrt(Math.min(1,u/.04)),kesa:u=>u<.84?.05+.12*Math.pow(u/.84,1.5):.17*Math.pow((1-u)/.16,.8)}
+const brush=({way,p},z)=>{const n=30,C=new THREE.CatmullRomCurve3(p.map(([x,y])=>new V(x*z,y*z,0)),false,'centripetal'),len=C.getLength(),mid=C.getPointAt(.5),P=[],uv=[],ed=[],ix=[];for(let i=0;i<=n;i++){const u=i/n,c=C.getPointAt(u).sub(mid),t=C.getTangentAt(u),w=Math.max(.004,WIDE_[way](u)*z);for(const s of [-1,1]){P.push(c.x-t.y*w*s,c.y+t.x*w*s,0);uv.push(u*len,w*s);ed.push(s)}if(i<n){const b=i*2;ix.push(b,b+1,b+2,b+2,b+1,b+3)}}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('edge',new THREE.Float32BufferAttribute(ed,1));g.setIndex(ix);const a=C.getTangentAt(.5);return {g,len,way,mid,turn:Math.atan2(a.y,a.x)}}
+export class Sign{
+ // signs: all he will ever write. z: half as high as they are.
+ constructor(signs,z=1.4){
+  this.z=z;this.m=new THREE.Group();this.all=Object.fromEntries(signs.map(s=>[s,STROKES[s].map(q=>brush(q,z))]));this.at=new V();this.yaw=0;this.r=new V();this.u=new V()
+  this.l=Array.from({length:Math.max(...signs.map(s=>STROKES[s].length))},()=>{const u={grown:{value:0},fray:{value:0},hot:{value:0},len:{value:1}},skin=glow('#ffffff'),m=new THREE.Mesh(this.all[signs[0]][0].g,glyphs(skin,{cell:[.068,.1],gap:.4,uniforms:u,...EDGE,fragmentHead:EDGE.fragmentHead+'uniform float grown,fray,hot,len;',
+    fragment:'float a_=vSheet.x/len,e_=abs(vEdge),f_=smoothstep(grown-.16,grown,a_)*step(grown,.999);if(a_>grown||hash(id+5.)>1.32-.62*e_*e_||hash(id+11.)<fray)discard;outgoingLight*=(.34+.95*(1.-e_*e_))*(1.+hot)+2.*f_;outgoingLight=mix(outgoingLight,vec3(1.35),.42*(1.-smoothstep(.0,.5,e_))*(.6+hot)+.7*f_);'}))
+   m.frustumCulled=false;m.visible=false;m.rotation.order='YXZ';this.m.add(m);return {m,u,skin,is:'gone'}})}
+ // Where it will hang and who is going to read it (yaw: the way from the sign to the eye).
+ begin(s,at,yaw){this.gone();this.s=this.all[s];this.at.copy(at);this.yaw=yaw;return this.s.length}
+ draw(i,color,t){const q=this.l[i],g=this.s[i];q.g=g;q.m.geometry=g.g;q.u.len.value=g.len;q.u.grown.value=q.u.fray.value=q.u.hot.value=0;q.skin.color.set(color);q.v=1/t;q.is='hang';q.t=0;q.m.scale.setScalar(1);q.m.visible=true;this.hang(q);return q}
+ // This one is next.
+ wake(i){this.l[i].is='next'}
+ fly(i){const q=this.l[i];q.is='shot';return q}
+ fade(i){const q=this.l[i];if(q.is!=='gone')q.is='fade'}
+ gone(i,fx){for(const q of i===undefined?this.l:[this.l[i]])if(q.is!=='gone'){if(fx)for(let j=0;j<7;j++)fx.burst(this.spot(q,(j+.5)/7),{count:5,color:'#'+q.skin.color.getHexString(),speed:3.2,up:.8,fall:2.4,life:.7,size:.13});q.is='gone';q.m.visible=false}}
+ // A place along a stroke, as it stands now.
+ spot(q,u){const a=q.g.g.attributes.position,i=Math.min(a.count/2-1,Math.floor(u*a.count/2))*2;return new V((a.getX(i)+a.getX(i+1))/2,(a.getY(i)+a.getY(i+1))/2,0).applyMatrix4(q.m.matrixWorld)}
+ hang(q){const t=.3;this.r.set(Math.cos(this.yaw),0,-Math.sin(this.yaw));this.u.set(-Math.sin(this.yaw)*Math.sin(t),Math.cos(t),-Math.cos(this.yaw)*Math.sin(t));q.m.position.copy(this.at).addScaledVector(this.r,q.g.mid.x).addScaledVector(this.u,q.g.mid.y);q.m.rotation.set(-t,this.yaw,0);q.m.updateMatrixWorld()}
+ update(dt,yaw,fx){
+  if(yaw!==undefined)this.yaw+=Math.atan2(Math.sin(yaw-this.yaw),Math.cos(yaw-this.yaw))*Math.min(1,dt*5)
+  for(const q of this.l){if(q.is==='gone')continue;q.t+=dt;const g=q.u.grown;if(g.value<1){g.value=Math.min(1,g.value+dt*q.v);if(fx&&q.is==='hang')fx.burst(this.spot(q,g.value),{count:3,color:'#'+q.skin.color.getHexString(),speed:1.6,up:.3,fall:1.4,life:.6,size:.13})}
+   if(q.is==='hang'||q.is==='next'){this.hang(q);if(fx&&Math.random()<dt*3)fx.burst(this.spot(q,Math.random()),{count:1,color:'#'+q.skin.color.getHexString(),speed:.15,up:0,fall:1.6,life:1,size:.11})}
+   const w=q.is==='next'||q.is==='shot'?1:0;q.u.hot.value+=(w-q.u.hot.value)*Math.min(1,dt*9);q.m.scale.setScalar(1+.16*q.u.hot.value)
+   if(q.is==='fade'&&(q.u.fray.value+=dt*2.6)>=1){q.is='gone';q.m.visible=false}}}
 }
 // ---- the swords of the dead. up: out of the ground and into a fan at his back. aim: one of them turns to you. shot: it comes. in: it goes into his own. ----
 const spike=(()=>{// A curved blade with its slanted point, a small guard, a long grip. Its length runs along +Z.
@@ -111,7 +170,3 @@ export class Streaks{
  update(dt){for(const s of this.l)if(s.m.visible&&(s.u.age.value+=dt*1.15)>1)s.m.visible=false}
  clear(){for(const s of this.l)s.m.visible=false}
 }
-// ---- the picture, cut in two: a sheet of light that stands where the blade came down ----
-export function rent(){
- const L=17,H=8,u={age:{value:9}},g=new THREE.PlaneGeometry(L,H).translate(L/2,H/2,0),P=g.attributes.position,uv=g.attributes.uv;for(let i=0;i<P.count;i++)uv.setXY(i,P.getX(i),P.getY(i))
- const m=new THREE.Mesh(g,glyphs(glow('#ff5a48'),{cell:[.09,.15],gap:.3,uniforms:u,fragmentHead:'uniform float age;',fragment:`float h_=vSheet.y/${H.toFixed(1)},k_=age*1.25;if(vSheet.x>age*95.||hash(id+3.)>1.1-k_-h_*.85)discard;outgoingLight*=mix(1.7,.35,h_)*(1.-min(1.,k_));outgoingLight=mix(outgoingLight,vec3(1.4,1.3,1.2),smoothstep(.12,.0,h_)*(1.-min(1.,k_*1.6)));`}));m.frustumCulled=false;m.visible=false;return {m,u}}

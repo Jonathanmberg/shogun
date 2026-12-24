@@ -7,6 +7,7 @@ import {glyphs} from './ascii.js'
 import {dress} from './people.js'
 import {move} from './fighter.js'
 import {lands,landAt,danger} from './territories.js'
+import {spared} from './lonely.js'
 const V=THREE.Vector3,PI=Math.PI,f=()=>state.flags,flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const hold=(clip,t)=>move([[900,clip,t,t]],{stay:true,grip:0,fade:.2})
 export function life(land){
@@ -77,13 +78,13 @@ export function life(land){
  // Every land keeps its own few, so none of them looks like the last.
  const SETS={forest:['eyes','wisps','dolls','jizo','charms','crows','procession','mourner','looters'],bamboo:['jizo','eyes','procession','charms','wisps'],
   plains:['scarecrows','harvest','crows','refugees','diggers','jizo','looters'],war:['battle','crows','looters','burnt','diggers','battle'],cedar:['dolls','eyes','procession','gate','wisps','looters'],blossom:['mourner','harvest','gate','scarecrows','refugees','looters'],shore:['nets','crows','diggers','wisps','refugees'],snow:['jizo','gate','mourner','eyes','crows'],west:['gate','scarecrows','battle','procession','burnt'],shogun:['gate','battle','crows']}
- const placed=[],step=40
- for(let i=0;i<map.width/step;i++)for(let j=0;j<map.depth/step;j++){
-  const x=(i+.15+.7*rand(i,j,71))*step,z=(j+.15+.7*rand(i,j,72))*step;if(rand(i,j,73)>.72||map.height(x,z)<.7||!E.ground(x,z,4,.25)||!E.clear_(x,z,0))continue
-  const t=map.type(x,z),l=landAt(x,z).id,set=(t==='forest'||t==='bamboo')&&l!=='cedar'?SETS[t]:SETS[l]||SETS.plains,last=placed.filter(p=>Math.hypot(p.x-x,p.z-z)<130).map(p=>p.k)
-  const list=set.filter(k=>!last.includes(k)),k=(list.length?list:set)[Math.floor(rand(i,j,74)*(list.length||set.length))];placed.push({x,z,k})}
- for(const p of placed){W().clearings.push({x:p.x,y:p.z,r:['eyes','wisps','procession','scarecrows'].includes(p.k)?1.5:4});land.add('life '+p.k+' '+(p.x|0)+','+(p.z|0),p.x,p.z,5,c=>KINDS[p.k](c,k=>rand(p.x|0,p.z|0,k)))}
- land.life={placed,kinds:Object.keys(KINDS)}
+ // They fill what is left, so they are laid down last of all (game.js calls place()): nothing bigger has to look for ground between them.
+ const placed=[],step=25,place=()=>{for(const n of [0,20])for(let i=0;i<map.width/step;i++)for(let j=0;j<map.depth/step;j++){
+  const x=(i+.15+.7*rand(i,j,71+n))*step,z=(j+.15+.7*rand(i,j,72+n))*step;if(rand(i,j,73+n)>.8||map.height(x,z)<.7||placed.some(p=>Math.hypot(p.x-x,p.z-z)<31)||!E.ground(x,z,4,.25)||!E.clear_(x,z,0))continue
+  const t=map.type(x,z),l=landAt(x,z).id,set=(t==='forest'||t==='bamboo')&&l!=='cedar'?SETS[t]:SETS[l]||SETS.plains,last=placed.filter(p=>Math.hypot(p.x-x,p.z-z)<100).map(p=>p.k)
+  const list=set.filter(k=>!last.includes(k)),k=(list.length?list:set)[Math.floor(rand(i,j,74+n)*(list.length||set.length))];placed.push({x,z,k})}
+ for(const p of placed){W().clearings.push({x:p.x,y:p.z,r:['eyes','wisps','procession','scarecrows'].includes(p.k)?1.5:4});land.add('life '+p.k+' '+(p.x|0)+','+(p.z|0),p.x,p.z,5,c=>KINDS[p.k](c,k=>rand(p.x|0,p.z|0,k)))}}
+ land.life={placed,place,kinds:Object.keys(KINDS)}
 
  // ---------------- on the road ----------------
  // People going the other way: pilgrims behind one lamp, porters bent under what is not theirs.
@@ -106,7 +107,7 @@ export function life(land){
  const fires=[]
  for(const l of lands){if(l.id==='shogun')continue
   const v=map.sites.filter(s=>['village','port'].includes(s.icon)&&landAt(s.x,s.y).id===l.id&&s.name!=='Aoba Village'&&s.name!=='Hinata');let got=null
-  for(const s of v){for(const R of [62,74,88,104,120])for(let k=0;k<24&&!got;k++){const a=k*.262+R,x=s.x+Math.sin(a)*R,z=s.y+Math.cos(a)*R;if(landAt(x,z).id===l.id&&E.ground(x,z,7,.12)&&map.sites.every(q=>Math.hypot(q.x-x,q.y-z)>q.r+16)&&land.defs.every(q=>Math.hypot(q.x-x,q.z-z)>q.r+11))got={l,x,z,a:Math.atan2(s.x-x,s.y-z)}}if(got)break}
+  for(const s of v){for(const R of [62,74,88,104,120])for(let k=0;k<24&&!got;k++){const a=k*.262+R,x=s.x+Math.sin(a)*R,z=s.y+Math.cos(a)*R;if(landAt(x,z).id===l.id&&E.ground(x,z,7,.12)&&map.sites.every(q=>Math.hypot(q.x-x,q.y-z)>q.r+16)&&land.defs.every(q=>Math.hypot(q.x-x,q.z-z)>q.r+11)&&spared(x,z,7))got={l,x,z,a:Math.atan2(s.x-x,s.y-z)}}if(got)break}
   if(!got)continue;fires.push(got);W().clearings.push({x:got.x,y:got.z,r:9});got.id='fire of '+l.id
   land.add(got.id,got.x,got.z,8,c=>{const n=freed(l);got.n=n;if(!n)return;const r=k=>rand(got.x|0,got.z|0,k),b=c.b
    E.fireAt(c,c.X,c.Z,{size:n>1?1:.75});const q=got.a,L=(u,w)=>[Math.cos(q)*u+Math.sin(q)*w,-Math.sin(q)*u+Math.cos(q)*w]

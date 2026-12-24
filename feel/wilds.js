@@ -12,9 +12,11 @@ import {glyphs,atlas,hash,ROWS} from './ascii.js'
 import {rand} from './world.js'
 import {isles} from './isles.js'
 import {armorer} from './armorer.js'
+import {stands} from './stands.js'
 import {bounties} from './bounty.js'
 import {life} from './life.js'
 import {lands,landOf,landAt,danger,dead,wilds,scenes} from './territories.js'
+import {spared} from './lonely.js'
 import {HELD} from './missions.js'
 import {glow} from './structures.js'
 import {paint} from './nature.js'
@@ -22,7 +24,6 @@ import {layoutOf,village as laid,houseAt} from './villages.js'
 import {buildVillage} from './vkit.js'
 import {encounters} from './encounters.js'
 import {shades} from './shades.js'
-import {seconds} from './seconds.js'
 import {lore} from './lore.js'
 import {lamps} from './lamps.js'
 import {stares} from './stare.js'
@@ -438,7 +439,7 @@ export function territories(land){
  // ---------------- along the roads ----------------
  function tall(c,dx,dz,h=4.2){c.at(dx,dz).post(0,0,h,.07,'#3a3230');c.b.box(.28,h-.12,0,.66,.07,.07,'#3a3230');c.b.lamp(.55,h-.45,0,'#bfe0ff');c.b.round(0,0,.12)}
  // The side of the road with the flatter, drier ground for a house.
- const side=(c,o,s)=>{const bad=(k,d=0)=>{const [x,z]=o(d,k*8.5);let lo=1e9,hi=-1e9;for(const u of [-4,0,4])for(const v of [-4,0,4]){const h=map.height(c.X+x+u,c.Z+z+v);lo=Math.min(lo,h);hi=Math.max(hi,h)}return hi-lo+(lo<.5?50:0)+Math.abs(d)*.04};let best=[s,0],b=bad(s)-.2;for(const k of [s,-s])for(const d of [0,-4,4,-8,8]){const v=bad(k,d);if(v<b){b=v;best=[k,d]}}return best}
+ const side=(c,o,s)=>{const bad=(k,d=0)=>{const [x,z]=o(d,k*8.5);let lo=1e9,hi=-1e9,way=0;for(const u of [-4,0,4])for(const v of [-4,0,4]){const h=map.height(c.X+x+u,c.Z+z+v);lo=Math.min(lo,h);hi=Math.max(hi,h);way=Math.max(way,map.road(c.X+x+u*.8,c.Z+z+v*.8))}return hi-lo+(lo<.5?50:0)+(way>.5?20:0)+Math.abs(d)*.04};let best=[s,0],b=bad(s)-.2;for(const k of [s,-s])for(const d of [0,-4,4,-8,8]){const v=bad(k,d);if(v<b){b=v;best=[k,d]}}return best}
  const sights={
   // A gate on every road.
   plains:(c,a,n)=>{c.at(0,0,a);const b=c.b;for(const x of [-3,3]){b.post(x,0,3.6,.17,'#4a3a2f');b.round(x,0,.22)}b.box(0,3.3,0,7.4,.22,.3,'#4a3a2f');b.box(0,3.65,0,8,.14,.7,'#332a24');b.box(0,2.35,.02,1.5,.75,.06,'#b08a30')
@@ -461,15 +462,15 @@ export function territories(land){
   west:(c,a,n)=>{const s=n%2?1:-1;c.at(Math.cos(a)*s*4.6,-Math.sin(a)*s*4.6,a).stoneLamp(false);c.b.box(.5,0,.1,.05,1.7,.05,'#8a7a5c',[.2,0,.16]);c.b.add(new THREE.ConeGeometry(.17,.5,7),STRAW,.62,.22,.1)},
   shogun:(c,a,n)=>{for(const s of [-1,1]){c.at(Math.cos(a)*s*4.6,-Math.sin(a)*s*4.6,a);c.b.post(0,0,5.4,.07,'#1c1b1c');c.b.box(.5,2.2,0,1,3,.03,n%2?'#e8e6df':'#17181b');c.b.box(.5,3.7,.02,.46,.46,.04,n%2?'#17181b':'#e8e6df',[0,0,.78]);c.b.round(0,0,.12)}}
  }
- const gap={plains:150,war:120,cedar:130,blossom:140,snow:58,west:190,shogun:52},placed=[],clear=(x,z,r)=>map.sites.every(s=>Math.hypot(s.x-x,s.y-z)>s.r+r)&&land.defs.every(d=>Math.hypot(d.x-x,d.z-z)>d.r+r*.7)
+ const gap={plains:112,war:92,cedar:98,blossom:104,snow:46,west:140,shogun:42},placed=[],clear=(x,z,r)=>map.sites.every(s=>Math.hypot(s.x-x,s.y-z)>(s.icon==='rock'?44:s.r)+r)&&land.defs.every(d=>Math.hypot(d.x-x,d.z-z)>d.r+r*.7)&&spared(x,z,r)
  for(const r of map.roads)if(!r.climb)r.points.forEach((q,i)=>{
   if(!i||i===r.points.length-1)return;const [x,z]=q,l=landAt(x,z),big=gap[l.id];if(!big||!clear(x,z,big>100?11:8)||map.height(x,z)<.9||map.kind(x,z)===2||placed.some(p=>p.l===l&&Math.hypot(p.x-x,p.z-z)<big))return
   const A=r.points[i-1],B=r.points[i+1],a=Math.atan2(B[0]-A[0],B[1]-A[1]);placed.push({l,x,z,a})
  })
  // Peaks of the snow, and the black shore where the boats come back.
- const scan=(id,step,ok,rank,apart)=>{const out=[];for(let x=20;x<map.width-20;x+=step)for(let z=20;z<map.depth-20;z+=step){const h=map.height(x,z);if(ok(h,x,z)&&landAt(x,z).id===id&&map.open(x,z)&&map.road(x,z)<.1)out.push({l:landOf(id),x,z,h,a:rand(x,z)*6})}out.sort(rank);for(const q of out)if(clear(q.x,q.z,8)&&!placed.some(p=>Math.hypot(p.x-q.x,p.z-q.z)<apart))placed.push(q)}
- scan('snow',14,h=>h>12,(a,b)=>b.h-a.h,64)
- scan('shore',8,(h,x,z)=>h>.5&&h<1.3&&map.slope(x,z)<.3&&[[12,0],[-12,0],[0,12],[0,-12]].some(([a,b])=>map.height(x+a,z+b)<-.2),(a,b)=>rand(a.x,a.z)-rand(b.x,b.z),72)
+ const scan=(id,step,ok,rank,apart)=>{const out=[];for(let x=20;x<map.width-20;x+=step)for(let z=20;z<map.depth-20;z+=step){const h=map.height(x,z);if(ok(h,x,z)&&landAt(x,z).id===id&&map.open(x,z)&&map.road(x,z)<.1&&land.way.reach(x,z))out.push({l:landOf(id),x,z,h,a:rand(x,z)*6})}out.sort(rank);for(const q of out)if(clear(q.x,q.z,8)&&!placed.some(p=>Math.hypot(p.x-q.x,p.z-q.z)<apart))placed.push(q)}
+ scan('snow',14,h=>h>12,(a,b)=>b.h-a.h,48)
+ scan('shore',8,(h,x,z)=>h>.5&&h<1.3&&map.slope(x,z)<.3&&[[12,0],[-12,0],[0,12],[0,-12]].some(([a,b])=>map.height(x+a,z+b)<-.2),(a,b)=>rand(a.x,a.z)-rand(b.x,b.z),54)
  const boats=(c,a,n)=>{c.at(0,0,a).boat(4.4,'#2e2926');if(n%3===0)c.b.lamp(-.6,.6,0,'#b9a6d8');if(n%2)c.at(3.2,1.6,a+.7).boat(3.8,'#39302b');c.use({dx:0,dz:0,r:2.4,label:()=>'Look into the boat',when:()=>!f()['boat '+n],act:async t=>{f()['boat '+n]=true;const k=n%4;if(k===1&&give('Binding Cord')){await t.say('','A rope, cut from the inside.');t.float('Binding Cord')}else if(k===3){state.coins+=12;await t.say('','Six coins for the crossing. Six for the way back.');t.float('+12 coins')}else await t.say('',k?'Fingernails in the wood.':'Dry. Nobody sat in it.');changed()}})}
  // Clear the grass round each sight like a village clearing, so its banners and racks stand on open ground.
  for(const p of placed)if(p.l.id!=='shore')land.world.clearings.push({x:p.x,y:p.z,r:14})
@@ -479,7 +480,7 @@ export function territories(land){
  graves(land)
  encounters(land)
  shades(land)
- seconds(land);lamps(land);lore(land)
+ lamps(land);lore(land)
  kin(land)
- isles(land);uprisings(land);gibbets(land);wayside(land);stares(land);glares(land);bounties(land);armorer(land);life(land)
+ isles(land);uprisings(land);gibbets(land);wayside(land);stares(land);glares(land);bounties(land);armorer(land);stands(land);life(land)
 }

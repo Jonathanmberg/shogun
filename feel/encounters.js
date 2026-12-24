@@ -14,13 +14,13 @@ import {move} from './fighter.js'
 import {Enemy,kind as KIND} from './enemy.js'
 import {perceive,spot,calm} from './awareness.js'
 import {sense} from './stealth.js'
-import {state,save,changed,give,has,now} from './state.js'
+import {state,save,changed,give,has,now,grantPoint} from './state.js'
 import {lands,landAt,danger,turn} from './territories.js'
+import {spared} from './lonely.js'
 import {sins} from './sins.js'
 import {rand} from './world.js'
 import {paint} from './nature.js'
 import {glow,solidMaterial} from './structures.js'
-import {LETTERS,carry,placeOf} from './letters.js'
 import {GATES,unlocked} from './missions.js'
 import {files as voiced,say as voice,speaking} from './voice.js'
 const V=THREE.Vector3,PI=Math.PI,f=()=>state.flags,pick=a=>a[Math.floor(Math.random()*a.length)]
@@ -44,17 +44,17 @@ export function encounters(land){
  const loops={},loop=n=>loops[n]||=Object.assign(move([[900,n,0,900]],{loop:true,stay:true,grip:0,fade:.4}),{scripted_:true})
  const once=(n,k=1,o={})=>Object.assign(move([[clipLen(n)/k,n,0,clipLen(n)]],{grip:0,fade:.15,...o}),{scripted_:true})
  const hold=(n,a,b)=>Object.assign(move([[900,n,a,b]],{stay:true,grip:0,fade:.2}),{scripted_:true})
- const live=()=>!!f().prologue&&!land.quiet&&!land.staged
+ const live=()=>!!f().prologue&&!land.quiet&&!land.apart&&!land.staged
  const flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
  // ---------------- ground ----------------
  // Level, dry, walkable ground of radius R: no water, creek, steep bank, road or named place under it.
  const ground=(x,z,R,road=.3)=>{
-  if(!map.open(x,z)||map.stop(x,z))return false;const h=map.height(x,z);if(h<.7)return false
+  if(!map.open(x,z)||map.stop(x,z)||!land.way.reach(x,z))return false;const h=map.height(x,z);if(h<.7)return false
   for(let k=0;k<10;k++){const q=k/10*6.283;for(const r of [R*.5,R]){const px=x+Math.cos(q)*r,pz=z+Math.sin(q)*r,g=map.height(px,pz);if(!map.open(px,pz)||map.stop(px,pz)||g<.5||Math.abs(g-h)>1.1)return false}}
   if(map.road(x,z)>road)return false;const c=map.creekAt?.(x,z);if(c&&c[0]<R+4)return false
   return !map.villageAt?.(x,z)
  }
- const clear=(x,z,R)=>map.sites.every(s=>Math.hypot(s.x-x,s.y-z)>s.r*1.5+R+10)&&land.defs.every(d=>Math.hypot(d.x-x,d.z-z)>d.r+R+8)
+ const clear=(x,z,R)=>map.sites.every(s=>Math.hypot(s.x-x,s.y-z)>s.r*1.5+R+10)&&land.defs.every(d=>Math.hypot(d.x-x,d.z-z)>d.r+R+8)&&spared(x,z,R)
  // ---------------- men who are not fighting yet ----------------
  // A man sitting, eating, warming his hands or beating somebody plays a scripted move, so the enemy update never reaches
  // his patrol. This takes the patrol's place: the same sight and hearing (awareness.js), then the same recognition beat.
@@ -86,20 +86,19 @@ export function encounters(land){
   const far=(x,z,d)=>camps.every(c=>Math.hypot(c.x-x,c.z-z)>d)
   for(const l of lands){
    const list=(cand.get(l.id)||[]).sort((p,q)=>p.k-q.k),want=4
-   // One near the Sin's own ground: his men, 60-110 m out from where he waits.
+   // One near the Sin's own ground: his men, 55-100 m out from where he waits.
    const s=SIN_NEAR.find(s=>s.sin===l.sin)
-   if(s){let best=null;for(const q of list){const d=Math.hypot(q.x-s.x,q.z-s.z);if(d<60||d>130||!far(q.x,q.z,90)||!clear(q.x,q.z,10)||!ground(q.x,q.z,7))continue;best=q;break}
-    if(!best)for(let r=70;r<=120&&!best;r+=12)for(let k=0;k<16;k++){const x=s.x+Math.cos(k*.39+r)*r,z=s.z+Math.sin(k*.39+r)*r;if(landAt(x,z).id===l.id&&far(x,z,90)&&clear(x,z,10)&&ground(x,z,7,.15)){best={x,z,a:0};break}}
+   if(s){let best=null;for(const q of list){const d=Math.hypot(q.x-s.x,q.z-s.z);if(d<54||d>104||!far(q.x,q.z,70)||!clear(q.x,q.z,10)||!ground(q.x,q.z,7))continue;best=q;break}
+    if(!best)for(let r=58;r<=100&&!best;r+=9)for(let k=0;k<16;k++){const x=s.x+Math.cos(k*.39+r)*r,z=s.z+Math.sin(k*.39+r)*r;if(landAt(x,z).id===l.id&&far(x,z,70)&&clear(x,z,10)&&ground(x,z,7,.15)){best={x,z,a:0};break}}
     if(best)camps.push({x:best.x,z:best.z,a:best.a,land:l.id,sin:true})}
-   let n=0;for(const q of list){if(n>=want)break;if(!far(q.x,q.z,120)||!clear(q.x,q.z,10)||!ground(q.x,q.z,7))continue;camps.push({x:q.x,z:q.z,a:q.a,land:l.id});n++}
+   let n=0;for(const q of list){if(n>=want)break;if(!far(q.x,q.z,80)||!clear(q.x,q.z,10)||!ground(q.x,q.z,7))continue;camps.push({x:q.x,z:q.z,a:q.a,land:l.id});n++}
    // Too few roads in this land (the snow, the cedar woods): open ground anywhere in it, nearest a trail first.
-   if(n<want){const grid=[];for(let x=30;x<map.width-30;x+=26)for(let z=30;z<map.depth-30;z+=26){const jx=x+(rand(x,z,21)-.5)*14,jz=z+(rand(x,z,22)-.5)*14;if(landAt(jx,jz).id!==l.id)continue;grid.push({x:jx,z:jz,a:rand(x,z,23)*6.283,k:rand(x,z,24)})}
-    grid.sort((p,q)=>p.k-q.k);for(const q of grid){if(n>=want)break;if(!far(q.x,q.z,110)||!clear(q.x,q.z,10)||!ground(q.x,q.z,7,.2))continue;camps.push({x:q.x,z:q.z,a:q.a,land:l.id});n++}}
+   if(n<want){const grid=[];for(let x=30;x<map.width-30;x+=20)for(let z=30;z<map.depth-30;z+=20){const jx=x+(rand(x,z,21)-.5)*11,jz=z+(rand(x,z,22)-.5)*11;if(landAt(jx,jz).id!==l.id)continue;grid.push({x:jx,z:jz,a:rand(x,z,23)*6.283,k:rand(x,z,24)})}
+    grid.sort((p,q)=>p.k-q.k);for(const q of grid){if(n>=want)break;if(!far(q.x,q.z,72)||!clear(q.x,q.z,10)||!ground(q.x,q.z,7,.2))continue;camps.push({x:q.x,z:q.z,a:q.a,land:l.id});n++}}
   }
   camps.forEach((c,i)=>{c.id='camp '+c.land+' '+i;c.n=3+Math.floor(rand(c.x|0,c.z|0,11)*4);c.captain=rand(c.x|0,c.z|0,12)<.45||c.sin})
-  // Captains who carry a letter to a magic: one camp in each of five lands (the castle letter is the first stranger's).
-  // A clue is only ever found in the land its magic lies in (Jonathan, 2026-12-22).
-  for(const [letter,id] of [['reef','west'],['bell','snow'],['puppet','war'],['briar','war'],['basin','shore'],['lantern','blossom'],['rock','plains']]){const c=camps.find(c=>c.land===id&&!c.sin&&!c.letter);if(!c)continue;c.captain=true;c.letter=letter;c.gid='(order) '+c.letter;carry(c.letter)}
+  // A few camps that always have an officer (the rock wants their heads, heads.js). Their old names stay, so a save knows which are empty.
+  for(const [name,id] of [['reef','west'],['bell','snow'],['puppet','war'],['briar','war'],['basin','shore'],['lantern','blossom'],['rock','plains']]){const c=camps.find(c=>c.land===id&&!c.sin&&!c.kept);if(!c)continue;c.captain=c.kept=true;c.gid='(order) '+name}
   for(const c of camps){c.gid??='camp '+c.id;world().clearings.push({x:c.x,y:c.z,r:9})}
  }
  function world(){return land.world}
@@ -184,12 +183,12 @@ export function encounters(land){
  const events=[],SLOTS=4,BUILD_={}
  let walked=0,next=70+Math.random()*40,last=null,strangers=0,lastType=null
  const TYPES=[['hang',.2],['beat',.22],['skirmish',.24],['patrol',.22],['stranger',.12]]
- const choose=()=>{const ok=TYPES.filter(([t])=>t!==lastType&&(t!=='stranger'||nextLetter()!==undefined&&walked>0));const sum=ok.reduce((s,q)=>s+q[1],0);let x=Math.random()*sum;for(const [t,w] of ok){if((x-=w)<=0)return t}return ok[0][0]}
+ const choose=()=>{const ok=TYPES.filter(([t])=>t!==lastType&&(t!=='stranger'||walked>0));const sum=ok.reduce((s,q)=>s+q[1],0);let x=Math.random()*sum;for(const [t,w] of ok){if((x-=w)<=0)return t}return ok[0][0]}
  // Ahead of you, out past the fog, on open ground that is nobody's.
  const spotAhead=(R=8)=>{
   const v=P.vel&&Math.hypot(P.vel.x,P.vel.z)>.5?Math.atan2(P.vel.x,P.vel.z):P.yaw
   for(const d of [66,74,58])for(const o of [0,.35,-.35,.7,-.7,1.1,-1.1]){const a=v+o,x=P.pos.x+Math.sin(a)*d,z=P.pos.z+Math.cos(a)*d
-   if(!ground(x,z,R,.5)||!clear(x,z,R)||treed(x,z,R+2)||events.some(e=>Math.hypot(e.x-x,e.z-z)<90)||camps.some(c=>Math.hypot(c.x-x,c.z-z)<70))continue
+   if(!ground(x,z,R,.5)||!clear(x,z,R)||treed(x,z,R+2)||events.some(e=>Math.hypot(e.x-x,e.z-z)<72)||camps.some(c=>Math.hypot(c.x-x,c.z-z)<56))continue
    return [x,z,a]}
   return null}
  // Trees and rocks already standing there (a built chunk): no hanging hidden under a tree, no fight lost in a wood.
@@ -199,7 +198,9 @@ export function encounters(land){
   events.push(ev);world().clearings.push(ev.clearing={x,y:z,r:9});land.add(id,x,z,10,c=>{ev.c=c;ev.entered=true;BUILD[type](c,ev)});return ev}
  const T=()=>performance.now()/1000
  const drop=ev=>{const k=world().clearings.indexOf(ev.clearing);if(k>=0)world().clearings.splice(k,1);if(land.live.has(ev.id))land.leave(ev.id);const i=land.defs.findIndex(d=>d.id===ev.id);if(i>=0)land.defs.splice(i,1);events.splice(events.indexOf(ev),1)}
- land.encounters={events,camps,types:TYPES,build:BUILD_,ground,clear_:clear,fireAt,clear:()=>{for(const ev of [...events])drop(ev)},spawn:(type,x,z)=>spawnEvent(type,x!=null?[x,z,P.yaw]:spotAhead()||[P.pos.x+20,P.pos.z+20,0])}
+ // Somebody who would fight you sits at that fire now.
+ const manned=cp=>{const own=land.clans?.camp(cp);return !(own&&land.clans.sworn(own))&&!(f()['clear:'+cp.gid]>now()-refill(cp))}
+ land.encounters={events,camps,manned,types:TYPES,build:BUILD_,ground,clear_:clear,fireAt,clear:()=>{for(const ev of [...events])drop(ev)},spawn:(type,x,z)=>spawnEvent(type,x!=null?[x,z,P.yaw]:spotAhead()||[P.pos.x+20,P.pos.z+20,0])}
  let tick=0
  land.systems.push(dt=>{
   if(!live()||P.dead)return
@@ -347,12 +348,7 @@ export function encounters(land){
  land.skirmish=(c,o)=>skirmish(c,o);land.encounters.skirmish=skirmish;land.encounters.camp=camp
 
  // ================= ghostly strangers =================
- // A lone figure standing still in a field, pale and flickering. He has been waiting. He gives you a letter and is gone.
- const MAGIC=['castle','bell','reef','puppet','briar','lantern','basin','rock']
- function nextLetter(){
-  // Only what lies in the land you are in. Nothing here ever says where a Sin sits: that you have to make somebody tell you (informant.js).
-  const here=landAt(P.pos.x,P.pos.z)?.id;return MAGIC.find(id=>{const L=LETTERS[id],s=L&&placeOf(L,map);return s&&!f()['paper:'+id]&&!state.magics.includes(L.magic)&&landAt(s.x,s.y)?.id===here})
- }
+ // A lone figure standing still in a field, pale and flickering. He has been waiting. He leaves you something and is gone.
  const ghostLook=i=>({...dress('old',i),robe:'#a9bab4',body:'#6d7c78',accent:'#cfdcd6',hat:'#8fa19b',rim:'#d8e4df',hair:'#dfe6e2',ghost:true,lite:true})
  function stranger(c,ev,first){
   const p=c.person({name:'the stranger',look:ghostLook(ev.slot+3),dx:0,dz:0,yaw:ev.a+PI,work:'Idle_Loop',brave:true})
@@ -362,9 +358,9 @@ export function encounters(land){
   p.talk=async(t,q)=>{
    if(given)return;given=true
    if(!heard){heard=true;await speak('stranger_'+n,'The stranger',STRANGER_TEXT[n])}
-   const id=first||!f().lady&&!f()['paper:isle_witch']?'isle_witch':nextLetter()
    if(first)f().strangerMet=true
-   if(id){await new Promise(r=>setTimeout(r,500));await land.paper(id);if(id==='isle_witch'&&!f().point)land.choose?.('lady')}
+   // The first one leaves a skill point, the others what a dead man still has on him.
+   if(first)grantPoint(1);else{const k=20+Math.floor(Math.random()*30);state.coins+=k;hud.float('+'+k+' coins');const it=pick(['Rice Ball','Rice Ball','Linen Bandage','Star Iron','Lacquer Plate']);if(give(it))hud.float(it)}
    fade=.001;changed();save()
   }
   c.tick((dt,time)=>{
@@ -380,10 +376,10 @@ export function encounters(land){
   })
   return p
  }
- // The first one: in a field near Aoba, where you wake after the opening. His letter leads to the woman who gives out the magics.
+ // The first one: in a field near Aoba, where you wake after the opening.
  const FIRST=(()=>{const s=map.site('Aoba Village');if(!s)return null
-  for(const r of [95,110,80,125,140])for(let k=0;k<24;k++){const q=k/24*6.283+.6,x=s.x+Math.cos(q)*r,z=s.y+Math.sin(q)*r;if(ground(x,z,6,.15)&&clear(x,z,6)&&map.road(x,z)<.1){let near=false;for(let d=8;d<40&&!near;d+=4)for(let j=0;j<8;j++)if(map.road(x+Math.cos(j*.785)*d,z+Math.sin(j*.785)*d)>.4){near=true;break}if(near)return [x,z,Math.atan2(s.x-x,s.y-z)]}}
+  for(const r of [78,90,66,102,116])for(let k=0;k<24;k++){const q=k/24*6.283+.6,x=s.x+Math.cos(q)*r,z=s.y+Math.sin(q)*r;if(ground(x,z,6,.15)&&clear(x,z,6)&&map.road(x,z)<.1){let near=false;for(let d=8;d<40&&!near;d+=4)for(let j=0;j<8;j++)if(map.road(x+Math.cos(j*.785)*d,z+Math.sin(j*.785)*d)>.4){near=true;break}if(near)return [x,z,Math.atan2(s.x-x,s.y-z)]}}
   return null})()
  land.firstStranger=FIRST
- if(FIRST){const [x,z,a]=FIRST;world().clearings.push({x,y:z,r:5});land.add('the waiting man',x,z,5,c=>{if(f().strangerMet||f()['paper:castle'])return;stranger(c,{a:a+PI,slot:0},true)})}
+ if(FIRST){const [x,z,a]=FIRST;world().clearings.push({x,y:z,r:5});land.add('the waiting man',x,z,5,c=>{if(f().strangerMet)return;stranger(c,{a:a+PI,slot:0},true)})}
 }

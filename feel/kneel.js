@@ -11,9 +11,10 @@ const slump=move([[.5,'Death01',.52,.95],[.42,'Death01',.95,1.3],[.3,'Death01',1
 const poised=move([[900,'Sword_Idle',0,900]],{loop:true,stay:true,grip:0,fade:.2})
 // down: 0 standing, 1 on both knees. fl fr: ankles. tl tr: toes turned under. lean side turn: the trunk. bow look: the head, on its own.
 // hl hr: hands, wl wr: how much they are held there. el er: where the elbows point. bh bd bb: sword hand, the way the blade points, its back; wb: weight.
+// kn: where the knees point. ld lb: a second sword in the left hand, the way it points and its back.
 // two: left hand on the handle. legs: how much the feet are held. sh: trembling. br: breath. tip: all of him, forward over his hips. go: how far they travel.
 const REST={down:0,fl:[.12,.09,.06],fr:[-.13,.09,-.06],tl:0,tr:0,lean:0,side:0,turn:0,bow:0,look:0,hl:[.3,.82,.12],hr:[-.3,.82,.12],wl:0,wr:0,el:[.7,-.5,-.4],er:[-.7,-.5,-.4],
- bh:[-.3,.9,.3],bd:[0,-.4,.9],bb:[0,1,0],wb:0,two:0,legs:1,sh:0,br:0,held:1,tip:0,go:0}
+ bh:[-.3,.9,.3],bd:[0,-.4,.9],bb:[0,1,0],wb:0,two:0,legs:1,sh:0,br:0,held:1,tip:0,go:0,kn:[.16,-.15,1],ld:[0,0,1],lb:[0,1,0]}
 const mix=(a,b,k)=>a+(b-a)*k
 // One curve through all the keys, so a body flows from pose to pose. A key marked hard is an impact: everything stops dead on it.
 function sample(keys,t){
@@ -37,14 +38,18 @@ export function knees(land){
   a={f,t:0,keys:fill({},[]),now:{...REST},marks:[],after:null,raw:null,held:1,clock:Math.random()*9,own}
   f.animate=function(dt,...r){step(a,dt);return animate.call(this,dt,...r)}
   // Bends would pile up on bones the clip leaves alone: every frame starts from the clip's own pose.
-  f.pose=function(dt){if(a.raw)for(const [k,b] of a.raw){this.bone[k].quaternion.copy(b.q);this.bone[k].position.copy(b.p)}pose.call(this,dt);a.raw=snap(this);apply(a)}
+  f.pose=function(dt){const lag=a.ft===undefined?0:a.ft-this.t,now=a.now,yaw=this.yaw,mid=lag>1e-4&&lag<.05
+   // fighter.js sweep asks for the moments between two pictures, so that a fast blade leaves a round arc.
+   if(mid){a.now=sample(a.keys,a.t-lag);if(a.way)this.yaw=a.way(a.t-lag)}
+   if(a.raw)for(const [k,b] of a.raw){this.bone[k].quaternion.copy(b.q);this.bone[k].position.copy(b.p)}pose.call(this,dt);a.raw=snap(this);apply(a)
+   if(mid){a.now=now;this.yaw=yaw}}
   a.off=()=>{for(const k of ['pose','animate'])if(own[k])f[k]=own[k];else delete f[k];f.lift=0;cast.delete(f)}
   cast.set(f,a);return a}
  const act=(f,keys,marks=[],done)=>{const a=drive(f);a.keys=fill(a.now,keys);a.t=0;a.stay=null;a.marks=marks.map(([t,r])=>({t,r}));a.done=done;return a}
  const step=(a,dt)=>{
   // Killed some other way: he falls like anyone.
   if(a.f!==P&&a.f.dead!==undefined&&!a.corpse){a.off();return}
-  a.t+=dt;a.clock+=dt;
+  a.t+=dt;a.clock+=dt;a.ft=a.f.t;
   // Something keeps him in this pose for now (stay.f). He still breathes.
   if(a.stay&&a.t>=a.stay.t){if(a.stay.f())a.t=a.stay.t;else a.stay=null}
   for(const m of a.marks)if(!m.gone&&a.t>=m.t){m.gone=true;m.r()}
@@ -59,9 +64,9 @@ export function knees(land){
   // Trunk: two joints share the bend. The head answers for itself.
   bend(f,'spine001',X,(n.lean*.55+breath*.03)*w);bend(f,'spine003',X,(n.lean*.45+breath*.045+shake(1))*w);bend(f,'spine001',Z,-n.side*.5*w);bend(f,'spine003',Z,-n.side*.5*w)
   f.twist('spine001',n.turn*.4*w);f.twist('spine003',n.turn*.6*w)
-  f.rise('head',.88*w*(1-Math.min(1,n.tip/1.1)));f.twist('head',(n.look-n.turn*.2)*w);{const h=f.frame('head',new Q());bend(f,'head',new V(1,0,0).applyQuaternion(h).setY(0).normalize(),(n.bow+shake(2,1.6)-breath*.03)*w)}
+  f.rise('head',.88*w*(1-Math.min(1,Math.abs(n.tip)/1.1)));f.twist('head',(n.look-n.turn*.2)*w);{const h=f.frame('head',new Q());bend(f,'head',new V(1,0,0).applyQuaternion(h).setY(0).normalize(),(n.bow+shake(2,1.6)-breath*.03)*w)}
   // Feet. On his knees the toes are turned under.
-  const L=n.legs*w;if(L>.01)for(const [s,p,t] of [['L',n.fl,n.tl],['R',n.fr,n.tr]]){const foot=B['foot'+s].getWorldPosition(new V()),to=at(p);foot.lerp(to,L);f.leg(s,foot,loc([s==='L'?.16:-.16,-.15,1]));bend(f,'foot'+s,X,t*L)}
+  const L=n.legs*w;if(L>.01)for(const [s,p,t] of [['L',n.fl,n.tl],['R',n.fr,n.tr]]){const foot=B['foot'+s].getWorldPosition(new V()),to=at(p);foot.lerp(to,L);f.leg(s,foot,loc([s==='L'?n.kn[0]:-n.kn[0],n.kn[1],n.kn[2]]));bend(f,'foot'+s,X,t*L)}
   // Hands.
   for(const [s,h,k,e,i] of [['L',n.hl,n.wl,n.el,3],['R',n.hr,n.wr,n.er,4]]){const W=k*w;if(W<.01)continue;const to=(s==='L'?a.left:a.right)?.()||at(h);to.x+=shake(i);to.y+=shake(i+2)+breath*.008*z;f.arm(s,B['hand'+s].getWorldPosition(new V()).lerp(to,W),loc(e))}
   if(n.wb*w>.01){
@@ -70,6 +75,8 @@ export function knees(land){
    hand.y+=breath*.006;f.arm('R',B.handR.getWorldPosition(new V()).lerp(hand,k),loc(n.er));const side=b.clone().cross(d).normalize();b=d.clone().cross(side)
    const q=new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(side,b,d)).multiply(f.restQ.handR),now=B.handR.getWorldQuaternion(new Q()).slerp(q,k);B.handR.quaternion.copy(B.handR.parent.getWorldQuaternion(new Q()).invert().multiply(now));B.handR.updateMatrixWorld(true)
    if(n.two>.02)f.grip(n.two*w)}
+  // His sword in your other hand.
+  if(a.second){const d=loc(n.ld).normalize(),b0=loc(n.lb),side=b0.cross(d).normalize(),b=d.clone().cross(side),m=a.second;m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side,b,d));m.position.copy(B.handL.getWorldPosition(new V())).add(new V(.085,-.03,0).multiplyScalar(z).applyQuaternion(m.quaternion))}
  }
  const neck=e=>e.bone.neck.getWorldPosition(new V()),ground=(x,z)=>world.height(x,z)
  const dust=(f,p,n=16)=>{const at=new V(...p).applyAxisAngle(UP,f.yaw).add(f.pos);at.y=ground(at.x,at.z)+.06;fx.burst(at,{count:n,color:'#6f6858',speed:1.5,up:.35,fall:1.2,size:.09,life:.7})}
@@ -78,7 +85,9 @@ export function knees(land){
   const side=new V(-1,0,.25).applyAxisAngle(UP,e.yaw);loose.push({c,e,v:side.multiplyScalar(.75).setY(.5),w:new V(Math.random()*3-1.5,2.4,-4.5),age:0,hits:0})}
  // He has it in his hand again, and none lies on the ground.
  const rearm=e=>{for(let i=loose.length;i--;)if(loose[i].e===e){scene.remove(loose[i].c);loose.splice(i,1)}if(e.empty_){const g=e.props.find(p=>p.bone==='handR');if(g)g.visible=true;e.empty_=false}}
- const fall=(o,dt)=>{o.age+=dt;const c=o.c;if(o.age>40||o.age>8&&!fight.enemies.includes(o.e)&&flat(c.position,P.pos)>14){scene.remove(c);return false}if(o.rest)return true
+ const fall=(o,dt)=>{o.age+=dt;const c=o.c;if(o.age>40||o.age>8&&!fight.enemies.includes(o.e)&&flat(c.position,P.pos)>14){scene.remove(c);return false}
+  // (woken_: a sword that does not stay lying there. hungry.js)
+  if(o.rest)return o.e.woken_?o.e.woken_(c):true
   o.v.y-=9.8*dt;c.position.addScaledVector(o.v,dt);const l=o.w.length();if(l>.01)c.quaternion.premultiply(new Q().setFromAxisAngle(o.w.clone().normalize(),l*dt))
   const y=ground(c.position.x,c.position.z)+.045;if(o.hits||c.position.y<=y){
    if(c.position.y<=y){c.position.y=y;if(!o.hits)sfx.play('sword_drop',{at:c.position,volume:.8});o.hits++;o.v.y=Math.abs(o.v.y)*.28;o.v.x*=.45;o.v.z*=.45;o.w.multiplyScalar(.35)}
@@ -253,10 +262,14 @@ export function knees(land){
  // For somebody worth a duel (lastcut.js). He is on his feet with one hand on what you did to him. The knees go, the sword slips out of his hand,
  // he stays up on his knees for one breath, and then he lies down on his face. fallen: called when nothing holds him up any more.
  // stay: as long as this says true he does not fall (he is still talking).
- const sink=(e,{fallen:gone,done,pair,stay}={})=>{
-  const a=drive(e),z=e.size,hy=()=>(e.restP.hipsL??e.restP.hips).y;a.now={...REST,held:0,lean:.2,bow:.1,fl:[.15,.09,.14],fr:[-.16,.09,-.18],hl:pair?[.34,.8,.1]:[.07,1.0,.19],wl:1,hr:[-.36,.82,.1],wr:1,wb:1,bh:[-.36,.82,.1],bd:[-.2,-.86,.42],bb:[0,.42,.86]}
+ const tips=e=>{const hy=()=>(e.restP.hipsL??e.restP.hips).y,z=e.size;e.bent=r=>{const a=cast.get(e);if(!a)return;const n=a.now,k=n.held;if(Math.abs(n.tip)<1e-3&&Math.abs(n.go)<1e-3)return;const Y=new Q().setFromAxisAngle(UP,e.yaw),h=new V(0,hy(),0);r.position.add(new V(0,h.y,n.go*z*k).applyQuaternion(Y));r.rotateX(n.tip*k);r.position.sub(h.applyQuaternion(r.quaternion))}}
+ // How far down he is when he lies.
+ const flatOut=e=>{const z=e.size,h=(e.restP.hipsL??e.restP.hips).y;return (h-.15*z)/Math.max(.1,h-e.restP.thighL.distanceTo(e.restP.shinL)-.075*z)}
+ // rate: how much quicker than the slow end of a duel. on: he goes on from the pose he is in.
+ const sink=(e,{fallen:gone,done,pair,stay,rate=1,on=false}={})=>{const q_=1/rate
+  const a=drive(e),z=e.size;if(!on)a.now={...REST,held:0,lean:.2,bow:.1,fl:[.15,.09,.14],fr:[-.16,.09,-.18],hl:pair?[.34,.8,.1]:[.07,1.0,.19],wl:1,hr:[-.36,.82,.1],wr:1,wb:1,bh:[-.36,.82,.1],bd:[-.2,-.86,.42],bb:[0,.42,.86]}
   e.slide=null;e.play({...still,fade:.3})
-  e.bent=r=>{const n=a.now,k=n.held;if(Math.abs(n.tip)<1e-3&&Math.abs(n.go)<1e-3)return;const Y=new Q().setFromAxisAngle(UP,e.yaw),h=new V(0,hy(),0);r.position.add(new V(0,h.y,n.go*z*k).applyQuaternion(Y));r.rotateX(n.tip*k);r.position.sub(h.applyQuaternion(r.quaternion))}
+  tips(e)
   const thud=(x,n,v,q)=>()=>{dust(e,x,n);sfx.play('body_fall',{at:e,volume:v,rate:q});fight.shake=Math.max(fight.shake||0,v*.09)}
   act(e,[
    {t:.24,held:1,down:.1,lean:.26,bow:.24,side:.05},
@@ -267,12 +280,12 @@ export function knees(land){
    {t:1.45,hard:!!stay,lean:.12,side:-.02,bow:stay?-.08:.02,hr:[-.36,.32,.16],br:stay?.9:0,sh:stay?.25:0},
    {t:1.95,lean:.16,side:.05,bow:.34,wl:.7,br:0,sh:0},
    {t:2.3,down:1.02,lean:.34,tip:.3,go:.06,bow:.5,side:.05,wl:.5,wr:.5},
-   {t:2.6,hard:true,down:(hy()-.15*z)/Math.max(.1,(e.restP.hipsL??e.restP.hips).y-e.restP.thighL.distanceTo(e.restP.shinL)-.075*z),lean:.05,tip:1.5,go:.44,bow:-.05,look:.0,side:0,wl:1,wr:1,hl:[.44,.07,.62],hr:[-.5,.07,.98],el:[1,.2,-.2],er:[-1,.2,-.2],tl:1.35,tr:1.35},
+   {t:2.6,hard:true,down:flatOut(e),lean:.05,tip:1.5,go:.44,bow:-.05,look:.0,side:0,wl:1,wr:1,hl:[.44,.07,.62],hr:[-.5,.07,.98],el:[1,.2,-.2],er:[-1,.2,-.2],tl:1.35,tr:1.35},
    {t:2.72,tip:1.44},{t:2.86,hard:true,tip:1.5}
-  ],[[.34,()=>drop(e)],[.68,thud([-.15,0,0],14,.34,1.25)],[1.0,thud([.15,0,0],20,.5,1.08)],
+  ].map(q=>({...q,t:q.t*q_})),[[.34,()=>drop(e)],[.68,thud([-.15,0,0],14,.34,1.25)],[1.0,thud([.15,0,0],20,.5,1.08)],
    [1.98,()=>{a.corpse=true;e.final=true;gone?.();e.slide=null;e.play({...still,fade:0});e.fade=0;e.goal=e.yaw}],
-   [2.6,()=>{thud([0,0,.7],34,.85,.95)();const c=new V(Math.sin(e.yaw),0,Math.cos(e.yaw)).multiplyScalar(.75*z).add(e.pos);if(!e.rank.ghost&&!e.rank.spirit&&!e.rank.jerks)fx.pool(c.x,ground(c.x,c.z),c.z,.8*z)}]],done)
-  if(stay)a.stay={t:1.45,f:stay}
+   [2.6,()=>{thud([0,0,.7],34,.85,.95)();const c=new V(Math.sin(e.yaw),0,Math.cos(e.yaw)).multiplyScalar(.75*z).add(e.pos);if(!e.rank.ghost&&!e.rank.spirit&&!e.rank.jerks)fx.pool(c.x,ground(c.x,c.z),c.z,.8*z)}]].map(([t,f])=>[t*q_,f]),done)
+  if(stay)a.stay={t:1.45*q_,f:stay}
   return a}
  // ---- nobody touches you while you decide, or while you do it (Jonathan, 2026-12-22) ----
  // The others stand back with their blades up. Cut at one of them and that is over for three seconds.
@@ -293,19 +306,21 @@ export function knees(land){
  fight.pierce=e=>{pierce(e,{out:()=>{e.staged_=false;fight.doomed=e;fight.finishExecution()}});return true}
  // ================= he never saw you =================
  // Round behind him, low. A hand over his mouth, the blade through his back, and you let him down so nobody hears it.
- const shadow=e=>{e.asleep_=true;
+ // The way round him, low, until you stand at his back. W: how long that takes. tail: how long the rest of it is.
+ const sneak=(e,tail)=>{e.asleep_=true;
   const z=e.size,yaw=e.yaw,r=new V(Math.sin(yaw),0,Math.cos(yaw)),c=P.pos.clone().sub(e.pos).setY(0),d0=c.length(),D=.56*(.5+.5*z),from=Math.atan2(c.x,c.z),sweep=wrap(yaw+Math.PI-from)
-  const W=Math.max(.34,Math.min(1.15,.2+Math.abs(sweep)*.26+d0*.1)),captain=!!(e.rank.captain&&e.spares_),S=W+(captain?1.5:3.1);let t=0
+  const W=Math.max(.34,Math.min(1.15,.2+Math.abs(sweep)*.26+d0*.1)),S=W+tail;let t=0
   hold(e,S);P.hidden=Math.max(P.hidden||0,S+.3);P.play(creep);e.pattern=null;e.goal=yaw;e.staged_=true;if(!e.move)e.play(still)
-  near(e,{g:yaw,out:1.4,far:P.inGrass?5.4:4.7,pitch:P.inGrass?17:8})
   // The way there bends round him, at arm's length until he is in front of you.
   const go=dt=>{t+=dt;const u=Math.min(1,t/W),k=smooth(u),an=from+sweep*Math.min(1,smooth(Math.min(1,u/.86))),wide=Math.max(d0<1?d0:1,.8),d=k<.7?mix(d0,wide,k/.7):mix(wide,D,(k-.7)/.3),x=e.pos.x+Math.sin(an)*d,z=e.pos.z+Math.cos(an)*d
    if(u<.8){const vx=x-P.pos.x,vz=z-P.pos.z;if(Math.hypot(vx,vz)>.004)P.goal=Math.atan2(vx,vz)}else P.goal=yaw
    P.pos.x=x;P.pos.z=z;e.goal=yaw;if(u>=1){P.goal=yaw;land.systems=land.systems.filter(q=>q!==go)}}
   land.systems.unshift(go)
+  const steps=[[W*.35,()=>sfx.play('step_dirt',{at:P,volume:.22})],[W*.75,()=>sfx.play('step_dirt',{at:P,volume:.22})],[Math.max(.04,W-.13),()=>P.play(poised)]].sort((p,q)=>p[0]-q[0])
+  return {z,yaw,r,W,S,D,steps}}
+ const shadow=e=>{const captain=!!(e.rank.captain&&e.spares_),{z,yaw,r,W,S,steps}=sneak(e,captain?1.5:3.1)
   const a=drive(P),mouth=()=>{const h=e.bone.head.getWorldPosition(new V());return h.add(new V(r.x*.13*z,.045*z,r.z*.13*z))},nape=()=>neck(e).add(new V(-r.x*.07,-.05*z,-r.z*.07));a.left=mouth
   a.now={...REST,held:0};const y=1.1*z,quiet=n=>{fight.freeze=Math.max(fight.freeze||0,n)}
-  const steps=[[W*.35,()=>sfx.play('step_dirt',{at:P,volume:.22})],[W*.75,()=>sfx.play('step_dirt',{at:P,volume:.22})],[Math.max(.04,W-.13),()=>P.play(poised)]].sort((p,q)=>p[0]-q[0])
   const grab=[
    {t:Math.max(.06,W-.12),held:0,wb:.4,bh:[-.4,.8,-.2],bd:[-.1,-.2,1],down:.3,lean:.4},
    {t:W+.1,hard:true,held:1,down:.12,lean:.16,fl:[.17,.09,.2],fr:[-.2,.09,-.3],tr:.35,wl:1,el:[1,.1,-.2],wb:1,bh:[-.46,y-.2,-.36],bd:[-.5,-.3,.8],bb:[0,1,0],er:[-.8,.1,-.8],turn:-.2,bow:.05}]
@@ -362,8 +377,10 @@ export function knees(land){
   act(e,[{t:.6,bow:-.3,lean:.1,sh:.8},{t:.85,hard:true,bow:.25,lean:.24,hl:[.24,.62,.2],hr:[-.24,.6,.2],wl:1,wr:1,sh:1.2},{t:1.3,bow:.3},{t:1.75,hard:true,lean:1.3,down:1.18,bow:.95,hl:[.34,.07,.62],hr:[-.34,.07,.6],el:[.9,.1,-.3],er:[-.9,.1,-.3],sh:.6},{t:2.9,lean:1.24,bow:.9,br:.9,sh:1.2}],[],()=>flee(e,done))
  }
  const last=land.systems;last.push(dt=>{for(let i=loose.length;i--;)if(!fall(loose[i],dt))loose.splice(i,1)
-  for(const [f,a] of cast)if(f!==P&&(!fight.enemies.includes(f)||f.gone>=1))a.off()
+  for(const [f,a] of cast)if(f!==P&&(f.person?!land.people.includes(f):!fight.enemies.includes(f)||f.gone>=1))a.off()
   // Something else took hold of one of them (a scene, a death): let go of the camera.
   if(P.dead&&cast.has(P)){cast.get(P).off();free()}})
- land.knees={fall:fallen,sink,talk,kill,shame,shadow,rearm,flee:(e,done)=>{e.kneels=false;flee(e,done)},drive,cast,still,get busy(){return cast.has(P)}}
+ land.knees={fall:fallen,sink,talk,kill,shame,shadow,rearm,flee:(e,done)=>{e.kneels=false;flee(e,done)},drive,cast,still,get busy(){return cast.has(P)},
+  // For the other ways to end a man (finishers.js).
+  kit:{act,hold,free,dust,drop,neck,ground,tips,flatOut,poised,slump,creep,DOWN,REST,scene,pierce,sneak,sample,fill,apply}}
 }

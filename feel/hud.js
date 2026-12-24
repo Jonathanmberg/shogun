@@ -10,6 +10,9 @@ document.head.append(Object.assign(document.createElement('style'),{textContent:
 #task b{display:block;font-weight:400;font-size:17px;letter-spacing:.4px;color:#f2eee2}
 #task b::before{content:"";display:inline-block;width:8px;height:8px;margin:0 11px 2px 1px;transform:rotate(45deg);background:var(--c,#e6e3d6);box-shadow:0 0 8px var(--c,#e6e3d6)}
 #task span{display:block;margin:3px 0 0 21px;font-size:13px;color:#b9b3a3}
+#task .count{margin-top:7px;font-size:15px;letter-spacing:.3px;color:#f2eee2}#task .count em{font-style:normal;margin-left:10px;color:var(--c,#e6e3d6);font-variant-numeric:tabular-nums}#task .count+.count{margin-top:4px}#task .count.full{color:#fff}
+#task .count.up em{animation:counted .9s ease-out}@keyframes counted{0%{color:#fff;text-shadow:0 0 14px #fff}100%{text-shadow:none}}
+#task .note{margin-top:8px;font-size:12px;color:#97917f}
 #goalcard{position:fixed;left:0;top:104px;padding:16px 90px 18px 49px;max-width:560px;pointer-events:none;opacity:0;transform:translateX(-12px);transition:opacity .9s,transform .9s;background:linear-gradient(90deg,#040606ea 0,#040606d0 72%,#04060600);text-shadow:0 1px 3px #000,0 0 8px #000}
 #goalcard.on{opacity:1;transform:none}
 #goalcard b{display:block;font:400 30px/1.15 "Spectral SC",Copperplate,serif;letter-spacing:6px;color:var(--c);text-shadow:0 0 18px #000,0 2px 6px #000}
@@ -22,7 +25,7 @@ document.head.append(Object.assign(document.createElement('style'),{textContent:
 body:has(#sub.on) #use{bottom:max(116px,12.2vh)}
 #sub{bottom:max(62px,6.5vh)}
 /* Boss fights: only the boss name and bar on top, his lines, and your own bars. No goal, no key hints. */
-body.bossfight #hint,body.bossfight #goal,body.bossfight #place,body.bossfight #task,body.bossfight #goalcard{visibility:hidden!important}
+body.bossfight #hint,body.bossfight #goal,body.bossfight #place,body.bossfight:not(.told) #task,body.bossfight #goalcard{visibility:hidden!important}
 #sub,#sub p{font-size:15px}
 #say b{display:block;font:400 24px/1.3 "Spectral SC",Copperplate,serif;letter-spacing:4px;color:#cfc6b2;text-shadow:0 0 18px #000,0 2px 6px #000}#say small{display:block;margin-top:16px;font:500 11px/1 Inter,sans-serif;letter-spacing:2.5px;color:#7f7a6e;text-transform:uppercase}
 /* Round 3: no key hints in any fight, bosses or not. The marks over heads, your bars and your item slot stay. */
@@ -31,13 +34,19 @@ body.infight #hint,body.bossfight #hint{visibility:hidden!important}
 .tag.talkmark .mark{scale:.6;top:-70px;animation:none}.tag.talkmark u{transform:translate(-50%,-14px);font:500 11px/1 Inter,sans-serif;letter-spacing:1px;color:#d8d2c2;text-shadow:0 1px 3px #000}.menu .tag.talkmark,.scene .tag.talkmark,.paused .tag.talkmark,body.dark .tag.talkmark{visibility:hidden}
 /* Every question (his sketch, 2026-12-22): the answers stand alone at the left of the screen, middle height, plain text, no box.
    What is said stays a subtitle at the bottom middle. */
-#talk:not(.letter){background:none;border:0;padding:0 15vw;box-sizing:border-box;left:0;right:0;width:auto;max-width:none;transform:none;pointer-events:none;bottom:max(62px,6.5vh);text-align:center;text-shadow:0 1px 5px #000,0 0 14px #000;font:500 15px/1.35 Inter,"Helvetica Neue",Arial,sans-serif;color:#efe9dc}
+#talk:not(.letter){z-index:4;background:none;border:0;padding:0 15vw;box-sizing:border-box;left:0;right:0;width:auto;max-width:none;transform:none;pointer-events:none;bottom:max(62px,6.5vh);text-align:center;text-shadow:0 1px 5px #000,0 0 14px #000;font:500 15px/1.35 Inter,"Helvetica Neue",Arial,sans-serif;color:#efe9dc}
 #talk:not(.letter) #who{display:inline;font-weight:600;color:#b3282c}#talk:not(.letter) #who.you{color:#e4b65c}#talk:not(.letter) #who:not(:empty)::after{content:": ";color:#efe9dc;font-weight:500}
 #talk:not(.letter) #words{display:inline;margin:0}#talk:not(.letter) #words:empty{display:none}#talk #more{display:none}
 #talk:not(.letter) #options,#mercy,#refuse{position:fixed;left:13%;top:51%;transform:translateY(-50%);margin:0;display:flex;flex-direction:column;align-items:flex-start;gap:20px;max-width:30vw;text-align:left}
 #mercy[hidden]{display:none}
-#talk:not(.letter) .option,#mercy .option,#refuse{padding:0;border:0;background:none;font:500 17px/1.3 Inter,"Helvetica Neue",Arial,sans-serif;letter-spacing:.01em;color:#bdb8ab;text-shadow:0 0 3px #000,0 1px 5px #000,0 0 10px #000,0 0 18px #000;transition:color .12s,translate .12s;pointer-events:auto;cursor:pointer}
-#talk:not(.letter) .option.on,#mercy .option.on,#refuse{color:#f6f1e4;background:none}#talk:not(.letter) .option.on,#mercy .option.on{translate:8px 0}
+#talk:not(.letter) .option,#mercy .option,#refuse{padding:0;border:0;background:none;font:500 17px/1.3 Inter,"Helvetica Neue",Arial,sans-serif;letter-spacing:.01em;color:#dcd6c8;text-shadow:0 0 3px #000,0 1px 5px #000,0 0 10px #000,0 0 18px #000;transition:color .12s,translate .12s;pointer-events:auto;cursor:pointer}
+#talk:not(.letter) .option.on,#mercy .option.on,#refuse{color:#fffdf6;background:none}#talk:not(.letter) .option.on,#mercy .option.on{translate:8px 0}
+/* Not to be had yet: a line through it. Press it and the message at the top right says when. */
+#talk:not(.letter) .option.barred{color:#9a9486}#talk:not(.letter) .option.barred s{text-decoration:line-through;text-decoration-thickness:1.5px;text-decoration-color:#b8b2a2}#talk:not(.letter) .option.barred.on{color:#d8d2c3}#talk:not(.letter) .option.barred.on s{text-decoration-color:#ff5f4d}
+#talk:not(.letter) .option.no{animation:barred .28s}@keyframes barred{25%{transform:translateX(-5px)}60%{transform:translateX(4px)}}#talk:not([hidden])~#toasts,#toasts{z-index:6}
+#talk:not(.letter) .option small{margin-left:14px;font-size:13px;font-weight:500;color:#a49e8f}#talk:not(.letter) .option.on small{color:#e4b65c}
+#talk:not(.letter) #options .head{font:500 12px/1 Inter,"Helvetica Neue",Arial,sans-serif;letter-spacing:3px;text-transform:uppercase;color:#a49e8f;margin:10px 0 -6px;text-shadow:0 0 4px #000,0 0 12px #000}#talk:not(.letter) #options .head:first-child{margin-top:0}
+#talk:not(.letter) #options.long{gap:9px;max-width:46vw;left:max(13%,218px)}#talk:not(.letter) #options.long .option{font-size:16px;line-height:1.2}#talk:not(.letter) #options.long .head{margin:9px 0 1px}#talk:not(.letter) #options.long .option:last-child{margin-top:9px}
 .option i,#refuse i{font-style:normal;font-size:12px;color:#bdb8ab;margin-right:12px}.option.on i,#refuse i{color:#e4b65c}
 #mercy{pointer-events:none;z-index:5}#mercy .option{pointer-events:none}
 body.menu #mercy,.paused #mercy{visibility:hidden}
@@ -48,24 +57,30 @@ export class Hud{
   setInterval(()=>{document.body.classList.toggle('fallen',!!window.feel?.player?.dead);{const F=window.feel?.fight,P=window.feel?.player;document.body.classList.toggle('clashing',!!window.feel?.land?.bounty?.duel);document.body.classList.toggle('infight',!!this.foe||!!window.feel?.land?.bounty?.duel||!!(F&&P&&F.hostile?.some(e=>e.aware&&e.dead===undefined&&e.pos.distanceTo(P.pos)<18)))};const h=$('#hint');if(!h||h.hidden)return;const due=[...document.querySelectorAll('#tags .tag .mark')].some(b=>!b.hidden&&!b.closest('.tag').hidden&&b.said&&b.said!=='Q');h.classList.toggle('yield',due)},150);this.pain_=0
   addEventListener('keydown',e=>{if(!this.next)return;const n=this.choices?.length
    // A talk with somebody (land.chat): you keep your legs. E goes on or takes the choice; arrows, the wheel or a number pick it. Every other key stays yours.
-   if(this.free){const ok=['Enter','KeyE'].includes(e.code)||is(e.code,'interact');if(n&&e.code==='ArrowUp')this.select((this.option+n-1)%n);else if(n&&e.code==='ArrowDown')this.select((this.option+1)%n);else if(n&&+e.key>=1&&+e.key<=n)this.done(+e.key-1);else if(ok){if(!e.repeat)this.done(n?this.option:undefined)}else return;e.preventDefault();e.stopImmediatePropagation();return}
-   if(n){if(['ArrowUp','KeyW'].includes(e.code))this.select((this.option+n-1)%n);else if(['ArrowDown','KeyS'].includes(e.code))this.select((this.option+1)%n);else if(['Enter','KeyE','Space'].includes(e.code)&&!e.repeat)this.done(this.option);else if(+e.key>=1&&+e.key<=n)this.done(+e.key-1)
-    // In a shop the last line is Leave: Esc, or ○ on a pad, is that line.
-    else if(e.code==='Escape'&&$('#talk').classList.contains('shop')){if(!e.repeat)this.done(n-1)}else return}
+   if(this.free){const ok=['Enter','KeyE'].includes(e.code)||is(e.code,'interact');if(n&&e.code==='ArrowUp')this.turn(-1);else if(n&&e.code==='ArrowDown')this.turn(1);else if(n&&+e.key>=1&&+e.key<=n)this.done(+e.key-1);else if(n&&this.outs&&e.code==='Escape'){if(!e.repeat)this.done(n-1)}else if(ok){if(!e.repeat)this.done(n?this.option:undefined)}else return;e.preventDefault();e.stopImmediatePropagation();return}
+   if(n){if(['ArrowUp','KeyW'].includes(e.code))this.turn(-1);else if(['ArrowDown','KeyS'].includes(e.code))this.turn(1);else if(['Enter','KeyE','Space'].includes(e.code)&&!e.repeat)this.done(this.option);else if(+e.key>=1&&+e.key<=n)this.done(+e.key-1)
+    // Where the last line only means that you leave: Esc, or ○ on a pad, is that line.
+    else if(e.code==='Escape'&&(this.outs||$('#talk').classList.contains('shop'))){if(!e.repeat)this.done(n-1)}else return}
    else if(['Enter','KeyE','Space','KeyF'].includes(e.code)&&!e.repeat)this.done();else return
    e.preventDefault();e.stopImmediatePropagation()},true)
-  addEventListener('wheel',e=>{const n=this.choices?.length;if(!n||!this.free||performance.now()-(this.wheelAt||0)<90)return;this.wheelAt=performance.now();this.select((this.option+(e.deltaY>0?1:n-1))%n)},{passive:true})
+  addEventListener('wheel',e=>{const n=this.choices?.length;if(!n||!this.free||performance.now()-(this.wheelAt||0)<90)return;this.wheelAt=performance.now();this.turn(e.deltaY>0?1:-1)},{passive:true})
   $('#talk').addEventListener('click',()=>{if(this.next&&!this.choices)this.done()})
  }
  get talking(){return !!this.next}
  // A talk you can walk out of. scene: it has turned into something that holds you (a fade, a letter in your hands).
  get free(){return !!this.chat&&!this.chat.scene}
  scene(){const c=this.chat;if(c&&!c.scene&&!c.left){c.scene=true;c.hold?.()}}
- done(v){if(performance.now()-this.shown<(this.choices?320:140)&&!this.fast)return;const n=this.next;this.next=null;this.choices=null;$('#talk').hidden=true;n(v)}
+ done(v){if(performance.now()-this.shown<(this.choices?320:140)&&!this.fast)return;if(this.choices?.[v]?.off_)return this.deny(this.choices[v]);const n=this.next;this.next=null;this.choices=null;$('#talk').hidden=true;n(v)}
+ // Crossed out: it stays, shakes its head, and the message at the top right says when it opens. Pressed again, the same message, not a second one.
+ deny(c){if(!c.why_)return;[...$('#toasts').children].find(t=>t.textContent===c.why_)?.remove();this.toast(c.why_);c.classList.remove('no');void c.offsetWidth;c.classList.add('no')}
  select(i){this.option=i;this.choices.forEach((c,k)=>c.classList.toggle('on',k===i))}
+ // The next one, up (-1) or down (1).
+ turn(d){const n=this.choices.length;this.select((this.option+d+n)%n)}
  show(who,text,options,letter){
   const t=$('#talk');t.hidden=false;t.className=letter?'letter':'';$('#who').textContent=who||'';$('#words').textContent=text;const box=$('#options');box.replaceChildren();this.choices=null;this.shown=performance.now()
-  if(options){this.choices=options.map((o,i)=>{const b=el('div','option',o);if(!onPad())b.prepend(el('i','',i+1));b.onclick=e=>{e.stopPropagation();this.done(i)};b.onmouseenter=()=>this.select(i);box.append(b);return b});this.select(0)}
+  // An option is a word, or {text, small, off, head}: off has a line through it and cannot be taken, head is a small title above it.
+  this.outs=!!options&&(!!options.at(-1).back||/^(Leave|Nothing)$/.test(options.at(-1).text||options.at(-1)))
+  if(options){const names=options.filter(o=>!o.off).length;let k=0;box.classList.toggle('long',options.length>6);this.choices=options.map((o,i)=>{const q=typeof o==='string'?{text:o}:o,b=el('div','option'+(q.off?' barred':''));b.append(el(q.off?'s':'span','',q.text));if(q.small)b.append(el('small','',q.small));b.off_=!!q.off;b.why_=q.why;if(q.head)box.append(el('div','head',q.head));if(!onPad()&&names===options.length)b.prepend(el('i','',++k));b.onclick=e=>{e.stopPropagation();this.done(i)};b.onmouseenter=()=>this.select(i);box.append(b);return b});this.option=0;const first=options.findIndex(o=>o.at&&!o.off);this.select(first>=0?first:Math.max(0,options.findIndex(o=>!o.off)))}
   $('#more').textContent=options?'':onPad()?padName('ok'):'E';return new Promise(r=>this.next=r)
  }
  say(who,text){return this.show(who,text)}
@@ -80,7 +95,8 @@ export class Hud{
  held(f){if(!document.body.classList.contains('lastcut'))return false;(this.notes_||=[]).push(f);this.timers.notes||=setInterval(()=>{if(document.body.classList.contains('lastcut'))return;clearInterval(this.timers.notes);this.timers.notes=null;const l=this.notes_;this.notes_=[];for(const f of l)f()},120);return true}
  toast(text){if(this.held(()=>this.toast(text)))return;const t=el('div','toast',text);$('#toasts').append(t);setTimeout(()=>t.classList.add('off'),7500);setTimeout(()=>t.remove(),8200);while($('#toasts').children.length>4)$('#toasts').firstChild.remove()}
  float(text){if(this.held(()=>this.float(text)))return;const t=el('div','gain','+ '+text.replace(/^\+/,''));$('#gains').append(t);setTimeout(()=>t.remove(),2400)}
- title(big,small,cls=''){if(cls!=='sin'&&this.naming())return this.wait(()=>this.title(big,small,cls));if(this.cardOn&&cls==='sin'){clearTimeout(this.timers.card);$('#goalcard').className='';this.carding=null;this.cardOn=false}if(this.cardOn){this.pendingTitle=[big,small,cls,$('#place').style.getPropertyValue('--land')];return}this.titleAt=performance.now();document.body.classList.add('titled');clearTimeout(this.timers.titled);this.timers.titled=setTimeout(()=>document.body.classList.remove('titled'),this.fast?1:5000);if(cls==='land')this.landShown=this.titleAt;if(cls==='sin')this.sinShown=this.titleAt;const p=$('#place');p.className='';void p.offsetWidth;$('#place b').textContent=big;{const q=/^<s>(.*)<\/s>$/.exec(small||'');$('#place span').replaceChildren(q?el('s','gone',q[1]):small||'')}p.className='on '+cls}
+ // over: the small line stands above the big one, as the beginning of it, and the big one may have its own color.
+ title(big,small,cls='',over=null){if(cls!=='sin'&&this.naming())return this.wait(()=>this.title(big,small,cls));if(this.cardOn&&cls==='sin'){clearTimeout(this.timers.card);$('#goalcard').className='';this.carding=null;this.cardOn=false}if(this.cardOn){this.pendingTitle=[big,small,cls,$('#place').style.getPropertyValue('--land')];return}this.titleAt=performance.now();document.body.classList.add('titled');clearTimeout(this.timers.titled);this.timers.titled=setTimeout(()=>document.body.classList.remove('titled'),this.fast?1:5000);if(cls==='land')this.landShown=this.titleAt;if(cls==='sin')this.sinShown=this.titleAt;const p=$('#place');p.className='';void p.offsetWidth;$('#place b').textContent=big;{const q=/^<s>(.*)<\/s>$/.exec(small||'');$('#place span').replaceChildren(q?el('s','gone',q[1]):small||'')}p.className='on '+cls+(over?' over':'');if(over)p.style.setProperty('--own',over)}
  // A place name is dropped during a boss fight and just after it, and when it was shown in the last three minutes.
  place(name,trust){const t=performance.now(),seen=this.placeAt||(this.placeAt={});if(this.foe||t-(this.bossAt??-1e9)<8000||t-(seen[name]??-1e9)<180000)return;seen[name]=t;this.title(name,trust||'')}
  // The big name card (#name, e.g. SHOGUN at world start) holds every other title back until it is gone.
@@ -107,7 +123,10 @@ export class Hud{
  vista(on){if(on)this.scene();this.wide=on;return new Promise(r=>setTimeout(r,this.fast?1:900))}
  goal(at,text){this.target=at;$('#goal').hidden=!at;if(at)$('#goal span').textContent=text||''}
  // The goal, top left: what to do, and under it, smaller, where or why.
- task(text,sub,color){const t=$('#task');if(this.carding&&this.carding!==text){clearTimeout(this.timers.card);this.carding=null;const c=$('#goalcard');if(c)c.className='';this.cardDone()}t.replaceChildren();t.classList.toggle('on',!!text);if(!text)return;const b=el('b','',text);if(color)t.style.setProperty('--c',color);else t.style.removeProperty('--c');t.append(b);if(sub)t.append(el('span','',sub))}
+ // more: what is being counted, as {text,n,of}. note: one last small line about something else.
+ task(text,sub,color,more=[],note=''){const t=$('#task');if(this.carding&&this.carding!==text){clearTimeout(this.timers.card);this.carding=null;const c=$('#goalcard');if(c)c.className='';this.cardDone()}t.replaceChildren();t.classList.toggle('on',!!text);const was=this.counts_||{},now=this.counts_={};if(!text)return;const b=el('b','',text);if(color)t.style.setProperty('--c',color);else t.style.removeProperty('--c');t.append(b);if(sub)t.append(el('span','',sub))
+  for(const m of more){const s=el('span','count'+(m.n>=m.of?' full':'')+(was[m.text]!==undefined&&was[m.text]<m.n?' up':''),m.text);s.append(el('em','',m.n+' / '+m.of));t.append(s);now[m.text]=m.n}
+  if(note)t.append(el('span','note',note))}
  // A banner held back while the card showed comes once the card has gone.
  cardDone(){if(!this.cardOn)return;this.cardOn=false;const q=this.pendingTitle;this.pendingTitle=null;if(q)setTimeout(()=>{if(q[2]==='land')this.land(q[0],q[1],q[3],q[4]);else this.title(q[0],q[1],q[2])},this.fast?1:1000)}
  // A new target: who he is, what he holds, where. Shown under the goal for a few seconds, never over a scene or a talk.

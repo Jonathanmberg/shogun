@@ -37,9 +37,14 @@ export function still(v){mute_=!!v;for(const a of live)fade(a)}
 const fade=a=>{clearInterval(a.fade_);a.fade_=setInterval(()=>{const to=mute_&&!a.clean_?0:a.full_;a.volume=Math.max(0,Math.min(1,a.volume+(to-a.volume)*.3));if(Math.abs(a.volume-to)<.02){a.volume=to;clearInterval(a.fade_)}},30)}
 // Whoever is in the middle of a word stops, and his words go (stare.js: from here on it is a film).
 export function hush(){for(const a of live){clearInterval(a.fade_);a.fade_=setInterval(()=>{a.volume*=.6;if(a.volume<.03){clearInterval(a.fade_);a.pause();a.dispatchEvent(new Event('ended'))}},30)}show('','')}
-function play(file,{vol=volume.voice,ducks=true,onLength,clean=false}={}){
+// Somebody who calls from out there (storm.js). from(): [which side, -1 to 1, how loud], asked again while it lasts. The wind takes the edge off it and it comes back once.
+function placed(a,from){try{
+ const c=sfx.audio();if(!c)return;const src=c.createMediaElementSource(a),low=c.createBiquadFilter(),pan=c.createStereoPanner(),g=c.createGain(),late=c.createDelay(1),back=c.createGain();low.type='lowpass';low.frequency.value=2600;late.delayTime.value=.31;back.gain.value=.34
+ src.connect(low);low.connect(pan);low.connect(late);late.connect(back);back.connect(late);back.connect(pan);pan.connect(g);g.connect(c.destination)
+ const set=()=>{const [x,v]=from();pan.pan.value=Math.max(-1,Math.min(1,x));g.gain.value=Math.max(0,v)};set();const t=setInterval(set,60);a.addEventListener('ended',()=>setTimeout(()=>{clearInterval(t);pan.disconnect();g.disconnect()},1600))}catch{}}
+function play(file,{vol=volume.voice,ducks=true,onLength,clean=false,from}={}){
  if(!have.has(file))return {done:Promise.resolve(0),stop(){}}
- const a=new Audio('voices/'+file+'.mp3');a.volume=Math.max(0,Math.min(1,vol));let over=false,end;a.full_=a.volume;a.clean_=clean;live.add(a);if(mute_&&!clean)a.volume=0
+ const a=new Audio('voices/'+file+'.mp3');a.volume=Math.max(0,Math.min(1,vol));let over=false,end;a.full_=a.volume;a.clean_=clean;live.add(a);if(from)placed(a,from);if(mute_&&!clean)a.volume=0
  const done=new Promise(r=>{end=r})
  const finish=()=>{if(over)return;over=true;live.delete(a);clearInterval(a.fade_);if(ducks)duck(false);end(a.duration||0)}
  a.addEventListener('loadedmetadata',()=>onLength?.(a.duration));a.addEventListener('ended',finish);a.addEventListener('error',finish)
@@ -87,7 +92,7 @@ export function say(x,o={}){
  // No voice, no words: nothing is shown, and the scene waits only a breath.
  if(!o.force&&!(file&&have.has(file)))return new Promise(r=>setTimeout(r,Math.min(base,1)*1000))
  const sub=o.silent?{gone(){},hold(){}}:show(q.label||who,q.text,base+.9)
- const p=play(file,{clean:!!q.clean,onLength:d=>sub.hold?.(Math.max(base*.6,d)+1.2)})
+ const p=play(file,{clean:!!q.clean,from:o.from,onLength:d=>sub.hold?.(Math.max(base*.6,d)+1.2)})
  return p.done.then(d=>new Promise(r=>{const left=d?.25:base;setTimeout(()=>{if(d)sub.hold?.(.9);r()},left*1000)}))
 }
 export const subtitle=show
@@ -144,7 +149,7 @@ Film.prototype.stage=function(picture){
   // If the file starts late (first load), the picture waits for the whole line: it holds until the voice ends plus the breath.
   const au=told.audio;au?.addEventListener('playing',()=>{if(this.picture!==me)return;const need=(this.age||0)+Math.max(0,(au.duration||0)-au.currentTime)+(me.breath??.9);if(need>(me.seconds||8))me.seconds=need},{once:true})},start*1000)
 }
-Film.prototype.play=async function(list){try{return await play0.call(this,list)}finally{told?.stop();told=null}}
+Film.prototype.play=async function(list,o){try{return await play0.call(this,list,o)}finally{told?.stop();told=null}}
 
 // ---- Boss lines when a fight starts and when the body falls.
 const bossLine=(name,when)=>lines.find(l=>l.boss===name&&l.when===when)
@@ -185,7 +190,7 @@ function kusoOf(e){e.kuso_=true;const v=voxOf(e),k=kuso[v];if(!k)return
 const update0=Enemy.prototype.update
 Enemy.prototype.update=function(...a){
  // A boss under a fifth of his life spits it out once: くそ.
- if(this.rank?.boss&&!this.kuso_&&this.dead===undefined&&this.max&&this.hp>0&&this.hp<=this.max*.2)kusoOf(this)
+ if(this.rank?.boss&&!this.kuso_&&!this.fake&&!this.ending&&this.dead===undefined&&this.max&&this.hp>0&&this.hp<=this.max*.2)kusoOf(this)
  if(this.fleeing>0&&!this.fled_&&this.dead===undefined){this.fled_=true;const t=now();if(t-fled>.7&&human(this)){fled=t}}
  else if(!(this.fleeing>0))this.fled_=false
  return update0.apply(this,a)}

@@ -14,9 +14,12 @@ import {duel as duelist} from './duel.js'
 import {teach} from './schools.js'
 import {move} from './fighter.js'
 import {moves} from './player.js'
-import {say as voice,voiced} from './voice.js'
+import {say as voice} from './voice.js'
 import {danger} from './territories.js'
+import {blockTime,dashTime} from './fair.js'
 import {ISLE_LETTERS} from './isles.js'
+import {arm,flames,greeting,look as dressed,ready,sender,still,stout,word} from './senders.js'
+import {gone,hunts,isClan,ring,rings} from './clanduel.js'
 import * as sfx from './sfx.js'
 const V=THREE.Vector3,{cutA,cutB,over,thrust}=blows,flat=v=>v.clone().setY(0),rnd=(a,b)=>a+(b-a)*Math.random(),pick=a=>a[Math.floor(Math.random()*a.length)]
 export const BOUNTY={
@@ -42,13 +45,13 @@ const LOOKS=[
  {robe:'#43282c',body:'#1a1213',accent:'#d78a7a',hat:'#3c2628',rim:'#ff9d86',steel:'#ffe9e2',trail:'#ff9d86'},
  {robe:'#3a3a40',body:'#151518',accent:'#dfe3ea',hat:'#54565e',rim:'#ffffff',steel:'#ffffff',trail:'#ffffff'}
 ]
-const LINES=['There is a price on you, Sanada.','They pay for the head. Not the rest.','Draw. I want to see it once.']
 export function bounties(land){
  const {fight,player:P,effects:fx,hud,world,map}=land,E=land.encounters
  let on=null,duel=null
- const rank=(n,b)=>{const l=level(),k=1-.018*l;return {name:b?'Scarred Samurai':'Samurai',hp:Math.round(28+4.6*l+(b?5*b.scars:0)),rest:[.55,1.1],pace:2.9,skilled:true,armored:true,captain:true,elite:true,
+ // from: whose man he is (senders.js). Those who wait at one spot belong to nobody.
+ const rank=(n,b,from)=>{const l=level(),k=1-.018*l;return {name:b?'Scarred Samurai':'Samurai',hp:Math.round((20+6.6*l+(b?3*b.scars:0))*stout(from).hp),stout:stout(from).stout,rest:[.55,1.1],pace:2.9,skilled:true,armored:true,captain:true,elite:true,
   patterns:[[cutA(.5*k,{next:.22}),cutB(.44*k,{next:.22}),cutA(.46*k)],[cutB(.52*k,{next:.3}),thrust(.68*k,{red:false,parry:true,reach:3.6})],[cutA(.48*k,{next:.2}),over(.72*k,{red:true,big:true})],[cutB(.5*k,{next:.75}),cutA(.44*k,{next:.22}),cutB(.46*k,{big:true})],[thrust(.8*k,{next:.25}),cutB(.48*k)]].slice(0,l<2?3:5),
-  look:{...LOOKS[(b?b.look:n)%LOOKS.length],scars:b?.scars||0,weapon:'katana',size:1.08,cape:n%2?'#1f1d22':undefined,lite:true}}}
+  look:from?dressed(from,{scars:b?.scars||0}):{...LOOKS[(b?b.look:n)%LOOKS.length],scars:b?.scars||0,weapon:'katana',size:1.08,cape:n%2?'#1f1d22':undefined,lite:true}}}
  // ---- he comes ----
  // post: he does not come at all. He stands at a place of his own and lets you come (posts.js).
  const come=(x,z,{post,yaw=0}={})=>{
@@ -58,15 +61,15 @@ export function bounties(land){
    const v=P.vel&&Math.hypot(P.vel.x,P.vel.z)>.5?Math.atan2(P.vel.x,P.vel.z):P.yaw
    for(const d of [24,20,28])for(const o of [0,.3,-.3,.6,-.6,1,-1]){const a=v+o,X=P.pos.x+Math.sin(a)*d,Z=P.pos.z+Math.cos(a)*d;if(x==null&&world.open(X,Z)&&E.ground(X,Z,5,2)&&Math.abs(world.height(X,Z)-P.pos.y)<2.5){x=X;z=Z}}
    if(x==null)return null}
-  const F=state.flags,n=F.bounties||0,old=(state.scarred||=[]).findIndex(b=>b.at<=(state.played||0)),b=old>=0&&(land.scarred_||Math.random()<.65)?state.scarred.splice(old,1)[0]:null,e=fight.spawn(rank(n,b),x,z,{aware:false,danger:0});e.bounty=true;e.back_=b;e.kind_=b?b.look:n;e.noCounter=true;e.draw(false);e.guard=0
-  e.damage=b=>(b?.big?1.35:1)*(.9+.05*level())+.3*danger(x,z)
+  const F=state.flags,n=F.bounties||0,old=(state.scarred||=[]).findIndex(b=>b.at<=(state.played||0)),b=old>=0&&(land.scarred_||Math.random()<.65)?state.scarred.splice(old,1)[0]:null,from=land.sender_||(still(b?.from)?b.from:!post&&!b&&hunts(land)||sender()),e=fight.spawn(rank(n,b,from),x,z,{aware:false,danger:0});e.bounty=true;e.sent=from;e.back_=b;e.kind_=b?b.look:n;e.noCounter=true;e.draw(false);e.guard=0;if(isClan(from))e.take_=1/3
+  e.damage=b=>(b?.big?1.35:1)*(.8+.045*level())+.2*danger(x,z)
   // What he carries: the next island you do not know about.
-  const id=ISLE_LETTERS.find(i=>!F['paper:'+i]&&!F['drop:'+i]);e.owner_={id:id?'(order) '+id:'bounty',key:'clear:bounty',members:[e],reward(){}}
+  const id=!land.apart&&ISLE_LETTERS.find(i=>!F['paper:'+i]&&!F['drop:'+i]);e.owner_={id:id?'(order) '+id:'bounty',key:'clear:bounty',members:[e],reward(){}}
   on={e,n,t:0,said:false,id,post}
   if(post){e.yaw=e.headYaw=e.goal=yaw;e.fadeIn=.9;watch(e)}else{walk(e);greet(e)}
   return e
  }
- const greet=e=>{hud.sin(e.back_?'He is back':'Samurai','');land.glance(e.pos,1.6)}
+ const greet=e=>{hud.sin(e.back_?'He is back':'Samurai',e.sent?word(e.sent):'');land.glance(e.pos,1.6)}
  // He stands where he is, and turns to you when you are near enough to matter.
  const watch=e=>{e.patrol=function(dt){const d=flat(P.pos.clone().sub(this.pos)),near=d.length()<26;this.locomote(dt,{dir:this.dir,speed:0,run:0,sneak:0},near?Math.atan2(d.x,d.z):this.yaw,.12)}}
  // He walks up to you, sword in its sheath, and never hurries.
@@ -74,9 +77,8 @@ export function bounties(land){
  // A man who waits at one spot and is fought exactly like a hunter. No price, no scars, no next one: own() is called when he falls.
  const wait=(x,z,o)=>{
   if(on){if(on.e.aware||on.own||duel)return null;const i=fight.enemies.indexOf(on.e);if(i>=0){on.e.remove();fight.enemies.splice(i,1)}state.flags.bountyAt=(state.played||0)+120;on=null}
-  const e=fight.spawn({...rank(0),captain:false,...o.rank,hp:o.exact||Math.round((o.rank?.hp||9)*1.8+2*level())},x,z,{aware:false,danger:0});e.bounty=e.waits_=true;e.noCounter=true;e.draw(false);e.guard=0;e.damage=()=>o.damage||.6;e.owner_={id:'waits',key:'clear:waits',members:[e],reward(){}}
+  const e=fight.spawn({...rank(0),captain:false,...o.rank,hp:o.exact||Math.round((o.rank?.hp||9)*1.3+1.4*level())},x,z,{aware:false,danger:0});e.bounty=e.waits_=true;e.noCounter=true;e.draw(false);e.guard=0;e.damage=()=>o.damage||.6;e.owner_={id:'waits',key:'clear:waits',members:[e],reward(){}}
   watch(e);land.lastcut?.arm(e,{quick:true});on={e,n:0,t:0,said:true,id:null,own:o.own};return e}
- const speak=text=>voiced(text,'Bounty Hunter')?voice({who:'Bounty Hunter',label:'Samurai',text}):Promise.resolve()
  // Which of them he is: the look he was given, or (a man who waits) the first.
  const kindOf=(e,n)=>Number.isInteger(e.kind_)?e.kind_:Number.isInteger(n)?n:0
  // ---- the two of you ----
@@ -88,7 +90,9 @@ export function bounties(land){
   const {e}=o,d=flat(e.pos.clone().sub(P.pos)).normalize(),yaw=Math.atan2(d.x,d.z)
   duel={...o,t:0,at:rnd(...BOUNTY.wait),lit:null,over:false,feint:o.n>0&&Math.random()<Math.min(.7,.25+.12*o.n)?rnd(.9,1.5):0,shake:0}
   P.release();P.poise(false);P.pressed=P.queued=null;P.draw(false);P.noDraw=true;P.locked=false;P.rooted=true;P.refuse=true;P.onRefuse=press;P.stop(.1);P.speed=0;P.goal=yaw;P.play(low)
-  const guard=o.boss?move([[900,'Idle_Loop',0,900]],{loop:true,stay:true,grip:o.boss.one?0:1,fade:.3,poise:o.boss.guard||'side',ease:.7}):guards[kindOf(e,o.n)%guards.length];if(o.boss&&e.school?.pair)guard.pair=true;duel.guard=guard;e.draw(true);e.goal=yaw+PI_;e.play(guard);e.patrol=function(dt){this.speed=0;this.goal=yaw+PI_;this.look(dt,.1);this.tick(dt)}
+  // His own stance, a different one each time.
+  const mine=!o.boss&&e.sent?ready(e,land.stance_):null
+  const guard=mine?move([[900,'Idle_Loop',0,900]],{loop:true,stay:true,grip:1,fade:.3,poise:mine,ease:.7}):o.boss?move([[900,'Idle_Loop',0,900]],{loop:true,stay:true,grip:o.boss.one?0:1,fade:.3,poise:o.boss.guard||'side',ease:.7}):guards[kindOf(e,o.n)%guards.length];if(e.school?.pair)guard.pair=true;duel.guard=guard;e.draw(true);e.goal=yaw+PI_;e.play(guard);e.patrol=function(dt){this.speed=0;this.goal=yaw+PI_;this.look(dt,.1);this.tick(dt)}
   // From the side, low, both of them in the picture and nothing else.
   const mid=P.pos.clone().lerp(e.pos,.5),f=()=>land.shot;land.shot={pitch:7,yaw:yaw*180/Math.PI+(o.boss?sideOf(yaw,mid,11):o.post?sideOf(yaw,mid,10.6):90),cut:!!o.cut,distance:10.6*(o.boss?1.12:1),ahead:[mid.x-P.pos.x,.45,mid.z-P.pos.z],at:new V(mid.x,P.pos.y+.45,mid.z),ease:.35,fog:[16,44]};duel.shot=f()
   document.body.classList.add('standoff');sfx.play('sword_draw',{at:e,volume:.6})
@@ -124,7 +128,7 @@ export function bounties(land){
   // heel in it, he bleeds meanwhile, and he is already coming round. On the road the two of you do stand there: that one he loves.
   if(B){fight.later(.17,()=>{if(P.move===through)P.reach(1.2,d,P.t,P.t+.42)});fight.later(.4,()=>{if(P.move===through)P.goal=Math.atan2(e.pos.x-P.pos.x,e.pos.z-P.pos.z)})}
   else fight.later(.3,()=>{if(e.dead!==undefined)return;P.ready();P.play(past)})
-  fight.later(B?.34:1.15,()=>{e.measured_=false;if(e.dead!==undefined)return;const at=fight.chest(e);e.hp=Math.max(.5,e.hp-(D.boss?Math.min(e.max*(D.boss.take??.325),e.hp*.5):e.max*.5));e.fx.flash.value=1;e.play(torn);if(B)e.reach(.8,d.clone().negate(),0,.3);fx.burst(at,{count:80,color:'#ff3b2e',speed:5.5,up:.8,dir:d});fx.slash(at,.9,{length:3,width:.14,color:'#ff6a50',life:.3});sfx.play('blood',{at:e});hud.boss(e,D.boss?.s)})
+  fight.later(B?.34:1.15,()=>{e.measured_=false;if(e.dead!==undefined)return;const at=fight.chest(e);e.hp=Math.max(.5,e.hp-(D.boss?Math.min(e.max*(D.boss.take??.325),e.hp*.5):e.max*(e.take_||.5)));if(!D.boss)e.hoop?.lose(land);e.fx.flash.value=1;e.play(torn);if(B)e.reach(.8,d.clone().negate(),0,.3);fx.burst(at,{count:80,color:'#ff3b2e',speed:5.5,up:.8,dir:d});fx.slash(at,.9,{length:3,width:.14,color:'#ff6a50',life:.3});sfx.play('blood',{at:e});hud.boss(e,D.boss?.s)})
   fight.later(B?.68:2.1,()=>{if(P.move===past)P.stop(.2);P.safe=B?.65:.8;if(!B||P.move===through||!P.move)P.goal=Math.atan2(e.pos.x-P.pos.x,e.pos.z-P.pos.z);end();if(e.dead===undefined)B?on_(e,D,true):stand(e)})
  }
  // Too early, or too late: the blades meet in the middle and nobody is cut.
@@ -138,12 +142,14 @@ export function bounties(land){
  }
  const stand=e=>{delete e.patrol;if(e.move)e.stop(.15);e.draw(true);e.aware=true;e.wait=.5;e.alarm=1;hud.boss(e)
   if(e.armed_)return
-  e.armed_=true;teach(e,['River','Wind','Mountain','Snake'][kindOf(e,on?.n)%4]);const l=level();heaven(e,fight);if(l>2)vanishing(e,fight,{ash:e.rank.look.body,pale:e.rank.look.trail,ring:e.rank.look.trail,first:14-l*.5,gap:[20,28],away:[1,2]});if(l>7)steps(e,fight,{first:16,gap:[24,32]})
+  e.armed_=true;if(isClan(e.sent)){ring(e,fight,level());return}
+  if(!e.style_)e.sent?ready(e,land.stance_):teach(e,['River','Wind','Mountain','Snake'][kindOf(e,on?.n)%4]);const l=level();heaven(e,fight);if(l>2)vanishing(e,fight,{ash:e.rank.look.body,pale:e.rank.look.trail,ring:e.rank.look.trail,first:14-l*.5,gap:[20,28],away:[1,2]});if(l>7)steps(e,fight,{first:16,gap:[24,32]})
   // His own art first, then the others he knows. The scars taught him one more each.
   const own=kindOf(e)%Math.min(ARTS.length,l+2),know=ARTS.slice(0,l+1+(e.back_?.scars||0)),every=l<3?4:3;let k=0;know.unshift(ARTS[own])
   e.choose=()=>{k++;if(e.due?.())return e.vanish(Math.random()<.3);if(e.walks?.())return e.stalk(l>8?2:1);if(k%every===0)return e.begin(know[(k/every-1)%know.length]());e.begin()}
-  tempo(e,fight,{haste:1.04+.028*l,strings:l<2?[1,2]:[2,3],tired:.9-.03*l,hold:[.65-.03*l,1.3-.04*l],rows:l<4?3:2,bite:.55})
-  e.worn_=.15;e.perfectWin=.24-.007*l;e.redLead=.54-.013*l;e.guardRate=.4;duelist(e,fight,{opening:false,phases:l>1,segs:l<4?3:4,allow:l<3?4:3});e.phase_=e.hp>e.max*2/3?1:e.hp>e.max/3?2:3}
+  const breath={haste:1.04+.028*l,strings:l<2?[1,2]:[2,3],tired:.9-.03*l,hold:[.65-.03*l,1.3-.04*l]};tempo(e,fight,{...breath,rows:l<4?3:2,bite:.55})
+  e.worn_=.15;e.perfectWin=blockTime('samurai',l/9);e.redLead=dashTime('samurai',l/9);e.guardRate=.4;duelist(e,fight,{opening:false,phases:l>1,segs:l<4?3:4,allow:l<3?4:3});e.phase_=e.hp>e.max*2/3?1:e.hp>e.max/3?2:3
+  if(e.sent)arm(e,fight,l,breath)}
  const end=()=>{if(land.shot===duel?.shot)land.shot=null;duel=null;star.visible=false}
  // When the Shogun is dead the land belongs to nobody, and more of them come.
  // One who stood at a place of his own does not count against those on the road: they only keep a few minutes apart.
@@ -151,11 +157,13 @@ export function bounties(land){
  // ---- his death ----
  const kill=fight.onKill;fight.onKill=e=>{kill?.(e);if(!e.bounty)return;if(e.waits_){const o=on;if(o?.e===e){on=null;o.own?.(e)}return}const F=state.flags;F.bounties=(F.bounties||0)+1;F.bountyAt=later();const c=30+10*F.bounties;state.coins+=c;hud.float('+'+c+' coins');if(!on?.id&&give('Star Iron'))hud.float('Star Iron');on=null
   // Cut down is not always dead. Only an execution is sure.
-  if(!(fight.doomed===e&&P.move===moves.execute)&&Math.random()<.35)scar(e);changed();save()}
- const scar=(e,more=0)=>{(state.scarred||=[]).push({look:e.kind_||0,scars:Math.min(3,(e.back_?.scars||0)+1+more),at:(state.played||0)+rnd(600,1300)});while(state.scarred.length>4)state.scarred.shift()}
+  if(isClan(e.sent))gone(e)
+  else if(!(fight.doomed===e&&P.move===moves.execute)&&Math.random()<.35)scar(e);changed();save()}
+ const scar=(e,more=0)=>{(state.scarred||=[]).push({look:e.kind_||0,from:e.sent,scars:Math.min(3,(e.back_?.scars||0)+1+more),at:(state.played||0)+rnd(600,1300)});while(state.scarred.length>4)state.scarred.shift()}
  const spared=(e,shamed)=>{const F=state.flags;F.bounties=(F.bounties||0)+1;F.bountyAt=later();on=null;if(!shamed||Math.random()<.7)scar(e,shamed?1:0);else (state.brokenMen||=[]).push({name:'The samurai',color:'#5a4a2a',at:0})
   if(e.owner_?.id?.startsWith('(order)'))land.paper?.(e.owner_.id.slice(8),'He drops what he carried and goes.')}
  land.bounty={clash,sideOf,come,wait,spared,scar,get on(){return on},get duel(){return duel},press,BOUNTY}
+ flames(land);rings(land)
  let look=3
  land.systems.push(dt=>{
   {const q=hud.foe;if(q?.bounty&&(q.dead!==undefined||q.kneels||P.dead||!q.aware||!fight.enemies.includes(q)||q.pos.distanceTo(P.pos)>45))hud.boss(null)}
@@ -176,13 +184,13 @@ export function bounties(land){
    if(on.post&&!on.seen&&d<25&&!e.aware){on.seen=true;greet(e)}
    if(e.aware){if(!e.armed_)stand(e);return}
    if(e.hp<e.max-.01){e.aware=true;return}
-   if(!on.said&&d<13){on.said=true;speak(LINES[on.n%LINES.length])}
+   if(!on.said&&d<13){on.said=true;const id=greeting(e);if(id)voice(id)}
    // He has stopped, and so have you, or you have walked up to him.
    // (Men who are busy with somebody else far down the road do not count: he would stand before you and nothing would happen.)
    if(d<BOUNTY.meet+.5&&!land.busy&&!land.chat&&!P.boat&&!P.dead&&!P.move&&!land.shot&&!fight.hostile.some(q=>q!==e&&q.pos.distanceTo(P.pos)<24)&&e.dead===undefined){if((on.t+=dt)>.35)start(on)}else on.t=0
    return}
   if((look-=dt)>0)return;look=3
-  const F=state.flags;if(!F.prologue||land.quiet||land.busy||land.staged||land.ambushing||P.dead||P.boat||hud.foe||land.shot)return
+  const F=state.flags;if(!F.prologue||land.quiet||land.apart||land.busy||land.staged||land.ambushing||P.dead||P.boat||hud.foe||land.shot)return
   if(F.bountyAt===undefined){F.bountyAt=(state.played||0)+BOUNTY.first;return}
   if((state.played||0)<F.bountyAt||fight.near(P.pos,40)||fight.alive.some(q=>q.pos.distanceTo(P.pos)<30)||map.where(P.pos.x,P.pos.z)||map.villageAt?.(P.pos.x,P.pos.z))return
   if(!come())F.bountyAt=(state.played||0)+25

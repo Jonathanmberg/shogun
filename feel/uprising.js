@@ -9,10 +9,10 @@ import * as THREE from 'three'
 const V=THREE.Vector3,flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 export function uprisings(land){
  const {map,fight,player:P,effects:fx}=land,E=land.encounters,woods=[]
- for(let x=60;x<map.width-60;x+=30)for(let z=60;z<map.depth-60;z+=30){const X=x+(rand(x,z,41)-.5)*20,Z=z+(rand(x,z,42)-.5)*20,t=map.type(X,Z);if(t!=='forest'&&t!=='bamboo')continue
-  const l=landAt(X,Z).id;if(l==='shogun'||!E.ground(X,Z,7,.15)||!E.clear_(X,Z,9))continue;woods.push({x:X,z:Z,land:l,k:rand(x,z,43)})}
+ for(let x=48;x<map.width-48;x+=17)for(let z=48;z<map.depth-48;z+=17){const X=x+(rand(x,z,41)-.5)*11,Z=z+(rand(x,z,42)-.5)*11,t=map.type(X,Z);if(t!=='forest'&&t!=='bamboo')continue
+  const l=landAt(X,Z).id;if(l==='shogun'||!E.ground(X,Z,7,.15)||!E.clear_(X,Z,7))continue;woods.push({x:X,z:Z,land:l,k:rand(x,z,43)})}
  woods.sort((a,b)=>a.k-b.k);const camps=[]
- for(const w of woods){if(camps.length>13)break;if(camps.some(c=>flat(c,w)<130)||E.camps.some(c=>flat(c,w)<70)||camps.filter(c=>c.land===w.land).length>3)continue;camps.push(w)}
+ for(const w of woods){if(camps.length>13)break;if(camps.some(c=>flat(c,w)<78)||E.camps.some(c=>flat(c,w)<38)||camps.filter(c=>c.land===w.land).length>3)continue;camps.push(w)}
  camps.forEach((w,i)=>{const cp={x:w.x,z:w.z,a:w.k*6.283,land:w.land,id:'wood camp '+i,gid:'wood camp '+i,n:3+(i%2),captain:rand(i,3,44)<.3};w.cp=cp;land.world.clearings.push({x:w.x,y:w.z,r:9})
   land.add(cp.id,w.x,w.z,9,c=>{E.camp(c,cp);const g=c.groups[0];if(!g)return;if(land.uprising_??Math.random()<.5)rise(c,g)})})
  const rise=(c,g)=>{

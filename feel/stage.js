@@ -5,7 +5,7 @@ import {glyphs,atlas,hero,ROWS} from './ascii.js'
 import {look} from './player.js'
 import {sets} from './sins.js'
 import {swords,magics} from './data.js'
-import {state,swordMagic,FIRST} from './state.js'
+import {state,magic,FIRST} from './state.js'
 import {sign} from './icons.js'
 import {Rehearsal} from './rehearse.js'
 import {pose as stancePose} from './stances.js'
@@ -34,7 +34,7 @@ export class Stage{
    fragmentShader:'uniform vec3 color;uniform sampler2D atlas;varying float vA,vK;void main(){vec2 u=gl_PointCoord;if(vA<.02||texture2D(atlas,vec2((vK+u.x)/16.,(1.-u.y)/'+ROWS.toFixed(1)+')).r<.35)discard;gl_FragColor=vec4(color,vA);\n#include <colorspace_fragment>\n}'})
   this.points=new THREE.Points(g,m);this.points.frustumCulled=false;this.scene.add(this.points)
  }
- dressed(a=state.armor,s=state.sword){const m=s===state.sword?swordMagic():state.onSword[s],c=m?magics[m].color:swords[s].color;return {...look,...sets[a],steel:swords[s].color,trail:c,first:s===FIRST}}
+ dressed(a=state.armor,s=state.sword){const m=s===FIRST?null:magic(),c=m?magics[m].color:swords[s].color;return {...look,...sets[a],steel:swords[s].color,trail:c,first:s===FIRST}}
  // Letters gather into you.
  open(){this.shown=0;this.gather=1;this.spin=0;this.turn=-.35;this.wear(state.armor,state.sword,true)}
  wear(a,s,quiet){

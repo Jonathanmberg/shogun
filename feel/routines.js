@@ -328,11 +328,11 @@ export function life(land){
    }
   }
   // Fade at the edge of sight, and in and out of doors. Glyphs drop away instead of a body popping.
-  const P_=P.pos
+  const P_=P.pos,edge=Math.max(34,(land.peopleFar||40)-6)
   for(const q of land.people){
    if(q.dead!==undefined)continue
    const own=q.life?q.life.gone:0;if(!q.life&&q.fx.gone.value!==(q.g_??0))continue
-   const g=Math.max(own,smooth((q.pos.distanceTo(P_)-34)/6));if(g===q.g_)continue
+   const g=Math.max(own,smooth((q.pos.distanceTo(P_)-edge)/6));if(g===q.g_)continue
    q.fx.gone.value=g;q.g_=g;const show=g<.55
    if(q.shown_!==show){q.shown_=show;for(const m of q.props)if((m.bone==='handR'&&m!==q.sword)||m===q.carried)m.visible=show&&q.shown!==false;q.root.traverse(o=>{if(o.isMesh)o.castShadow=show});for(const c of q.cloths)c.mesh.castShadow=show}
   }

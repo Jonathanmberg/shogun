@@ -94,7 +94,7 @@ export function hunted(land){
  land.hunt=hunt
  land.systems.push(dt=>{
   if(P.hooded){P.hat.rotation.x+=(.42-P.hat.rotation.x)*Math.min(1,dt*8);if(P.drawn||P.dashing>0||P.move)land.hide(false)}else if(P.hat.rotation.x>.001&&!P.dead)P.hat.rotation.x*=1-Math.min(1,dt*8)
-  if(land.quiet||land.busy||P.dead)return
+  if(land.quiet||land.apart||land.busy||P.dead)return
   const l=level();still=fight.near(P.pos,20)?0:still+dt;if(l>(f().heard||0)&&still>1.2&&!hud.foe&&!land.bounty?.duel&&!land.staged&&!land.shot&&!hud.titleBusy()){f().heard=l;const [a,b]=told[l];hud.sin(a,b);sheet?.dispose();sheet=null;save()}
   if(l<3||fight.alive.length)return
   wait-=dt;if(wait>0)return

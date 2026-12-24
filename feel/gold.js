@@ -9,6 +9,7 @@ import {startOf} from './film.js'
 import {P} from './puppet.js'
 const PI=Math.PI,L=-PI/2,R=PI/2,soldier={robe:'#555',body:'#333',accent:'#777',hat:'#555',rim:'#999',steel:'#ddd',trail:'#fff'}
 const lord={...soldier,helmet:true,crest:'#e8c878',cape:'#7b1f28',size:1.15},folk={...soldier,weapon:'none',unarmed:true,bare:true}
+export {folk,him,house,hill,banner,soldier}
 const pike={...soldier,weapon:'spear'},captain=sin=>({...sins.find(s=>s.sin===sin).look,lite:true}),him={...look,weapon:'katana',lite:true}
 const box=(w,h,d=1)=>new THREE.BoxGeometry(w,h,d)
 // A farmhouse from the side: wall, posts and a heavy straw roof. Far ones are only a shape, so nobody gets lost in front of them.

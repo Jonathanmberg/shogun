@@ -70,7 +70,7 @@ let done=false
 export function arenas(land){
  if(done)return;done=true
  // A boat lands you on the stepping-stone path, never inside the ring (plan §7).
- land.landAt={...(land.landAt||{}),'Tsukimi Islands':[148,815]}
+ land.landAt={...(land.landAt||{}),'Tsukimi Islands':[100,629]}
  const rc=sin=>{const s=sins.find(s=>s.sin===sin),A=ARENAS[sin],x=s.at[0]+A.dx,z=s.at[1]+A.dz;return {x,z,y:land.map.height(x,z)}}
  const pride=rc('Pride'),lust=rc('Lust')
  // Open sky behind the shrine: no tall trees between the terrace and the moon and mountains.

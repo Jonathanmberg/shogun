@@ -12,9 +12,11 @@ import {special,heaven} from './heaven.js'
 import {tempo} from './tempo.js'
 import {vanishing} from './vanish.js'
 import {duel} from './duel.js'
+import {blockTime,dashTime} from './fair.js'
 import {teach} from './schools.js'
 import {level} from './bounty.js'
 import {danger,lands} from './territories.js'
+import {RING} from './lonely.js'
 import {COLORS} from './points.js'
 import {CLANS} from './clanmen.js'
 import {dress} from './people.js'
@@ -51,24 +53,24 @@ wear['set:Master']=(K,f)=>{
  if(n===7){f.hat.visible=false;K.hood('#1d1b23','#ffd86a',{mantle:true});K.put('head',new THREE.SphereGeometry(.128,18,14,0,PI*2,0,PI*.5).rotateX(PI/2).scale(1,1.2,1),g('#ffd86a',.55),[0,.085,.028]);for(const s of [1,-1])K.put('head',new THREE.BoxGeometry(.045,.012,.02),g('#050505',1),[s*.05,.11,.148],[0,s*.3,0]);K.put('head',new THREE.BoxGeometry(.05,.01,.02),g('#050505',1),[0,.015,.15]);K.cuirass('#1d1b23','#ffd86a',1,1);K.sode('#1d1b23','#ffd86a',{w:.26,rows:5});K.skirt('#1d1b23','#ffd86a',7,3);air(5,()=>({color:'#ffd86a',speed:.2,up:.4,fall:-.2,life:1.2,size:.06}))}
 }
 MASTERS.forEach((m,i)=>{m.look={...m.look,lite:true,set:'Master',no:i,weapon:'katana',size:m.look.size||1.08}})
-export const masterRank=(i,n)=>{const k=1-.017*n,m=MASTERS[i];return {name:m.name,hp:Math.round(32+4.6*n),rest:[.55,1.1],pace:2.8,skilled:true,armored:true,elite:true,spirit:false,look:m.look,
+export const masterRank=(i,n)=>{const k=1-.017*n,m=MASTERS[i];return {name:m.name,hp:Math.round(31+4.2*n),rest:[.55,1.1],pace:2.8,skilled:true,armored:true,elite:true,spirit:false,look:m.look,
  patterns:[[cutA(.5*k,{next:.22}),cutB(.44*k,{next:.22}),cutA(.46*k)],[cutB(.52*k,{next:.75}),cutA(.44*k,{next:.22}),cutB(.46*k,{big:true})],[cutA(.48*k,{next:.2}),over(.72*k,{red:true,big:true})],[cutB(.52*k,{next:.3}),thrust(.68*k,{red:false,parry:true,reach:3.6})]]}}
 export function masterly(e,fight,i,n){
  const m=MASTERS[i];heaven(e,fight);if(i!==1&&i!==4)vanishing(e,fight,{ash:m.look.body,pale:m.look.trail,ring:m.look.trail,first:15,gap:[19,27],away:[1,2]})
  const know=m.arts.slice(0,2+Math.ceil(n/3));let k=0;e.choose=()=>{k++;if(e.due?.())return e.vanish(Math.random()<.3);if(k%3===0)return e.begin(A[know[(k/3-1)%know.length]]());e.begin()}
- tempo(e,fight,{haste:1.05+.025*n,strings:n<3?[1,3]:[2,3],tired:.9-.025*n,hold:[.6,1.25],rows:3,bite:.55});e.worn_=.15;e.noCounter=true;e.perfectWin=.23-.005*n;e.redLead=.52-.01*n;e.guardRate=.4
+ tempo(e,fight,{haste:1.05+.025*n,strings:n<3?[1,3]:[2,3],tired:.9-.025*n,hold:[.6,1.25],rows:3,bite:.55});e.worn_=.15;e.noCounter=true;e.perfectWin=blockTime('samurai',n/9);e.redLead=dashTime('samurai',n/9);e.guardRate=.4
  duel(e,fight,{opening:false,phases:true,segs:4,allow:4});e.phase_=e.hp>e.max*2/3?1:2}
 // The owner of a sword in the ground.
 const fallen=(n,i)=>({name:'The Sword’s Owner',hp:Math.round(8+1.6*n),rest:[.7,1.3],pace:2.6,skilled:true,armored:true,elite:true,spirit:true,patterns:[[cutA(.52,{next:.24}),cutB(.46)],[over(.76,{red:true,big:true})],[cutB(.5,{next:.7}),cutA(.44)],[thrust(.7,{red:false,parry:true,reach:3.5})]],look:{robe:'#3d5a6e',body:'#1c2c38',accent:'#9fd8ff',hat:'#2b4252',rim:'#9fd8ff',steel:'#e6f8ff',trail:'#9fd8ff',lite:true,ghost:1.05,scars:1+i%3,bare:i%3===0,hair:'#22333f'}})
 const LYING={...bow(900),segments:[[900,'Death01',2.38,2.39]],length:900,stay:true,bow:false,grip:0,fade:0}
 
 export function more(land){
- const {fight,player:P,effects:fx,hud,map}=land,E=land.encounters,B=E.build,C=land.clans,W=()=>land.world,live=()=>!!f().prologue&&!land.quiet&&!land.staged
+ const {fight,player:P,effects:fx,hud,map}=land,E=land.encounters,B=E.build,C=land.clans,W=()=>land.world,live=()=>!!f().prologue&&!land.quiet&&!land.apart&&!land.staged
  const gone=e=>{const i=fight.enemies.indexOf(e);if(i>=0){e.remove();fight.enemies.splice(i,1)}}
  const M=state=>(state.masters||=[]),beaten=i=>(state.masters||[]).includes(i),pulled=()=>state.pulled||[]
  // ---------------- where ----------------
- const spots=MASTERS.map(m=>C.find(m.land,9,60)||C.find(m.land,8,20)||C.find(m.land,6.5,8)||C.find(m.land,5,0)||C.find('cedar',8,30)),hundred=C.find('plains',14,60)||C.find('war',14,40)||C.find('blossom',13,20),blades=[]
- for(let k=0;k<3;k++)for(const l of lands){const at=C.find(l.id,4,46)||C.find(l.id,3.5,16);if(at)blades.push(at)}
+ const spots=MASTERS.map(m=>C.find(m.land,9,46)||C.find(m.land,8,18)||C.find(m.land,6.5,8)||C.find(m.land,5,0)||C.find('cedar',8,30)),hundred=RING,blades=[]
+ for(let k=0;k<3;k++)for(const l of lands){const at=C.find(l.id,4,36)||C.find(l.id,3.5,13);if(at)blades.push(at)}
  for(const s of [...spots.map(s=>s&&[...s,10]),hundred&&[...hundred,15]])if(s)W().clearings.push({x:s[0],y:s[1],r:s[2]})
  const nextMaster=()=>{const l=MASTERS.map((m,i)=>i).filter(i=>spots[i]&&!beaten(i));return l.length?l.reduce((a,b)=>danger(...spots[a])<=danger(...spots[b])?a:b):-1}
  // On the map: the next master once a Sin is dead or you have met one; the ring once you have seen it.
@@ -119,7 +121,7 @@ export function more(land){
   const was=c.onLeave;c.onLeave=()=>{was?.();stop()}
   // The war is over. It can be walked again.
   c.at(6.5,-6.5,.6).statue();c.use({dx:6.5,dz:-5.4,r:2.2,label:()=>'Walk it all again',when:()=>f().shogun==='dead'&&!on,act:async()=>{const i=await hud.ask('','Everything you own and everything you know stays with you. The dead get up again, and they are stronger.',['Walk it all again','Not yet']);if(i===0)again()}})})
- const KEEP=['skills','points','coins','bag','armor','sword','armors','swords','magics','onSword','onArmor','temper','plated','mastery','slots','hundred','journal','kills','pulled','stance','shogunLook','played'],again=()=>{
+ const KEEP=['skills','points','coins','bag','armor','sword','armors','swords','rites','bank','art','artN','temper','plated','mastery','slots','hundred','journal','kills','pulled','stance','shogunLook','played'],again=()=>{
   const k={};for(const n of KEEP)if(state[n]!==undefined)k[n]=structuredClone(state[n]);const n=(state.again||0)+1,F=Object.fromEntries(Object.entries(f()).filter(([q])=>/^(final:|cutair|rift|thing:|bound|debt|hint|stance)/.test(q)));wipe();Object.assign(state,k,{again:n});Object.assign(state.flags,F);save();land.clear();P.reset();land.refreshLook();land.begin()}
  land.more={spots,hundred,blades,again,masters:MASTERS}
  {const spawn=fight.spawn;fight.spawn=function(...a){const e=spawn.apply(this,a);const n=state.again||0;if(n&&!e.again_){e.again_=true;e.hp=e.max=Math.round(e.max*(1+.35*n)*10)/10;if(!e.rank.boss)e.haste=(e.haste||1)*(1+.05*n)}return e}}

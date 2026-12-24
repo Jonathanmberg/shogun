@@ -5,6 +5,7 @@ import {rand} from './world.js'
 import {glyphs} from './ascii.js'
 import {material,limb,merge,v} from './nature.js'
 import {landAt} from './territories.js'
+import {spared} from './lonely.js'
 const V=THREE.Vector3,PI=Math.PI,flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),BARK='#c4b5a4'
 // Dead trees with limbs that carry weight. The knots are where the ropes go.
 const KNOTS=[[[2,4.35],[1.05,4.2],[-1.75,4.75]],[[1.75,4.6],[-1.3,4.2],[-2.2,4.3]],[[2.25,4.5],[1.25,4.42],[-1.6,4.1]]]
@@ -32,12 +33,12 @@ function hanged(k){
 let kit=null
 const make=()=>kit||(kit={trees:[0,1,2].map(gallows),men:[0,1].map(hanged),mats:[['#ffffff',.034,.056,0],['#d6ccb2',.028,.044,0],['#c9b27c',.024,.04,0]].map(([c,w,h,grey])=>glyphs(new THREE.MeshStandardMaterial({color:c,roughness:1}),{cell:[w,h],space:'rest',gap:.32,grey}))})
 const ROBES=['#a8a497','#7f8288','#93836f','#6d776f','#7a4a42','#b3a98f','#6a6c70']
-export const GIBBETS={most:5,apart:230,step:5.2,rows:8}
+export const GIBBETS={most:5,apart:140,step:5.2,rows:8}
 export function gibbets(land){
  const {map,fight,scene}=land,E=land.encounters,H=(x,z)=>land.world.height(x,z),wood=(x,z)=>['forest','bamboo'].includes(map.type(x,z)),found=[]
  // Every stretch of road with wood on both sides, judged by how many trees would stand well there.
  for(const [ri,road] of map.roads.entries()){const P=road.points;for(let i=4;i<P.length-4;i+=2){const [x,z]=P[i];if(map.where(x,z)||map.villageAt?.(x,z)||landAt(x,z).id==='shogun')continue
-  if(map.sites.some(s=>Math.hypot(s.x-x,s.y-z)<s.r*1.5+34)||land.defs.some(d=>Math.hypot(d.x-x,d.z-z)<d.r+30))continue
+  if(map.sites.some(s=>Math.hypot(s.x-x,s.y-z)<s.r*1.3+26)||land.defs.some(d=>Math.hypot(d.x-x,d.z-z)<d.r+23)||!spared(x,z,18))continue
   const spots=[],at=s=>{let j=i,l=Math.abs(s);const d=Math.sign(s)||1;while(P[j+d]){const q=Math.hypot(P[j+d][0]-P[j][0],P[j+d][1]-P[j][1]);if(l<=q){const k=q?l/q:0;return [P[j][0]+(P[j+d][0]-P[j][0])*k,P[j][1]+(P[j+d][1]-P[j][1])*k,Math.atan2((P[j+d][0]-P[j][0])*d,(P[j+d][1]-P[j][1])*d)]}l-=q;j+=d}return null}
   let near=0;for(let n=0;n<GIBBETS.rows;n++){const q=at((n-(GIBBETS.rows-1)/2)*GIBBETS.step);if(!q)continue;for(const s of [-1,1]){const o=4.1+.9*rand(q[0],q[1],s+3),tx=q[0]+Math.cos(q[2])*o*s,tz=q[1]-Math.sin(q[2])*o*s;if(wood(tx+Math.cos(q[2])*5*s,tz-Math.sin(q[2])*5*s))near++
     if(!map.open(tx,tz)||map.road(tx,tz)>.45||map.height(tx,tz)<.8||map.slope(tx,tz)>.4||(map.creekAt?.(tx,tz)?.[0]??99)<4)continue

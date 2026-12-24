@@ -28,7 +28,7 @@ export function kin(land){
  const find=(R,rings,min)=>{const F=land.firstStranger;for(const r of rings)for(let k=0;k<32;k++){const q=k/32*6.283+2.2,x=aoba.x+Math.cos(q)*r,z=aoba.y+Math.sin(q)*r;if(E.ground(x,z,R,.1)&&E.clear_(x,z,R)&&(!F||Math.hypot(F[0]-x,F[1]-z)>min))return [x,z,Math.atan2(aoba.x-x,aoba.y-z)]}return null}
 
  // ================= the camp =================
- const HOME=find(9,[100,112,125,140,90,155,170],70)
+ const HOME=find(9,[78,88,98,110,70,122,134],54)
  land.kinCamp=HOME
  if(HOME){W().clearings.push({x:HOME[0],y:HOME[1],r:11});land.add('the ones you saved',HOME[0],HOME[1],10,c=>camp(c,HOME[2]))}
  function camp(c,a){

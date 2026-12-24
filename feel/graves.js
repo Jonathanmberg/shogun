@@ -27,6 +27,8 @@ function corpse(k){
 let kit=null
 const parts=()=>kit||(kit={geo:[0,1,2,3].map(corpse),cloth:glyphs(new THREE.MeshStandardMaterial({color:'#ffffff',roughness:1}),{cell:[.036,.06],space:'rest',gap:.3}),skin:glyphs(new THREE.MeshStandardMaterial({color:'#c9bfa6',roughness:1}),{cell:[.03,.048],space:'rest',gap:.35})})
 const ROBES=['#96938a','#74767a','#83735f','#667068','#6e4039','#a39a82','#66686c','#7a6a55']
+// Dead men anywhere else (hungry.js). l: where each of them lies. Gives back what has to be taken away again.
+export const strew=(scene,l)=>{const {geo,cloth,skin}=parts(),up=new V(0,1,0),out=[];for(let k=0;k<4;k++){const mine=l.filter(o=>o.k===k);if(!mine.length)continue;for(const s of [0,1]){const im=new THREE.InstancedMesh(geo[k][s],s?skin:cloth,mine.length);im.frustumCulled=false;mine.forEach((o,i)=>{im.setMatrixAt(i,new THREE.Matrix4().compose(new V(o.x,o.y,o.z),new THREE.Quaternion().setFromAxisAngle(up,o.yaw),new V(1,1,1).multiplyScalar(o.s||1)));if(!s)im.setColorAt(i,new THREE.Color(o.color))});scene.add(im);out.push(im)}}return out}
 // ---------------- what comes out ----------------
 const SHADE={robe:'#0b0d10',body:'#050607',accent:'#1c2128',hat:'#0a0b0d',rim:'#5f6f80',steel:'#cfe3f2',trail:'#9fc4e0',lite:true,bare:true,hair:'#050506'}
 const shade=big=>({name:'Shadow',hp:big?8:3,rest:big?[.7,1.3]:[.9,1.7],pace:big?2.1:2.5,skilled:big,armored:big,spirit:true,shade:true,captain:big,
@@ -62,7 +64,7 @@ export function graves(land){
    c.tick((dt)=>{
     // Cold breath lying in the pits.
     if((mist-=dt)<0){mist=.09;const p=f.pits[Math.floor(Math.random()*f.pits.length)];if(flat(p,P.pos)<34){const a=Math.random()*6.28,s=Math.random()*.9;const x=p.x+Math.cos(a)*p.rx*s,z=p.z+Math.sin(a)*p.rz*s;fx.burst(new V(x,H(x,z)+.5,z),{count:1,color:Math.random()<.5?'#5b6b68':'#48545a',speed:.3,up:.15,fall:-.03,life:5,size:.24,spread:.6})}}
-    if((cool-=dt)>0||land.quiet||land.busy||land.staged||P.dead||land.shot||!state.flags.prologue)return;cool=.5
+    if((cool-=dt)>0||land.quiet||land.apart||land.busy||land.staged||P.dead||land.shot||!state.flags.prologue)return;cool=.5
     const j=f.pits.findIndex(p=>flat(p,P.pos)<Math.max(p.rx,p.rz)+2.6);if(j<0||j===last&&tried.has(j)||fight.near(P.pos,20))return
     last=j;if(tried.has(j)||Math.random()>.45){tried.add(j);return}tried.add(j);cool=45;out(f.pits[j],c,j)})
    const out=(p,c,j)=>{const N=2+Math.floor(Math.random()*3),big=Math.random()<.22,g='shades '+f.n+' '+j;land.glance?.(new V(p.x,H(p.x,p.z),p.z),1.5);fight.shake=.05

@@ -1,27 +1,19 @@
-// The islands. An old man who teaches what nobody else can (forms.js), a woman who knows the seven magics,
+// The islands. An old man and the Lady of Seven Flames, who fight you with wood (sparring.js),
 // a ring of stones where somebody always waits, warm black water, and three bells that want to be rung in their own order.
 import * as THREE from 'three'
-import {state,has,count,give,save,changed,now} from './state.js'
-import {magics,offerings} from './data.js'
+import {state,give,save,changed,now} from './state.js'
+import {magics} from './data.js'
 import {dress} from './people.js'
 import {glyphs} from './ascii.js'
 import {solidMaterial,glow} from './structures.js'
-import {STEP} from './forms.js'
-import {RIFT} from './arts.js'
-import {PRICE} from './heads.js'
 import {ISLES} from './territories.js'
-import {LETTERS,SECOND} from './letters.js'
-import {say as voice,voiced} from './voice.js'
-import {nextMagic,done as bound} from './strength.js'
+import {LETTERS} from './letters.js'
 import {move} from './fighter.js'
+import {sparring,timber,flameOf} from './sparring.js'
 import * as sfx from './sfx.js'
 const V=THREE.Vector3,PI=Math.PI,f=()=>state.flags,flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
-export const ISLE_LETTERS=['isle_master','isle_witch','isle_ring','isle_bells','isle_spring']
+export const ISLE_LETTERS=['isle_ring','isle_bells','isle_spring']
 Object.assign(LETTERS,{
- isle_master:{color:'#e8d9a8',site:ISLES.master[0],title:'A page torn from a ledger',to:'Paid out, this month',
-  text:'Eleven men sent to the old man on the eastern island. Eleven names struck.\n\nHe is no bigger than a boy. He was sitting down when they found him. He was sitting down when they were finished.\n\nSend no more. He is not in our way. He only teaches.',sign:'the paymaster',find:'the old man',line:'Row to the island where the old man teaches'},
- isle_witch:{color:'#9ad6b4',site:ISLES.witch[0],title:'Wrapped round a finger bone',to:'You asked what it is',
-  text:'There are seven. They are not gifts. Somebody died badly in seven places, and the places did not forget.\n\nThe woman on the far southwest island knows all of them by name. She gives them out one at a time, to whoever comes by canoe.\n\nTake nothing she offers you to drink.',sign:'[no name]',find:'the woman who knows',line:'Row to the far southwest island'},
  isle_ring:{color:'#cfd4da',site:ISLES.ring[0],title:'A wager',to:'To every man with a sword',
   text:'Nine stones on the northern island, east of the mountains. Stand among them and somebody will come.\n\nHe who walks out keeps what the other carried.\n\nI have walked out four times.',sign:'[the paper is cut through, once, cleanly]',find:'the nine stones',line:'Row to the nine stones in the northeast'},
  isle_bells:{color:'#c9b27a',site:ISLES.bells[0],title:'Instructions for the bell keeper',to:'Learn this. Then burn it.',
@@ -29,96 +21,67 @@ Object.assign(LETTERS,{
  isle_spring:{color:'#a9b7bd',site:ISLES.spring[0],title:'A soldier to nobody',to:'If you are hurt,',
   text:'There is warm water on the small island in the southern sea. It is black. Do not mind that.\n\nI went in with a hole in my side. I came out without it.\n\nI did not ask where it went.',sign:'[no name]',find:'the black water',line:'Row to the warm black water in the south'}
 })
-const LADY='The Lady'
-const speak=(who,text)=>voiced(text,who)?voice({who,text}):Promise.resolve()
 export function isles(land){
  const {map,fight,player:P,effects:fx,hud}=land,W=()=>land.world,E=land.encounters
  const put=(key,r,build)=>{const [name,,x,z]=ISLES[key];W().clearings.push({x,y:z,r:r+1});land.add('isle '+key,x,z,r,build)}
  const lantern=(c,x,z)=>c.at(x,z,0).stoneLamp(true)
 
  // ================= the old man =================
- // Small, bent, older than anyone. He teaches nothing any more (the black rock does, heads.js): on his island you try out what you have,
- // on straw men, and nothing has to rest.
- const strawLook={robe:'#9c8650',body:'#8a7646',accent:'#5d4a2a',hat:'#8a7a54',rim:'#b8a36a',steel:'#9c8650',trail:'#9c8650',weapon:'none',lite:true}
- const STRAW={name:'Straw man',hp:.2,rest:[99,99],pace:0,jerks:true,patterns:[],look:strawLook}
- let school=null
- // A lesson left half way is not learned.
+ // Small, older than anyone. He teaches nothing any more (the black rock does, heads.js): he fights you with a wooden sword, the way a Sin fights.
+ // A lesson that was left half way in an old save is not learned.
  const undo=()=>{const n=f().trial;if(!n)return;delete f().trial;state.skills=state.skills.filter(s=>s!==n);state.slots=(state.slots||[]).map(s=>s===n?null:s);if(f().trialSlot){state.slots[2]=f().trialSlot;delete f().trialSlot}delete f()['slot:'+n];changed();save()}
- land.isles={get school(){return school},undo}
+ const spar=sparring(land)
+ land.isles={get school(){return spar.on},undo}
+ // A wooden sword standing in the ground, point down.
+ const stand=(c,x,z,a,k=.13)=>{const m=timber(1.06);m.rotation.set(PI/2+k,a,.5*k,'YXZ');m.position.set(c.X+x,W().height(c.X+x,c.Z+z)+.82,c.Z+z);land.scene.add(m);const was=c.onLeave;c.onLeave=()=>{was?.();land.scene.remove(m)};return m}
  put('master',10,c=>{
   const {X,Z,b}=c;undo()
   c.at(-5.2,-4.6,.75).shed(3.6,2.8,2.2,'#6d6450');c.at(-5.4,-4.4,.75).bedrolls?.(1);c.at(-1.6,-6.6,.1).spears?.(4);lantern(c,3.4,-5.8);lantern(c,-6.4,1.6)
-  E.fireAt(c,X-3.1,Z-1.6,{size:.7})
+  E.fireAt(c,X-3.6,Z-2.3,{size:.7})
   // Eleven swords in the ground, in a row. He did not keep the men.
   for(let i=0;i<11;i++){const x=-3.6+i*.72,z=7.1+.25*Math.sin(i*2.1);c.at(x,z,.2*Math.sin(i)).add(new THREE.BoxGeometry(.045,1,.02),'#aab4b8',0,.42,0,[.12*Math.sin(i*3),0,.14*Math.cos(i*2)]);b.add(new THREE.CylinderGeometry(.09,.09,.03,8),'#3d3129',0,.86,0);b.add(new THREE.CylinderGeometry(.025,.025,.26,6),'#2b2521',0,1,0)}
-  const man=c.person({name:'the old man',look:dress('old',1,{size:.66,robe:'#8f8467',body:'#4a4438',accent:'#c9c2ae',hair:'#e6e4dc'}),dx:-1.7,dz:-.6,yaw:.5,brave:true,work:'Sitting_Idle_Loop'})
-  extras(man,{staff:true,beard:true})
-  const spots=[[2.6,1.4],[4.6,-.6],[3.2,-2.6]],men=[null,null,null]
-  const straw=i=>{const [x,z]=spots[i],e=fight.spawn(STRAW,X+x,Z+z,{aware:false,danger:0,yaw:Math.atan2(P.pos.x-X-x,P.pos.z-Z-z)});e.straw_=true;e.draw(false);e.guard=0;e.keep=1.2;e.patrol=function(dt){this.speed=0;this.locomote(dt,{dir:this.dir,speed:0,run:0,sneak:0},this.goal,.2)};e.perceive_=false
-   e.onFall=()=>{men[i]=null;if(school)land.timers.push({t:2,r:()=>{if(school&&!men[i])men[i]=straw(i)}})};return e}
-  const stop=()=>{for(const e of men)if(e&&fight.enemies.includes(e)){e.remove();fight.enemies.splice(fight.enemies.indexOf(e),1)}men.fill(null)}
-  const any=()=>(state.slots||[]).some(n=>n&&(has(n)||f().rift&&n===RIFT))
-  const teach=async()=>{
-   school={n:null,hits:0,t:0,used:-9};man.work='Idle_Loop';man.stop(.4);man.lift=0;await land.after_(.6);await speak('The old man','Watch once.')
-   for(let k=0;k<3;k++)men[k]=straw(k)
-   // He shows it: one turn of the stick, and the straw man nearest him comes apart.
-   man.face0=man.goal=Math.atan2(men[2].pos.x-man.pos.x,men[2].pos.z-man.pos.z);man.work='Sword_Regular_B';man.stop(.1)
-   await land.after_(.45);const e=men[2];if(e&&e.dead===undefined){fx.slash(fight.chest(e),.2,{length:4,width:.12,color:'#f6eccb',life:.3});sfx.play('cut_deep',{at:e,volume:.6});e.die(new V(1,0,0))}
-   await land.after_(.9);man.work='Idle_FoldArms_Loop';man.stop(.3)
-  }
-  const over=()=>{school=null;stop();land.trial(null);man.work='Sitting_Idle_Loop';man.stop(.5)}
-  c.use({x:man.pos.x,z:man.pos.z,r:2.6,label:()=>school?'Stop':any()?'Train with him':'Bow to him',when:()=>school||!fight.hostile.length,
-   act:async()=>{if(school)return over();if(!f().masterMet){f().masterMet=true;changed();save()}
-    if(!any()){man.work='Yes';man.stop(.3);await speak('The old man','Not yet.');hud.toast('The black rock gives arts for heads. '+PRICE[STEP].n+' '+PRICE[STEP].many+' for '+STEP+'.');land.timers.push({t:1.6,r:()=>{man.work='Sitting_Idle_Loop';man.stop(.5)}});return}
-    land.trial('Try your arts on the straw men','Nothing has to rest here.');teach()}})
-  c.tick(dt=>{
-   if(!school)return;const p=P,T=land.tech;school.t+=dt;p.stamina=p.maxStamina
-   for(const n in T.cool)if(T.cool[n]>.8)T.cool[n]=.8
-   if(flat(p.pos,{x:X,z:Z})>19||p.dead)over()
-  })
-  const was=c.onLeave;c.onLeave=()=>{was?.();if(school){school=null;land.trial(null)}stop()}
+  // The ground you fight on, trodden bare: he sits at the edge of it.
+  const A={x:X+3,z:Z,r:6.4},seat=[X-2.2,Z-.6,1.35]
+  const look=dress('old',1,{size:.8,robe:'#8f8467',body:'#4a4438',accent:'#c9c2ae',hair:'#e6e4dc'})
+  const man=c.person({name:'the old man',look,dx:-2.2,dz:-.6,yaw:1.35,brave:true,work:'Sitting_Idle_Loop'}),{staff}=extras(man,{staff:true,beard:true})
+  // Two wooden swords beside him: one for you, one for him.
+  const stuck=[stand(c,-1.94,-.16,.4),stand(c,-2.42,.06,-.5,-.1)]
+  const h={man,staff,extras,stuck,A,seat,face:1.35,look:{...look,unarmed:false,weapon:'katana',steel:'#d9b98a',trail:'#e2cba0'}}
+  c.use({x:X-1.5,z:Z-.5,r:2.7,label:()=>'Practice with him',when:()=>!spar.on&&!fight.hostile.length,act:t=>spar.old(t,h)})
+  const was=c.onLeave;c.onLeave=()=>{spar.back();was?.()}
  })
  land.after_=t=>new Promise(r=>land.timers.push({t,r}))
  // The stick he leans on and the beard he has had for longer than you have lived. Hung on the bones like the bundles people carry.
  const wood=new THREE.MeshStandardMaterial({color:'#7a6044',roughness:1}),hairM=glyphs(new THREE.MeshStandardMaterial({color:'#e9e7df',roughness:1}),{cell:[.022,.036],space:'rest',gap:.2})
  function extras(q,{staff,beard,hair,hump}={}){
-  const hang=(m,bone,o)=>{const g=new THREE.Group();g.add(m);g.bone=bone;g.offset=new V(...o).multiplyScalar(q.size);g.scale.setScalar(q.size);m.castShadow=true;q.scene.add(g);q.props.push(g)}
-  if(staff)hang(new THREE.Mesh(new THREE.CylinderGeometry(.028,.034,1.75,7).rotateX(PI/2).translate(0,0,.28),wood),'handR',[0,0,0])
+  const out={},hang=(m,bone,o)=>{const g=new THREE.Group();g.add(m);g.bone=bone;g.offset=new V(...o).multiplyScalar(q.size);g.scale.setScalar(q.size);m.castShadow=true;q.scene.add(g);q.props.push(g);return g}
+  if(staff)out.staff=hang(new THREE.Mesh(new THREE.CylinderGeometry(.028,.034,1.75,7).rotateX(PI/2).translate(0,0,.28),wood),'handR',[0,0,0])
   if(beard)hang(new THREE.Mesh(new THREE.ConeGeometry(.095,.42,9).rotateX(PI),hairM),'head',[0,-.2,.1])
   if(hair)hang(new THREE.Mesh(new THREE.CylinderGeometry(.13,.24,.85,12,1,true),hairM),'head',[0,-.3,-.05])
   if(hump)hang(new THREE.Mesh(new THREE.SphereGeometry(.2,10,8),glyphs(new THREE.MeshStandardMaterial({color:'#2f3a38',roughness:1}),{cell:[.03,.05],space:'rest'})),'spine003',[0,.05,-.14])
+  return out
  }
 
  // ================= the woman who knows =================
- const SAYS={first:'You want to be stronger. Good. One flame at a time.',not:'You are not ready yet.',finish:'You know its name. Now finish it.',all:'All seven burn. I have nothing left to give you.'}
  const wadeIn=move([[1.1,'Walk_Loop',0,1.07]],{loop:true,stay:true,grip:0,fade:.2}),under=move([[900,'Crouch_Idle_Loop',.4,.4]],{stay:true,grip:0,fade:.6})
- const TOLD={Death:'Death hits harder than you do. It sleeps in the old castle.',Darkness:'Darkness hides you. Three lamps hold it down. Put them out.',Blood:'Blood gives back what you spill. The sea is red there.',Fear:'Fear empties a road. Listen for a bell nobody rings.',Curse:'A curse goes straight through a raised blade. Two shadows, one lantern.',Torment:'Torment lets him pay for your wounds. It grows in the thorns.',Possession:'Possession moves your arm faster than you can. The masks know how.'}
+ // The ring of stones reaches further south than the place itself: nothing grows in it.
+ W().clearings.push({x:ISLES.witch[2],y:ISLES.witch[3]+4.2,r:8.4})
  put('witch',9,c=>{
   const {X,Z,b}=c,names=Object.keys(magics)
-  c.at(0,-5.4,0).shed(4.4,3,2.3,'#3e4a44');for(const [x,z] of [[-3.8,-4.2],[3.9,-4],[-5.4,-.6],[5.5,-.2]]){c.at(x,z,x).thorns()}
+  c.at(0,-5.4,0).shed(4.4,3,2.3,'#3e4a44');for(const [x,z] of [[-3.8,-4.2],[3.9,-4],[-6.9,-2],[7,-1.7]]){c.at(x,z,x).thorns()}
   c.at(-1.6,-5.2,0).jars(4,'#3c4a44');c.at(1.5,-5.4,.3).jars(3,'#4a3d44')
   // Masks and charms hung on crooked poles. They turn when there is no wind.
-  const hung=[];for(let i=0;i<9;i++){const a=PI*.62+i*.6,x=Math.sin(a)*6.4,z=Math.cos(a)*6.4;c.at(x,z,a).post(0,0,2.3+.5*(i%3),.05,'#2f2823');b.box(.25,2.15+.5*(i%3),0,.6,.05,.05,'#2f2823')
+  const hung=[];for(let i=0;i<9;i++){const a=PI*(.66+i*.085),x=Math.sin(a)*8.1,z=Math.cos(a)*8.1;c.at(x,z,a).post(0,0,2.3+.5*(i%3),.05,'#2f2823');b.box(.25,2.15+.5*(i%3),0,.6,.05,.05,'#2f2823')
    const g=new THREE.Group(),m=new THREE.Mesh(i%3?new THREE.PlaneGeometry(.2,.62):new THREE.SphereGeometry(.17,10,8,0,PI*2,0,PI*.6).rotateX(PI/2),new THREE.MeshStandardMaterial({color:i%3?'#d8d0b4':'#b9d2ae',roughness:1,side:THREE.DoubleSide}));glyphs(m.material,{cell:[.03,.05],space:'rest'});m.position.y=-.35;g.add(m);const p=b.to(.5,0);g.position.set(p.x,W().height(p.x,p.z)+2.15+.5*(i%3),p.z);land.scene.add(g);hung.push(g)}
-  // Seven stones round her, one for each magic. They burn for the ones you have.
-  const flames=names.map((n,i)=>{const a=-1.45+i*.483,x=Math.sin(a)*3.5,z=Math.cos(a)*3.5;c.at(x,z,a).box(0,0,0,.5,.42,.5,'#5d5a55');b.round(0,0,.32);const m=new THREE.Mesh(new THREE.ConeGeometry(.12,.5,6),new THREE.MeshBasicMaterial({color:magics[n].color}));m.position.set(X+x,W().height(X+x,Z+z)+.68,Z+z);land.scene.add(m);b.lamps.push({p:new V(X+x,m.position.y,Z+z),color:state.magics.includes(n)?magics[n].color:'#4f8f78'});return {n,m,i}})
+  // Seven stones in a wide ring before her, one for each magic. They burn for the ones you have, and while you fight they are her life (sparring.js).
+  const flames=names.map((n,i)=>{const a=PI*(-.77+[3,1,5,0,6,2,4][i]*.2567),x=Math.sin(a)*6.7,z=4.2+Math.cos(a)*6.7;c.at(x,z,a).box(0,0,0,.5,.42,.5,'#5d5a55');b.round(0,0,.32);const m=new THREE.Mesh(new THREE.ConeGeometry(.12,.5,6),new THREE.MeshBasicMaterial({color:magics[n].color}));m.position.set(X+x,W().height(X+x,Z+z)+.68,Z+z);land.scene.add(m);b.lamps.push({p:new V(X+x,m.position.y,Z+z),color:state.rites.includes(n)?magics[n].color:'#4f8f78'});return {n,m,i}})
   const her=c.person({name:'the Lady of Seven Flames',look:dress('woman',2,{size:.9,robe:'#26302f',body:'#141a19',accent:'#7fc4a4',hair:'#c9cfc6',cape:'#1d2625'}),dx:0,dz:-.4,yaw:0,brave:true,work:'Sitting_Idle_Loop'});extras(her,{hair:true,hump:true})
-  let t=0;c.tick(dt=>{t+=dt;hung.forEach((g,i)=>{g.rotation.y=Math.sin(t*.5+i*1.7)*1.4;g.rotation.z=Math.sin(t*1.1+i)*.12});for(const q of flames){const on=state.magics.includes(q.n);q.m.scale.set(1,on?1+.25*Math.sin(t*9+q.i):.22,1);q.m.material.color.set(on?magics[q.n].color:'#2f3432');if(on&&Math.random()<dt*3)fx.burst(q.m.position.clone().setY(q.m.position.y+.3),{count:1,color:magics[q.n].color,speed:.2,up:.8,fall:-.5,life:1.4,size:.06})}
+  let t=0;c.tick(dt=>{t+=dt;hung.forEach((g,i)=>{g.rotation.y=Math.sin(t*.5+i*1.7)*1.4;g.rotation.z=Math.sin(t*1.1+i)*.12});for(const q of flames){const on=!q.away&&(q.on??state.rites.includes(q.n)),big=spar.on?1.5:1;q.m.scale.set(1,on?.5+.16*Math.sin(t*9+q.i):.22,1);q.m.material.color.set(on?flameOf(q.n).core:'#2f3432');if(on)fx.flame(q.m.position.clone().setY(q.m.position.y-.08),dt,{...flameOf(q.n),size:big,rate:22*big})}
    if(Math.random()<dt*2.5){const a=Math.random()*6.283;fx.burst(new V(X+Math.sin(a)*4.5,her.pos.y+.4,Z+Math.cos(a)*4.5),{count:1,color:'#7fd6ad',speed:.2,up:.5,fall:-.3,life:2.4,size:.07})}})
-  const was=c.onLeave;c.onLeave=()=>{was?.();for(const g of [...hung,...flames.map(q=>q.m)])land.scene.remove(g)}
-  // One at a time (Jonathan, 2026-12-22): she names the next only when the last one is in your steel. Until then: not yet.
-  c.use({x:her.pos.x,z:her.pos.z,r:2.6,label:()=>'Ask to be stronger',when:()=>!talking,act:async()=>{talk()}})
-  let talking=false
-  const talk=async()=>{talking=true;try{await answer()}catch(e){console.error(e)}finally{talking=false}}
-  // What the rock wants for it, and who has it.
-  const where=n=>{const it=offerings[n].item,q=SECOND[n];return count(it)?'You carry the '+it.toLowerCase()+'. Lay it on the black rock in the lake, with a sword and an armor.':'The black rock wants a '+it.toLowerCase()+'. '+(q?.find&&!/lamp/.test(q.find)&&n!=='Darkness'&&n!=='Death'?offerings[n].how+' You find the way there where '+n+' begins.':n==='Death'?'A Hollow Captain carries it, in the ruined castle.':'The dead leave it at the last of the three lamps.')+' Then lay it down with a sword and an armor.'}
-  const answer=async()=>{
-   const F=f(),n=nextMagic();if(!n)return speak(LADY,SAYS.all)
-   const again=F.lady===n;F.lady=n;F['clue:'+n]=true;const q=flames.find(q=>q.n===n);fx.burst(q.m.position.clone(),{count:again?14:50,color:magics[n].color,speed:1.6,up:1.4,fall:-.4,life:1.3,size:.09})
-   if(state.magics.includes(n)){await speak(LADY,SAYS.finish);await land.after(0,h=>h.letter('What the black rock wants',where(n)))}
-   else if(again)await speak(LADY,SAYS.not)
-   else{if(!F.ladyMet)await speak(LADY,SAYS.first);F.ladyMet=true;await speak(LADY,TOLD[n]);await land.after(0,h=>h.letter(n,'On a sword. '+magics[n].sword+'\n\nIn armor. '+magics[n].armor+'\n\n'+where(n)))}
-   land.choose?.(n);changed();save()}
+  // A wooden sword stands before her, waiting for somebody.
+  const h={her,extras,stuck:stand(c,.12,1.5,.3),flames,A:{x:X,z:Z+4.2,r:5.7},seat:[X,Z-.4,0],face:0}
+  c.use({x:X,z:Z+.4,r:2.9,label:()=>'Practice with her',when:()=>!spar.on&&!fight.hostile.length,act:t=>spar.lady(t,h)})
+  const was=c.onLeave;c.onLeave=()=>{spar.back();was?.();for(const g of [...hung,...flames.map(q=>q.m)])land.scene.remove(g)}
   // A boat back, for whoever let the ferryman bring them.
   {let p=null;for(let r=7;r<20&&!p;r++)for(let k=0;k<16&&!p;k++){const x=X+Math.sin(k*.393)*r,z=Z+Math.cos(k*.393)*r,y=map.height(x,z);if(y>-.25&&y<.25)p=[x-X,z-Z]}if(p){c.at(p[0],p[1],.4).boat();c.use({dx:p[0],dz:p[1],r:2.8,label:()=>'Take the boat',act:t=>land.dock(t)})}}
  })

@@ -28,6 +28,8 @@ export class Way{
  isles(){const {w,h,map}=this,dry=new Uint8Array(w*h);for(let j=0;j<h;j++)for(let i=0;i<w;i++)dry[j*w+i]=map.height((i+.5)*G,(j+.5)*G)>-.2?1:0
   const save_=this.kind;this.kind=dry;this.isle=this.flood(1);this.kind=save_;let big=1;for(let n=1;n<this.isle.size.length;n++)if(this.isle.size[n]>this.isle.size[big])big=n;this.main=big}
  isleAt(x,z){return this.isle.id[this.cell(x,z)]}
+ // Can you get here at all: on foot over the mainland, or from a beach where a canoe lands?
+ reach(x,z){const F=this.feet||=(()=>{const {id,size}=this.flood(1),ok=new Set(this.moor.map(m=>id[m.k]));let big=1;for(let n=1;n<size.length;n++)if(size[n]>size[big])big=n;ok.add(big);return {id,ok}})();return F.ok.has(F.id[this.cell(x,z)])}
  // Open: the mainland, an island you have walked on, or one where you found a named place (old saves).
  isleOpen(x,z){const n=this.isleAt(x,z);return !n||n===this.main||!!state.flags['isle:'+n]||this.map.sites.some(s=>state.found.includes(s.name)&&this.isleAt(s.x,s.y)===n)}
  // Number every connected piece, so islands and lakes can be told apart.
@@ -47,9 +49,10 @@ export class Way{
   }
   const near=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),take=m=>{if(this.moor.every(o=>near(o,m)>40))this.moor.push(m)}
   // The places people sail to come first.
-  for(const s of map.sites)if(['port','gate'].includes(s.icon)||['Blind Reef','Red Basin','White Bell','Split Lantern','Briar Isle','Puppet Isle','Moonwell Grotto','Empty Graves','Tide Pool'].includes(s.name)){const c=list.filter(m=>near(m,{x:s.x,z:s.y})>s.r*.5).sort((a,b)=>near(a,{x:s.x,z:s.y})-near(b,{x:s.x,z:s.y}))[0];if(c&&near(c,{x:s.x,z:s.y})<90)take(c)}
+  for(const s of map.sites)if(['port','gate','rock'].includes(s.icon)||['Blind Reef','Red Basin','White Bell','Split Lantern','Briar Isle','Puppet Isle','Moonwell Grotto','Empty Graves','Tide Pool'].includes(s.name)){const c=list.filter(m=>near(m,{x:s.x,z:s.y})>s.r*.5).sort((a,b)=>near(a,{x:s.x,z:s.y})-near(b,{x:s.x,z:s.y}))[0];if(c&&near(c,{x:s.x,z:s.y})<90)take(c)}
   const seen=new Set(this.moor.map(m=>m.land+':'+m.sea));for(const m of list)if(!seen.has(m.land+':'+m.sea)){seen.add(m.land+':'+m.sea);take(m)}
-  for(const m of list)if(this.moor.every(o=>near(o,m)>170))this.moor.push(m)
+  // Then along every coast, close enough that no beach leaves you stuck (Jonathan, 2026-12-24: "more boats around too"; 170 m apart before, on the wider map).
+  for(const m of list)if(this.moor.every(o=>near(o,m)>82))this.moor.push(m)
   this.dock=new Uint8Array(w*h);for(const m of this.moor)this.mark(m.x,m.z,1)
  }
  mark(x,z,v){const i=x/G|0,j=z/G|0;for(let b=-3;b<=3;b++)for(let a=-3;a<=3;a++){const p=i+a,q=j+b;if(p>=0&&q>=0&&p<this.w&&q<this.h)this.dock[q*this.w+p]=v}}
@@ -61,12 +64,12 @@ export class Way{
  deck(){
   if(this.deck_!==undefined)return this.deck_
   const c=(this.map.creeks||[]).find(k=>/Toll/.test(k.name))||(this.map.creeks||[])[0];if(!c?.bridges?.[0])return this.deck_=null
-  const at=c.bridges[0],r=[[882.3,551.3],[889.8,550.4]],ang=Math.atan2(-(r[1][1]-r[0][1]),r[1][0]-r[0][0]),zr=r[0][1]+(r[1][1]-r[0][1])*(at[0]-r[0][0])/(r[1][0]-r[0][0]),bx=at[0],bz=(zr+at[1])/2+.5,ca=Math.cos(ang),sa=Math.sin(ang)
+  const at=c.bridges[0],r=[[648.3,419.3],[655.8,418.4]],ang=Math.atan2(-(r[1][1]-r[0][1]),r[1][0]-r[0][0]),zr=r[0][1]+(r[1][1]-r[0][1])*(at[0]-r[0][0])/(r[1][0]-r[0][0]),bx=at[0],bz=(zr+at[1])/2+.5,ca=Math.cos(ang),sa=Math.sin(ang)
   return this.deck_={at,bx,bz,ca,sa,half:4.15,local:(x,z)=>[(x-bx)*ca-(z-bz)*sa,(x-bx)*sa+(z-bz)*ca],world:(lx,lz)=>[bx+ca*lx+sa*lz,bz-sa*lx+ca*lz]}
  }
  shut(){
   if(state.flags['sin:Greed'])return null
-  if(!this.toll){const c=(this.map.creeks||[]).find(k=>/Toll/.test(k.name))||(this.map.creeks||[])[0],at=c?.bridges?.[0]||[884,550],r=[[882.3,551.3],[889.8,550.4]],ang=Math.atan2(-(r[1][1]-r[0][1]),r[1][0]-r[0][0]),zr=r[0][1]+(r[1][1]-r[0][1])*(at[0]-r[0][0])/(r[1][0]-r[0][0]),bx=at[0],bz=(zr+at[1])/2+.5,ca=Math.cos(ang),sa=Math.sin(ang)
+  if(!this.toll){const c=(this.map.creeks||[]).find(k=>/Toll/.test(k.name))||(this.map.creeks||[])[0],at=c?.bridges?.[0]||[650,418],r=[[648.3,419.3],[655.8,418.4]],ang=Math.atan2(-(r[1][1]-r[0][1]),r[1][0]-r[0][0]),zr=r[0][1]+(r[1][1]-r[0][1])*(at[0]-r[0][0])/(r[1][0]-r[0][0]),bx=at[0],bz=(zr+at[1])/2+.5,ca=Math.cos(ang),sa=Math.sin(ang)
    this.toll=new Set();for(let j=Math.floor((bz-12)/G);j<=Math.floor((bz+12)/G);j++)for(let i=Math.floor((bx-12)/G);i<=Math.floor((bx+12)/G);i++){const dx=(i+.5)*G-bx,dz=(j+.5)*G-bz,lx=dx*ca-dz*sa,lz=dx*sa+dz*ca;if(lx>-5.8&&lx<4.6&&Math.abs(lz)<3.2)this.toll.add(j*this.w+i)}}
   return this.toll}
  find(x0,z0,x1,z1){
@@ -101,9 +104,11 @@ export class Way{
  clear(){state.way=null;this.path=null;this.hand=false;save()}
  // The tracked goal always has a line to it unless you stand at it. want() gives where it is; a point picked by hand on the map wins until reached.
  keep(p){const n=this.isleAt(p.x,p.z);if(n&&n!==this.main&&!state.flags['isle:'+n])state.flags['isle:'+n]=true
-  const t=this.want?.();if(!t)return;const far=Math.hypot(p.x-t[0],p.z-t[1])>12,w=state.way
+  const t=this.want?.();if(!t){if(state.way&&!this.hand)this.clear();return}const far=Math.hypot(p.x-t[0],p.z-t[1])>12,w=state.way
   if(!w){if(far&&this.set(...t))this.plan(p);return}
   if(!this.hand&&Math.hypot(w[0]-t[0],w[1]-t[1])>8&&this.set(...t))this.plan(p)}
+ // Something was pressed on the map: the wind turns at once.
+ follow(p){this.hand=false;const t=this.want?.();if(t&&Math.hypot(p.x-t[0],p.z-t[1])>12&&this.set(...t))this.plan(p);else if(!t)this.clear()}
  plan(p){if(!state.way)return this.path=null;this.path=this.find(p.x,p.z,...state.way);this.at=0;this.lost=!this.path;return this.path}
  // The way is shown by the wind: every second or two a short gust of pale strokes rushes low along the next stretch of the path, and the grass leans with it.
  // Nothing stays on the ground between gusts. Each stroke is a ribbon of small letters ('-', '~', '`', ',') turned along the way it blows.

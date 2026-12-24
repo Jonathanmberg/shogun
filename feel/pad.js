@@ -7,6 +7,7 @@
 // □ cut, ✕ dash, △ block (hold: raise the stance), ○ finish him, R2 use and talk, L2 a man on his knees, L2 + □ the dash attack ("must be something like
 // l2 + square"), L1 sword magic, R1 change stance (hold: hide your face), R3 crouch, L3 eagle eye, d-pad ← ↑ → the three arts, ↓ what you carry, touchpad map, Options menu.
 import {K,device,setFamily,onPad,padName,name as keyName} from './keys.js'
+import {PADCAM} from './cam.js'
 
 const DZ=.15,TRIG_ON=.2,TRIG_OFF=.12,HOLD=.45,REPEAT0=.34,REPEAT=.085
 // Standard mapping button numbers.
@@ -22,6 +23,22 @@ export const pad={x:0,y:0,tilt:0,rx:0,ry:0,index:-1,id:'',connected:false,auto:t
 
 // Radial deadzone, rescaled so the stick starts from zero at the edge of the deadzone (no jump), with a gentle curve.
 export function dead(x,y,dz=DZ){const m=Math.hypot(x,y);if(m<=dz)return [0,0,0];const k=Math.min(1,(m-dz)/(1-dz));return [x/m*k,y/m*k,k]}
+// A real stick is not a perfect one. It rests a little beside the middle (more so when it is worn), and when you let go of it, it springs past the middle for a
+// moment, which would be a push the other way. Each stick gets one of these: raw in, honest out.
+export function stick(){
+ let cx=0,cy=0,rx=0,ry=0,rest=0,px=0,py=0,pt=9
+ return {
+  get at(){return [cx,cy]},
+  read(x,y,dt){
+   // It has not moved at all for a while, close to the middle: nobody is holding it. That is its middle from now on. (Sooner when that is nearer to a true zero.)
+   if(Math.abs(x-rx)>.013||Math.abs(y-ry)>.013){rx=x;ry=y;rest=0}else{const m=Math.hypot(rx,ry);if((rest+=dt)>(m<Math.hypot(cx,cy)?.35:1.4)&&m<.21){const k=Math.min(1,dt*6);cx+=(rx-cx)*k;cy+=(ry-cy)*k}}
+   let a=x-cx,b=y-cy;const m=Math.hypot(a,b)
+   // Far over a moment ago, and now a little to the other side: it is springing back.
+   pt+=dt;if(m>.55){px=a/m;py=b/m;pt=0}else if(pt<.14&&m<.45&&a*px+b*py<0)a=b=0
+   return [a,b]
+  }}
+}
+let LEFT=stick(),RIGHT=stick()
 export function family(id=''){
  if(/045e|xbox|xinput/i.test(id))return 'xbox'
  if(/054c|dualsense|dualshock|wireless controller|playstation|ps[345]/i.test(id))return 'ps'
@@ -69,7 +86,7 @@ function gameButton(i){
  // Two men talking before they fight (stare.js): ✕ ends it as the cut does.
  if(f?.land?.stare?.on&&i===B.cross)return {start(){mouse('mousedown',0)},up(){mouse('mouseup',0)}}
  // A talk you can walk out of: the d-pad picks, ✕ takes it or goes on, the stick still walks.
- if(hud?.free&&hud.next){if(i===B.cross)return once('Enter');if(hud.choices&&(i===B.up||i===B.down))return once(i===B.up?'ArrowUp':'ArrowDown')}
+ if(hud?.free&&hud.next){if(i===B.cross)return once('Enter');if(i===B.circle&&hud.choices&&hud.outs)return once('Escape');if(hud.choices&&(i===B.up||i===B.down))return once(i===B.up?'ArrowUp':'ArrowDown')}
  // The two answers over a man on his knees: their own buttons work at once. ✕ is a dash until the d-pad has picked one, so nobody answers by dashing.
  if(!vis('#mercy'))picked=false
  else if(i===B.up||i===B.down)return {start(){picked=true;tap(i===B.up?'ArrowUp':'ArrowDown')}}
@@ -86,10 +103,10 @@ function gameButton(i){
   case B.right:return plain(K.tech3)
   // L2 + □: past him with the blade out, standing or crouched.
   case B.square:return trigger&&f?.player?{start(){joined=true;const p=f.player;p.low=true;try{mouse('mousedown',0)}finally{p.low=false}mouse('mouseup',0)}}:{start(){mouse('mousedown',0)},up(){mouse('mouseup',0)}}
-  // △: block at once; still held after a moment, the sword rises (the right mouse button's stance). Letting go then is not a second block.
-  case B.triangle:return {start(){key('keydown',K.block)},held(dt,t){if(!this.poised&&t>.18){this.poised=true;mouse('mousedown',2)}},up(){if(this.poised){const p=window.feel?.player;if(p&&p.poisedAt<.18)p.poisedAt=.18;mouse('mouseup',2)}key('keyup',K.block)}}
+  // △ only blocks. L1 held raises the sword (the right mouse button's stance), and □ then is the stance cut. A short press of L1 is not a block.
+  case B.triangle:return {start(){key('keydown',K.block)},up(){key('keyup',K.block)}}
+  case B.l1:return {start(){mouse('mousedown',2)},up(){const p=window.feel?.player;if(p&&p.poisedAt<.18)p.poisedAt=.18;mouse('mouseup',2)}}
   case B.r1:return tapHold(()=>tap(K.stance),()=>tap(K.hide))
-  case B.l1:return tapHold(()=>tap(K.magic),()=>tap(K.magic,{shift:true}))
   case B.down:return tapHold(()=>tap(K.item),()=>{dispatchEvent(new WheelEvent('wheel',{deltaY:100}));this_repeat(B.down)})
   case B.share:case B.touch:return tapHold(()=>tap(K.map),()=>tap(K.camera))
   case B.options:return tapHold(()=>tap(K.menu),()=>tap('Escape'))
@@ -197,12 +214,13 @@ export function poll(dt=1/60){
  const pads=list()
  if(!pads.length){if(pad.connected)gone();return}
  if(!pad.connected){pad.connected=true;if(pad.lost)found()}
- // Whichever pad was used last. A pad that only rests does not take over.
+ // Whichever pad was used last. A pad that only rests does not take over, and neither does a second one while this one is in use
+ // (a computer can list the same pad twice, and then the game would go back and forth between them).
  let g=pads.find(p=>p.index===pad.index)||pads[0]
- for(const p of pads)if(p!==g&&active(p)){g=p;break}
- if(g.index!==pad.index){if(pad.index>=0)releaseAll();pad.index=g.index}
+ if(!active(g))for(const p of pads)if(p!==g&&active(p)){g=p;break}
+ if(g.index!==pad.index){if(pad.index>=0)releaseAll();pad.index=g.index;LEFT=stick();RIGHT=stick()}
  pad.id=g.id
- const ax=g.axes||[],bt=g.buttons||[],[lx,ly,lt]=dead(ax[0]||0,ax[1]||0),[rx,ry,rt]=dead(ax[2]||0,ax[3]||0)
+ const ax=g.axes||[],bt=g.buttons||[],[lx,ly,lt]=dead(...LEFT.read(ax[0]||0,ax[1]||0,dt)),[rx,ry,rt]=dead(...RIGHT.read(ax[2]||0,ax[3]||0,dt))
  const pressed=i=>{const b=bt[i];if(!b)return false;const v=typeof b==='object'?b.value??(b.pressed?1:0):b,was=down.has(i);if(i===B.l2||i===B.r2)return v>(was?TRIG_OFF:TRIG_ON);return typeof b==='object'?!!b.pressed||v>.5:v>.5}
  if(behind){
   if(!document.hasFocus()){if(down.size||stickDir)letGo();halt();return}
@@ -233,18 +251,19 @@ export function poll(dt=1/60){
  const dpx=(pressed(B.right)?1:0)-(pressed(B.left)?1:0),dpy=(pressed(B.down)?1:0)-(pressed(B.up)?1:0)
  if(m==='game'){
   uiDir=null;pad.x=lx;pad.y=ly;pad.tilt=lt;setStick(lt?{x:lx,y:ly}:null)
-  // the right stick turns the camera: a curve for fine aim, a little acceleration when held over.
+  // the right stick turns the camera: gentle near the middle, a little faster when you keep it all the way over (cam.js gives it weight).
   pad.rx=rx;pad.ry=ry
-  if(rt>0&&f?.cam?.want){
-   turnT=rt>.85?Math.min(1,turnT+dt/.35):Math.max(0,turnT-dt*3)
-   const s=2**((padOpts.look-.5)*2),curve=rt*(.55+.45*rt),yaw=2.6*s*curve*(1+.45*turnT),pitch=1.3*s*curve
-   f.cam.padTurn(rx/rt*yaw*dt,(padOpts.invert?-ry:ry)/rt*pitch*dt)
-  }else turnT=0
+  if(f?.cam?.want){
+   turnT=rt>.9?Math.min(PADCAM.after+.5,turnT+dt):Math.max(0,turnT-dt*3)
+   // A thumb never goes straight across: a little up or down on a long way round is not meant.
+   const s=2**((padOpts.look-.5)*2)*(.4+.6*rt),lean=(v,o)=>Math.sign(v)*Math.max(0,Math.abs(v)-.2*Math.abs(o))/(1-.2*Math.min(1,Math.abs(o))),held=Math.max(0,turnT-PADCAM.after)/.5
+   f.cam.padLook(lean(rx,ry)*PADCAM.yaw*s*(1+PADCAM.more*held),lean(padOpts.invert?-ry:ry,rx)*PADCAM.pitch*s,dt)
+  }else{turnT=0;f?.cam?.padStop()}
  }else{
-  if(stickDir)setStick(null);pad.x=pad.y=pad.tilt=pad.rx=pad.ry=0
+  if(stickDir)setStick(null);pad.x=pad.y=pad.tilt=pad.rx=pad.ry=0;f?.cam?.padStop?.()
   const menu=f?.menu,reading=!!f?.land?.reading,chart=menu?.open&&menu.tab===1&&!reading?menu.chart:null,trig=i=>{const b=bt[i];return typeof b==='object'?b?.value||0:b||0}
-  // The map: the stick moves the cross, and the triggers bring it closer as hard as you press.
-  if(chart){uiDir=null;if(lt)chart.glide(lx,ly,dt);else chart.settle(dt);const z=trig(B.r2)-trig(B.l2);if(Math.abs(z)>.06)chart.zoom(Math.exp(z*2.1*dt),chart.cross||undefined)}
+  // The map: the left stick moves the cross, the right one the sheet under it, and the triggers bring it closer as hard as you press (chart.js).
+  if(chart){uiDir=null;chart.drive(lx,ly,rx,ry,trig(B.r2)-trig(B.l2),dt)}
   // Nothing to walk through while a picture is up or a letter is open (there both sticks turn the sheet).
   else if(f?.film?.on||vis('#strike')||reading)uiDir=null
   else{const nx=dpx||(Math.abs(lx)>.5?Math.sign(lx):0),ny=dpy||(Math.abs(ly)>.5?Math.sign(ly):0);uiNav(nx,ny,dt)}
@@ -254,12 +273,13 @@ export function poll(dt=1/60){
  }
  if(f?.cam)f.cam.pad=onPad()
 }
-function active(g){const a=g.axes||[];return (g.buttons||[]).some(b=>b?.pressed)||dead(a[0]||0,a[1]||0)[2]>0||dead(a[2]||0,a[3]||0)[2]>0}
+// Somebody is really playing with it: a button, or a stick well out of the middle (one that is worn never counts).
+function active(g){const a=g.axes||[];return (g.buttons||[]).some(b=>b?.pressed)||Math.hypot(a[0]||0,a[1]||0)>.35||Math.hypot(a[2]||0,a[3]||0)>.35}
 
 // While the pad plays: no mouse pointer, and body classes for the pad's look (style below).
 function look(){const p=onPad();if(window.feel?.cam)window.feel.cam.pad=p;document.body.classList.toggle('pad',p);document.body.classList.toggle('pad-ps',device.family==='ps');document.body.classList.toggle('pad-xbox',device.family==='xbox')
  const u=document.querySelector('#use b');if(u)u.textContent=p?padName('interact'):labelOf('interact')
- const w=document.querySelector('#power b');if(w)w.textContent=p?padName('magic'):labelOf('magic')}
+}
 const labelOf=keyName
 setTimeout(look)
 addEventListener('padfamily',()=>{look();const f=window.feel,m=f?.menu;if(m?.open)m.draw();try{f?.land?.tech?.draw()}catch{};if(f?.hud?.hintRaw&&!document.querySelector('#hint').hidden)f.hud.hint(f.hud.hintRaw);if(f?.pause?.open&&/controls|how/.test(f.pause.page.className))f.pause.show(f.pause.page.className)})

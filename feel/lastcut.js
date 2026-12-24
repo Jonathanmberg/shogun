@@ -64,6 +64,10 @@ const WAYS={
  across:{see:1,brush:.6,spray:[{fan:[2.6,1.3],from:[.35,-.1],speed:[2,7],n:140},{fan:[.7,.1],from:[.1,-.3],speed:[2,7],n:110}],at:.66,red:.86,gap:2.2,step:4.25,from:.54,to:.8,side:.5,after:'past',
   you:[[.32,S([.27,-.56,.08],[.3,-.4,-.87],{turn:.75,lean:.18,drop:.22,lead:'L',len:.5}),'out'],[.56,S([.31,-.58,.0],[.32,-.44,-.84],{turn:.92,lean:.28,drop:.29,lead:'L',len:.56})],[.66,S([.01,-.34,.6],[.55,-.08,.83],{turn:.12,lean:.34,len:.72,drop:.3}),'in'],[.77,S([-.35,.0,.6],[-.3,.46,.84],{turn:-.42,lean:.34,len:.86,drop:.38,left:[.34,-.6,-.34]}),'out'],[1.2,S([-.39,.03,.57],[-.34,.52,.78],{turn:-.47,lean:.36,len:.86,drop:.4,left:[.36,-.62,-.38]})]],
   him:g=>[[.32,g,'out'],[.64,more(g,{lean:(g.lean||0)+.06})],[.74,more(g,{lean:.14,hand:[g.hand[0],g.hand[1]-.1,g.hand[2]+.16]}),'in'],[.84,S([-.34,-.1,.34],[-.4,.86,.3],{lean:-.1,drop:.08,turn:.24,len:.42,left:[.3,-.44,.22]}),'out'],[1.2,S([-.38,-.2,.3],[-.5,.78,.3],{lean:-.2,drop:.1,turn:.3,len:.42,left:[.3,-.5,.2]})]]},
+ // In under his raised sword, flat across the stomach, out behind him. It is still up there when he comes apart (circle.js).
+ under:{see:1,brush:.55,waist:true,spray:[{fan:[2.9,2],from:[.12,-.16],speed:[2,6.5],n:130},{fan:[.65,-.05],from:[.12,-.2],speed:[3,10],n:190,wide:.7}],at:.6,red:.82,gap:2.5,step:4.35,from:.45,to:.78,side:.34,after:'past',
+  you:[[.28,S([.27,-.5,.05],[.46,-.08,-.88],{turn:.84,lean:.42,drop:.34,lead:'L',len:.62}),'out'],[.47,S([.29,-.43,.01],[.44,-.02,-.9],{turn:.98,lean:.54,drop:.5,lead:'L',len:.72})],[.6,S([.0,-.06,.6],[.56,.06,.83],{turn:.12,lean:.52,len:.84,drop:.52}),'in'],[.72,S([-.44,-.02,.44],[-.8,.12,.58],{turn:-.52,lean:.47,len:.95,drop:.55,left:[.42,-.5,-.38]}),'out'],[1.2,S([-.48,.0,.4],[-.84,.14,.52],{turn:-.57,lean:.45,len:.95,drop:.56,left:[.44,-.52,-.42]})]],
+  him:g=>{const h=POSE.ringhigh||g;return [[.24,h,'out'],[.5,more(h,{lean:(h.lean||0)-.1,hand:[h.hand[0],h.hand[1]+.05,h.hand[2]-.04]})],[.66,more(h,{lean:.0}),'in'],[.8,more(h,{lean:.07,drop:(h.drop||0)+.03}),'out'],[1.2,more(h,{lean:.1,drop:(h.drop||0)+.05})]]}},
  // Flat, from the right, at the height of his neck. Only for the ones who are nothing but men: what he was wearing on his head goes with it.
  neck:{brush:.5,head:true,spray:[{fan:[1.9,1.2],from:[.34,.3],speed:[2.5,7.5],n:170,wide:.5},{fan:[.7,.2],from:[.3,.26],speed:[2,7],n:90,wide:.8}],at:.74,red:.85,gap:1.45,step:.62,side:.34,after:'behind',
   you:z=>{const h=.3*(z-1);return [[.34,S([-.36,.12+h,-.06],[-.52,.42,-.74],{turn:-.72,lean:-.04,drop:.12,lead:'L',len:.48}),'out'],[.64,S([-.42,.14+h,-.16],[-.5,.3,-.82],{turn:-.98,lean:-.02,drop:.18,lead:'L',len:.52})],[.74,S([.0,.07+h,.62],[.42,.03,.9],{turn:.1,lean:.16,len:.6,drop:.2}),'in'],[.83,S([.14,.1+h,.66],[.5,.12,.86],{turn:.34,lean:.26,len:.72,drop:.27,left:[.34,-.5,-.3]}),'out'],[1.2,S([.18,.12+h,.64],[.58,.16,.8],{turn:.42,lean:.29,len:.72,drop:.3,left:[.36,-.54,-.34]})]]},
@@ -154,6 +158,8 @@ export function lastcuts(land){
   say('cut_deep',{volume:1});say('blood',{delay:.05,volume:.8});if(w===WAYS.through)say('stab_in',{volume:.7});fight.shake=.16
   const n0=fx.blood.n;for(const o of w.spray)spray(at,f,r,z,o)
   if(w.head){q.headless=true;fight.gore.quiet=true;fx.blood.fine=.5;fight.gore.apart(e,'head',P.pos,1)}
+  // In two. What was above it goes over the way he was looking, the sword still in both hands.
+  if(w.waist){q.headless=true;e.severs=true;fight.gore.quiet=true;fx.blood.fine=.5;fight.gore.apart(e,'waist',P.pos,1);const g=fight.gore.list.at(-1);if(g?.e===e){q.half=g;g.v.copy(f).multiplyScalar(-1.25).setY(1.2);g.axis.set(-f.z,0,f.x)}}
   if(w.push)e.reach(w.push,f,e.t,e.t+.2)
   while(P.t<w.red){brush.write(P.trail.list,w.brush);yield}
   P.trail.list.length=0
@@ -176,6 +182,8 @@ export function lastcuts(land){
   const D=f.clone(),near=back?null:P.pos.clone(),yaw=s.a
   if(!back){const e2=near.clone().addScaledVector(D,2.35+.5*z).addScaledVector(r,-s.side*.35);put(e,e2.x,e2.z,yaw+.18*s.side);put(P,near.x,near.z,yaw)}
   else{const p2=P.pos.clone();put(P,p2.x,p2.z,yaw);const e2=p2.clone().addScaledVector(D,-(2.2+.45*z)).addScaledVector(r,-s.side*.4);put(e,e2.x,e2.z,yaw+PI-.16*s.side)}
+  // The legs still stand. The rest of him lies in front of them.
+  if(q.half){const g=q.half,x=e.pos.x-D.x*1.0,y=e.pos.z-D.z*1.0;g.p.set(x,ground(x,y)+.2*z,y);g.v.set(0,0,0);g.q.setFromAxisAngle(g.axis,1.5);g.turned=1.52;g.rest=g.hit=true;for(const c of g.t.cloths)c.first=true}
   const from=mine[mine.length-1][1];P.play(film([[0,from],...rises(from)],{fade:0}));e.play(film(stands(pair,q.headless),{fade:0,pair,grip:0}));e.from_=null;fight.gore.quiet=false
   // Over your shoulder at him; or into your face, with him behind you.
   const c=P.pos.clone().lerp(e.pos,.42),y0=back?yaw+s.side*.62:yaw+PI-s.side*.5,alt=back?yaw-s.side*.62:yaw+PI+s.side*.5,pick=blind(P.pos,y0,4.6,yaw,[0,back?-2.6:2.6])<=blind(P.pos,alt,4.6,yaw,[0,back?-2.6:2.6])?y0:alt
@@ -215,7 +223,7 @@ export function lastcuts(land){
   // Nobody else has a part in this.
   for(const x of [...fight.enemies])if(x!==e&&x.dead===undefined&&!x.ally&&x.pos.distanceTo(P.pos)<22&&(x.fake||x.group==='dead'||x.aware)){if(x.fake||x.group==='dead'){x.remove();fight.enemies.splice(fight.enemies.indexOf(x),1)}else{x.stop?.(.1);x.pattern=null;x.wait=6}}
   // A way that needs a neck is only for somebody who has one to lose. Without a name it is never the same one twice in a row.
-  const can=k=>!WAYS[k].head||fight.gore.can(e),list=Object.keys(WAYS).filter(k=>can(k)&&k!==lately),way=lately=WAYS[o.way]&&can(o.way)?o.way:list[Math.floor(Math.random()*list.length)]
+  const can=k=>!WAYS[k].head||fight.gore.can(e),list=Object.keys(WAYS).filter(k=>can(k)&&k!==lately&&!WAYS[k].waist),way=lately=WAYS[o.way]&&can(o.way)?o.way:list[Math.floor(Math.random()*list.length)]
   on={e,w:WAYS[way],way,words:o.words,quick:o.quick,then:o.then,args,die,t:0,hand:Math.random()<.5?1:-1};on.it=scene(on)}
  let lately=null
  // From now on whatever kills him ends like this. Too far, in a boat, in the middle of another scene: he just dies.
@@ -281,7 +289,8 @@ export function lastcuts(land){
  let lost=null
  const FALL={black:.15,hang:1.05,let:.5},THROWN=(o={})=>S([-.52,.02,-.08],[-.82,.36,-.3],{lean:-.4,drop:.1,turn:.34,len:.46,left:[.46,.04,.04],...o})
  const fall=e=>{
-  if(lost||on||!land.lens?.last||land.film?.on||land.quiet)return
+  // (Not where a mission holds the camera: there you fall in its own picture.)
+  if(lost||on||!land.lens?.last||land.film?.on||land.quiet||land.tale?.on?.shot_)return
   if(short)shut(short)
   shutEye();const him=e?.pos&&there(e)&&e.pos.distanceTo(P.pos)<6.5?e:null,z=him?.size||1,f=flat(P.pos).sub(flat(e?.pos||P.pos));if(f.lengthSq()<1e-3)f.set(-Math.sin(P.yaw),0,-Math.cos(P.yaw));f.normalize()
   const r=new V(f.z,0,-f.x),m=him?P.pos.clone().lerp(him.pos,.45):P.pos.clone().addScaledVector(f,-.5);m.y=ground(m.x,m.z)

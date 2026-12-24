@@ -15,7 +15,8 @@ function slice(f,n,w,m){
 const whole=f=>{f.fx.cut.value.set(0,0,0,-1);f.fx.wcut.value.set(0,0,0,-1)}
 export class Gore{
  constructor(fight){this.fight=fight;this.list=[]}
- can(e){const r=e.rank;return !(r.boss||r.ghost||r.spirit||r.wet||r.jerks)&&!e.fake}
+ // severs: somebody nothing else could cut (circle.js).
+ can(e){const r=e.rank;return e.severs||!(r.boss||r.ghost||r.spirit||r.wet||r.jerks)&&!e.fake}
  // The other half: the same man, posed the same, drawn by itself.
  twin(e){
   const t=new Fighter(e.scene,e.kit,e.look_);t.draw(e.drawn);t.trail.mesh.visible=false;t.bones_=bonesOf(t.root);e.bones_||=bonesOf(e.root)

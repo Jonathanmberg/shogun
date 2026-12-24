@@ -3,7 +3,7 @@
 // and how many you have, and it stays open until you are done. Every other trader in the game (land.shop) uses the same list.
 import * as THREE from 'three'
 import {items} from './data.js'
-import {state,give,count,price,save,changed} from './state.js'
+import {state,give,laden,count,price,save,changed} from './state.js'
 import {picture} from './icons.js'
 import {glyphs} from './ascii.js'
 import * as sfx from './sfx.js'
@@ -25,11 +25,14 @@ export function shops(land){
  land.shop=async(v,stock)=>{
   const list=stock.filter(i=>items[i]);let at=0
   for(;;){
-   const wait=hud.ask('Shop',state.coins+' coins',[...list,'Leave · '+state.coins+' coins']),T=document.querySelector('#talk');T.classList.add('shop')
+   const wait=hud.ask('Shop',state.coins+' coins',[...list,'Leave · '+state.coins+' coins']),T=document.querySelector('#talk')
+   // You walked away while he was still talking: there is nothing to choose from.
+   if(!hud.choices)return
+   T.classList.add('shop')
    list.forEach((n,i)=>{const o=hud.choices[i],p=price(n,v),t=el('div'),m=el('em',p+' coins');t.append(el('b',n),el('small',items[n].text));m.append(el('small','you have '+count(n)));o.replaceChildren(picture('item',n),t,m);o.classList.toggle('dear',p>state.coins)})
    hud.select(at);const i=await wait;T.classList.remove('shop');if(i===undefined||i>=list.length)return;at=i;const n=list[i],p=price(n,v)
    if(state.coins<p){hud.toast('Not enough coins.');sfx.play('ui_close');continue}
-   if(!give(n)){hud.toast('Your satchel is full.');continue}
+   if(!give(n)){hud.toast(laden(n)?'You cannot carry more of those.':'Your satchel is full.');continue}
    state.coins-=p;sfx.play('coins',{volume:.7});hud.float(n);changed();save()
   }
  }

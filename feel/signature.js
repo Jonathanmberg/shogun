@@ -9,22 +9,24 @@
 //  Sōen    the dark       no light, no sound, one glint, one line (the last one red)
 //  Ayame   the lanterns   a ring of lights; she cuts them out one by one and each cut comes at you (the last one red)
 //  First    the dead       their swords stand up behind him in a fan and come one by one; the rest go into his own (red)
-//  Masanori the long cut  a blade as long as a house (pale: block, red: dash), and at the end the ground in two
+//  Masanori the sign      he writes it into the air: man, great, heaven, one stroke more in each part. Then every stroke comes as a cut (the last one red), and he comes behind it
 import * as THREE from 'three'
 import {Enemy,blows,parried} from './enemy.js'
 import {Fighter} from './fighter.js'
 import {special,RED} from './heaven.js'
 import {moves} from './player.js'
-import {S,CUT,dressed,teach} from './schools.js'
+import {S,CUT,teach} from './schools.js'
 import {POSE,pose} from './stances.js'
 import * as sfx from './sfx.js'
-import {crescent,firewall,Coins,Quake,lantern,LongBlade,Streaks,Blades,rent} from './bigfx.js'
+import {crescent,firewall,Coins,Quake,lantern,Sign,Streaks,Blades} from './bigfx.js'
 const V=THREE.Vector3,PI=Math.PI,TAU=PI*2,rnd=(a,b)=>a+(b-a)*Math.random(),ease=u=>{u=Math.max(0,Math.min(1,u));return u*u*(3-2*u)}
 // A block counts this long before it lands, a dash this long, and a slip through a red one opens this early.
-const BLOCK=.45,DASH=.42,SLIP=.52
+const BLOCK=.52,DASH=.5,SLIP=.62
+// The whole attack runs this much slower than it was made (Jonathan, 2026-12-24: more time to see it coming).
+const TIME=.9
 // ---- pictures (schools.js S: hand and blade from the head, x his left, y up, d forward) ----
 const big={wide:.42,len:.6},W=(a,b,o)=>S(a,b,{wide:.42,len:.54,...o})
-const PIC={
+export const PIC={
  // Genzō: his empty hand comes up, and the money comes with it.
  ask0:S([-.3,-.2,.2],[-.05,.5,-.88],{drop:.24,turn:-.1,lean:.22,len:.36,left:[.3,-.86,.4]}),
  ask1:S([-.3,-.15,.16],[-.05,.5,-.88],{drop:.03,turn:-.25,lean:-.08,len:.36,left:[.46,-.08,.5]}),
@@ -46,24 +48,16 @@ const PIC={
  // The First Shogun: the point in the ground, both hands on the end of it. He does not have to move.
  stand:S([-.05,-.52,.4],[.0,-1,.1],{drop:.03,turn:-.04,lean:.04,len:.2,wide:.2}),
  pull:S([-.4,-.3,-.06],[-.4,.35,-.85],{drop:.2,turn:-.7,lean:.04,lead:'L',len:.56,wide:.26}),
- // Masanori: straight up, and nothing in him that is not needed.
- raise0:S([-.05,-.44,.4],[0,.3,1],{drop:.1,turn:-.08,len:.34,wide:.12}),
- raise1:S([-.05,.44,.05],[0,1,-.03],{drop:.02,turn:-.06,lean:-.05,len:.38,wide:.14})}
-// The cuts of a blade as long as a house: it has to come round level, or the point is in the ground or in the sky.
-const L_=(a,b,o)=>S(a,b,{len:.64,...o}),LONG={
- flat:[L_([-.5,-.34,-.06],[-.93,.1,-.36],{turn:-.9,lead:'L',drop:.22}),L_([-.04,-.4,.54],[0,-.02,1],{drop:.28,lean:.12}),L_([.44,-.38,.14],[.97,.03,-.22],{turn:.85,drop:.28,lean:.12})],
- flatL:[L_([.36,-.34,.06],[.93,.12,-.36],{turn:.9,drop:.22}),L_([-.12,-.4,.54],[0,-.02,1],{lead:'L',drop:.28,lean:.12}),L_([-.66,-.34,.08],[-.96,.05,-.26],{turn:-.7,lead:'L',drop:.28,lean:.1})],
- kesa:[L_([-.34,.2,-.06],[-.6,.72,-.34],{turn:-.7,lean:-.06,lead:'L'}),L_([-.06,-.34,.54],[.05,-.03,1],{lean:.16,drop:.22}),L_([.36,-.62,.22],[.88,-.18,.42],{turn:.7,lean:.26,drop:.28})],
- back:[L_([.24,.14,.04],[.62,.72,-.3],{turn:.75,lean:-.04}),L_([-.1,-.36,.54],[0,-.03,1],{lead:'L',lean:.16,drop:.22}),L_([-.56,-.6,.14],[-.88,-.18,.42],{turn:-.6,lean:.26,lead:'L',drop:.28})],
- rise:[L_([-.46,-.64,-.12],[-.88,-.1,-.46],{turn:-.85,lean:.26,drop:.3,lead:'L'}),L_([-.04,-.46,.52],[0,0,1],{lean:.1,drop:.24}),L_([.3,.16,.26],[.72,.62,.3],{turn:.6,lean:-.08,drop:.12})],
- men:[L_([-.06,.42,.02],[0,.76,-.65],{turn:-.06,lean:-.12,drop:.04,len:.42}),L_([-.06,-.36,.56],[0,-.15,1],{lean:.26,len:.74,drop:.26}),L_([-.06,-.44,.54],[0,-.16,1],{lean:.3,len:.74,drop:.3})]}
-// He walks with it.
-POSE.pridelong=PIC.raise1
+ // Masanori: one hand behind his back, the point up in front of him like a brush. Then the same point at you.
+ brush:S([-.2,-.26,.4],[.1,.78,.6],{drop:.03,turn:-.14,lean:-.05,len:.24,wide:.12,left:[.14,-.58,-.24]}),
+ point:S([-.3,-.24,.46],[.06,.02,1],{drop:.05,turn:-.3,lean:-.02,len:.36,wide:.12,left:[.14,-.58,-.24]})}
 // ---- one great attack: the bookkeeping they all share ----
-export function signature(e,name,fight){
- const make=GREAT[name];if(!make||e.signature)return e
+// o: for the men a Sin sends after you (senders.js). They know a small part of what their master can do: small (one beat of it, the slowest one),
+// soft (how much of the darkness is his: 0 none, 1 all), make (a kit of his own instead), first and gap (seconds), quiet (no close-up of his eyes).
+export function signature(e,name,fight,o={}){
+ const make=o.make||GREAT[name],soft=o.soft??1,sky=v=>1-(1-v)*soft;if(!make||e.signature)return e
  const P=fight.player,fx=fight.effects,H=(x,z)=>Fighter.world?.height(x,z)??e.pos.y,box=new THREE.Group(),air=[];fight.scene.add(box)
- let w=null,clock=0,next=rnd(5,6.5),part=1,dim=null,was=9,now=0,wind=null,night=0
+ let w=null,clock=0,next=rnd(...(o.first||[5,6.5])),part=1,dim=null,was=9,now=0,wind=null,night=0
  const far=()=>Math.hypot(P.pos.x-e.pos.x,P.pos.z-e.pos.z),to=()=>{const d=new V(P.pos.x-e.pos.x,0,P.pos.z-e.pos.z);return d.lengthSq()<1e-4?d.set(0,0,1):d.normalize()},angle=()=>Math.atan2(e.pos.x-P.pos.x,e.pos.z-P.pos.z),chest=(q=P,y=1.2)=>q.pos.clone().setY(q.pos.y+y*(q.size||1))
  // Open ground inside his ring, without a hole in it (halves.js, Daigo's stage).
  const good=(x,z)=>{const A=e.arena,W=Fighter.world;return (!A||Math.hypot(x-A.x,z-A.z)<A.r-.2)&&(!W||W.open(x,z)&&Math.abs(H(x,z)-P.pos.y)<1.3)&&!e.pits_?.some(q=>q.state>0&&Math.abs(x-q.x)<1.7&&Math.abs(z-q.z)<1.7)}
@@ -76,7 +70,7 @@ export function signature(e,name,fight){
   while(out.length<n){const a=a0+turn*TAU/(n+1)*(out.length+1);out.push({a,p:near(a,r,min)})}
   return out.sort((x,y)=>(((x.a-a0)*turn+TAU*2)%TAU)-(((y.a-a0)*turn+TAU*2)%TAU))}
  // ---- what he does with his body ----
- const act=(keys,o={})=>{const L=keys[keys.length-1][0];e.pattern=null;e.rate=1;e.hurry=0;e.play({segments:[[L,'Sword_Idle',0,L]],length:L,keys,fade:.1,stay:true,grip:e.school?.one||keys.some(q=>q[1].left)?0:1,pair:!!e.school?.pair,sweep:null,...o});return L}
+ const act=(keys,o={})=>{const L=keys[keys.length-1][0];e.pattern=null;e.rate=TIME;e.hurry=0;e.play({segments:[[L,'Sword_Idle',0,L]],length:L,keys,fade:.1,stay:true,grip:e.school?.one||keys.some(q=>q[1].left)?0:1,pair:!!e.school?.pair,sweep:null,...o});return L}
  // One cut that is only a picture: [drawn back, landing, spent] over t seconds.
  const swing=(pics,t,o={})=>{const [a,b,c]=pics,q=Math.min(.16,t*.4),sp=a.spin||0;return act([[0,a],[t-q,{...a,spin:0}],[t,{...b,spin:-sp},Math.abs(sp)>1?'io':'in'],[t+.11,{...c,spin:-sp},'out'],[t+.5,{...c,spin:-sp}]].map((k,i)=>i?k:[0,{...a,spin:0}]),{sweep:[t-q,t+.12],...o})}
  function*wait(t,each){while(t>0){const dt=yield;t-=dt;each?.(dt)}}
@@ -104,7 +98,7 @@ export function signature(e,name,fight){
  const wound=s=>{if(fight.immune)return;fight.hurt(e,Math.min(e.damage(s.big?{big:true}:{})*(s.k??1),P.maxHp*.5))}
  // Met with the blade. In the last moment it costs him more.
  const answer=s=>{
-  const d=s.v?new V(-s.v.x,0,-s.v.z).normalize():to().negate(),at=chest().addScaledVector(d,.65),tight=P.t<.18
+  const d=s.v?new V(-s.v.x,0,-s.v.z).normalize():to().negate(),at=chest().addScaledVector(d,.65),tight=P.guarded<.22
   P.goal=Math.atan2(d.x,d.z);sfx.parry(at,tight);fx.burst(at,{count:tight?44:26,color:'#9fe6ff',speed:7,size:.1,dir:d});fx.slash(at,rnd(.1,.6),{length:tight?2.8:1.8,color:'#bdefff',life:.18});if(tight)fx.slash(at,rnd(1.6,2),{length:1.6,color:'#bdefff',life:.18})
   P.gain();P.afterBlock=1.6;P.reach(.18,d.negate(),P.t,P.t+.1);e.strain?.(tight?.25:.1);fight.freeze=Math.max(fight.freeze,tight?.07:.045);fight.shake=Math.max(fight.shake,.09);if(tight)fight.slow=Math.max(fight.slow,.2);w&&(w.met=(w.met||0)+1);s.met?.()}
  // Out of the way of a red one: time slows, and it costs him.
@@ -115,7 +109,7 @@ export function signature(e,name,fight){
   // His own red blow: a dash in time carries you past it, however slow the world runs meanwhile.
   if(w&&dash&&e.attacking&&e.blow?.red&&e.left>0&&e.left<SLIP&&w.slipped!==e.blow){w.slipped=e.blow;slip({eta:e.left})}
   // You were already on your way when it left his hand: that counts.
-  if(w&&dash&&w.soon?.red&&w.early!==w.soon&&w.soon.at-w.t>0&&w.soon.at-w.t<SLIP&&!e.attacking){w.early=w.soon;slip({eta:w.soon.at-w.t})}
+  if(w&&dash&&w.soon?.red&&w.early!==w.soon&&w.soon.at-w.t>0&&(w.soon.at-w.t)/TIME<SLIP&&!e.attacking){w.early=w.soon;slip({eta:(w.soon.at-w.t)/TIME})}
   for(const s of air){s.t+=dt
    if(!s.when){if(s.home&&!s.done&&s.eta<9){const q=chest().sub(s.p).setY(0).normalize(),v=s.v.length(),m=Math.min(1,s.home*dt*6);s.v.divideScalar(v).lerp(q,m).normalize().multiplyScalar(v)}s.p.addScaledVector(s.v,dt)}
    if(!s.done){s.eta=s.when?s.when():eta(s)
@@ -123,14 +117,14 @@ export function signature(e,name,fight){
     if(s.eta<=0&&!P.dead){s.done=true
      // Out of its way once is out of its way.
      if(s.red){if(s.past);else if(P.safe>0||P.dashedAt<DASH)slip(s);else{wound(s);s.hit?.()}}
-     else if(P.move===moves.block&&P.t<BLOCK)answer(s);else if(P.safe>0)P.gain();else{wound(s);s.hit?.()}}}
+     else if(fight.guarding(BLOCK))answer(s);else if(P.safe>0)P.gain();else{wound(s);s.hit?.()}}}
    s.draw?.(dt,s)}
   for(let i=air.length-1;i>=0;i--)if(air[i].t>air[i].life||air[i].gone){air[i].off?.();air.splice(i,1)}}
  // The mark over whoever is next. who: a likeness instead of himself.
  e.sigAsk_=()=>{
   if(!w&&!air.length)return undefined
   e.askAt_=null;let b=null;for(const s of air)if(!s.done&&!s.past&&s.eta<9&&s.eta>-.05&&(!b||s.eta<b.eta))b=s
-  if(!b&&w?.soon&&w.soon.at>w.t&&w.early!==w.soon)b={red:w.soon.red,eta:w.soon.at-w.t,who:w.soon.who}
+  if(!b&&w?.soon&&w.soon.at>w.t&&w.early!==w.soon)b={red:w.soon.red,eta:(w.soon.at-w.t)/TIME,who:w.soon.who}
   if(!b)return e.attacking?w?.slipped===e.blow?null:undefined:null
   if(b.eta>1.3)return null
   if(b.who)e.askAt_=b.who
@@ -138,11 +132,13 @@ export function signature(e,name,fight){
  // ---- the tools each of them works with ----
  const k={e,P,fx,fight,box,H,far,to,angle,chest,good,spot,near,round,act,swing,wait,blows:blowsOf,travel,room,come,stalk,gather,shoot,throwAt,air,rnd,
   // v: how much of the sky is left. shut: how far everything goes black that does not shine by itself.
-  light:(v,shut=0,fast=4.5)=>{w.light=v;w.shut=shut;w.fast=fast},soon:(red,t,who)=>{w.soon={red,at:w.t+t,who}},tint:c=>e.trail.mesh.material.color.set(c),ink:e.rank.look.trail||'#ffffff',get w(){return w},get time(){return now},get wind(){return wind}}
+  light:(v,shut=0,fast=4.5)=>{w.light=sky(v);w.shut=shut*soft;w.fast=fast},small:!!o.small,soon:(red,t,who)=>{w.soon={red,at:w.t+t,who}},tint:c=>e.trail.mesh.material.color.set(c),ink:e.rank.look.trail||'#ffffff',get w(){return w},get time(){return now},get wind(){return wind}}
  const kit=make(k)
  fight.warm?.(box)
- const quit=()=>{if(!w)return;const o=w;w=null;e.stand_=null;e.twirl_=0;e.askAt_=null;if(e.move&&(e.move.stay||e.move.keys&&!e.move.attack))e.stop(.18);if(o.gone){e.fx.gone.value=0;o.gone=false}k.tint(k.ink);sfx.burn(0);if(o.hush)sfx.still(false);kit.clear?.();for(const s of air)if(!s.done||s.when)s.gone=true;next=clock+rnd(14,18)}
- const start=n=>{if(w)quit();e.pattern=null;e.counter_=0;e.stand_=null;e.hot_=false;w={t:0,ph:e.phase_,light:.4,shut:.2,fast:4.5,k:n||Math.min(3,Math.max(1,e.phase_||1))};w.run=kit.run(w.k);fight.onGreat?.(e);return true}
+ const quit=()=>{if(!w)return;const o=w;w=null;e.stand_=null;e.twirl_=0;e.askAt_=null;if(e.move&&(e.move.stay||e.move.keys&&!e.move.attack))e.stop(.18);if(o.gone){e.fx.gone.value=0;o.gone=false}k.tint(k.ink);sfx.burn(0);if(o.hush)sfx.still(false);kit.clear?.();for(const s of air)if(!s.done||s.when)s.gone=true;next=clock+rnd(...(o.gap||[14,18]))}
+ const start=n=>{if(w)quit();e.pattern=null;e.counter_=0;e.stand_=null;e.hot_=false;w={t:0,ph:e.phase_,light:sky(.4),shut:.2*soft,fast:4.5,k:o.small?1:n||Math.min(3,Math.max(1,e.phase_||1))};w.run=kit.run(w.k);if(!o.quiet)fight.onGreat?.(e);return true}
+ // Not later than the next time he may choose.
+ e.sigSoon_=()=>{next=Math.min(next,clock)}
  // For tests: this one, now. n: as if in that part of the fight.
  e.signature=start;Object.defineProperty(e,'sig_',{get:()=>!!w});Object.defineProperty(e,'sigAir_',{get:()=>air});e.sigLog_=()=>w&&{t:w.t,k:w.k,soon:w.soon,met:w.met||0}
  // Something bigger than this has happened: he is dead or broken, you are, or somebody takes him out of the fight.
@@ -156,10 +152,10 @@ export function signature(e,name,fight){
  e.update=(dt,p,time,wi,...a)=>{now=time;wind=wi
   if(w){
    if(over())quit()
-   else{e.counter_=0;e.wait=Math.max(e.wait,1);w.t+=dt;if(!w.still&&!e.attacking){const d=to();e.goal=Math.atan2(d.x,d.z)}
+   else{e.counter_=0;e.wait=Math.max(e.wait,1);w.t+=dt*TIME;if(!w.still&&!e.attacking){const d=to();e.goal=Math.atan2(d.x,d.z)}
     for(const o of fight.hostile)if(o!==e&&!o.attacking)o.wait=Math.max(o.wait,.7)
-    if(w.run.next(dt).done){quit();e.stun(2.2)}}}
-  else if(e.aware&&e.dead===undefined&&!P.dead){clock+=dt;if((e.phase_||1)!==part){part=e.phase_||1;next=Math.min(next,clock)}}
+    if(w.run.next(dt*TIME).done){quit();e.stun(2.2)}}}
+  else if(e.aware&&e.dead===undefined&&!P.dead){clock+=dt;if((e.phase_||1)!==part){part=e.phase_||1;if(!o.small)next=Math.min(next,clock)}}
   update(dt,p,time,wi,...a);fly(dt);kit.draw?.(dt);lights(dt)}
  // Your sword counts all the time, at half its worth, and it does not stop him.
  e.struck=function(d,from,o={}){if(!w||o.lethal)return struck.call(this,d,from,o);if(w.gone)return 'passed';return struck.call(this,d*.5,from,{...o,pierce:true})}
@@ -177,9 +173,7 @@ export function signature(e,name,fight){
  e.remove=()=>{quit();fight.night=night=0;if(dim!==null&&Fighter.world){Fighter.world.flood=dim;dim=null}for(const s of air)s.off?.();air.length=0;kit.gone?.();fight.scene.remove(box);box.traverse(o=>{o.geometry?.dispose();for(const m of [o.material].flat())m?.dispose?.();if(o.isInstancedMesh)o.dispose()});remove()}
  return e
 }
-// A real cut with this picture instead of the next one of his school.
-const as=(b,pics,e)=>dressed({...b,k:'a'},{school:{...e.school,a:[()=>pics]},nth_:{}})
-const front=(e,r,y=1.2)=>new V(e.pos.x+Math.sin(e.yaw)*r,e.pos.y+y,e.pos.z+Math.cos(e.yaw)*r)
+export const front=(e,r,y=1.2)=>new V(e.pos.x+Math.sin(e.yaw)*r,e.pos.y+y,e.pos.z+Math.cos(e.yaw)*r)
 // ================= the seven =================
 const GREAT={
  // The toll. What people paid him lies under this field, and it comes when he asks.
@@ -187,10 +181,10 @@ const GREAT={
   const {e,fx,box,P}=k,coins=new Coins(28),palm={left:[.42,-.4,.42]};box.add(coins.m)
   return {
    *run(n){
-    const N=[2,3,4][n-1],gap=[.62,.52,.44][n-1]
+    const N=k.small?1:[2,3,4][n-1],gap=[.62,.52,.44][n-1]
     yield*k.come(6.6);yield*k.room(5.4);k.light(.32,.4)
     k.act([[0,PIC.ask0],[.3,PIC.ask0],[1,PIC.ask1,'io'],[1.5,PIC.ask1]],{grip:0});yield*k.wait(.28)
-    coins.rise(e,28,k.H);for(const c of coins.l)c.k=c.i<N*4?c.i>>2:9
+    coins.rise(e,k.small?14:28,k.H);for(const c of coins.l)c.k=c.i<N*4?c.i>>2:9
     sfx.play('coins',{at:e,volume:1.3,rate:.72});sfx.play('coins',{at:e,volume:.9,rate:.86,delay:.45});yield*k.wait(1.05,dt=>k.gather(dt,'#ffd45a',.5))
     for(let i=0;i<N;i++){
      const row=()=>coins.line(i,front(e,1.3,1.55),new V(Math.cos(e.yaw),0,-Math.sin(e.yaw)))
@@ -242,7 +236,7 @@ const GREAT={
    fight.later(Math.max(.02,T-.5),()=>{if(g.on&&k.w)fight.glint(g,'blue')})}
   return {
    *run(n){
-    const N=[3,4,5][n-1],T=[.86,.76,.68][n-1];while(men.length<N){more();yield}
+    const N=k.small?1:[3,4,5][n-1],T=[.86,.76,.68][n-1];while(men.length<N){more();yield}
     yield*k.come(6.2)
     k.light(.24,.45);k.act([[0,PIC.mirror],[.55,PIC.mirror],[.95,PIC.apart,'io'],[1.7,PIC.apart]]);yield*k.room(4.8);if(!e.move?.keys||e.move.air_)k.act([[0,PIC.mirror],[.4,PIC.mirror],[.75,PIC.apart,'io'],[1.7,PIC.apart]]);yield*k.wait(.42,dt=>k.gather(dt,k.ink,.8))
     // Out of him, to both sides, until they stand all round you.
@@ -254,7 +248,7 @@ const GREAT={
     // And then the one who bleeds.
     k.light(.2,.6);k.tint(RED);k.act([[0,PIC.mirror],[.5,PIC.mirror]],{grip:1});k.soon(true,1.25);yield*k.wait(.42,dt=>k.gather(dt,RED,1.1));yield*k.blows(special.charge(.86,{run:9,stick:0,big:true}));yield*k.wait(.1)},
    draw(dt){
-    if(!men.length&&e.aware&&e.dead===undefined||men.length&&men.length<5&&e.aware&&!k.w)more()
+    if(!men.length&&e.aware&&e.dead===undefined||men.length&&men.length<(k.small?1:5)&&e.aware&&!k.w)more()
     for(const g of men)if(!g.on)g.trail.update(dt)
     for(const g of on){if(!g.on)continue
      g.fx.gone.value+=((g.run_?.18:.3)-g.fx.gone.value)*Math.min(1,dt*6)
@@ -275,7 +269,7 @@ const GREAT={
   const {e,fx,fight,box,P}=k,quake=new Quake(3,46);box.add(quake.m)
   return {
    *run(n){
-    const J=[2,3,3][n-1],V_=[8.2,8.6,9.2][n-1]
+    const J=k.small?1:[2,3,3][n-1],V_=k.small?7.6:[8.2,8.6,9.2][n-1]
     k.light(.5,.25);k.act([[0,PIC.drag],[.35,PIC.drag],[.8,PIC.heave,'in'],[1.1,PIC.aloft,'out'],[1.5,PIC.aloft]]);sfx.play('boss_quake',{at:e,volume:.45,rate:.75})
     yield*k.wait(1.2,dt=>{fight.shake=Math.max(fight.shake,.025);if(Math.random()<dt*40){const a=k.rnd(0,TAU),r=k.rnd(.4,2.4);fx.burst(new V(e.pos.x+Math.sin(a)*r,e.pos.y+.1,e.pos.z+Math.cos(a)*r),{count:1,color:'#cbb48c',speed:.5,up:2.2,fall:1.6,life:.8,size:.14})}})
     for(let j=0;j<J;j++){
@@ -298,7 +292,7 @@ const GREAT={
   const {e,fx,fight,box,P}=k,lines=new Streaks(5);box.add(lines.m);let dark=false,out=0
   return {
    *run(n){
-    const N=[2,3,4][n-1],rest=[[.55,1.1],[.5,1.15,.35],[.45,1,.3,.75]][n-1]
+    const N=k.small?1:[2,3,4][n-1],rest=[[.55,1.1],[.5,1.15,.35],[.45,1,.3,.75]][n-1]
     yield*k.room(5);k.act([[0,POSE.slothside],[1.4,{...POSE.slothside,lean:.08}]]);sfx.play('sword_sheathe',{at:e,volume:1.2});dark=true;k.light(.02,1,3.4);yield*k.wait(.55);k.w.hush=true;sfx.still(true);k.w.gone=true;yield*k.wait(.6)
     for(let i=0;i<=N;i++){
      const red=i===N;if(i)yield*k.wait(rest[(i-1)%rest.length]);const a=k.angle()+(i?(Math.random()<.5?-1:1)*k.rnd(1,2.4):.8),p=k.near(a,5.6,3.8);e.pos.x=p.x;e.pos.z=p.z;e.sure=null;for(const c of e.cloths)c.first=true;{const d=k.to();e.yaw=e.headYaw=e.goal=Math.atan2(d.x,d.z)}
@@ -320,7 +314,7 @@ const GREAT={
   const cut=l=>{l.want=0;l.on=0;l.m.visible=false;fx.burst(l.at.clone(),{count:46,color:'#ffcf8a',speed:4,up:1.5,fall:5,life:.8,size:.14});fx.slash(l.at.clone(),k.rnd(-.6,.6),{length:3.2,width:.07,color:'#ffffff',life:.26})}
   return {
    *run(n){
-    const N=[3,4,5][n-1],T=[.4,.36,.32][n-1];k.light(.3,.55);k.act([[0,POSE.lusthigh],[.5,POSE.lusthigh],[1.4,{...POSE.lusthigh,spin:TAU},'io']],{grip:0})
+    const N=k.small?2:[3,4,5][n-1],T=[.4,.36,.32][n-1];k.light(.3,.55);k.act([[0,POSE.lusthigh],[.5,POSE.lusthigh],[1.4,{...POSE.lusthigh,spin:TAU},'io']],{grip:0})
     // All round you, one after another.
     const at=k.round(N,5.2,3.2),dir=Math.random()<.5?1:-1;mine=[];for(let i=0;i<N;i++){const p=at[i].p,l=L[i];l.at.copy(p).setY(p.y+1.75);l.t=k.rnd(0,6);l.m.position.copy(l.at);lit(l);sfx.play('appear',{at:l.at,volume:.35,rate:1.5});mine.push(l);yield*k.wait(.2)}
     yield*k.wait(.25)
@@ -340,38 +334,43 @@ const GREAT={
    draw(dt){for(const l of L)if(l.m.visible){l.t+=dt;l.on+=(l.want-l.on)*Math.min(1,dt*7);l.m.scale.setScalar(Math.max(.001,l.on)*1.25);l.m.position.y=l.at.y+.07*Math.sin(l.t*1.7);l.m.rotation.z=.07*Math.sin(l.t*1.3);if(Math.random()<dt*5)fx.burst(l.m.position.clone(),{count:1,color:'#ffb25e',speed:.3,up:.7,fall:-.5,life:1.1,size:.09,spread:.3})}},
    clear(){for(const l of L)if(l.m.visible)cut(l);mine=[]}}
  },
- // The long cut. The first thing anyone is taught, and the last thing anyone sees.
+ // The sign. A man; a great man; heaven. He writes it into the air between you, and he is so sure of it that he lets you read it first.
+ // (Until 2026-12-24 his blade grew as long as a house. Jonathan: "i dont like the longer sword. make it something else.")
  Pride(k){
-  const {e,fx,fight,box,P}=k,blade=new LongBlade(fight.scene,6.7,'#ff2638'),split=rent();box.add(blade.m,split.m);let want=0
-  // One great cut. The blade is out there for as long as it takes to pass over you.
-  const cut=(name,w,o={})=>{const pics=LONG[name],b=as(blows.cutA(w,{reach:5.7,big:true,long:true,rush:1.6,weak:.8,next:.3,...o}),pics,e),c=w-.2,[a,h,z]=pics;b.keys=[[0,a],[c*.7,a,'out'],[c,{...a,lean:(a.lean||0)-.05,turn:(a.turn||0)*1.1}],[w,h,'in'],[w+.13,z,'out'],[b.length,z]];b.sweep=[c,w+.15];return b}
+  const {e,fx,fight,box,P}=k,sign=new Sign(k.small?['人']:['人','大','天'],k.small?1.3:1.8),free={left:[.14,-.58,-.24]},pale='#dce9ff';box.add(sign.m)
+  const eye=()=>fight.cam?.yaw??Math.atan2(k.to().x,k.to().z)
   return {
    *run(n){
-    const T=[.92,.84,.76][n-1],R=[['flat','flatL','men!'],['flat','back','flatL!','men!'],['flat','flatL','rise!','kesa','men!']][n-1]
-    yield*k.room(4.6);k.light(.26,.45);k.act([[0,PIC.raise0],[.3,PIC.raise0],[.8,PIC.raise1,'io'],[1.7,PIC.raise1]]);sfx.play('sword_draw',{at:e,rate:.62,volume:1.4});yield*k.wait(.6,dt=>k.gather(dt,'#ff8a7a',.8,3))
-    // It does not stop where the steel stops.
-    want=1;blade.color('#ffb9ae');sfx.play('boss_ring',{at:e,rate:.7,volume:.9});yield*k.wait(.75,dt=>k.gather(dt,'#ff8a7a',1.1,3.2))
-    // Too far for it? Then he comes, with all of it over his head.
-    yield*k.stalk(2.2,3.6,4.9,'pridelong')
-    for(let i=0;i<R.length;i++){
-     const red=R[i].endsWith('!'),name=R[i].replace('!',''),last=i===R.length-1,t=last?1:T;blade.color(red?RED:'#dfeaff');k.tint(red?RED:'#dfeaff');k.light(red?.18:.26,red?.6:.45)
-     const at=()=>e.blow?.contact-e.t;let done=false
-     yield*k.blows([cut(name,t,{red,...(last?{still:true,lane:1.15,reach:13,weak:1,lock:.4}:{})})],{tail:last?.2:.16,each(){if(last&&!done&&e.blow&&at()<=.01){done=true;const d=new V(Math.sin(e.goal),0,Math.cos(e.goal));split.m.position.copy(e.pos).addScaledVector(d,.6);split.m.rotation.y=Math.atan2(-d.z,d.x);split.u.age.value=0;split.m.visible=true;sfx.play('boss_quake',{at:e});sfx.play('slam',{at:e});fight.shake=.4;for(let j=0;j<26;j++){const q=e.pos.clone().addScaledVector(d,1+j*.6);fx.burst(q.setY(k.H(q.x,q.z)+.15),{count:4,color:j%3?'#cfc6bc':RED,speed:2.4,up:4.5,fall:8,life:.8,size:.15})}}}})
-     if(!last)yield*k.wait(.02)}
-    want=0;k.light(.8,0);yield*k.wait(.2)},
-   draw(dt){const w=k.w;blade.k+=((w?want:0)-blade.k)*Math.min(1,dt*(w&&want?4.2:9));if(!w&&blade.k<.02)blade.k=0;blade.hold(e);if(e.hurry&&e.move?.sweep&&e.t>e.move.sweep[0]&&e.t<e.move.sweep[1])blade.edge(e);blade.update(dt);if(blade.k>.5&&Math.random()<dt*46){const s=e.steelAt();fx.burst(s.at.addScaledVector(s.dir,k.rnd(.4,5.6)),{count:1,color:'#ff8a7a',speed:.5,up:.4,fall:0,life:.5,size:.12})}if(split.m.visible&&(split.u.age.value+=dt)>.95)split.m.visible=false},
-   edge(f){blade.edge(f)},
-   clear(){want=0},
-   gone(){fight.scene.remove(blade.trail.mesh);blade.trail.mesh.geometry.dispose()}}
+    const T=[.42,.38,.34][n-1],W=[.42,.38,.34][n-1],G=[.92,.84,.76][n-1]
+    yield*k.come(6.6);yield*k.room(5.6);k.light(.2,.6);k.tint(pale)
+    k.act([[0,PIC.brush],[.5,{...PIC.brush,lean:-.08}],[.9,PIC.brush]]);sfx.play('sword_draw',{at:e,rate:.8,volume:1.1});yield*k.wait(.46,dt=>k.gather(dt,pale,.9,2.2))
+    const y=eye(),at=e.pos.clone().add(new V(Math.sin(y),0,Math.cos(y)).multiplyScalar(1.15));at.y=e.pos.y+(k.small?1.8:2.3)
+    const N=sign.begin(k.small?'人':['人','大','天'][n-1],at,eye())
+    // Each stroke is a cut: he makes it in the air, and it stays there.
+    for(let i=0;i<N;i++){const red=i===N-1;k.tint(red?RED:pale);k.swing(CUT[sign.s[i].way](free),T);yield*k.wait(T-.14)
+     sign.draw(i,red?RED:pale,.17);sfx.play('swing_heavy',{at:e,volume:.75,rate:1.12+.05*i});yield*k.wait(i<N-1?.24:.2)}
+    // You have read it. The point goes through the middle of it, and it comes the way he wrote it.
+    k.light(.13,.72);k.act([[0,PIC.brush],[.3,PIC.point,'io'],[.36+N*(G+.3)+1,PIC.point]]);yield*k.wait(.46)
+    for(let i=0;i<N;i++){
+     const red=i===N-1,q=sign.l[i],v=red?15:13.5,go=red?.66:W;sign.wake(i);k.soon(red,go+Math.max(.05,(Math.hypot(q.m.position.x-P.pos.x,q.m.position.z-P.pos.z)-.6)/v));if(red)fight.glint(e,'red')
+     yield*k.wait(go);sign.fly(i);sfx.play('boss_wave',{at:e,volume:red?.95:.75,rate:red?.9:1.15});fight.shake=Math.max(fight.shake,red?.12:.05)
+     k.throwAt(q.m.position,v,{red,big:red,k:red?1:.8,front:.6,wide:red?1.7:1.4,life:red?1.05:.9,draw(dt,s){const m=q.m;if(q.is!=='shot')return;m.position.x=s.p.x;m.position.z=s.p.z;m.position.y+=(P.pos.y+1.2-m.position.y)*Math.min(1,dt*9);m.updateMatrixWorld();if(Math.random()<dt*70)fx.burst(sign.spot(q,Math.random()),{count:1,color:red?RED:pale,speed:.4,up:.1,fall:.8,life:.5,size:.12});if(s.t>s.life-.3)sign.fade(i)},
+      met(){sign.gone(i,fx)},hit(){fx.slash(k.chest(),q.g.turn,{length:3.2,width:.14,color:red?RED:'#ff8a7a',life:.3});sign.gone(i,fx)},off(){sign.fade(i)}})
+     yield*k.wait(red?.34:G-W)}
+    // Behind the last stroke comes the one who wrote it.
+    if(!k.small){k.tint(k.ink);yield*k.blows(special.pass([.66,.6,.54][n-1],{run:10,stick:0,big:false}))}
+    yield*k.wait(.12)},
+   draw(dt){sign.update(dt,k.w?eye():undefined,fx)},
+   clear(){sign.gone(undefined,fx)}}
  },
  // The dead. Every man who ever fell for him left him his sword.
  First(k){
   const {e,fx,fight,box,P}=k,dead=new Blades(10);box.add(dead.m)
   return {
    *run(n){
-    const N=[4,5,6][n-1],gap=[.86,.74,.62][n-1],T=.4
+    const N=k.small?2:[4,5,6][n-1],gap=[.86,.74,.62][n-1],T=.4
     yield*k.come(6.2);yield*k.room(5);k.light(.2,.6);k.act([[0,PIC.stand],[.34,{...PIC.stand,drop:.1,lean:.14},'in'],[.6,PIC.stand],[1.4,PIC.stand]]);yield*k.wait(.32);sfx.play('slam',{at:e,volume:.55,rate:.8});fight.shake=Math.max(fight.shake,.12);fx.burst(e.pos.clone().setY(e.pos.y+.1),{count:40,color:'#cfd9de',speed:4,up:.6,fall:1,life:.8,size:.12})
-    dead.up(e,N+4,k.H);sfx.play('boss_rain',{at:e,volume:.6,rate:.75});sfx.play('sword_draw',{at:e,volume:.9,rate:.55,delay:.35});yield*k.wait(1.15)
+    dead.up(e,k.small?5:N+4,k.H);sfx.play('boss_rain',{at:e,volume:.6,rate:.75});sfx.play('sword_draw',{at:e,volume:.9,rate:.55,delay:.35});yield*k.wait(1.15)
     k.act([[0,PIC.stand],[N*gap+1,PIC.stand]])
     for(let i=0;i<N;i++){const b=dead.pick();if(!b)break;dead.aim(b)
      const tip=()=>b.p.clone().addScaledVector(new V(0,0,1).applyQuaternion(b.q),1.4),fly=()=>Math.max(.05,(Math.hypot(b.p.x-P.pos.x,b.p.z-P.pos.z)-1.9)/18);k.soon(false,T+fly())

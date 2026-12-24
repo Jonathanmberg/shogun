@@ -3,8 +3,13 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {glyphs} from './ascii.js'
 import {Fighter,move,follow,wrap,smooth} from './fighter.js'
 import {has,state,blade,armorHas} from './state.js'
-import {pose as stancePose} from './stances.js'
-const V=THREE.Vector3
+import {pose as stancePose,current as stance} from './stances.js'
+import {kept} from './kept.js'
+// What a dash costs you.
+const breathOf=()=>(has('Light Step')?.75:1)*(kept('snow')?.5:1)
+const V=THREE.Vector3,Q=THREE.Quaternion
+// The stance's own cut: seconds until it is ready again. A bite of rice: seconds until it is down.
+export const OWN={rest:4,quick:.65},BITE=.5
 
 // Measured from the reference clips. Distances in meters, times in seconds.
 export const tune={
@@ -26,7 +31,7 @@ export const moves={
  block:move([[.06,'Sword_Block',0,.112],[.2,'Sword_Block',.112,.45],[.22,'Sword_Block',.65,1.0]],{free:.3,fade:.03}),
  counter:move([[.05,'Sword_Regular_B',.06,.14],[.2,'Sword_Regular_B',.14,.35],[.08,'Sword_Regular_B',.35,.5],[.5,'Sword_Regular_B_Rec',.2,.98]],{contact:.15,chain:.3,free:.5,sweep:[.05,.25],fade:.04,lethal:true,angle:.25}),
  // From the high stance: one long cut straight down.
- fall:move([[.1,'Sword_Regular_C',.545,.57],[.15,'Sword_Regular_C',.57,.75],[.16,'Sword_Regular_C',.75,1],[.55,'Sword_Regular_C',1.1,1.95]],{contact:.18,chain:.5,free:.6,sweep:[.06,.3],fade:.05,heavy:true,fall:true,angle:1.45}),
+ fall:move([[.1,'Sword_Regular_C',.545,.57],[.15,'Sword_Regular_C',.57,.75],[.16,'Sword_Regular_C',.75,1],[.55,'Sword_Regular_C',1.1,1.95]],{contact:.18,chain:.5,free:.6,sweep:[.06,.3],fade:.05,heavy:true,fall:true,own:true,angle:1.45}),
  // From a crouch: dash past someone with the blade out.
  reed:move([[.06,'Sword_Regular_B',.14,.24],[.14,'Sword_Regular_B',.24,.44],[.14,'Sword_Regular_B',.44,.5],[.5,'Sword_Regular_B_Rec',.2,.98]],{contact:.13,chain:.36,free:.46,sweep:[.03,.24],fade:.03,pass:true,angle:.1}),
  // Thrust, hold, then draw the blade out through the side.
@@ -59,19 +64,33 @@ export const moves={
  shove:move([[.05,'Melee_Hook',.08,.2],[.1,'Melee_Hook',.2,.3],[.05,'Melee_Hook',.3,.4],[.3,'Melee_Hook_Rec',.05,.5]],{contact:.15,chain:.27,free:.36,sweep:null,grip:0,fade:.04,breaks:true,force:.35,shove:2.6,angle:0,style:'down',snd:'swing_light'}),
  // And click again: you are through him before he has his feet under him.
  reave:move([[.05,'Sword_Regular_B',.14,.22],[.14,'Sword_Regular_B',.22,.44],[.12,'Sword_Regular_B',.44,.5],[.5,'Sword_Regular_B_Rec',.2,.98]],{contact:.11,chain:.5,free:.6,sweep:[.02,.22],fade:.03,pass:true,breaks:true,force:1.8,angle:.1,style:'low',snd:'swing_heavy',gore:'any'}),
+ // ---- with nothing in your hands (bare(true): once in the story your sword is taken) ----
+ fists:[
+  move([[.06,'Punch_Cross',.06,.2],[.07,'Punch_Cross',.2,.36],[.05,'Punch_Cross',.36,.44],[.26,'Punch_Cross',.44,.8]],{contact:.13,chain:.22,free:.3,sweep:null,grip:0,fade:.06,blunt:true,near:.95,force:.8,angle:0,style:'down',snd:'swing_light'}),
+  move([[.07,'Melee_Hook',.04,.2],[.09,'Melee_Hook',.2,.32],[.05,'Melee_Hook',.32,.42],[.28,'Melee_Hook_Rec',.05,.5]],{contact:.15,chain:.26,free:.34,sweep:null,grip:0,fade:.05,blunt:true,near:.95,force:.9,angle:0,style:'rise',snd:'swing_light'}),
+  move([[.05,'Punch_Cross',.08,.2],[.06,'Punch_Cross',.2,.36],[.05,'Punch_Cross',.36,.44],[.24,'Punch_Cross',.44,.78]],{contact:.12,chain:.2,free:.28,sweep:null,grip:0,fade:.05,blunt:true,near:.95,force:.8,angle:0,style:'down',snd:'swing_light'}),
+  // The last one starts at the hip. It sends him back into whoever stands behind him.
+  move([[.17,'Melee_Hook',0,.2],[.1,'Melee_Hook',.2,.32],[.09,'Melee_Hook',.32,.46],[.36,'Melee_Hook_Rec',.05,.55]],{contact:.26,chain:.52,free:.6,sweep:null,grip:0,fade:.07,blunt:true,near:.95,breaks:true,force:1.5,shove:1.7,angle:0,style:'over',snd:'swing_heavy'})],
  // Backing off with the blade still working.
  back:move([[.08,'Sword_Regular_B',.04,.14],[.2,'Sword_Regular_B',.14,.35],[.08,'Sword_Regular_B',.35,.5],[.4,'Sword_Regular_B_Rec',.2,.98]],{contact:.17,chain:.34,free:.46,sweep:[.06,.3],fade:.08,back:true,force:.9,angle:.2,style:'down',snd:'swing_light'}),
  // Two cuts on a raised guard, and the third is the handle in his face.
  pommel:move([[.1,'Punch_Cross',.08,.24],[.1,'Punch_Cross',.24,.42],[.3,'Punch_Cross',.42,.8]],{contact:.17,chain:.3,free:.38,sweep:null,grip:0,fade:.05,breaks:true,force:.3,angle:0,style:'down',snd:'swing_light'}),
  // While the eye is open: cut after cut into the same man, as fast as you can click.
  flurry:[['A',.13,.34,.433,-.9],['B',.14,.35,.5,.3],['A',.13,.34,.433,.9],['B',.14,.35,.5,-.4]].map(([k,a,b,c,angle])=>move([[.02,'Sword_Regular_'+k,a-.05,a],[.075,'Sword_Regular_'+k,a,b],[.05,'Sword_Regular_'+k,b,c],[.4,'Sword_Regular_'+k+'_Rec',.2,.95]],{contact:.06,chain:.115,free:.22,sweep:[.01,.1],fade:.025,force:.8,angle,quick:true,snd:'swing_light'})),
+ // ---- what the stances do of their own (L1 held, then □). Normal and Sun come straight down (fall). Moon goes all the way round, Ox comes in with the point.
+ moon:move([[.13,'Sword_Regular_B',0,.14],[.3,'Sword_Regular_B',.14,.35],[.1,'Sword_Regular_B',.35,.5],[.5,'Sword_Regular_B_Rec',.2,.98]],{contact:.29,chain:.56,free:.66,sweep:[.09,.46],fade:.05,angle:.05,spin:[.07,.44],wide:3.4,breaks:true,force:1.9,style:'stance',snd:'swing_heavy',gore:'waist',often:.5,own:true}),
+ ox:move([[.1,'Sword_Dash_RM',.142,.2],[.1,'Sword_Dash_RM',.2,.427],[.26,'Sword_Dash_RM',.427,.62],[.44,'Sword_Dash_RM',.9,1.5]],{contact:.19,chain:.48,free:.58,sweep:null,grip:.4,fade:.05,breaks:true,force:2.1,shove:3,far:6,angle:0,style:'stance',snd:'thrust',own:true}),
  use:move([[1.33,'Consume',0,1.33]],{grip:0,fade:.1}),
  act:move([[.45,'PickUp_Table',.1,.55]],{grip:0,fade:.12,free:.1}),
  hurt:move([[.36,'Hit_Chest',0,.33]],{grip:0,fade:.03}),
  death:move([[1.5,'Death01',.1,2.39]],{stay:true,grip:0,fade:.1})
 }
 // Which cut opens the way to which finisher.
-const NEXT=new Map([[moves.breaker,{go:'skewer'}],[moves.spin,{go:'sever'}],[moves.draw,{go:'about'}],[moves.pommel,{go:'cleave'}],[moves.riposte,{go:'shove'}],[moves.shove,{go:'reave',pass:true}]])
+// Four cuts are one string. nth: which of the four. The other strings are in strings.js (sets); each time you begin one, another comes up.
+;[...moves.cuts,moves.spin].forEach((m,i)=>{m.nth=i})
+export const sets=[[...moves.cuts,moves.spin]]
+const NEXT=new Map([[moves.breaker,{go:'skewer'}],[moves.draw,{go:'about'}],[moves.pommel,{go:'cleave'}],[moves.riposte,{go:'shove'}],[moves.shove,{go:'reave',pass:true}]])
+const SEVER={go:'sever'}
 export const executions=[{...moves.execute,spin:undefined},{...move([[.12,'Crouch_Idle_Loop',.2,.3],[.14,'Crouch_Idle_Loop',.3,.4],[.07,'Sword_Regular_C',.2,.4],[.07,'Sword_Regular_C',.4,.545],[.35,'Sword_Regular_C',.545,.56],[.5,'Sword_Regular_A_Rec',.2,.98]],{contact:.38,beats:[],sweep:[.26,.42],grip:.3,fade:.05,lethal:true,angle:1.3,kind:'head'}),spin:undefined},
  // Turned on the heel with the blade out: he comes apart across the middle.
  {...move([[.16,'Sword_Regular_B',0,.14],[.24,'Sword_Regular_B',.14,.35],[.1,'Sword_Regular_B',.35,.5],[.3,'Sword_Regular_B',.5,.52],[.5,'Sword_Regular_B_Rec',.2,.98]],{contact:.34,beats:[],sweep:[.14,.46],grip:.3,fade:.05,lethal:true,angle:.05,spin:[.1,.46],kind:'waist'})}]
@@ -85,11 +104,11 @@ export class Player extends Fighter{
  }
  reset(){
   this.move=null;this.hp=this.maxHp;this.stamina=this.maxStamina;this.disarmed=0;this.streak=0;this.grabbed=null;this.hidden=0;this.healing=0;
-  this.cooldown=0;this.dashing=0;this.safe=0
+  this.cooldown=0;this.dashing=0;this.safe=0;this.guarded=9;this.stanceRest=0;this.fresh_=false;this.row=0;this.crit=false;this.bite_=0;this.onBitten=null
   this.poised=false;this.raised=this.gather=this.tear=0;this.tearKey=false;this.reeds=0;this.reedT=0
   this.combo=0;this.comboTime=0;this.walled=0;this.dashedAt=9;this.flow=0;this.queued=null;this.pressed=null;this.calmFor=9;this.dead=false
  }
- get maxHp(){return tune.health+(has('Hard Living')?1:0)+(state.plated?.[state.armor]?1:0)+(armorHas('Death')?1:0)+(state.flags.soaked?1:0)}
+ get maxHp(){return tune.health+(has('Hard Living')?1:0)+(state.plated?.[state.armor]?1:0)+(armorHas('Death')?1:0)+(state.flags.soaked?1:0)+(kept('head')?1:0)}
  get maxStamina(){return tune.stamina+(has('Deep Breath')?1:0)}
  get dashLength(){return tune.dash+(has('Long Step')?2:0)}
  // The lives Q is paid for with (charge.js). They are remembered with everything else.
@@ -102,35 +121,47 @@ export class Player extends Fighter{
  get poiseTime(){return has('High Stance')?.75:1.1}
  get inStance(){return this.poised&&!this.move&&!this.dashing&&!this.dead&&!this.locked&&!this.grabbed}
  get busy(){return !!this.move&&this.move!==moves.block}
+ // Which string: a shuffled deck, so that none comes twice before the others have been.
+ nextSet(){let d=this.deck_;if(!d?.length){d=this.deck_=sets.map((_,i)=>[Math.random(),i]).sort((a,b)=>a[0]-b[0]).map(q=>q[1]);if(d.length>1&&d[0]===this.set_)d.push(d.shift())}return d.shift()}
  reachOut(){if(!this.move&&!this.drawn)this.play(moves.act)}
+ // habits.js shows how the sword comes out and goes home. (loose_: it is in his hand, but this is no guard.)
+ unsheathe(){this.draw(true)}
+ putAway(){this.draw(false)}
  // Strikes
  cut(fight,aim){
-  if(this.dead||this.move===moves.hurt||this.move===moves.execute||this.grabbed||this.disarmed>0)return
+  if(this.dead||this.move===moves.hurt||this.move===moves.execute||this.grabbed||this.disarmed>0||this.bite_>0)return
   if(this.keen_>1&&!this.poised&&this.flurry(fight,aim))return
   if(fight.silent(this,aim))return
+  if(this.fists)return this.punch(fight,aim)
+  // The next man on the Red Thread (thread.js).
+  if(!this.poised&&!this.low&&fight.thread?.go())return
   const m=this.move
   if(m&&(m===moves.aim||m===moves.load||this.t<(m.chain??m.free??0))){this.queued={aim:aim.clone(),life:.5,low:this.low};return}
-  if(this.poised)return this.strike(moves.fall,fight,aim)
+  if(this.poised){const fresh=this.fresh_=!(this.stanceRest>0);if(fresh)this.stanceRest=OWN.rest*(has('High Stance')?OWN.quick:1);return this.strike(fresh&&moves[stance()]||moves.fall,fight,aim)}
   // Asked for by its own buttons (a pad's L2 and □): the dash attack, whatever came before it and without crouching first.
   if(this.low&&this.reed(fight,aim))return
   // What came just before decides the cut: a perfect block, a dash, the stance cut, a guard that held twice, or your feet going back.
   const near=fight.aim(this,aim,3.4).target,keen=fight.keen>0&&near
   if(keen&&m!==moves.riposte){this.combo=1;return this.strike(moves.riposte,fight,aim)}
   // One more click after the right cut: the string ends in blood.
-  const then=this.comboTime>0&&!this.crouch&&NEXT.get(this.last_);if(then&&fight.aim(this,aim,then.pass?6:4).target){this.combo=0;this.dashedAt=9;return this.strike(moves[then.go],fight,aim)}
+  const then=this.comboTime>0&&!this.crouch&&(this.last_?.nth===3?SEVER:NEXT.get(this.last_));if(then&&fight.aim(this,aim,then.pass?6:4).target){this.combo=0;this.dashedAt=9;return this.strike(moves[then.go],fight,aim)}
   if(this.dashedAt<.42&&!this.crouch){const {target}=fight.aim(this,aim,5);if(target&&target.aware){this.dashedAt=9;this.combo=1;return this.strike(moves.draw,fight,aim)}}
   if(m===moves.fall){this.combo=1;return this.strike(moves.rising,fight,aim)}
   if(this.walled>=2&&near&&!near.rank?.boss&&near.solid&&near.pos.distanceTo(this.pos)<2.3*near.size){this.walled=0;return this.strike(moves.pommel,fight,aim)}
   if(this.comboTime>0&&this.combo>0&&near&&this.wish?.lengthSq()>0){const d=near.pos.clone().sub(this.pos).setY(0).normalize();if(d.dot(this.wish)<-.55){this.combo=0;return this.strike(moves.back,fight,aim)}}
   if(this.crouch&&this.reed(fight,aim))return
   if(this.comboTime<=0)this.combo=0
-  const n=this.combo%4,c=n===3?moves.spin:moves.cuts[n];this.combo++
+  const n=this.combo%4;if(n===0)this.set_=this.nextSet();const c=(sets[this.set_]||sets[0])[n];this.combo++
   this.strike(c,fight,aim)
  }
+ // No sword: the hands, the sheath, everything that shows one.
+ bare(on){this.fists=on;this.sheath.visible=!on;this.poised=false;this.raised=0;this.draw(on?false:this.drawn)}
+ draw(on){super.draw(on);if(this.fists){this.sword.visible=false;for(const m of this.hilt)m.visible=false}}
+ punch(fight,aim){const m=this.move;if(m&&this.t<(m.chain??m.free??0)){this.queued={aim:aim.clone(),life:.5};return}if(this.comboTime<=0)this.combo=0;const c=moves.fists[this.combo%4];this.combo++;this.strike(c,fight,aim)}
  // Past him, and the blade goes with you. False without the breath for it.
  reed(fight,aim){
   // The second cut back is free once you have learned it.
-  const free=has('Second Reed')&&this.reeds===1&&this.reedT>0,cost=has('Light Step')?.75:1;if(!free&&this.stamina<cost)return false
+  const free=has('Second Reed')&&this.reeds===1&&this.reedT>0,cost=breathOf();if(!free&&this.stamina<cost)return false
   if(!free)this.stamina-=cost;this.reeds=free?0:1;this.reedT=.9;this.strike(moves.reed,fight,aim);return true
  }
  // Mangekyō Sharingan: every click is another cut in the man you are on, until he falls. The next click takes you to the next one.
@@ -149,45 +180,56 @@ export class Player extends Fighter{
  }
  strike(m,fight,aim){
   this.last_=m;this.ready();this.play(m);this.comboTime=m.length+.25;this.queued=null
-  const {dir,target}=fight.aim(this,aim,m.heavy?(blade('Tsukikage')&&fight.dodged>0?8:5.5):m.pass||this.flow>0?5:3.4);this.target=target
+  const {dir,target}=fight.aim(this,aim,m.far?m.far+1.2:m.heavy?(blade('Tsukikage')&&fight.dodged>0?8:5.5):m===moves.reed&&kept('chain')?8.6:m.pass||this.flow>0?5:3.4);this.target=target
   this.goal=Math.atan2(dir.x,dir.z)
   const far=blade('Tsukikage')&&fight.dodged>0?2.5:0;if(m.heavy)fight.dodged=0
   const gap=target?target.pos.distanceTo(this.pos):0
   if(m.fall)this.reach(target?THREE.MathUtils.clamp(gap-1.35*target.size,-.2,has('High Stance')?4.2:2.8):.9,dir,0,.16)
+  else if(m.far){const go=target?THREE.MathUtils.clamp(gap-1.3*target.size,-.2,m.far):2.6;if(go>1.4)this.freeze(dir.clone().multiplyScalar(go),4);this.lean=1;this.safe=Math.max(this.safe,.2);this.reach(go,dir,.02,.17)}
   else if(m.back){this.safe=Math.max(this.safe,.16);const end=this.pos.clone().addScaledVector(dir,-2.1);Fighter.world?.sweep(this.pos,end,.32);const go=end.sub(this.pos).setY(0);this.reach(go.length(),go.lengthSq()>1e-4?go.normalize():dir.clone().negate(),.05,.3)}
-  else if(m.pass){const far=(m!==moves.draw&&has('Reed Cutter')?6:4.2),end=this.pos.clone().addScaledVector(dir,target?THREE.MathUtils.clamp(gap+1.8,3,far):far);Fighter.world?.sweep(this.pos,end,.32);const go=end.sub(this.pos).setY(0);this.freeze(go);this.lean=1;this.safe=Math.max(this.safe,.2);this.reach(go.length(),dir,0,.15)}
+  else if(m.pass){const far=(m!==moves.draw&&has('Reed Cutter')?6:4.2)+(m===moves.reed&&kept('chain')?3.2:0),end=this.pos.clone().addScaledVector(dir,target?THREE.MathUtils.clamp(gap+1.8,3,far):far);Fighter.world?.sweep(this.pos,end,.32);const go=end.sub(this.pos).setY(0);this.freeze(go);this.lean=1;this.safe=Math.max(this.safe,.2);this.reach(go.length(),dir,0,.15)}
   else if(m.heavy)this.reach(target?THREE.MathUtils.clamp(gap+1.3,2.2,5.2+far):3.5+far,dir,0,.1)
-  else this.reach(target?THREE.MathUtils.clamp(gap-1.3*target.size,-.25,m.smash?2.6:this.flow>0?3.7:2):.55,dir)
+  // near: a blow with the body has to touch him, the sword does not.
+  else this.reach(target?THREE.MathUtils.clamp(gap-(m.near??1.3)*target.size,-.25,m.smash?2.6:this.flow>0?3.7:2):.55,dir)
   if(this.flow>0&&gap>3&&!m.pass)this.freeze(dir.clone().multiplyScalar(gap-1.3),4)
   if(m.spin)this.spun=this.goal
   this.pierced=this.perfect;this.perfect=false
   // How long you held the stance decides what the cut is worth.
-  if(m.fall){this.full=this.gather>=1;this.force=(this.full?has('High Stance')?2.6:2:.9+.6*this.gather);if(this.full)this.pierced=true;this.gather=0;this.raised=0}
+  // (The stance's own cut, when it is ready, needs no gathering at all.)
+  if(m.own){this.full=this.fresh_||this.gather>=1;if(m.fall)this.force=(this.full?has('High Stance')?2.6:2.1:.9+.6*this.gather)*(this.fresh_&&stance()==='sun'?1.2:1);if(this.full)this.pierced=true;this.gather=0;this.raised=0}
   // Ren copies these. His sword rewards mixing them.
-  const name=m===moves.lunge?'lunge':m.fall?'stance':m.style||(m.pass?'low':0)||['down','rise','over'][moves.cuts.indexOf(m)]||'down';this.mixed=name===this.style.at(-1)?0:(this.mixed||0)+1;this.style=[...this.style.slice(-3),name]
+  const name=m===moves.lunge?'lunge':m.fall?'stance':m.style||(m.pass?'low':0)||['down','rise','over'][m.nth]||'down';this.mixed=name===this.style.at(-1)?0:(this.mixed||0)+1;this.style=[...this.style.slice(-3),name]
   if(blade('Utsushi')&&this.mixed>=4){this.pierced=true;this.mixed=0}
  }
  press(fight,aim){if(fight.deathClick?.()||fight.deaf>0)return;this.pressed={t:0,aim};this.cut(fight,aim)}
  // Right button. A short tap still blocks, holding it raises the sword.
  poise(on,fight){
+  if(this.fists){if(on)fight?.block();this.poised=false;return}
   if(on){this.poised=true;this.poisedAt=0;return}
   if(!this.poised||this.tearKey)return
   const tap=this.poisedAt<.18&&!this.move;this.poised=false;this.gather=0;if(tap){this.raised=0;fight?.block()}
  }
  release(){if(this.pressed)this.pressed.up=true;this.let=true}
- ready(){this.calmFor=0;if(!this.drawn)this.draw(true)}
- parry(yaw){this.ready();this.play(moves.block);this.goal=yaw;this.pressed=this.queued=null}
+ ready(){this.calmFor=0;this.loose_=false;if(!this.drawn)this.draw(true)}
+ parry(yaw){this.ready();this.play(moves.block);this.goal=yaw;this.pressed=this.queued=null;this.guarded=0}
+ // A rice ball between two blows: the free hand goes up once. You can walk and dash meanwhile, not cut and not block. done() when it is down; a hit on you stops it.
+ bite(done){if(this.bite_>0||this.dead||this.grabbed||this.move&&this.move!==moves.block)return false;this.bite_=BITE;this.onBitten=done;return true}
+ after(){
+  this.habit?.()
+  if(!(this.bite_>0)&&!(this.chew_>.01))return
+  const at=this.bone.head.getWorldPosition(new V()),q=new Q().setFromAxisAngle(new V(0,1,0),this.yaw),z=this.size,k=smooth(Math.min(1,this.chew_||0)),to=at.clone().add(new V(.03,.0,.15).multiplyScalar(z).applyQuaternion(q)),hand=this.bone.handL.getWorldPosition(new V())
+  this.arm('L',hand.lerp(to,k),new V(.7,-.5,.1).applyQuaternion(q));this.tip('head',.22*k)}
  hurt(from,amount=1){
   if(this.tearKey){this.tearKey=false;this.poised=false}
-  this.gather=this.tear=0;this.hp-=amount;if(this.hp<.06)this.hp=0;this.safe=.7;this.healing=0;this.streak=0;this.pressed=this.queued=null
+  this.gather=this.tear=0;this.row=0;this.crit=false;this.bite_=0;this.onBitten=null;this.hp-=amount;if(this.hp<.06)this.hp=0;this.safe=.7;this.healing=0;this.streak=0;this.pressed=this.queued=null
   const away=this.pos.clone().sub(from).setY(0).normalize();this.goal=Math.atan2(-away.x,-away.z)
   if(this.hp<=0){this.dead=true;this.play(moves.death);this.reach(.5,away,0,.3)}
   else{this.play(moves.hurt);this.reach(.45,away,0,.2)}
  }
  dash(input){
-  if(this.dead||this.move===moves.hurt||this.cooldown>0||this.stamina<(has('Light Step')?.75:1)||this.move===moves.execute||this.locked)return false
+  if(this.dead||this.move===moves.hurt||this.cooldown>0||this.stamina<breathOf()||this.move===moves.execute||this.locked)return false
   if(this.tearKey){this.tearKey=false;this.poised=false}
-  this.gather=0;this.stamina-=has('Light Step')?.75:1;this.breath=tune.breath;this.grabbed=null;this.onDash?.();this.style=[...this.style.slice(-3),'dash'];this.twin=has('Twin Step')&&!this.twin;this.cooldown=this.twin?.08:tune.dashCooldown;this.safe=Math.max(this.safe,.24)
+  this.gather=0;this.stamina-=breathOf();this.breath=tune.breath;this.grabbed=null;this.onDash?.();this.style=[...this.style.slice(-3),'dash'];this.twin=has('Twin Step')&&!this.twin;this.cooldown=this.twin?.08:tune.dashCooldown;this.safe=Math.max(this.safe,.24)
   if(input.lengthSq())this.dir.copy(input).normalize()
   else this.dir.set(Math.sin(this.yaw),0,Math.cos(this.yaw))
   this.goal=Math.atan2(this.dir.x,this.dir.z);this.pressed=this.queued=null
@@ -203,6 +245,7 @@ export class Player extends Fighter{
   this.fx.flash.value*=Math.pow(.5,dt/.05)
   if(this.grabbed||this.locked)input=input.clone().set(0,0,0)
   this.wish=input.clone();if(this.wish.lengthSq())this.wish.normalize();this.dashedAt=(this.dashedAt??9)+dt;this.flow=(this.flow||0)-dt;if(this.comboTime<=0)this.walled=0
+  this.guarded+=dt;this.stanceRest-=dt;if(this.bite_>0&&(this.bite_-=dt)<=0){this.bite_=0;const f=this.onBitten;this.onBitten=null;f?.()}this.chew_=(this.chew_||0)+((this.bite_>0?1:0)-(this.chew_||0))*follow(.07,dt)
   this.crouch=sneak=sneak||!!this.tearKey;this.reedT-=dt;this.poisedAt=(this.poisedAt||0)+dt
   const up=this.inStance,slow=up&&this.crouch?this.tearing?.()||0:0;if(slow){this.ready();const was=this.tear;this.tear=Math.min(1,this.tear+dt/slow);if(was<1&&this.tear>=1){this.onTorn?.();this.tear=0;this.tearKey=false;this.poised=false;this.onRift(aim||new V(Math.sin(this.yaw),0,Math.cos(this.yaw)))}}else{this.tear=0;if(up){this.ready();if(this.raised>.6&&this.gather<1){this.gather=Math.min(1,this.gather+dt/this.poiseTime);if(this.gather>=1)this.onGathered?.()}}}
   this.raised=(this.raised||0)+((up?1:0)-(this.raised||0))*follow(up?.09:.07,dt)
@@ -214,17 +257,17 @@ export class Player extends Fighter{
   this.stillFor=this.speed<.1&&!this.move?(this.stillFor||0)+dt:0
   if(this.healing>0){this.healing-=dt;if(moving&&!has('Field Dressing'))this.healing=0;else if(this.healing<=0){this.hp=Math.min(this.maxHp,this.hp+1);this.onHealed?.()}}
   this.calmFor=danger?0:this.calmFor+dt
-  if(danger&&!this.drawn&&!this.locked&&!this.noDraw)this.draw(true)
-  if(this.calmFor>2.5&&this.drawn&&!this.move)this.draw(false)
-  this.guard+=((this.drawn?1:0)-this.guard)*follow(.12,dt)
+  if(danger&&!this.drawn&&!this.locked&&!this.noDraw)this.unsheathe()
+  if(this.calmFor>1.5&&this.drawn&&!this.move)this.putAway()
+  this.guard+=((this.drawn&&!this.loose_?1:0)-this.guard)*follow(.12,dt)
   this.walking=moving&&!sneak&&!this.move?this.walking+dt:0
   // A held click turns the opening of the light cut into a lunge.
   const p=this.pressed
   if(p){
    p.t+=dt
    if(p.up)this.pressed=null
-   else if(p.t>tune.holdForLunge&&this.move&&this.move===moves.cuts[1]||p.t>tune.holdForLunge&&this.move===moves.cuts[2]){if(this.t<this.move.contact){this.play(moves.load);this.pressed=null;this.let=false}}
-   else if(p.t>tune.holdForLunge&&this.move===moves.cuts[0]&&this.t<this.move.contact){this.combo=0;this.trail.list.length=0;this.play(moves.aim);this.pressed=null;this.let=false}
+   else if(p.t>tune.holdForLunge&&(this.move?.nth===1||this.move?.nth===2)){if(this.t<this.move.contact){this.play(moves.load);this.pressed=null;this.let=false}}
+   else if(p.t>tune.holdForLunge&&this.move?.nth===0&&this.t<this.move.contact){this.combo=0;this.trail.list.length=0;this.play(moves.aim);this.pressed=null;this.let=false}
   }
   if(this.move===moves.aim){
    const {dir}=fight.aim(this,aim,5.5);this.goal=Math.atan2(dir.x,dir.z)
@@ -252,7 +295,7 @@ export class Player extends Fighter{
    const t=this.tilt??1,run=danger&&!(this.away>.25)?tune.combatPace*Math.min(1,t/.7):this.load||this.hooded||t<.7?0:this.walking>tune.runAfter?1:0,pace=this.pace
    const gait=THREE.MathUtils.lerp(THREE.MathUtils.lerp(pace.walk,pace.run,this.run),pace.sneak*tune.crouch,this.sneak)
    this.open_=Math.max(0,Math.min(1,(this.open_||0)+(run===1&&!danger&&this.walking>tune.strideAfter&&!this.load?dt/tune.strideRise:-dt*3)))
-   const w=Fighter.world?.map,hard=w&&!has('Mountain Lungs')&&(w.type(this.pos.x,this.pos.z)==='snow'&&w.road(this.pos.x,this.pos.z)<.3||this.pos.y<.1||w.ford?.(this.pos.x,this.pos.z))?.78:this.load?.8:this.spent?.68:1
+   const w=Fighter.world?.map,hard=(this.brisk_||1)*(w&&!has('Mountain Lungs')&&(w.type(this.pos.x,this.pos.z)==='snow'&&w.road(this.pos.x,this.pos.z)<.3||this.pos.y<.1||w.ford?.(this.pos.x,this.pos.z))?.78:this.load?.8:this.spent?.68:1)
    const foe=!moving&&danger&&fight.nearest(this.pos)
    this.locomote(dt,{dir:moving?input.clone().normalize():this.dir,speed:moving?up?1.05:gait*hard*(t<.7?.55+.45*t/.7:1)*(1+(tune.stride-1)*this.open_):0,run:up?0:run,sneak:sneak?1:up?.35:0,rise:tune.runRise},
     up&&aim.lengthSq()>.05?Math.atan2(aim.x,aim.z):foe?Math.atan2(foe.pos.x-this.pos.x,foe.pos.z-this.pos.z):undefined,this.dashing>0?.02:.12)

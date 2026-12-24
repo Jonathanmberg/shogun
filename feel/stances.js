@@ -1,4 +1,6 @@
 // Stances. You learn them by killing Sins and wear one at a time (Menu > Stances, or the stance key).
+// Each has a cut of its own (Jonathan, 2026-12-24: "it should be l1 or something like that then square to fight. and it should be a little op"): hold L1
+// (right click), then cut. It goes through any guard and leaves him open, and then it needs a few seconds (player.js own, REST).
 // Every bonus a stance gives is read through stanceMul(): fight.js, duel.js and player.js ask it, nothing else knows the numbers.
 //  Normal: nothing.   Sun: +5% damage.   Moon: the perfect block window is 10% longer and their blows wind up 10% slower.
 //  Ox: Q costs one life less (charge.js), and the sword magic bar needs 10% less to fill.
@@ -6,15 +8,19 @@
 import * as THREE from 'three'
 import {hold,shoulders} from './arms.js'
 import {state,changed,note,save} from './state.js'
-import {name as keyName} from './keys.js'
+import {name as keyName,onPad} from './keys.js'
 import {Fighter} from './fighter.js'
 const V=THREE.Vector3,Q=THREE.Quaternion,UP=new V(0,1,0)
 export const STANCES=[
- {id:'normal',name:'Normal',sign:'',need:0,text:'No bonus.'},
- {id:'sun',name:'Sun',sign:'日',need:1,text:'Your cuts do 5% more damage.',how:'Kill the first Sin.'},
- {id:'moon',name:'Moon',sign:'月',need:3,text:'The perfect block lasts 10% longer, and their blows come 10% slower.',how:'Kill three Sins.'},
- {id:'ox',name:'Ox',sign:'牛',need:5,text:'Q needs one kill less, and Blood magic fills with 10% less.',how:'Kill five Sins.'}]
+ {id:'normal',name:'Normal',sign:'',need:0,text:'Straight down, through any guard.'},
+ {id:'sun',name:'Sun',sign:'日',need:1,text:'Straight down, and it bites deepest. All your cuts do 5% more.',how:'Kill the first Sin.'},
+ {id:'moon',name:'Moon',sign:'月',need:3,text:'All the way round, everybody near you. Their blows come 10% slower.',how:'Kill three Sins.'},
+ {id:'ox',name:'Ox',sign:'牛',need:5,text:'The point first, from six meters away. Q needs one kill less.',how:'Kill five Sins.'}]
+// How the stance's own cut is asked for.
+export const ownKeys=()=>onPad()?'Hold '+keyName('cut')+', then '+keyName('attack'):'Hold right click, then click'
 const byId=Object.fromEntries(STANCES.map(s=>[s.id,s]))
+// The light on the blade while a stance is raised and its cut is ready (fight.js steel).
+export const STANCE_COLOR={normal:'#fff1d0',sun:'#ffb45a',moon:'#a9d0ff',ox:'#ff7a5a'}
 // damage: times what a cut does. perfect: times the perfect-block window (and the guard-up window). windup: times how long their blows take. meter: times what a full meter needs.
 export const MUL={normal:{},sun:{damage:1.05},moon:{perfect:1.1,windup:1.1},ox:{meter:.9}}
 export const unlocked=id=>{const s=byId[id];return !!s&&(s.need===0||!!state.flags['stance:'+id]||(state.sins||0)>=s.need)}
@@ -50,13 +56,14 @@ export function tick(dt,hud){
 }
 export function announce(s,hud){
  const k=keyName('stance')
- hud.sin(s.name+' Stance',s.text+'  ·  '+k+' or Menu > Stances')
- note(s.name+' Stance',s.text+' Press '+k+' to change stance, or choose one in the menu under Stances.')
+ hud.sin(s.name+' Stance',ownKeys()+'  ·  '+k+' changes it')
+ note(s.name+' Stance',s.text+' '+ownKeys()+': that is its own cut. '+k+' changes stance.')
 }
 // ---- the small label beside the stamina ----
 document.head.append(Object.assign(document.createElement('style'),{textContent:`
 #stance{margin-top:7px;font:400 11px/1 "Game Mono",Menlo,monospace;letter-spacing:2px;color:#9c9a8e;text-transform:uppercase;display:flex;align-items:center;gap:7px}
 #stance b{font:400 15px/1 "Noto Serif JP","Hiragino Mincho ProN",serif;color:#e9e4d2;letter-spacing:0}
+#stance.rest{opacity:.38}#stance{transition:opacity .35s}
 #stance.swap{animation:stanceSwap .5s ease-out}@keyframes stanceSwap{from{color:#f6efd8;transform:translateX(4px)}to{transform:none}}
 #pause section.stances p{display:flex;align-items:center;gap:14px;margin:12px 0}
 #pause section.stances p i{font:400 24px/1 "Noto Serif JP","Hiragino Mincho ProN",serif;font-style:normal;width:28px;text-align:center;color:#e9e4d2}
@@ -69,13 +76,16 @@ export function show(swapped){
  const s=byId[current()],any=owned().length>1;el.hidden=!any;el.innerHTML=(s.sign?'<b>'+s.sign+'</b>':'')+s.name
  if(swapped){el.classList.remove('swap');void el.offsetWidth;el.classList.add('swap')}
 }
+// While the stance's own cut rests, its name goes dim.
+let tired_=false
+export function resting(on){if(on===tired_)return;tired_=on;document.querySelector('#stance')?.classList.toggle('rest',on)}
 // Pause > Stances.
 // Its keys (pause.js): up and down choose among those you know, Enter puts one on.
 export function page(box,toast){
  let at=current()
  const draw=()=>{
   box.innerHTML='<h3>Stances</h3>'+STANCES.map(s=>{const ok=unlocked(s.id),on=current()===s.id
-   return `<p class="${ok?'':'locked'} ${on?'on':''}"><i>${s.sign||'·'}</i><span><b>${s.name}</b><small>${ok?s.text:'Locked. '+s.how}</small></span>${ok?`<button data-st="${s.id}"${s.id===at?' class="at"':''}>${on?'Worn':'Take it'}</button>`:''}</p>`}).join('')+`<p><span><small>${keyName('stance')} changes stance in play.</small></span></p>`
+   return `<p class="${ok?'':'locked'} ${on?'on':''}"><i>${s.sign||'·'}</i><span><b>${s.name}</b><small>${ok?s.text:'Locked. '+s.how}</small></span>${ok?`<button data-st="${s.id}"${s.id===at?' class="at"':''}>${on?'Worn':'Take it'}</button>`:''}</p>`}).join('')+`<p><span><small>${ownKeys()}: the cut of your stance. It needs four seconds in between. ${keyName('stance')} changes stance.</small></span></p>`
  }
  const take=id=>{at=id;if(equip(id)){save();toast?.(byId[id].name+' stance.')}draw()}
  box.onclick=e=>{const b=e.target.closest('button[data-st]');if(!b)return;e.stopPropagation();take(b.dataset.st)}
@@ -117,7 +127,8 @@ export function form(f,w,legs,spec){
  const B=f.bone,z=f.size,turn=new Q().setFromAxisAngle(UP,f.yaw+(f.spin||0)+(spec.spin||0)+(!f.move&&f.twirl_||0)),at=(x,y,d)=>new V(x,y,d).applyQuaternion(turn)
  // The standing animation under all this already stands side-on (chest 44 degrees to the right, one shoulder further back than the other). A man with a
  // school does not add to that: his hips, his chest and his shoulders go exactly where the picture has them (Jonathan, 2026-12-23: weird arms).
- const own=!!f.school,face=f.yaw+(f.spin||0)+(spec.spin||0)+(!f.move&&f.twirl_||0),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),heading=n=>{const v=new V(0,0,1).applyQuaternion(f.frame(n,new Q()));return wrap(Math.atan2(v.x,v.z)-face)}
+ // (exact: a move made of pictures that is to be taken at its word, your own strings in strings.js.)
+ const own=!!f.school||!!f.move?.exact,face=f.yaw+(f.spin||0)+(spec.spin||0)+(!f.move&&f.twirl_||0),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),heading=n=>{const v=new V(0,0,1).applyQuaternion(f.frame(n,new Q()));return wrap(Math.atan2(v.x,v.z)-face)}
  // Both hands on one handle: the chest looks where the hands are, or one arm has to go through it.
  const both=own&&!f.second?Math.min(f.hold||0,1-(spec.free??(spec.left?1:0))):0,hx=spec.hand[0],hz=spec.hand[2]+.05,hr=Math.hypot(hx,hz),kt=both>.01?.6*both*Math.max(0,Math.min(1,(hr-.14)/.22)):0
  // (Two swords: both arms do the same, so the chest stays in front.)
@@ -132,11 +143,12 @@ export function form(f,w,legs,spec){
  if(own){to_('spine001',T_*.62,w);to_('spine003',T_,w);shoulders(f,w);f.rise('head',.9*w);to_('head',T_*.12,w)}
  else{f.twist('spine003',spec.turn*w);f.rise('head',.9*w);f.twist('head',-spec.turn*.85*w)}
  // Everybody with a school: the arms are worked out (arms.js).
- if(f.school){
+ if(own){
   const h=spec.hand,d=spec.dir,head=B.head.getWorldPosition(new V()),to=v=>head.clone().add(at(...v).multiplyScalar(z));let free=spec.free??(spec.left?1:0),left=spec.left,dirL=null
   // Two swords: the other hand does what this one does, from the other side.
   if(f.second){// (Where the two cross, this one passes in front and a little lower.)
    const x=Math.max(0,Math.min(1,h[0]/.35)),m=[Math.max(-.24,-h[0]*.9+.06),h[1]*.85+.04-.1*x,h[2]*.8-.04+.24*x],k=free;left=left?m.map((x,i)=>x+(left[i]-x)*k):m;free=1;const e=spec.dirL||[-d[0],d[1],d[2]];dirL=at(...e).normalize()}
+  f.elbowTo=spec.elbow?{L:[at(...spec.elbow).normalize(),spec.bend??1]}:null
   return hold(f,{hand:to(h),dir:at(...d).normalize(),left:left&&to(left),dirL,two:f.second?0:f.hold,free,w})}
  const T=B.head.getWorldPosition(new V()).add(at(...spec.hand).multiplyScalar(z));T.lerpVectors(B.handR.getWorldPosition(new V()),T,w)
  f.arm('R',T,at(-.6,-.3,.5))
@@ -149,7 +161,7 @@ let schooled=null;export const onSchool=f=>{schooled=f}
 // Blend the stances you are leaving and entering: each has a weight that follows where it should be.
 export function pose(f,dt,up,mv,id){
  if(f.school&&schooled)return schooled(f,dt,up,mv,id)
- const want=id||current(),ok=f.drawn&&!f.move&&!f.dead&&!(f.dashing>0)&&!f.boat,k=dt?1-Math.exp(-dt/.12):0,W=f.forms_||(f.forms_=Object.fromEntries(Object.keys(POSE).map(k=>[k,0])))
+ const want=id||current(),ok=f.drawn&&!f.loose_&&!f.move&&!f.dead&&!(f.dashing>0)&&!f.boat,k=dt?1-Math.exp(-dt/.12):0,W=f.forms_||(f.forms_=Object.fromEntries(Object.keys(POSE).map(k=>[k,0])))
  let sum=0;for(const id in W){W[id]+=((ok&&id===want?1:0)-W[id])*k;if(W[id]<1e-3)W[id]=0;sum+=W[id]}
  if(!ok||sum<.01)return
  const spec={},keys=['drop','lean','turn','roll','side'],vecs=['feet','knee','hand','dir']

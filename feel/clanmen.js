@@ -8,6 +8,7 @@ import {special,heaven} from './heaven.js'
 import {tempo} from './tempo.js'
 import {vanishing} from './vanish.js'
 import {duel} from './duel.js'
+import {blockTime,dashTime} from './fair.js'
 import {teach} from './schools.js'
 import {pose} from './stances.js'
 const V=THREE.Vector3,PI=Math.PI,{cutA,cutB,over,thrust,poke,sweep}=blows,rnd=(a,b)=>a+(b-a)*Math.random(),often=()=>{let d=0;return (dt,n,f)=>{d+=dt*n;while(d>1){d--;f()}}}
@@ -17,14 +18,14 @@ export const CLANS={
  Fox:{name:'White Foxes',one:'Fox',color:'#ffc4b8',mark:'狐',school:'Snake',kinds:['White Fox','White Fox','Fox Twin','Fox Twin'],champion:'Nine-Tail',head:'The First Fox',guard:'point'},
  Eel:{name:'Black Eels',one:'Eel',color:'#46b7c4',mark:'鰻',school:'River',kinds:['Black Eel','Black Eel','Eel Hook'],champion:'Eel Matron',head:'The River Widow',guard:'tail'}
 }
-const LOOK={
+export const LOOK={
  Crow:{robe:'#555c6b',body:'#23262e',accent:'#9fb0d0',hat:'#2a2d36',rim:'#7c89a6',steel:'#dfe8f6',trail:'#b9c9ec',lite:true,set:'Crow'},
  Ox:{robe:'#5a4338',body:'#2a211d',accent:'#d0713f',hat:'#3a3d42',rim:'#8a5a40',steel:'#8d959c',trail:'#ff9a5c',lite:true,set:'Ox'},
  Fox:{robe:'#d9d3c6',body:'#6a5f5a',accent:'#c8352f',hat:'#efe9dc',rim:'#c8352f',steel:'#fff4ee',trail:'#ffc4b8',lite:true,bare:true,hair:'#e9e4d8',set:'Fox'},
  Eel:{robe:'#24444a',body:'#152a2e',accent:'#46b7c4',hat:'#4c5a4e',rim:'#5f8f8a',steel:'#d4f6f6',trail:'#7be0e6',lite:true,set:'Eel'}
 }
 // ---------------- what they wear ----------------
-const feather=(l,w)=>{const s=new THREE.Shape();s.moveTo(0,0);s.quadraticCurveTo(w,-l*.4,0,-l);s.quadraticCurveTo(-w,-l*.4,0,0);return new THREE.ShapeGeometry(s,5)}
+export const feather=(l,w)=>{const s=new THREE.Shape();s.moveTo(0,0);s.quadraticCurveTo(w,-l*.4,0,-l);s.quadraticCurveTo(-w,-l*.4,0,0);return new THREE.ShapeGeometry(s,5)}
 wear['set:Crow']=(K,f)=>{
  const t=f.look_.tier||0,A=K.mat('#3c4459',{gap:.2}),B=K.mat('#8493b8',{gap:.3}),n=[14,18,30,38][t]
  // Feathers over the shoulders, more of them the longer he has been at it.
@@ -41,10 +42,12 @@ wear['set:Ox']=(K,f)=>{
  const t=f.look_.tier||0,I='#69727c',L='#d0713f',iron=K.mat(I,{gap:.25}),G=K.glow('#ff9a5c',.6)
  K.cuirass(I,L,1.12,1.12);K.shoulders(I,L,.29,t>1?5:3);K.skirt(I,L,7,t>1?4:2);K.greaves(I,L);K.helmet(I,L,1.2)
  const k=[.72,.72,1,1.25][t];K.horns('#e6dcc6',[[.09,.05,.06],[.2,.07,.07],[.31,.13,.07],[.36,.25,.09],[.33,.35,.12]].map(p=>p.map((v,i)=>i<2?v*k:v)),.034*k)
+ // (ring: he comes alone and fights by other rules, with a sword. clanduel.js)
  // The chain he was hung on. It is still locked.
  for(const [y,n,r] of [[.12,13,.215],[-.06,13,.2]])for(let i=0;i<n;i++){const a=i/n*PI*2;K.put('spine003',new THREE.TorusGeometry(.034,.011,5,8),K.mat('#8b9097',{gap:.2}),[Math.sin(a)*r,y+.1*Math.sin(a),Math.cos(a)*r*.86],[i%2?0:PI/2,a,0])}
  for(const s of 'LR')K.put('forearm'+s,new THREE.TorusGeometry(.062,.018,6,12).rotateY(PI/2),K.mat('#8b9097'),[s==='L'?.2:-.2,0,0])
  K.menpo('#33373d',t>2?'#4c4f55':'#ff9a5c',{full:t>1})
+ if(f.look_.ring)return
  // No sword. He made enough of those.
  f.sword.children[0].visible=false;const l=[.98,.5,1.22,1.4][t],w=[.05,.03,.066,.075][t],club=new THREE.Mesh(new THREE.CylinderGeometry(w*1.25,w*.6,l,8).rotateX(PI/2),iron);club.position.z=.16+l/2;f.sword.add(club)
  if(t===1){for(let i=0;i<9;i++){const q=new THREE.Mesh(new THREE.TorusGeometry(.036,.012,5,8),K.mat('#9aa0a8',{gap:.2}));q.position.set(0,0,.66+i*.062);q.rotation.set(i%2?0:PI/2,PI/2,0);f.sword.add(q)}const h=new THREE.Mesh(new THREE.DodecahedronGeometry(.12),iron);h.position.z=1.3;f.sword.add(h)}
@@ -103,7 +106,7 @@ const ARTS={
 const SMOKE={Crow:['#262a35','#8fa0c4'],Ox:['#5a4338','#ff9a5c'],Fox:['#efe7d8','#9fd8ff'],Eel:['#1c3a3e','#7be0e6']}
 // The head of a clan. n: 0 to 9, how many bosses you have behind you.
 export const headRank=(id,n)=>{const c=CLANS[id],k=1-.016*n,s={Crow:1.1,Ox:1.42,Fox:1.02,Eel:1.12}[id]
- return {name:c.head,hp:Math.round((id==='Ox'?46:38)+4.2*n),rest:[.6,1.1],pace:id==='Ox'?2.1:2.8,skilled:true,armored:true,captain:true,elite:true,clan:id,tier:3,head:true,look:{...LOOK[id],tier:3,size:s},
+ return {name:c.head,hp:Math.round((id==='Ox'?50:42)+3.8*n),rest:[.6,1.1],pace:id==='Ox'?2.1:2.8,skilled:true,armored:true,captain:true,elite:true,clan:id,tier:3,head:true,look:{...LOOK[id],tier:3,size:s},
   patterns:[[cutA(.5*k,{next:.22}),cutB(.44*k,{next:.22}),cutA(.44*k)],[cutB(.52*k,{next:.6}),cutA(.44*k,{next:.22}),cutB(.44*k,{big:true})],[cutA(.48*k,{next:.2}),over(.72*k,{red:true,big:true})],[cutB(.5*k,{next:.26}),thrust(.66*k,{red:false,parry:true,reach:3.7})]]}}
 export const smoke=(fight,e,n=70)=>{const [a,b]=SMOKE[e.rank.clan]||['#555','#999'],at=fight.chest(e);fight.effects.burst(at,{count:n,color:a,speed:3.6,fall:-.3,life:1,size:.15,spread:.6});fight.effects.burst(at,{count:n/2|0,color:b,speed:4.6,fall:0,life:.7,size:.09,spread:.4})}
 // Called for every clansman the moment he exists.
@@ -123,5 +126,5 @@ export function lord(e,fight,n){
  vanishing(e,fight,{ash:SMOKE[id][0],pale:SMOKE[id][1],ring:SMOKE[id][1],first:id==='Ox'?26:12,gap:id==='Ox'?[34,44]:[17,25],away:[1,2]})
  let k=0;e.choose=()=>{k++;if(e.due?.())return e.vanish(Math.random()<.35);if(k%3===0)return e.begin(own[(k/3-1)%own.length]());e.begin()}
  tempo(e,fight,{haste:1.06+.024*n,strings:id==='Ox'?[1,2]:[2,3],tired:.88-.02*n,hold:[.6,1.25],rows:3,bite:.55})
- e.worn_=.15;e.noCounter=true;e.perfectWin=.23-.005*n;e.redLead=.52-.01*n;e.guardRate=.4
+ e.worn_=.15;e.noCounter=true;e.perfectWin=blockTime('samurai',n/9);e.redLead=dashTime('samurai',n/9);e.guardRate=.4
  duel(e,fight,{opening:false,phases:true,segs:4,allow:4});e.phase_=e.hp>e.max*2/3?1:e.hp>e.max/3?2:3;return e}

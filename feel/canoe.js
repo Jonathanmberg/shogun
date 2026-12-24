@@ -36,7 +36,7 @@ export function canoes(land){
  }
  // The closest dry place within a step or two.
  const bank=()=>{for(let r=1;r<5.6;r+=.6)for(let k=0;k<16;k++){const a=ride.yaw+k*.3927,x=ride.x+Math.sin(a)*r,z=ride.z+Math.cos(a)*r;if(world.deckAt(x,z)||map.height(x,z)>-.12&&map.open(x,z)&&!map.stop?.(x,z)){const p={x,z};world.push(p,.4);if(world.open(p.x,p.z))return [p.x,p.z]}}return null}
- const end=at=>{const r=ride;ride=null;P.boat=null;P.noDraw=P.rooted=P.away=false;P.after=null;P.lift=0;P.stop(.25);P.safe=.4;hud.hint(null);land.scene.remove(r.mesh.oar);if(near.get(r.moor)?.gone&&r.moor!=='own')near.delete(r.moor);if(at){land.scene.remove(r.mesh);const o=near.get('own');if(o){land.scene.remove(o.mesh);land.uses=land.uses.filter(u=>u!==o.use);near.delete('own')}state.canoe=[r.x,r.z,r.yaw];P.at(at[0],at[1],Math.atan2(at[0]-r.x,at[1]-r.z));save()}
+ const end=at=>{const r=ride;ride=null;P.boat=null;P.noDraw=P.rooted=P.away=false;delete P.after;P.lift=0;P.stop(.25);P.safe=.4;hud.hint(null);land.scene.remove(r.mesh.oar);if(near.get(r.moor)?.gone&&r.moor!=='own')near.delete(r.moor);if(at){land.scene.remove(r.mesh);const o=near.get('own');if(o){land.scene.remove(o.mesh);land.uses=land.uses.filter(u=>u!==o.use);near.delete('own')}state.canoe=[r.x,r.z,r.yaw];P.at(at[0],at[1],Math.atan2(at[0]-r.x,at[1]-r.z));save()}
   // You never got ashore: your own canoe lies where you took it, or an island could keep you.
   else{land.scene.remove(r.mesh);if(r.back&&!state.canoe)state.canoe=r.back}}
  const step={boat:true,label:()=>'Step ashore',act:async()=>{const b=ride&&bank();if(b)end(b)}}
@@ -57,7 +57,8 @@ export function canoes(land){
   land.canoeT=(land.canoeT||0)-dt;if(land.canoeT<=0){land.canoeT=.5;const list=way.moor.map(m=>m);const o=own();if(o)list.push(o)
    for(const m of list){const k=key(m),d=Math.hypot(m.x-p.x,m.z-p.z),b=near.get(k);if(!b&&d<62){const mesh=canoe(),at=m.own?[m.x,m.z]:afloat(m);mesh.position.set(at[0],-.13,at[1]);mesh.rotation.y=m.yaw;land.scene.add(mesh);const use={x:at[0],z:at[1],r:grab(at[0],at[1]),label:()=>'Take the canoe',when:()=>!ride&&!land.quiet,act:board(m)};land.uses.push(use);near.set(k,{mesh,use})}else if(b&&d>80){near.delete(k);if(b.mesh){land.scene.remove(b.mesh);land.uses=land.uses.filter(u=>u!==b.use)}}}}
   for(const b of near.values())if(b.mesh&&b.mesh.position.distanceToSquared(p)<900){b.mesh.position.y=-.13+world.u.tide.value+.035*Math.sin(time*1.4+b.mesh.position.x);b.mesh.rotation.z=.025*Math.sin(time*1.1+b.mesh.position.z)}
-  if(!ride){if(P.after){P.after=null}return}
+  // (Taken off again, not set to nothing: what lies under it is how he eats and everything else he does by habit.)
+  if(!ride){if(Object.hasOwn(P,'after'))delete P.after;return}
   if(P.dead)return end(null)
   // With a stick you point where you want to go: the bow comes round first, and only then does the boat go off at full speed.
   const r=ride,s=land.busy?{}:land.steer(),aim=s.aim,round=s.stick?Math.abs(wrap(Math.atan2(aim.x,aim.z)-r.yaw)):0,want=s.on?(round>1.1?.25:1)*(s.stick||1):s.back?-.35:0

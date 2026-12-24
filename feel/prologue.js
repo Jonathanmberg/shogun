@@ -87,6 +87,8 @@ export function prologue(land){
   staged(true);hud.dark(true);state.flags.prologue='refused';land.clear();fight.reset()
   const q=wakeAt(),x=q.x,z=q.z
   land.go(x,z,Math.atan2(-q.tx,-q.tz));land.finishPrologue('refused',true);staged(true);document.body.classList.add('opening');land.quiet=true;P.reset();P.draw(false);state.clock=.3
+  // Nobody from the village stands where the two of them lie: whoever has his place there today keeps to the other side of the well.
+  {const c=land.live.get('Hinata');for(const m of c?.people||[]){if(m.pos.distanceTo(P.pos)>12)continue;for(let i=0;i<30;i++){const a=i*2.4,r=3+i*.5,p=c.free(site.x+Math.sin(a)*r,site.y+Math.cos(a)*r);if(Math.hypot(p.x-P.pos.x,p.z-P.pos.z)>14){m.at(p.x,p.z,m.yaw);m.home?.copy(m.pos);m.sure=null;for(const l of m.cloths)l.first=true;break}}}}
   const lie=[];if(!again){const s=new V(-q.tz,0,q.tx),put_=(look,u,v,yaw)=>{const p=P.pos.clone().addScaledVector(s,u).add(new V(q.tx*v,0,q.tz*v)),m=direct(new Person(land.scene,land.kit,{name:'',look,x:p.x,z:p.z,yaw,brave:true}));m.still_=hold('Death01',2.39,{fade:0});land.people.push(m);lie.push(m);fx.pool(p.x,p.y,p.z,.9);return m}
    put_(dress('woman',1,{robe:'#8d4a45'}),2.1,1.1,P.yaw+1.3);put_(dress('man',2,{size:.68,robe:'#8d4a45'}),2.2,-.35,P.yaw+1.9);P.play(waking)}
   // Nobody else is out while he gets up: the village people are drawn again when the game is yours.
@@ -145,7 +147,7 @@ export function prologue(land){
   if(first.dead===undefined){first.aware=true;first.wait=.6}
   let hint=true;const cut0=P.move
   t=0;let second=null;await until(()=>{t+=1/60
-   if(hint&&(t>9||(P.move&&P.move!==cut0&&moves.cuts.includes(P.move)))){hint=false;land.timers.push({t:1.5,r:()=>hud.hint(null)})}
+   if(hint&&(t>9||(P.move&&P.move!==cut0&&P.move.nth>=0))){hint=false;land.timers.push({t:1.5,r:()=>hud.hint(null)})}
    // The second one: from further up the road, running, a few seconds into the fight.
    if(!second&&(t>7||first.dead!==undefined)){second=soldier('Recruit',30,.8);second.hunting=true;second.rush=true;men.push(second)}
    if(second&&!second.aware&&second.pos.distanceTo(P.pos)<9){second.rush=false;second.aware=true;second.wait=.5}

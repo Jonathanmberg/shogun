@@ -5,7 +5,7 @@ const STORE='keys.v1'
 export const ACTIONS=[
  ['up','Move forward','KeyW'],['down','Move back','KeyS'],['left','Move left','KeyA'],['right','Move right','KeyD'],
  ['dash','Dash','Space'],['block','Block','KeyF'],['sneak','Sneak','ShiftLeft'],['interact','Interact','KeyE'],
- ['finish','Finish him','KeyQ'],['magic','Blood magic','KeyR'],['rift','Humiliate or interrogate','KeyT'],
+ ['finish','Finish him','KeyQ'],['rift','Humiliate or interrogate','KeyT'],
  ['tech1','Combat art 1','Digit1'],['tech2','Combat art 2','Digit2'],['tech3','Combat art 3','Digit3'],['item','Use item','KeyX'],
  ['eagle','Eagle eye','KeyV'],['stance','Change stance','KeyG'],['hide','Hide your face','KeyH'],['camera','Camera near or far','KeyC'],
  ['gear','Gear','KeyI'],['map','Map','KeyM'],['menu','Menu','Tab'],['music','Music on or off','KeyN']]
@@ -44,21 +44,21 @@ export const onPad=()=>device.family!=='pc'
 // Jonathan, 2026-12-23: circle executes, X dashes, triangle stays block, square cuts, "controls like any other game like this". So R2 uses and talks,
 // R3 crouches, the touchpad is the map and ↓ is what you carry, as the big samurai games do it. prev, next, out and in are for the menus.
 export const PAD={
- ps:{up:'L↑',down:'L↓',left:'L←',right:'L→',dash:'╳',block:'△',sneak:'R3',interact:'R2',finish:'○',magic:'L1',rift:'L2',tech1:'←',tech2:'↑',tech3:'→',item:'↓',
+ ps:{up:'L↑',down:'L↓',left:'L←',right:'L→',dash:'╳',block:'△',sneak:'R3',interact:'R2',finish:'○',cut:'L1',rift:'L2',tech1:'←',tech2:'↑',tech3:'→',item:'↓',
   eagle:'L3',stance:'R1',hide:'Hold R1',camera:'Hold TOUCHPAD',gear:'OPTIONS',map:'TOUCHPAD',menu:'OPTIONS',music:'Options',attack:'□',pause:'Hold OPTIONS',ok:'╳',back:'○',look:'R-stick',move:'L-stick',prev:'L1',next:'R1',out:'L2',in:'R2'},
- xbox:{up:'L↑',down:'L↓',left:'L←',right:'L→',dash:'A',block:'Y',sneak:'RS',interact:'RT',finish:'B',magic:'LB',rift:'LT',tech1:'←',tech2:'↑',tech3:'→',item:'↓',
+ xbox:{up:'L↑',down:'L↓',left:'L←',right:'L→',dash:'A',block:'Y',sneak:'RS',interact:'RT',finish:'B',cut:'LB',rift:'LT',tech1:'←',tech2:'↑',tech3:'→',item:'↓',
   eagle:'LS',stance:'RB',hide:'Hold RB',camera:'Hold VIEW',gear:'MENU',map:'VIEW',menu:'MENU',music:'Options',attack:'X',pause:'Hold MENU',ok:'A',back:'B',look:'R-stick',move:'L-stick',prev:'LB',next:'RB',out:'LT',in:'RT'}}
 export const padName=(a,f=device.family)=>(PAD[f]||PAD.ps)[a]||a
 export const name=action=>onPad()?padName(action):label(K[action])
 // Mouse words, said for the pad. Longest first.
-const MOUSE=[[/Hold right click,? then click/gi,f=>'Hold '+padName('block',f)+', then '+padName('attack',f)],[/Shift (?:and|\+) right click/gi,f=>padName('rift',f)],
- [/Shift (?:and|\+) click/gi,f=>padName('rift',f)+' + '+padName('attack',f)],[/Shift (?:and|\+) R\b/g,f=>'Hold '+padName('magic',f)],[/Hold right click/gi,f=>'Hold '+padName('block',f)],[/right click/gi,f=>padName('block',f)],
+const MOUSE=[[/Hold right click,? then click/gi,f=>'Hold '+padName('cut',f)+', then '+padName('attack',f)],[/Shift (?:and|\+) right click/gi,f=>padName('rift',f)],
+ [/Shift (?:and|\+) click/gi,f=>padName('rift',f)+' + '+padName('attack',f)],[/Hold right click/gi,f=>'Hold '+padName('cut',f)],[/right click/gi,f=>padName('cut',f)],
  [/Hold (?:the )?click/gi,f=>'Hold '+padName('attack',f)],[/\bclick(ing)?\b/gi,f=>padName('attack',f)],[/(Mouse )?wheel to choose/gi,f=>'Hold '+padName('item',f)+' to choose'],[/\bEsc\b/g,f=>padName('pause',f)]]
 export const padWords=(s,f=device.family)=>MOUSE.reduce((t,[r,w])=>t.replace(r,()=>w(f)),s)
 // Text written with the default keys ("<b>F</b> Block", "Hold E") shown with the keys bound now.
 // Only inside <b>/<kbd> tags, or before the colon of a plain hint. Shift and mouse words stay: they are fixed.
-const BY_LABEL={W:'up',A:'left',S:'down',D:'right',Space:'dash',F:'block',E:'interact',Q:'finish',R:'magic',T:'rift',1:'tech1',2:'tech2',3:'tech3',X:'item',V:'eagle',H:'hide',C:'camera',M:'map',Tab:'menu',N:'music',G:'stance',Shift:'sneak'}
-const word=/\b(Space|Tab|[WASDFEQRTXVHCMNG123])\b/g,padWord=/\b(Space|Tab|Shift|[WASDFEQRTXVHCMNG123])\b/g
+const BY_LABEL={W:'up',A:'left',S:'down',D:'right',Space:'dash',F:'block',E:'interact',Q:'finish',T:'rift',1:'tech1',2:'tech2',3:'tech3',X:'item',V:'eagle',H:'hide',C:'camera',M:'map',Tab:'menu',N:'music',G:'stance',Shift:'sneak'}
+const word=/\b(Space|Tab|[WASDFEQTXVHCMNG123])\b/g,padWord=/\b(Space|Tab|Shift|[WASDFEQTXVHCMNG123])\b/g
 const swap=t=>t.replace(onPad()?padWord:word,w=>name(BY_LABEL[w]))
 const asIs=()=>Object.keys(DEFAULTS).every(a=>K[a]===DEFAULTS[a])
 export function keyText(s){

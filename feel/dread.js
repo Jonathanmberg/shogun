@@ -26,7 +26,7 @@ export const dreadOf=id=>Math.max(0,Math.min(100,state.dread?.[id]||0))
 export const step=id=>DREAD.steps.filter(s=>dreadOf(id)>=s).length
 const human=e=>!e.rank.boss&&!e.rank.ghost&&!e.rank.spirit&&!e.rank.jerks&&!e.rank.wet&&!e.rank.echoes&&!e.rank.wails&&!e.fake&&!e.ally&&!e.bounty&&!e.rival
 export function dread(land){
- const {fight,hud,player:P,effects:fx,map,world}=land,live=()=>!!f().prologue&&!land.quiet&&!land.staged&&!P.dead
+ const {fight,hud,player:P,effects:fx,map,world}=land,live=()=>!!f().prologue&&!land.quiet&&!land.apart&&!land.staged&&!P.dead
  const add=(n,why,id=landAt(P.pos.x,P.pos.z).id)=>{if(!id||id==='shogun'&&n<0)return;const was=step(id);state.dread||={};state.dread[id]=Math.max(0,Math.min(100,dreadOf(id)+(n>0&&armorHas('Fear')?n*DREAD.armor:n)))
   const is=step(id);if(is>was)hud.toast(lands.find(l=>l.id===id).name+' · '+NAMES[is]);if(is!==was){changed();save()}}
  const run=e=>{e.pattern=null;e.spot_=null;e.stop(.1);e.draw(false);e.aware=true;e.alarm=1;e.fleeing=1;e.routed=.01;add(DREAD.ran,'ran')}

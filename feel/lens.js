@@ -59,7 +59,7 @@ export class Lens{
       k+=vec3(2.6,2.3,2.2)*mix(vec3(1.),color,.4)*keep*step(w.x,s*1.5)*step(w.y,s*.7)*bits*ends*(1.-hid);}
     }
     gl_FragColor=vec4(k,c.a);}`,Object.fromEntries(['map','deep','beyond','unit','reach','grown','high','hair','bits','age','time','depth','slope','seed','drawn','near'].map(n=>[n,v(0)]).concat([['stand',v(0)],['man',v(new THREE.Vector4(0,0,1,1))],['size',v(new THREE.Vector2())],['range',v(new THREE.Vector2())],['mid',v(new THREE.Vector2())],['along',v(new THREE.Vector2(1,0))],['color',v(new THREE.Color())]])))
-  this.last=m(`varying vec2 v;uniform sampler2D map,glow,deep;uniform vec2 px,range;uniform float fogNear,fogFar,dim,drain,night,red,redT,turn;
+  this.last=m(`varying vec2 v;uniform sampler2D map,glow,deep;uniform vec2 px,range;uniform float fogNear,fogFar,dim,drain,ember,night,red,redT,turn,level,frost;
    uniform sampler2D letters;uniform vec4 kill,sun,stand;uniform mat4 back;uniform float neg;uniform vec4 band;uniform vec3 bandc,bandt;
    float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
    float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);}
@@ -76,10 +76,18 @@ export class Lens{
     float bd=0.;if(band.w!=0.){bd=abs(v.y-band.x-(v.x-.5)*band.z)/max(band.y,1e-4);if(bd>1.||(band.w>0.?v.x:1.-v.x)>abs(band.w))discard;}
     vec4 c=texture2D(map,v);float me=z(v),line=0.;
     // Drawn on the near side of an edge, only around things that ask for it.
-    if(c.a>.2&&me<fogFar){float far=max(max(z(v+vec2(px.x,0.)),z(v-vec2(px.x,0.))),max(z(v+vec2(0.,px.y)),z(v-vec2(0.,px.y))));line=smoothstep(.18,.45,far-me)*min(c.a,1.)*(1.-smoothstep(fogNear,fogFar,me));}
+    if(c.a>.2&&me<fogFar){vec4 n_=vec4(z(v+vec2(px.x,0.)),z(v-vec2(px.x,0.)),z(v+vec2(0.,px.y)),z(v-vec2(0.,px.y)));float far=max(max(n_.x,n_.y),max(n_.z,n_.w));
+     // level: wide flat water in clear air (ship.js). What only slopes away is no edge there.
+     if(level>.5){vec2 a_=max(n_.xz,n_.yw)-me,b_=me-min(n_.xz,n_.yw),q_=a_-max(vec2(0.),b_);far=me+max(q_.x,q_.y);}line=smoothstep(.18,.45,far-me)*min(c.a,1.)*(1.-smoothstep(fogNear,fogFar,me));}
     vec3 k=c.rgb+vec3(.30,.31,.33)*line+texture2D(glow,v).rgb*(band.w!=0.?.5:.95);
     vec2 e=v-.5;k*=1.-.55*smoothstep(.35,.95,length(e)*1.25);
-    k=mix(k,vec3(dot(k,vec3(.3,.59,.11))),drain);k*=1.-dim*(.35+.6*smoothstep(.06,.34,length(e*vec2(1.5,1.))));
+    float red_=ember*smoothstep(.45,.72,(k.r-max(k.g,k.b))/max(k.r,.01))*smoothstep(.07,.24,k.r);k=mix(k,vec3(dot(k,vec3(.3,.59,.11))),drain*(1.-red_));k*=1.-dim*(.35+.6*smoothstep(.06,.34,length(e*vec2(1.5,1.))));
+    // The cold (storm.js): ice grows in from the edges of the glass, letter by letter, in feathers.
+    if(frost>0.){
+     vec2 sz=vec2(11.,18.),cu=v/px/sz,id=floor(cu),f=fract(cu),mid=(id+.5)*sz*px;float wide=px.y/px.x,ed=min(min(mid.x,1.-mid.x)*wide,min(mid.y,1.-mid.y));vec2 q=vec2(mid.x*wide,mid.y);
+     float n=noise(q*6.)*.6+noise(q*15.+3.)*.4,vein=1.-abs(noise(q*9.+vec2(noise(q*4.)*3.,0.))-.5)*2.,far_=frost*(.13+.3*n*n+.24*pow(vein,5.)),d_=smoothstep(0.,.07+.1*frost,far_-ed);
+     if(d_>0.){float st=clamp(floor(d_*6.4+(hash(id)-.5)*2.2),0.,6.),ink=textureLod(letters,vec2((floor(hash(id+5.1)*16.)+.03+f.x*.94)/16.,(${(ROWS-1).toFixed(1)}-st+f.y)/${ROWS.toFixed(1)}),1.).r;
+      k=mix(k,k*.62+vec3(.075,.095,.11),d_*.8);k+=vec3(.50,.62,.70)*ink*d_*(.45+.55*vein);}}
     // Lights out: only what shines by itself is left (signature.js).
     if(night>0.)k*=mix(1.,.05+.95*smoothstep(.2,.8,max(k.r,max(k.g,k.b))),night);
     // The open eye: another world. One pure red and black, nothing between them. The sky burns, everything under it is a black
@@ -138,7 +146,7 @@ export class Lens{
      vec2 f_=vec2(fract(run_),fract(y_));float st_=floor(mix(3.,14.,hash(vec2(i_,row)))),ch_=textureLod(letters,vec2((floor(hash(vec2(i_,row+9.))*16.)+.03+f_.x*.94)/16.,(${(ROWS-1).toFixed(1)}-st_+f_.y)/${ROWS.toFixed(1)}),1.).r;
      k=mix(k,(bandc*.9+.10)*ch_*smoothstep(.52,.86,seg)*(.35+.9*q_)*(.25+.75*smoothstep(.10,.34,abs(v.x-.5))),far_);
      float ed=(1.-bd)*band.y/px.y;k*=smoothstep(2.,22.,ed);k=mix(k,bandc*1.5+.25,(1.-smoothstep(1.4,2.6,ed)));}
-    gl_FragColor=vec4(k,1.);\n#include <colorspace_fragment>\n}`,{turn:v(0),band:v(new THREE.Vector4(0,0,0,0)),bandc:v(new THREE.Color()),bandt:v(new THREE.Vector3()),red:eye.red,redT:eye.time,map:v(this.full.texture),glow:v(this.a.texture),deep:v(this.full.depthTexture),px:v(new THREE.Vector2()),range:v(new THREE.Vector2()),fogNear:v(24),fogFar:v(50),dim:v(0),drain:v(0),night:v(0),
+    gl_FragColor=vec4(k,1.);\n#include <colorspace_fragment>\n}`,{turn:v(0),band:v(new THREE.Vector4(0,0,0,0)),bandc:v(new THREE.Color()),bandt:v(new THREE.Vector3()),red:eye.red,redT:eye.time,map:v(this.full.texture),glow:v(this.a.texture),deep:v(this.full.depthTexture),px:v(new THREE.Vector2()),range:v(new THREE.Vector2()),fogNear:v(24),fogFar:v(50),dim:v(0),drain:v(0),ember:v(0),level:v(0),frost:v(0),night:v(0),
     // lastcut.js. kill: how much of it, how red, how white, its clock. sun: where the light is on the screen, how wide, how strong. stand: the middle of the two of you and how far it reaches.
     letters:v(atlas),kill:v(new THREE.Vector4()),sun:v(new THREE.Vector4(.5,.55,.5,1)),stand:v(new THREE.Vector4(0,0,0,4)),back:v(new THREE.Matrix4()),neg:v(0)})
  }

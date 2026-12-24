@@ -1,17 +1,18 @@
 // The menu: gear, map, skills and journal. Black, quiet, and only what is needed.
-import {state,has,rank,cost,blocked,learn,changed,FIRST,swordMagic,armorMagic,save} from './state.js'
+import {KEPT,told} from './kept.js'
+import {state,has,rank,cost,blocked,learn,changed,FIRST,magic,save} from './state.js'
 import {skills,tabs_ as branches,MASTERY,items,armors,swords,magics} from './data.js'
 import {picture,frame,hanging} from './icons.js'
 import {SIGN} from './stare.js'
 import {held,letter,inkOf} from './letters.js'
-import {looked,COLORS} from './points.js'
+import {looked} from './points.js'
 import {CLANS} from './clanmen.js'
 import {Chart} from './chart.js'
 import {Stage} from './stage.js'
 import {is as keyIs,onPad,padName as P,name as keyName,sayKeys,keyCap} from './keys.js'
 import {ARTS,RIFT,ABOUT,owned} from './arts.js'
-import {PRICE,held as taken,price as asks,open as openArt} from './heads.js'
-const where=n=>'The black rock gives it for '+asks(n)+'. '+(openArt(n)?PRICE[n].how+' You have '+taken(n)+'.':n===RIFT?'It comes last of all.':'Learn the first three before it.')
+import {PRICE,price as asks,open as openArt,art as wanted} from './heads.js'
+const where=n=>!PRICE[n]?(state.sins>=5?'The rock does not have it. A man in the Far West does. He is on your map.':'The rock does not have it. Somebody else does. He shows himself when five Sins are dead.'):'The black rock teaches it for '+asks(n)+'. '+(!openArt(n)?'It is open once '+{3:'three',5:'five'}[PRICE[n].sins]+' Sins are dead.':wanted()?.name===n?'You have '+wanted().n+' of '+PRICE[n].n+'.':'Choose it there first.')
 import {STANCES,unlocked as knowsStance,current as stanceNow,equip as takeStance} from './stances.js'
 import {seven,heading} from './missions.js'
 const $=s=>document.querySelector(s),E=(t,c,x='')=>{const e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e}
@@ -57,7 +58,7 @@ const reach=s=>/skill points/.test(blocked(s.name))||!blocked(s.name)
 // A folded letter for the inventory: paper in letters, its sign in the color of what it leads to.
 function folded(id){const c=document.createElement('canvas');c.width=c.height=160;const g=c.getContext('2d');g.translate(80,80);g.rotate(-.1);g.font='bold 13px "Game Mono",Menlo,monospace';g.textAlign='center';g.textBaseline='middle'
  for(let y=-5;y<=5;y++)for(let x=-4;x<=4;x++){const e=Math.abs(y)===5||Math.abs(x)===4;g.fillStyle=e?'#8a6236':'#d9b67e';g.fillRect(x*10-5,y*12-6,10.5,12.5);g.fillStyle=e?'#e2bf86':'#a87c46';g.globalAlpha=e?.9:.45;g.fillText('#%&=-:;+'[Math.abs(x*7+y*5+id.length)%8],x*10,y*12);g.globalAlpha=1}
- g.fillStyle='#1a120b';g.beginPath();g.arc(0,0,27,0,7);g.fill();{const L=letter(id);g.fillStyle=COLORS[L.rock?'rock':L.rite||L.magic]||inkOf(id)}g.font='38px "Yuji Syuku","Hiragino Mincho ProN",serif';g.fillText(letter(id).order?'令':'文',0,2);return c}
+ g.fillStyle='#1a120b';g.beginPath();g.arc(0,0,27,0,7);g.fill();g.fillStyle=inkOf(id);g.font='38px "Yuji Syuku","Hiragino Mincho ProN",serif';g.fillText(letter(id).order?'令':'文',0,2);return c}
 export class Menu{
  constructor(land,{renderer,kit,lens}){this.land=land;this.tab=0;this.open=false;this.branch=0;this.skill=0;this.entry=0;this.pick=null;this.stage=new Stage(renderer,kit,lens);this.chart=new Chart(land);this.ready()
   // Draw the map sheet while the title is up, so M opens it at once.
@@ -66,7 +67,7 @@ export class Menu{
   const nav=$('#menu nav');ORDER.forEach(i=>{const b=E('button','',tabs[i]);b.onclick=()=>this.go(i);nav.append(b)})
   addEventListener('keydown',e=>{if(!this.open)return
    const k=e.code,n=tabs.length;const kk=keyIs(k,'gear')?0:keyIs(k,'map')?1:undefined;if(k==='Tab'||k==='Escape'||keyIs(k,'menu')||kk===this.tab)this.toggle(false);else if(kk!==undefined)this.go(kk);else if(k==='KeyQ'||k==='KeyE')this.go(ORDER[(ORDER.indexOf(this.tab)+(k==='KeyE'?1:n-1))%n])
-   else if(this.tab===1){const d={KeyA:[-1,0],ArrowLeft:[-1,0],KeyD:[1,0],ArrowRight:[1,0],KeyW:[0,-1],ArrowUp:[0,-1],KeyS:[0,1],ArrowDown:[0,1]}[k];if(d)this.chart.pan(...d);else if(k==='Equal')this.chart.zoom(1.3);else if(k==='Minus')this.chart.zoom(1/1.3);else if(k==='Backspace'||k==='KeyX')this.land.way.clear();else if(k==='Enter'||k==='Space'){const c=this.chart;if(c.W)c.click(onPad()&&c.cross||[c.W/2,c.H/2],0)}else return}
+   else if(this.tab===1){const d={KeyA:[-1,0],ArrowLeft:[-1,0],KeyD:[1,0],ArrowRight:[1,0],KeyW:[0,-1],ArrowUp:[0,-1],KeyS:[0,1],ArrowDown:[0,1]}[k];if(d)this.chart.pan(...d);else if(k==='Equal')this.chart.nudge(.27);else if(k==='Minus')this.chart.nudge(-.27);else if(k==='Backspace'||k==='KeyX')this.chart.forget();else if(k==='Enter'||k==='Space'){const c=this.chart;if(c.W)c.click(onPad()&&c.cross||[c.W/2,c.H/2],0)}else return}
    else if(this.tab===4&&/^(Digit|Numpad)[1-3]$/.test(k))this.put(+k.slice(-1)-1)
    // Left and right choose the key, Enter puts the art on it. (A pad has no 1 2 3 here.)
    else if(this.tab===4&&/^(ArrowLeft|ArrowRight|KeyA|KeyD)$/.test(k)){this.key_=((this.key_??0)+(k==='ArrowLeft'||k==='KeyA'?2:1))%3;this.draw()}
@@ -81,25 +82,26 @@ export class Menu{
  }
  step(d){if(this.tab===5){this.guard=((this.guard||0)+d+STANCES.length)%STANCES.length;return this.draw()}if(this.tab===4){this.art=((this.art||0)+d+ARTS.length)%ARTS.length;return this.draw()}const n=this.tab===2?skills.filter(s=>s.branch===branches[this.branch]).length:this.pages().length;if(!n)return;const k=this.tab===2?'skill':'entry';this[k]=(this[k]+d+n)%n;this.draw()}
  toggle(on=!this.open,tab){
-  if(on&&(this.land.busy||this.land.quiet&&this.land.hud.talking))return;this.open=on;const m=$('#menu');if(tab!==undefined)this.tab=tab;if(on)this.aim()
-  document.body.classList.toggle('menu',on);m.hidden=!on;if(on){m.classList.remove('in');void m.offsetWidth;m.classList.add('in');this.pick=null;this.stage.open();this.draw()}else{this.stage.rehearse(null);save()}
+  if(on&&(this.land.busy||this.land.quiet&&this.land.hud.talking))return;if(on&&tab===undefined&&performance.now()<(this.land.callSkills||0))tab=2;this.land.callSkills=0;this.open=on;const m=$('#menu');if(tab!==undefined)this.tab=tab;if(on)this.aim()
+  document.body.classList.toggle('menu',on);m.hidden=!on;if(on){m.classList.remove('in');void m.offsetWidth;m.classList.add('in');this.pick=null;this.stage.open();this.draw()}else{this.stage.rehearse(null);this.chart.rest();save()}
  }
  both(){this.toggle(true,0)}
  go(i){if(i===this.tab)return;this.tab=i;this.pick=null;if(i===2)this.aim();if(i===0||i===5)this.stage.open();if(i===5)this.guard=STANCES.findIndex(s=>s.id===stanceNow());this.draw()}
  // Called every frame while the menu is open.
  frame(dt){
   dt=Math.min(.05,dt);this.stage.step(dt,this.tab);const f=$('#menu .figure')||$('#menu .scene');let at=null;if(f){const r=f.getBoundingClientRect();at={x:r.left+r.width/2,y:r.top+r.height*.5,h:r.height}}
-  f?.style.setProperty('--aura','#'+this.stage.air.color.value.getHexString());this.stage.draw(at,dt);if((this.tab===2||this.tab===4)&&this.stage.play?.on)this.hints();if(this.tab===1)this.chart.draw(dt)
+  f?.style.setProperty('--aura','#'+this.stage.air.color.value.getHexString());// Behind the map there is only dust in the air: it does not need every picture, and the map wants them all.
+  if(this.tab!==1||(this.dust=(this.dust||0)-dt)<=0){this.dust=.04;this.stage.draw(at,dt)}if((this.tab===2||this.tab===4)&&this.stage.play?.on)this.hints();if(this.tab===1)this.chart.draw(dt)
  }
  draw(){
   this.stage.bare=false
   const b=$('#page');b.replaceChildren();b.className=['gear','map','tree','notes','arts','arts stand'][this.tab];document.querySelectorAll('#menu nav button').forEach((x,i)=>x.classList.toggle('on',ORDER[i]===this.tab));$('#menu').dataset.tab=this.tab
-  $('#menu .points').textContent=this.tab===2?state.points+(state.points===1?' point':' points'):this.tab===0?state.coins+' coins':'';$('#menu footer').textContent=onPad()?[P('ok')+' wear or use',P('move')+' move   ·   D-pad: next point   ·   '+P('ok')+' go there   ·   '+P('block')+' take your mark away   ·   '+P('out')+' '+P('in')+' zoom','← → change path   ·   '+P('ok')+' unlock','↑ ↓ choose','↑ ↓ choose   ·   ← → which button   ·   '+P('ok')+' put it there',P('ok')+' take the stance   ·   '+P('stance')+' changes it in play'][this.tab]+'   ·   '+P('prev')+' '+P('next')+' change page   ·   '+P('back')+' back':['Click to wear or use   ·   Drag him to turn','Click: set your mark   ·   Right click: take it away   ·   Scroll: closer   ·   Drag: move','A and D change path   ·   Enter: unlock','','W and S choose   ·   1 2 3, or A and D and Enter: put it on that key','W and S choose   ·   Enter: take it   ·   '+keyName('stance')+' changes it in play'][this.tab]
+  $('#menu .points').textContent=this.tab===2?state.points+(state.points===1?' point':' points'):this.tab===0?state.coins+' coins':'';$('#menu footer').textContent=onPad()?[P('ok')+' wear or use',P('move')+' cursor   ·   '+P('look')+' map   ·   D-pad: next point   ·   '+P('ok')+' go there   ·   '+P('block')+' take your mark away   ·   '+P('out')+' '+P('in')+' zoom','← → change path   ·   '+P('ok')+' unlock','↑ ↓ choose','↑ ↓ choose   ·   ← → which button   ·   '+P('ok')+' put it there',P('ok')+' take the stance   ·   '+P('stance')+' changes it in play'][this.tab]+'   ·   '+P('prev')+' '+P('next')+' change page   ·   '+P('back')+' back':['Click to wear or use   ·   Drag him to turn','Click: set your mark   ·   Right click: take it away   ·   Scroll: closer   ·   Drag: move','A and D change path   ·   Enter: unlock','','W and S choose   ·   1 2 3, or A and D and Enter: put it on that key','W and S choose   ·   Enter: take it   ·   '+keyName('stance')+' changes it in play'][this.tab]
   ;[this.gear,this.map,this.tree,this.journal,this.arts,this.stances][this.tab].call(this,b);for(const e of b.querySelectorAll('.frame'))frame(e,e.classList.contains('slot')?.8:1)
  }
  // ---- gear: you on the left, what you wear in the middle, what you carry on the right ----
- get things(){return [...state.armors.filter(n=>n!==state.armor).map(n=>['armor',n]),...state.swords.filter((n,i,a)=>n!==state.sword&&a.indexOf(n)===i).map(n=>['sword',n]),...Object.keys(state.bag).map(n=>['thing',n]),...held().map(n=>['letter',n])].filter(([k,n],i,a)=>a.findIndex(o=>o[0]===k&&o[1]===n)===i)}
- slot(kind,name){const s=E('button','slot frame');if(name){s.append(kind==='letter'?folded(name):picture(kind,name));s.dataset.kind=kind;s.dataset.name=name;const m=kind==='armor'?state.onArmor[name]:kind==='sword'?state.onSword[name]:null;if(m){s.classList.add('bound');s.style.setProperty('--c',magics[m].color)}if(kind==='thing'&&state.bag[name]>1)s.append(E('i','',state.bag[name]))}return s}
+ get things(){return [...state.armors.filter(n=>n!==state.armor).map(n=>['armor',n]),...state.swords.filter((n,i,a)=>n!==state.sword&&a.indexOf(n)===i).map(n=>['sword',n]),...Object.keys(state.bag).map(n=>['thing',n]),...(state.kept||[]).filter(n=>KEPT[n]).map(n=>['kept',n]),...held().map(n=>['letter',n])].filter(([k,n],i,a)=>a.findIndex(o=>o[0]===k&&o[1]===n)===i)}
+ slot(kind,name){const s=E('button','slot frame');if(name){s.append(kind==='letter'?folded(name):kind==='kept'?picture('thing','kept:'+name):picture(kind,name));s.dataset.kind=kind;s.dataset.name=name;const m=(kind==='armor'||kind==='sword')&&name!==FIRST?magic():null;if(m){s.classList.add('bound');s.style.setProperty('--c',magics[m].color)}if(kind==='thing'&&state.bag[name]>1)s.append(E('i','',state.bag[name]))}return s}
  // The First Shogun's armor is worn three ways: the straw hat, the hood, the helmet and mask.
  looks(d){if(this.tab||state.armor!==FIRST)return;state.shogunLook=((state.shogunLook??2)+d+3)%3;changed();this.land.refreshLook();this.stage.worn=null;this.stage.wear(state.armor,state.sword);this.stage.surge=1;save();this.draw()}
  gear(b){
@@ -115,12 +117,15 @@ export class Menu{
  tell(kind,name){
   const l=this.line;if(!l)return;l.replaceChildren();if(!kind)return l.classList.remove('on')
   if(kind==='letter'){const L=letter(name);l.append(E('b','',L.title),E('p','',L.to),E('p','','Read it again, or go where it leads.'));l.classList.add('on');return}
-  const m=kind==='armor'?(name===FIRST?null:state.onArmor[name]):kind==='sword'?(name===FIRST?null:state.onSword[name]):null
-  l.append(E('b','',name+(kind==='thing'?'':kind==='armor'?' armor':' sword')),E('p','',(kind==='armor'?armors:kind==='sword'?swords:items)[name].text));if(m){const p=E('p','',m+'. '+magics[m][kind]);p.style.color=magics[m].color;l.append(p)}l.classList.add('on')
+  if(kind==='kept'){const [n,t]=told(name);l.append(E('b','',n),E('p','',t));l.classList.add('on');return}
+  // What the rock put in is in all of them.
+  const in_=(kind==='armor'||kind==='sword')&&name!==FIRST?state.rites:[]
+  l.append(E('b','',name+(kind==='thing'?'':kind==='armor'?' armor':' sword')),E('p','',(kind==='armor'?armors:kind==='sword'?swords:items)[name].text));if(in_.length){const p=E('p','');for(const m of in_){const s=E('span','',m);s.style.color=magics[m].color;p.append(s,' ')}l.append(p);const n=in_.at(-1),q=E('p','',magics[n].set);q.style.color=magics[n].color;l.append(q)}l.classList.add('on')
  }
  act(){
   const t=this.things[this.pick];if(!t)return;const [kind,n]=t,land=this.land
   if(kind==='letter'){land.readLetter(n).then(v=>{if(v==='track')this.toggle(false);else if(this.open)this.draw()});return}
+  if(kind==='kept')return
   if(kind==='thing'){if(items[n].use&&land.use(n))this.toggle(false);return}
   if(land.fight.near(land.player.pos,12)){this.line.replaceChildren(E('b','','Not while they are watching you.'));this.line.classList.add('on');return}
   state[kind]=n;this.pick=null;changed();land.refreshLook();this.stage.wear(state.armor,state.sword);this.stage.surge=1;if(kind==='sword')this.stage.hand(3);save();this.draw()

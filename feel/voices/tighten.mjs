@@ -9,7 +9,7 @@ let n=0
 // Only takes that are still in voices/ (removed ones stay removed), and only those starting with the given prefix.
 const only=process.argv[2]||''
 for(const f of files){if(!f.startsWith(only)||!fs.existsSync(OUT+f+'.mp3'))continue
- const [gap,tail]=/^(intro_|years_)/.test(f)?[.85,.4]:f.startsWith('vox/')?[.3,.15]:[.45,.3]
+ const [gap,tail]=/^(intro_|years_|rock_|mem_|storm_)/.test(f)?[.85,.4]:f.startsWith('vox/')?[.3,.15]:[.45,.3]
  const src=RAW+f+'.mp3',D=dur(src),o=execFileSync('sh',['-c',`ffmpeg -i "${src}" -af silencedetect=n=-40dB:d=0.3 -f null - 2>&1`]).toString()
  const st=[...o.matchAll(/silence_start: ([\d.]+)/g)].map(m=>+m[1]),en=[...o.matchAll(/silence_end: ([\d.]+)/g)].map(m=>+m[1])
  const cut=[];st.forEach((s,i)=>{const e=en[i]??D;if(e>=D-.01){if(e-s>tail)cut.push([s+tail,D+1]);return}if(s<.01){if(e>.08)cut.push([0,e-.05]);return}if(e-s>gap)cut.push([s+gap/2,e-gap/2])})

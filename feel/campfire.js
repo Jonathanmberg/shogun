@@ -10,7 +10,7 @@ import {is} from './keys.js'
 import * as music from './music.js'
 const V=THREE.Vector3,PI=Math.PI
 // Where and how big. The safe ground is the same circle the place name covers (map.where: r*1.5+6).
-export const FIRE={name:'The Lone Pine',x:989,z:643,r:5.5,safe:14}
+export const FIRE={name:'The Lone Pine',x:735,z:511,r:5.5,safe:14}
 const HEAL_EVERY=3,BREATH=2.5,BREATH_SITTING=4,FAST_CLOCK=10 // seconds per heart; stamina multipliers; day clock while sitting
 const sit=move([[900,'Sitting_Idle_Loop',0,900]],{loop:true,stay:true,grip:0,fade:.35})
 const SEAT=[.15,2.35] // the log, south of the fire; you sit facing north into it

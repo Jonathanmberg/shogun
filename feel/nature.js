@@ -1,7 +1,7 @@
 // Trees and stones. One model each, repeated with different size and tint.
 import * as THREE from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {glyphs,hero} from './ascii.js'
+import {glyphs,hero,pale} from './ascii.js'
 let seed=5;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647}
 export function paint(g,color,shade=0){
  const c=new THREE.Color(color),n=g.attributes.position.count,a=new Float32Array(n*3),N=g.attributes.normal
@@ -72,18 +72,22 @@ function stone(){
  for(let i=0;i<p.count;i++){q.fromBufferAttribute(p,i);q.multiplyScalar(.82+.3*Math.abs(Math.sin(q.x*3+1)*Math.cos(q.z*2.6)*Math.sin(q.y*2.2+2)));p.setXYZ(i,q.x,q.y*.72,q.z)}
  g.computeVertexNormals();return paint(g,'#75736d',.6)
 }
+// Snow lies on whatever looks up. (storm.js)
+const SNOW=(a,b,k)=>`if(pale>.01){float up_=normalize(vRestN).y+.5*(hash(id+9.)-.5);outgoingLight=mix(outgoingLight,vec3(.86,.96,1.02)*${k.toFixed(2)}*(.75+.5*hash(id+3.)),pale*smoothstep(${a.toFixed(2)},${b.toFixed(2)},up_));}`
 export const material=glyphs(new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side:THREE.DoubleSide}),{cell:[.055,.095],space:'rest',gap:.42,clear:true,leafy:true,land:true,line:0,
  vertexHead:'attribute vec3 face;',
  // Letters are laid out in metres on the tree as it stands, so a big tree gets more letters, never bigger ones.
  vertex:`#ifdef USE_INSTANCING
  vRest*=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
  #endif
- if(dot(face,face)>.01)vRestN=face;`})
+ if(dot(face,face)>.01)vRestN=face;`,
+ uniforms:{pale},fragmentHead:'uniform float pale;',fragment:SNOW(.05,.5,.36)})
 // Loose stones: the same letters, but grey all through instead of black with a few marks on it.
 export const stoneMaterial=glyphs(new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}),{cell:[.055,.095],space:'rest',gap:.36,clear:true,land:true,grey:.8,
  vertex:`#ifdef USE_INSTANCING
  vRest*=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
- #endif`})
+ #endif`,
+ uniforms:{pale},fragmentHead:'uniform float pale;',fragment:SNOW(.1,.6,.42)})
 export const models={
  blossom:{geometry:crown('#c78aa2','#6b5450',4.2,1.35,7,1.05),solid:.3},
  oak:{geometry:crown('#7d9a6c','#6a5a4a',4.6,1.4,6,1.15),solid:.32},

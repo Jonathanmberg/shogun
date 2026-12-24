@@ -7,7 +7,7 @@ const SETS={grave:3,hang:2,burn:2,field:2,hurt:3,back:3,many:3,cap:2,duel:2,quie
 export const MUTTER={gap:38,walk:[210,420],again:1500}
 export function mutter(land){
  const {fight,player:P,hud,map}=land,said=()=>(state.said||={}),now=()=>state.played||0
- const calm=()=>state.flags.prologue&&!land.busy&&!land.quiet&&!land.reading&&!land.staged&&!land.shot&&!hud.foe&&!land.bounty?.duel&&!hud.talking&&!speaking()&&!P.dead&&!land.waking&&!P.locked&&!fight.enemies.some(e=>e.kneels&&e.dead===undefined)
+ const calm=()=>state.flags.prologue&&!land.over_&&!land.busy&&!land.quiet&&!land.apart&&!land.reading&&!land.staged&&!land.shot&&!hud.foe&&!land.bounty?.duel&&!hud.talking&&!speaking()&&!P.dead&&!land.waking&&!P.locked&&!fight.enemies.some(e=>e.kneels&&e.dead===undefined)
  let gap=8,want=null,walk=120,tick=0,streak=[],low=false,met=new Set()
  // The one of the set he has not said yet, or, after a long while, the one he said longest ago.
  const next=l=>{const ok=l.filter(i=>files.has(i)),fresh=ok.filter(i=>said()[i]===undefined);if(fresh.length)return pick(fresh);const old=ok.filter(i=>now()-said()[i]>MUTTER.again).sort((a,b)=>said()[a]-said()[b]);return old[0]||null}
@@ -16,7 +16,7 @@ export function mutter(land){
  land.mutter=(id,force)=>{if(!files.has(id))return Promise.resolve();if(force)return speak(id);want={l:[id],t:14};return Promise.resolve()}
  const about=(set,{chance=1,t=14,near=0}={})=>{if(Math.random()>chance)return;const l=typeof set==='string'?(SETS[set]?Array.from({length:SETS[set]},(_,i)=>`me_${set}_${i+1}`):['me_'+set]):set;if(!next(l))return;if(!want||want.weak)want={l,t,near}}
  land.about=about
- const kill=fight.onKill;fight.onKill=e=>{kill?.(e);if(e.fake||land.staged||land.quiet)return
+ const kill=fight.onKill;fight.onKill=e=>{kill?.(e);if(e.fake||land.staged||land.quiet||land.apart)return
   const t=performance.now()/1000;streak=streak.filter(s=>t-s<26);streak.push(t)
   if(e.asleep_)about('quiet',{chance:.35,t:8});else if(e.bounty&&!e.waits_)about('duel',{t:16});else if(e.rank.captain&&!e.rank.boss)about('cap',{chance:.4,t:16});else if(streak.length>=6)about('many',{chance:.5,t:20})}
  const freed=land.freed;land.freed=(...a)=>{freed?.(...a);about('free',{t:40})}

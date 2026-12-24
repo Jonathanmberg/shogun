@@ -34,7 +34,7 @@ export function marks(camera,fight,land){
  const me=fight.player.pos,list=[]
  for(const e of fight.enemies)if(e.dead===undefined&&!e.fake&&!e.unseen_&&!e.remove_&&!(e.lift>.8)&&!e.asked_&&shown(e))list.push([e,e.mark?'foe marked':'foe'])
  for(const a of fight.allies)if(a.dead===undefined&&shown(a))list.push([a,'friend'])
- for(const q of land.people)if(q.shown&&q.dead===undefined&&shown(q))list.push([q,'friend'])
+ for(const q of land.people)if(q.shown&&q.dead===undefined&&!q.unseen_&&shown(q))list.push([q,'friend'])
  let n=0
  for(const [f,kind] of list){
   // A foe's mark goes no farther than the fog lets you see him (QA r2a: marks hung over empty road).

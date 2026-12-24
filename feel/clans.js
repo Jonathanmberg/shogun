@@ -8,6 +8,7 @@ import * as THREE from 'three'
 import {state,save,changed,learn,grantPoint,note,now} from './state.js'
 import {Enemy,ranks,kind,bow} from './enemy.js'
 import {CLANS,arm,lord,headRank,smoke} from './clanmen.js'
+import {SEATS} from './lonely.js'
 import {landAt,danger} from './territories.js'
 import {LETTERS,carry} from './letters.js'
 import {COLORS} from './points.js'
@@ -71,24 +72,25 @@ export function banner(land,id,x,z,yaw=0,{h=5.4,down=false}={}){
   remove(){land.scene.remove(g);for(const q of g.children)q.geometry.dispose()}}}
 
 export function clans(land){
- const {fight,player:P,effects:fx,hud,map}=land,E=land.encounters,B=E.build,world=()=>land.world,live=()=>!!f().prologue&&!land.quiet&&!land.staged
+ const {fight,player:P,effects:fx,hud,map}=land,E=land.encounters,B=E.build,world=()=>land.world,live=()=>!!f().prologue&&!land.quiet&&!land.apart&&!land.staged
  {const spawn=fight.spawn;fight.spawn=function(...a){const e=spawn.apply(this,a);if(e.rank.clan&&!e.rank.head)arm(e,fight);return e}}
  const men=(id,n)=>Array.from({length:n},(_,i)=>CLANS[id].kinds[(i+Math.floor(Math.random()*3))%CLANS[id].kinds.length])
  // ================= where their banners stand =================
  // Placed once, the same in every game: open ground, off the roads, far from everything else.
- let find;const posts={},seats={},taken=[...E.camps.map(c=>[c.x,c.z,60])]
- {const grid={};for(let x=36;x<map.width-36;x+=22)for(let z=36;z<map.depth-36;z+=22){const X=x+(rand(x,z,71)-.5)*14,Z=z+(rand(x,z,72)-.5)*14;(grid[landAt(X,Z).id]||=[]).push({x:X,z:Z,k:rand(x,z,73)})}
+ let find;const posts={},seats={},taken=[...E.camps.map(c=>[c.x,c.z,46])]
+ {const grid={};for(let x=36;x<map.width-36;x+=17)for(let z=36;z<map.depth-36;z+=17){const X=x+(rand(x,z,71)-.5)*11,Z=z+(rand(x,z,72)-.5)*11;(grid[landAt(X,Z).id]||=[]).push({x:X,z:Z,k:rand(x,z,73)})}
   for(const l in grid)grid[l].sort((a,b)=>a.k-b.k)
   find=(l,R,apart)=>{for(const slack of [1,.6,.35])for(const q of grid[l]||[]){if(taken.some(([x,z,r])=>Math.hypot(x-q.x,z-q.z)<(r+apart)*slack)||!E.clear_(q.x,q.z,R)||!E.ground(q.x,q.z,R,.15))continue;taken.push([q.x,q.z,R]);return [q.x,q.z]}return null}
-  for(const id of IDS)seats[id]=find(HOME[id],13,70)||find(HOME[id],10,30)
-  for(let i=0;i<5;i++)for(const id of IDS){let l=LANDS[id][i],at=find(l,8.5,80);if(!at)for(const o of [...LANDS[id],'plains','war','blossom','west','shore','snow','cedar'])if(at=find(o,8.5,40)||find(o,7,24)){l=o;break}if(at)(posts[id]||=[]).push({clan:id,i,land:l,type:KINDS[id][i],x:at[0],z:at[1],a:rand(at[0]|0,at[1]|0,5)*6.283})}
+  // The one who leads them stands on ground that was kept for him.
+  for(const id of IDS){seats[id]=SEATS[id];taken.push([...SEATS[id],13])}
+  for(let i=0;i<5;i++)for(const id of IDS){let l=LANDS[id][i],at=find(l,8.5,62);if(!at)for(const o of [...LANDS[id],'plains','war','blossom','west','shore','snow','cedar'])if(at=find(o,8.5,31)||find(o,7,19)){l=o;break}if(at)(posts[id]||=[]).push({clan:id,i,land:l,type:KINDS[id][i],x:at[0],z:at[1],a:rand(at[0]|0,at[1]|0,5)*6.283})}
   for(const id of IDS){posts[id].sort((a,b)=>danger(a.x,a.z)-danger(b.x,b.z));for(const p of posts[id]){p.id='clan '+id+' '+p.i;land.world.clearings.push({x:p.x,y:p.z,r:9.5})}if(seats[id])land.world.clearings.push({x:seats[id][0],y:seats[id][1],r:14})}
   // Some of the fires by the road are theirs.
   let k=0;for(const c of E.camps)if(!c.sin&&!c.letter&&rand(c.x|0,c.z|0,31)<.42){const ok=IDS.filter(id=>LANDS[id].includes(c.land)||HOME[id]===c.land);if(ok.length)c.clan=ok[k++%ok.length]}}
  const left=id=>posts[id].filter(p=>!C(id).done[p.i]),next=id=>{const l=left(id);return l.length?l.reduce((a,b)=>Math.hypot(a.x-P.pos.x,a.z-P.pos.z)<Math.hypot(b.x-P.pos.x,b.z-P.pos.z)?a:b):null}
  const known=id=>!!C(id).known
  const meet=id=>{const c=C(id);if(c.known)return;c.known=true;note(CLANS[id].name,'They have five banners. Cut them down and the one who leads them has to come out.');changed();save()}
- const cur=()=>f().point?.startsWith('clan:')?f().point.slice(5):null
+ const cur=()=>String(state.track).startsWith('clan:')?state.track.slice(5):null
  // What the map shows of them (points.js): the nearest banner; all of them, once they are what you are after; then the seat.
  const points=()=>{const out=[];for(const id of IDS){if(!known(id)||settled(id))continue;const c=CLANS[id],l=left(id),m=['clan:'+id]
   if(!l.length||C(id).n>=5){if(seats[id])out.push(['clanhead:'+id,'clan',seats[id],c.head,m]);continue}
@@ -141,7 +143,7 @@ export function clans(land){
   put();const was=c.onLeave;c.onLeave=()=>{was?.();drop()}
   c.tick(dt=>{if(over)return;cool-=dt;if(!e||!fight.enemies.includes(e)&&e.dead===undefined){if(!P.dead&&!over&&cool<0)put();return}
    if(P.dead||!live())return;const d=flat(e.pos,P.pos)
-   if(!on){if(e.aware){e.aware=false;e.alarm=0;e.spot_=null}if(d<8.5&&!P.boat&&!land.busy&&!land.shot&&!P.move&&!fight.near(P.pos,12)&&!hud.foe){on=true;if(id)meet(id);const me=e,clash=filmed=>{if(e!==me||e.dead!==undefined||P.dead||!land.bounty.clash(e,{guard:guard||CLANS[id].guard,cut:filmed,done:()=>{if(e!==me||e.dead!==undefined)return;delete e.patrol;if(e.move)e.stop(.15);e.draw(true);e.aware=true;e.alarm=1;e.wait=.5;begin(e);hud.boss(e)}}))on=false}
+   if(!on){if(e.aware){e.aware=false;e.alarm=0;e.spot_=null}if(d<8.5&&!P.boat&&!land.busy&&!land.shot&&!P.move&&!fight.near(P.pos,12)&&!hud.foe){on=true;if(id)meet(id);const me=e,clash=filmed=>{if(e!==me||e.dead!==undefined||P.dead||!land.bounty.clash(e,{guard:guard||CLANS[id].guard,cut:filmed,take:e.take_,done:()=>{if(e!==me||e.dead!==undefined)return;delete e.patrol;if(e.move)e.stop(.15);e.draw(true);e.aware=true;e.alarm=1;e.wait=.5;begin(e);hud.boss(e)}}))on=false}
      // The first time you stand in front of him you see who he is (stare.js).
      if(face&&!f()['met:'+face.key]){f()['met:'+face.key]=true;land.stare.show(e,{gap:5.8,...face}).then(clash)}else clash()}return}
    if(e.aware&&d>far&&!e.kneels){drop();cool=2}
@@ -170,7 +172,7 @@ export function clans(land){
    land.timers.push({t:.5,r:()=>{e.draw(false);e.play(bow(2.1));sfx.play('step_dirt',{at:e})}});land.timers.push({t:3,r:()=>{smoke(fight,e,110);const i=fight.enemies.indexOf(e);if(i>=0){e.remove();fight.enemies.splice(i,1)}
     grantPoint(1,'The '+CLANS[id].name+' fight for you now.');note(CLANS[id].name,'I let the one who led them stand. When it goes badly for me, they come.');fate(id);land.refresh('clan seat '+id)}});return true}
  }
- const fate=id=>{if(cur()===id){delete f().point}for(const c of E.camps)if(c.clan===id&&land.live.has(c.id)&&Math.hypot(c.x-P.pos.x,c.z-P.pos.z)>50)land.refresh(c.id);land.lastGoal=null;changed();land.goalNow();save()}
+ const fate=id=>{if(cur()===id)state.track=null;for(const c of E.camps)if(c.clan===id&&land.live.has(c.id)&&Math.hypot(c.x-P.pos.x,c.z-P.pos.z)>50)land.refresh(c.id);land.lastGoal=null;changed();land.goalNow();save()}
  const friend=(c,id,i,dx,dz,yaw,work)=>{const r=ranks[kind[CLANS[id].kinds[i%CLANS[id].kinds.length]]];return c.person({name:'',look:r.look,dx,dz,yaw,work,brave:true})}
  land.clans.friend=friend
 

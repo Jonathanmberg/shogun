@@ -5,6 +5,7 @@ import {state,changed,note,count} from './state.js'
 import {lands,landAt,dead,turn,wilds,scenes} from './territories.js'
 import {sins} from './sins.js'
 import {ORDERS} from './letters.js'
+import {rite} from './heads.js'
 
 // The seven, as the player comes to know them. line: what his land looks like. lands order: nearest first.
 export const SEVEN={
@@ -19,14 +20,21 @@ export const SEVEN={
 export const sinOf=id=>sins.find(s=>s.sin===id)
 // ---------------- the way to each Sin ----------------
 // Nobody writes down where a Sin sits (Jonathan, 2026-12-22). One of his soldiers has to tell you, on his knees (informant.js): one Sin at a
-// time, in their order, and only once you have freed one more village than you have killed Sins.
+// time, in their order. First the rock gets its heads and his town is free (Jonathan, 2026-12-24); path.js says what is next.
 export const GATES={Greed:'Karasawa',Wrath:'Yuzen Village',Envy:'Sugimori',Gluttony:'Hanada',Sloth:'Isohama',Lust:'Okuyuki',Pride:'Sazanami Harbor'}
 const RED='#ff5f4d',short=v=>v.replace(/ (Village|Harbor)$/,'')
 // Unlocked once the order has been read to the end (the unread flag drops when the page is put down).
 export const unlocked=sin=>!!(state.flags['sin:'+sin]||state.flags['named:'+sin]||state.flags['paper:order:'+sin]&&!state.flags['unread:order:'+sin])
-export const nextSin=()=>{const l=lands.find(l=>l.sin&&!dead(l));return l&&!unlocked(l.sin)&&new Set(Object.keys(state.flags).filter(k=>/^(free|had):/.test(k)&&state.flags[k]).map(k=>k.slice(k.indexOf(':')+1))).size>state.sins?l.sin:null}
+// The Sin the story is about now, his town while it is still held, and the one mission that lies before him (tales.js fills TALES).
+export const quarry=()=>lands.find(l=>l.sin&&!dead(l))?.sin||null
+export const isFree=v=>!!(state.flags['free:'+v]||state.flags['had:'+v])
+export const town=()=>{const s=quarry();return s&&!isFree(GATES[s])?GATES[s]:null}
+export const TALES={}
+export const tale=()=>{const t=TALES[quarry()||'Temple'];return t&&!t.done()?t:null}
+// The Sin his men can be asked about: everything before that is done.
+export const nextSin=()=>{const s=quarry();return s&&!unlocked(s)&&!town()&&!rite()&&!tale()?s:null}
 // Why he will not face you yet.
-export const notYet=sin=>{const n=lands.find(l=>l.sin&&!dead(l));return !turn(sin)?n.who+' comes first.':nextSin()===sin?'Make one of his men talk first.':'Free a village first. Then make one of his men talk.'}
+export const notYet=sin=>{const n=lands.find(l=>l.sin&&!dead(l)),v=town();return !turn(sin)?n.who+' comes first.':v?'Free '+short(v)+' first.':rite()?'The black rock comes first.':tale()?.first||'Make one of his men talk first.'}
 // What a locked Sin says when you find him early. Text only.
 export const LOCKED={
  Greed:'Genzō: Nobody has paid me to see you. Off my bridge.',
@@ -48,31 +56,26 @@ const ORDER={
 }
 for(const s of sins){const o=ORDER[s.sin];if(!o)continue;const id='order:'+s.sin
  ORDERS[id]={order:s.sin,title:'An order with '+s.name+'’s seal',to:o[0],text:o[1],sign:o[2],find:s.name,line:'Kill '+s.name+', Sin of '+s.sin,at:s.at}}
-// The goal while the next Sin is still a name: make somebody say where he is.
-function gateGoal(land,l){
- return nextSin()===l.sin?{id:'order:'+l.sin,text:'Make a soldier talk',color:RED,name:l.who}:null
-}
-export function gateGoals(land,l){return gateGoal(land,l)}
-// Every village the Shogun's men hold. None is a goal until you have come upon it: you roam, you see the smoke, you go and look.
-// Not Aoba: you wake there after the opening, and the first thing you get is the road, not a task.
+// Every village the Shogun's men hold. One of them is the next step (town). The others are goals once you have come upon them: you see the smoke, you go and look.
 export const HELD=['Karasawa','Nonaka','Sakaida','Sugimori','Kiso','Hanada','Shiori','Isohama','Shirane','Okuyuki','Yuzen Village','Kurohama Village','Sazanami Harbor','Kiyomi Harbor']
 export const raided=v=>!!state.flags['raid:'+v]&&!state.flags['free:'+v]
-function rescueGoals(land){const out=[];for(const v of HELD){if(!raided(v))continue;const s=land.map.site(v);if(s)out.push({id:'free:'+v,text:'Rescue '+short(v),at:[s.x,s.y],color:RED,name:v})}return out}
+function rescueGoals(land){const out=[],now=town();for(const v of HELD){if(v!==now&&!raided(v))continue;const s=land.map.site(v);if(s)out.push({id:'free:'+v,text:'Free '+short(v),at:[s.x,s.y],color:RED,name:v})}return out}
 // Wires the village side once: a freed gate village leaves the order on its officer; an old save with the village already free gets it handed over.
 function wire(land){
  if(land.gates_)return;land.gates_=true
- land.freed=(name,x,z)=>{if(state.track==='free:'+name)state.track=null;state.flags['free:'+name]=true;const sin=nextSin();land.lastGoal=null;changed();land.goalNow?.()}
+ land.freed=name=>{if(state.track==='free:'+name)state.track=null;state.flags['free:'+name]=true;land.lastGoal=null;changed();land.goalNow?.()}
  let t=0
- land.systems.push(dt=>{if((t-=dt)>0)return;t=1;const f=state.flags;if(!f.prologue||land.quiet||land.staged)return
-  // Coming upon a village under attack: within 60 m, it becomes the task (even mid-fight or mid-banner; the card waits).
+ land.systems.push(dt=>{if((t-=dt)>0)return;t=1;const f=state.flags;if(!f.prologue||land.quiet||land.apart||land.staged)return
+  // Coming upon a village under attack: it goes on the map. The one you were sent to gets its card. Any other is one small line under
+  // your mission for a moment, never the mission itself (Jonathan, 2026-12-24: "that sucks so much").
   const P=land.player.pos
   for(const v of HELD){if(f['raid:'+v]||f['free:'+v])continue;const s=land.map.site(v);if(!s||Math.hypot(s.x-P.x,s.y-P.z)>60)continue
-   f['raid:'+v]=true;if(!state.track&&!f.point)state.track='free:'+v;land.lastGoal=null;changed();land.goalNow();land.raidCard_=v;break}
+   f['raid:'+v]=true;if(v===town())land.raidCard_=v;else land.aside?.(short(v)+' is burning too. It is on your map.');land.lastGoal=null;changed();land.goalNow();break}
   if(land.busy||land.reading||land.hud.foe||land.shot||land.bounty?.duel)return
   if(land.raidCard_){const v=land.raidCard_;land.raidCard_=null;const g=land.goals().find(q=>q.id==='free:'+v);if(g&&!f['free:'+v]){land.hud.card({big:short(v),small:'Under attack',lines:[g.why],color:RED,goal:g.text});return}}
   for(const sin of Object.keys(GATES)){
    // Taken: the Sin is unlocked. Track him unless you are following something else.
-   if(unlocked(sin)&&!f['sin:'+sin]&&!f['opened:'+sin]){f['opened:'+sin]=true;f.checkMap=true;land.lastGoal=null;land.hud.toast(sinOf(sin).place+' is on your map now.');land.refresh?.('sin:'+sin);changed();land.goalNow();return}
+   if(unlocked(sin)&&!f['sin:'+sin]&&!f['opened:'+sin]){f['opened:'+sin]=true;land.lastGoal=null;land.hud.toast(sinOf(sin).place+' is on your map now.');land.refresh?.('sin:'+sin);changed();land.goalNow();return}
   }})
 }
 
@@ -95,7 +98,7 @@ export function explain(list,land){
  for(const g of list){
   const id=g.id||''
   if(id.startsWith('free:')){const v=id.slice(5),l=landAt(...g.at);Object.assign(g,{why:'The Shogun’s men are burning '+short(v)+'. Kill their officer and the rest run.',where:short(v)+(l?' · '+l.name:''),big:short(v),small:'Under attack'});continue}
-  if(id.startsWith('order:')){Object.assign(g,{why:'Some give up when they are beaten. One of them knows where '+sinOf(id.slice(6)).name+' is.',where:''});continue}
+
   const s=sinOf(id);if(s){const l=landOfSin(id);Object.assign(g,{sin:s,color:RED,text:'Kill '+s.name+', Sin of '+s.sin,why:(state.flags['paper:order:'+id]?'The order came from '+(/’s /.test(s.place)?'':'the ')+s.place+'. ':'')+SEVEN[id],where:s.place+' · '+l.name,big:s.name,small:s.title+' · Sin of '+s.sin});continue}
   if(id.startsWith('armor:'))g.why=ARMOR[id.slice(6)]
   else if(id==='curse')g.why='He stands where the dead men walk. Only the Rift can hold him.'
@@ -106,12 +109,12 @@ export function explain(list,land){
 // Side stories that are under way. Each one only shows while it waits for you.
 export function sideGoals(land){
  const q=state.quests,f=state.flags,S=n=>{const s=land.map.site(n);return s?[s.x,s.y]:null},out=rescueGoals(land),add=(id,text,why,at,place)=>{if(at)out.push({id:'side:'+id,text,why,at,color:'#d9d0ba',name:text,where:place})}
- if(q.thief===1)add('thief','Catch the boy who took your bandage','He limps. He cannot have gone far.',[1023,649],'Yuzen road')
- if(q.bones===1&&count('Box of Bones'))add('bones','Carry the bones to the black sand','An old man’s brother wanted the sea at Kurohama. Do not dash.',[600,968],'Kurohama')
+ if(q.thief===1)add('thief','Catch the boy who took your bandage','He limps. He cannot have gone far.',[755,518],'Yuzen road')
+ if(q.bones===1&&count('Box of Bones'))add('bones','Carry the bones to the black sand','An old man’s brother wanted the sea at Kurohama. Do not dash.',[408,746],'Kurohama')
  if(q.grave===1)add('grave','Kill the captain at the River Outpost','Noriko’s husband. Alive, remarried, wearing her father’s belt.',S('River Outpost'),'River Outpost')
- if(q.grave===2)add('grave','Bring the belt to Noriko','The name on her stone is wrong.',[760,960],'The Wrong Grave')
- if(q.horse===1)add('horse',count('Horse Bell')?'Bring the bell to Emi':'Find the bell on the old battlefield',count('Horse Bell')?'She still listens for it.':'Emi waits for a horse called Bell. South of the plains road.',count('Horse Bell')?[700,600]:[760,655],count('Horse Bell')?'Horse Shrine':'The old battlefield')
- if(q.snow===1)add('snow','Follow the footprints north','His wife walked into the snow. No prints come back.',[680,70],'North of Snowfield Pass')
+ if(q.grave===2)add('grave','Bring the belt to Noriko','The name on her stone is wrong.',[539,741],'The Wrong Grave')
+ if(q.horse===1)add('horse',count('Horse Bell')?'Bring the bell to Emi':'Find the bell on the old battlefield',count('Horse Bell')?'She still listens for it.':'Emi waits for a horse called Bell. South of the plains road.',count('Horse Bell')?[489,469]:[538,513],count('Horse Bell')?'Horse Shrine':'The old battlefield')
+ if(q.snow===1)add('snow','Follow the footprints north','His wife walked into the snow. No prints come back.',[476,66],'North of Snowfield Pass')
  if(q.grove===1)add('grove','Kill the spear cutters in the Bamboo Grove','Suzu will show you how to see.',S('Bamboo Grove'),'Bamboo Grove')
  if(q.grove===2&&!f.suzu)add('grove','Return to Suzu','The grove is quiet now.',S('Bamboo Grove'),'Bamboo Grove')
  // The man the dead point to, once every clue at a massacre is read.
@@ -125,12 +128,15 @@ export function sideGoals(land){
 // A far goal is reached one place at a time: a village or site on the same land, well on the way, not much of a detour. The way points there first.
 export function via(land,g){
  const at=g?.at,p=land.player?.pos,W=land.way;if(!at||!p||!W?.isleAt)return null
- const D=Math.hypot(at[0]-p.x,at[1]-p.z);if(D<300)return null
+ const D=Math.hypot(at[0]-p.x,at[1]-p.z),kept=land.via_
+ // The wind keeps the place it chose until you are there: it never turns back and forth where two ways are nearly as good.
+ if(kept&&kept.to[0]===at[0]&&kept.to[1]===at[1]){const a=Math.hypot(kept.at[0]-p.x,kept.at[1]-p.z),b=Math.hypot(at[0]-kept.at[0],at[1]-kept.at[1]);if(a>45&&a<330&&b<D+25&&W.isleAt(...kept.at)===W.isleAt(p.x,p.z))return kept}
+ land.via_=null;if(D<235)return null
  const me=W.isleAt(p.x,p.z);let best=null,bv=1e9
  for(const s of land.map.sites){if(s.icon==='flower'||s.icon==='reed'||W.isleAt(s.x,s.y)!==me)continue
-  const a=Math.hypot(s.x-p.x,s.y-p.z),b=Math.hypot(at[0]-s.x,at[1]-s.y);if(a<60||a>320||b>D-120)continue
+  const a=Math.hypot(s.x-p.x,s.y-p.z),b=Math.hypot(at[0]-s.x,at[1]-s.y);if(a<50||a>250||b>D-95)continue
   const v=(a+b-D)/D;if(v>.22)continue;const score=v*3-a/D*(s.icon==='village'?1.4:1);if(score<bv){bv=score;best=s}}
- return best&&{name:best.name,at:[best.x,best.y]}
+ return best?land.via_={name:best.name,at:[best.x,best.y],to:[at[0],at[1]]}:null
 }
 export function placeLine(at,name){
  const f=state.flags,w=wilds.find(w=>w.name===name);if(!w)return ''
@@ -145,8 +151,8 @@ export function begin(land){
  const f=state.flags;f.seven=true
  // You wake in the land you fled to: no banner for it, the goal is elsewhere (QA r1 #8).
  {const p=land.player.pos,l=landAt(p.x,p.z);if(l){land.in_=l;f['seen:'+l.id]=true}land.visited=land.map.where(p.x,p.z)?.name||null}
- note('Kill on sight','The Shogun gave my name to his seven Sins. Nobody knows where they sit. Their officers do.')
- // No goal yet: you are free, and lost. The first task comes when you come upon a village his men are burning (wire(), above).
+ note('Kill on sight','The Shogun gave my name to his seven Sins. Nobody knows where they sit. Their men do.')
+ // The first step is the first town (path.js).
  state.track=null;land.way.clear?.();land.lastGoal=null;changed();land.goalNow()
  return null
 }

@@ -67,7 +67,7 @@ export function rivalry(land){
  }
  land.comes=come
  land.systems.push(dt=>{
-  if(land.quiet||land.busy||P.dead||hud.foe)return;wait-=dt;if(wait>0)return;wait=12
+  if(land.quiet||land.apart||land.busy||P.dead||hud.foe)return;wait-=dt;if(wait>0)return;wait=12
   const r=[...rivals()].filter(r=>!r.back).sort((a,b)=>b.wins-a.wins||b.met-a.met)[0];if(!r||r.rests>now()||fight.alive.some(e=>e.rival))return
   const mid=fight.hostile.length>1&&fight.hostile.length<5,at=map.where(P.pos.x,P.pos.z),home=at&&state.flags['free:'+at.name],road=map.road(P.pos.x,P.pos.z)>.3&&!at&&!fight.alive.length
   if((mid&&Math.random()<.12)||(home&&!fight.alive.length&&Math.random()<.14)||(road&&Math.random()<.1)){if(come(r,mid))wait=260}
@@ -101,7 +101,7 @@ export function rivalry(land){
    if(back.said&&(back.t+=dt)>2.1)strike()
    return}
   if((look-=dt)>0)return;look=3
-  if(!state.flags.prologue||land.quiet||land.busy||land.chat||land.staged||P.dead||P.boat||hud.foe||land.bounty?.on||fight.near(P.pos,30))return
+  if(!state.flags.prologue||land.quiet||land.apart||land.busy||land.chat||land.staged||P.dead||P.boat||hud.foe||land.bounty?.on||fight.near(P.pos,30))return
   if(map.where(P.pos.x,P.pos.z)||map.villageAt?.(P.pos.x,P.pos.z))return
   const r=rivals().find(r=>r.back&&!(r.due>(state.played||0)));if(!r)return
   if(returns(r)&&state.flags.bountyAt)state.flags.bountyAt=Math.max(state.flags.bountyAt,(state.played||0)+150)

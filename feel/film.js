@@ -57,9 +57,9 @@ export class Film{
   this.target=new THREE.WebGLRenderTarget(2,2,{samples:4,depthTexture:new THREE.DepthTexture(2,2)})
   this.camera=new THREE.OrthographicCamera(-1,1,1,-1,.1,60);this.flat=new THREE.OrthographicCamera(-1,1,1,-1,0,1);this.size=new THREE.Vector2()
   const v=x=>({value:x})
-  this.paint=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{map:v(this.target.texture),deep:v(this.target.depthTexture),atlas:v(atlas),res:v(this.size),cell:v(12),open:v(0),time:v(0),fire:v(0),glow:v(1),ground:v(.2),sun:v(new V()),pan:v(0),pale:v(0),dusk:v(0)},
+  this.paint=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{map:v(this.target.texture),deep:v(this.target.depthTexture),atlas:v(atlas),res:v(this.size),cell:v(12),open:v(0),time:v(0),fire:v(0),glow:v(1),ground:v(.2),sun:v(new V()),pan:v(0),pale:v(0),dusk:v(0),burn:v(0),burnAt:v(new V())},
    vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
-   fragmentShader:`varying vec2 v;uniform sampler2D map,deep,atlas;uniform vec2 res;uniform float cell,open,glow,time,fire,ground,pan,pale,dusk;uniform vec3 sun;${hash}
+   fragmentShader:`varying vec2 v;uniform sampler2D map,deep,atlas;uniform vec2 res;uniform float cell,open,glow,time,fire,ground,pan,pale,dusk,burn;uniform vec3 sun,burnAt;${hash}
     float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
     float fbm(vec2 p){return n2(p)*.5+n2(p*2.1+7.)*.3+n2(p*4.3+3.)*.2;}
     float letter(vec2 id,vec2 f,float row,float seed){return texture2D(atlas,vec2((floor(hash(id+seed)*16.)+f.x)/16.,(${(ROWS-1).toFixed(1)}-row+f.y)/${ROWS.toFixed(1)})).r;}
@@ -101,6 +101,13 @@ export class Film{
      // Paper under the feet.
      if(v.y<ground){col=vec3(.05,.035,.028)*(.7+.7*a);}
      col*=1.-.45*smoothstep(.45,1.,length((v-.5)*vec2(1.,1.1))*1.35);
+     // The page burns: from one place (burnAt) outward, letter by letter. A glowing edge, behind it nothing but sparks.
+     if(burn>0.){
+      float n=fbm(s*vec2(3.3,3.9)+burnAt.xy*7.+17.)*.66+n2(s*14.+5.)*.13+hash(id+31.)*.05,e=length((s-burnAt.xy)*vec2(.6,.82))+n*.6+.12-burn*burnAt.z,k=letter(id,f,6.,9.);
+      col=mix(col,col*vec3(.36,.20,.11),1.-smoothstep(.03,.19,e));
+      col=mix(col,mix(vec3(1.,.74,.30),vec3(.78,.13,.04),smoothstep(.004,.04,e))*(.42+.75*k),step(0.,e)*(1.-smoothstep(.036,.046,e)));
+      float left=exp(min(e,0.)*13.)*step(.8,hash(id+floor(time*4.+hash(id)*4.)))*.8,w=hash(vec2(id.x,3.)),up=fract(hash(vec2(id.x,7.))+time*(.10+.17*w)),spark=step(.8,hash(vec2(id.x,11.)))*step(abs(mid.y-up),size.y/res.y*.55)*smoothstep(.12,.3,burn)*(1.-smoothstep(.8,1.,burn))*(1.-up);
+      col=mix(col,vec3(.95,.30,.07)*k*max(left,spark*1.2),step(e,0.));}
      // Letters arrive and leave one at a time.
      float seen=step(hash(id+77.)*.8+.2*abs(mid.x-.5)*2.,open);gl_FragColor=vec4(col*seen*glow,1.);}`})
   this.quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),this.paint);this.quad.frustumCulled=false
@@ -154,18 +161,19 @@ export class Film{
     f.floor_=y;if(lying){f.lying=true;f.play(dead)}else puppet(f,{keys:keys||[[0,pose||(run?'flee':walk?look.weapon==='spear'?'spear':'march':'stand')]],walk,run,step})
     if(!lying)hang(f,!!(walk||run));set.cast.push(f)
    })},
-   shape:(g,{x=0,y=0,z=0,r=[0,0,0],s=[1,1,1],red,far}={})=>{const m=new THREE.Mesh(g,red?this.red:far?this.far:this.black);m.position.set(x,y,z);m.rotation.set(...r);m.scale.set(...s);scene.add(m);return m}
+   shape:(g,{x=0,y=0,z=0,r=[0,0,0],s=[1,1,1],red,far,pale}={})=>{const m=new THREE.Mesh(g,red?this.red:pale?this.pale:far?this.far:this.black);m.position.set(x,y,z);m.rotation.set(...r);m.scale.set(...s);scene.add(m);return m}
   })
   // Let the cloth fall into place before anyone sees it. A walker takes a full stride on the spot meanwhile.
   for(const j of jobs){j();yield}
   for(const f of set.cast){if(!f.lying&&!f.goes){yield* drape(f);continue}const n=f.lying?60:90;if(f.goes){f.pos.addScaledVector(f.dir,-f.goes*n/60);for(const c of f.cloths)c.first=true}for(let i=0;i<n;i++){if(f.goes)carry(f,1/60);f.animate(1/60,CALM,0);if(f.lying&&i<3)ground(f);yield}f.sunk_=true;f.finish()}
  }
  strike(){if(!this.scene)return;for(const f of this.cast)f.remove();this.scene.traverse(o=>{if(o.geometry)o.geometry.dispose()});this.scene=null}
- async play(list){
+ // quiet: nobody is told how to skip it, and the first second cannot be skipped by accident.
+ async play(list,{quiet}={}){
   this.on=true;const box=$('#film');box.hidden=false;document.body.classList.add('scene','gold')
-  const hint=$('#skip'),say=()=>{hint.textContent=onPad()?padName('ok')+' next picture · Hold '+padName('back')+' skip all':'Any key: next picture · Esc: skip all'};say();addEventListener('padfamily',say);hint.hidden=false;this.ended=false
+  const hint=$('#skip'),say=()=>{hint.textContent=onPad()?padName('ok')+' next picture · Hold '+padName('back')+' skip all':'Any key: next picture · Esc: skip all'};say();addEventListener('padfamily',say);hint.hidden=!!quiet;this.ended=false
   // Any key turns to the next picture. Esc leaves all of them.
-  const skip=e=>{if(e.repeat)return;e.preventDefault();if(e.key==='Escape')this.ended=true;this.hurried=true};addEventListener('keydown',skip);addEventListener('pointerdown',skip)
+  const skip=e=>{if(e.repeat||quiet&&this.age<1.3)return;e.preventDefault();if(e.key==='Escape')this.ended=true;this.hurried=true};addEventListener('keydown',skip);addEventListener('pointerdown',skip)
   // Hard cuts: each picture and its words are there at once and gone at once.
   box.style.transition='none'
   this.kept=false;for(const [i,p] of list.entries()){if(this.ended)break;this.kept=false;if(p.via&&this.scene&&this.lit>.5)this.keep();this.into=!!list[i+1]?.via;this.stage(p);if(list[i+1])this.next_=this.make(list[i+1]);this.age=0;this.was=0;this.t0=performance.now()+(p.hold||0)*1000;this.heard=0;this.lit=0;this.hurried=false;box.innerHTML=p.text?'<b class="'+(p.who==='You'?'you':'them')+'">'+(p.who||'Narrator')+'</b>: '+p.text.replace(/[<&]/g,c=>c==='<'?'&lt;':'&amp;'):'';box.classList.remove('on');await new Promise(r=>this.done=r)}
@@ -176,7 +184,7 @@ export class Film{
   // The wall clock, not the game step: the narrator's voice plays in real time, and so does the picture.
   this.age=(performance.now()-(this.t0??performance.now()))/1000;this.time+=dt;this.open=this.age>this.cut?0:1;$('#film').classList.toggle('on',this.age>=startOf(p)-.2&&this.age<Math.min(long-SET*.6,this.cut))
   // Slow in, slow out. The blade never waits for a fade: there it is black at once.
-  const k=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};this.lit=(this.kept?1:k(this.age/(p.rise??RISE)))*(this.cut<1e8||this.into?1:k((long-this.age)/(p.set??SET)))
+  const k=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};this.lit=(this.kept?1:k(this.age/(p.rise??RISE)))*(this.cut<1e8||this.into||p.burn?1:k((long-this.age)/(p.set??SET)));this.burnt=p.burn?Math.pow(Math.max(0,Math.min(1,(this.age-p.burn.at)/p.burn.s)),1.2):0
   // Steel and footsteps, each at its own second. t is counted from the black when the page has one.
   const S=p.sounds||[];while(this.heard<S.length&&this.age>=S[this.heard][0]+(this.cut<1e8?this.cut:this.lead||0)){const [,n,o]=S[this.heard++];this.sound?.(n,{force:true,layer:true,jitter:.02,...o})}
   // Only the people move. Nothing blows about: cloth follows the body it hangs on, and rests when he does.
@@ -196,7 +204,7 @@ export class Film{
   for(const f of this.cast)if(f.pike)upright(f)
   const keep=r.shadowMap.autoUpdate,clear=r.getClearAlpha(),color=r.getClearColor(new THREE.Color());r.shadowMap.autoUpdate=false;r.setClearColor(0x000000,0)
   r.setRenderTarget(this.target);r.clear();r.render(this.scene,this.camera);r.setClearColor(color,clear)
-  u.open.value=this.open;u.glow.value=this.lit??1;u.time.value=this.time;u.fire.value=p.fire||0;u.ground.value=low;u.cell.value=Math.round(this.size.y/112);u.pan.value=0;u.pale.value=p.pale?1:0;u.dusk.value=p.dusk||0
+  u.open.value=this.open;u.glow.value=this.lit??1;u.time.value=this.time;u.fire.value=p.fire||0;u.ground.value=low;u.cell.value=Math.round(this.size.y/112);u.pan.value=0;u.pale.value=p.pale?1:0;u.dusk.value=p.dusk||0;u.burn.value=this.burnt||0;if(p.burn)u.burnAt.value.set(p.burn.x,p.burn.y,1.24)
   const s=p.sun||[0,-9,0];u.sun.value.set(s[0],s[1],s[2])
   const k=p.via&&this.kept&&!to?this.age/VIA[p.via]:1
   if(k<1){const w=this.pass.uniforms;w.k.value=Math.max(0,k);w.time.value=this.age;w.cell.value=u.cell.value;w.ink.value=p.via==='ink'?1:0;w.seed.value=(p.text.length*7.3)%31

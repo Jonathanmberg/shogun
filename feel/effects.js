@@ -20,7 +20,9 @@ export class Trail{
  }
  cut(){if(this.list.length)this.list[this.list.length-1].end=true}
  add(base,tip){
-  const l=this.list[this.list.length-1];if(l&&!l.end)this.along+=l.tip.distanceTo(tip)
+  // Where the blade comes to rest the pictures of it lay on top of each other and burned out to one white patch.
+  const l=this.list[this.list.length-1];if(l&&!l.end&&l.tip.distanceTo(tip)<.045&&l.base.distanceTo(base)<.045)return
+  if(l&&!l.end)this.along+=l.tip.distanceTo(tip)
   this.list.push({base,tip,age:0,along:this.along});if(this.list.length>MAX)this.list.shift()
  }
  update(dt){
@@ -72,6 +74,8 @@ class Blood{
  }
 }
 const SPARKS=1600
+// With wooden swords (sparring.js) nobody bleeds: what flies then is dust out of the cloth.
+const DRY=new Set(['#ff6a50','#ff3b2e','#ff2f22','#ff4a38','#ff7a66','#d8261c','#e0382c']),DUST='#d9c9a2'
 const TINT=new THREE.Color()
 export class Effects{
  constructor(scene){
@@ -102,12 +106,13 @@ export class Effects{
  }
  // A ring that runs along the ground.
  ring(at,color,size=5,life=.6){const m=this.waves[this.waveAt++%this.waves.length];m.position.copy(at);m.material.color.set(color);m.size=size;m.life=m.max=life;m.visible=true}
- burst(at,{count=24,color='#ffd9a0',speed=5,dir,up=2,size=.11,life=.45,fall=9,spread=0}){
-  TINT.set(color);if(count>4&&fall>0&&isBlood(TINT)){this.blood.spray(at,Math.min(46,Math.ceil(count*.75)),{speed,dir,up,spread});count=Math.ceil(count*.35)}
+ // thin: nothing hot about it. Thin dark strokes from the start and hardly a light round them (breath, earth, chaff).
+ burst(at,{count=24,color='#ffd9a0',speed=5,dir,up=2,size=.11,life=.45,fall=9,spread=0,thin=false}){
+  if(this.dry&&DRY.has(color))color=DUST;TINT.set(color);if(count>4&&fall>0&&isBlood(TINT)){this.blood.spray(at,Math.min(46,Math.ceil(count*.75)),{speed,dir,up,spread});count=Math.ceil(count*.35)}
   for(let i=0;i<count;i++){
    const s=this.s[this.next++%SPARKS];s.p.copy(at);s.g=fall;if(spread)s.p.add(new V(Math.random()-.5,(Math.random()-.5)*1.7,Math.random()-.5).multiplyScalar(spread))
    s.v.set(Math.random()-.5,Math.random()*.8-.2,Math.random()-.5).normalize().multiplyScalar(speed*(.25+Math.random()*.75));if(dir)s.v.addScaledVector(dir,speed*.7*Math.random())
-   s.v.y+=up*Math.random();s.c.set(color);s.life=s.max=life*(.5+Math.random());s.size=size*(.6+Math.random()*.7);s.char=Math.floor(Math.random()*16)
+   s.v.y+=up*Math.random();s.c.set(color);s.life=life*(.5+Math.random());s.max=thin?s.life/(thin===true?.4:thin):s.life;s.size=size*(.6+Math.random()*.7);s.char=Math.floor(Math.random()*16)
   }
  }
  // What a heavy step throws up: letters that run out low over the ground. (In duels nothing is drawn on the ground any more, no ring either.)
@@ -118,7 +123,7 @@ export class Effects{
   if(Math.random()<dt*rate)this.burst(at.clone().setY(at.y+.18*size),{count:1,color,speed:.3,up:1.1*size,fall:-1.3,life:.95,size:.125*size,spread:.34*size})
  }
  slash(at,angle,{length=3,width=.13,color='#ffffff',life=.2}={}){
-  const m=this.lines[this.line++%26];m.position.copy(at);m.angle=angle;m.life=m.max=life;m.len=length;m.wide=width;m.material.color.set(color);m.visible=true
+  if(this.dry&&DRY.has(color))color=DUST;const m=this.lines[this.line++%26];m.position.copy(at);m.angle=angle;m.life=m.max=life;m.len=length;m.wide=width;m.material.color.set(color);m.visible=true
  }
  update(dt,camera){
   this.time+=dt;this.blood.update(dt);const T=this.time

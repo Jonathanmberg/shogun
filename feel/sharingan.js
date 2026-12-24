@@ -19,7 +19,7 @@ export const EYE={
  sins:5         // how many Sins must be dead before it can be learned
 }
 // How open the eye is: 0 shut, 1 all red. game.js slows the others by it and lens.js colours the picture with it.
-export const eye={on:0,open:0,t:0,bell:0,red:{value:0},time:{value:0}}
+export const eye={on:0,open:0,t:0,bell:0,theirs:0,who:null,red:{value:0},time:{value:0}}
 export const pace=e=>eye.on?(e.rank?.boss||e.duel?EYE.boss:EYE.foe):1
 export function openEye(F){
  if(eye.on)return false
@@ -27,8 +27,19 @@ export function openEye(F){
  return true
 }
 export function shutEye(){if(!eye.on)return;eye.on=0;eye.t=0;eye.open=eye.red.value=0;still(false);document.body.classList.remove('eye')}
+// The one you take it from has it too (eyes.js, Jonathan, 2026-12-24: "he can use it once in the game… while he uses it you cannot move").
+// The same world and the same bells, but in this one it is you who is held. who: the one who may move.
+export function openTheirs(F,who,seconds){
+ if(eye.on||eye.theirs>0)return false
+ eye.theirs=seconds;eye.who=who;eye.bell=.35;eye.open=eye.red.value=1;still(true);document.body.classList.add('eye');sfx.play('sharingan',{clean:true});F.shake=Math.max(F.shake,.08)
+ return true
+}
+export function shutTheirs(){if(!(eye.theirs>0))return;eye.theirs=0;eye.who=null;eye.open=eye.red.value=0;still(false);document.body.classList.remove('eye')}
+export const HELD=.02 // what is left of your time in there
 export function tickEye(real,F){
  const p=F.player
+ if(eye.theirs>0){if((eye.bell-=real)<=0&&eye.theirs>.3){eye.bell+=EYE.toll*.6;sfx.play('rattle_bell',{clean:true,jitter:.03})}
+  if((eye.theirs-=real)<=0||p.dead||eye.who?.dead!==undefined){eye.theirs=1e-6;shutTheirs()}}
  if(eye.on){// It rattles every two seconds: how long he has left.
   if((eye.bell-=real)<=0&&eye.t>.3){eye.bell+=EYE.toll;sfx.play('rattle_bell',{clean:true,jitter:.03})}
   if((eye.t-=real)<=0)shutEye();else if(p.dead)shutEye()}

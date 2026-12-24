@@ -31,7 +31,7 @@ export function mark(b,what){
  if(!made)make()
  b.hidden=!what;if(!what){b.said='';return}
  if(b.said!==what.key||b.fam!==device.family){b.said=what.key;b.fam=device.family;b.innerHTML='<i></i><kbd></kbd>';b.lastChild.textContent=keyText('<b>'+what.key+'</b>').slice(3,-4)}
- const c='mark'+(what.hit?' hit':what.due===false?' soon':' due')+(what.mark?' longer':'')+(what.kill?' kill':'')+(what.red?' red':what.blue?' blue':'')
+ const c='mark'+(what.hit?' hit':what.due===false?' soon':' due')+(what.mark?' longer':'')+(what.kill?' kill':'')+(what.also?' also':'')+(what.red?' red':what.blue?' blue':'')
  if(b.className!==c)b.className=c
  if(what.mark){b.style.setProperty('--p',what.left);b.style.setProperty('--m',what.mark)}
 }

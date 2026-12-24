@@ -1,9 +1,9 @@
 import * as THREE from 'three'
-import {EYE,eye as eyeOpen,pace,tickEye} from './sharingan.js'
+import {EYE,HELD,eye as eyeOpen,pace,tickEye} from './sharingan.js'
 import {loadKit,follow,Fighter,move} from './fighter.js'
 import {loadMap} from './map.js'
 import {Player,tune,moves,look} from './player.js'
-import {Fight} from './fight.js'
+import {Fight,grand} from './fight.js'
 import {Effects} from './effects.js'
 import {World} from './world.js'
 import {Lens} from './lens.js'
@@ -16,19 +16,27 @@ import {places} from './places.js'
 import {prologue} from './prologue.js'
 import {territories} from './wilds.js'
 import {commanders} from './scenes.js'
+import {tales} from './tales.js'
+import {boy} from './boy.js'
 import {settle} from './territories.js'
 import {dread} from './dread.js'
 import {shops} from './shop.js'
 import {riders} from './horse.js'
 import {knees} from './kneel.js'
+import './strings.js'
+import {habits} from './habits.js'
+import {quiets} from './quiet.js'
+import {finishers} from './finishers.js'
 import {mercies} from './mercy.js'
 import {truces} from './truce.js'
 import {wakings} from './waking.js'
 import {posts} from './posts.js'
+import {growth} from './growth.js'
 import {clans} from './clans.js'
 import {more} from './more.js'
 import {duelfeel} from './duelfeel.js'
 import {lastcuts} from './lastcut.js'
+import {hidden} from './hidden.js'
 import {mutter} from './mutter.js'
 import './clanskills.js'
 import {informants} from './informant.js'
@@ -53,10 +61,12 @@ import {rock} from './rock.js'
 import {letters} from './letters.js'
 import {campfire} from './campfire.js'
 import {Multikill} from './multikill.js'
+import {Thread} from './thread.js'
 import {Techniques} from './techniques.js'
 import {conceal} from './stealth.js'
 import {takedown} from './takedown.js'
-import {state,has,count,onChange,swordMagic,calls,FIRST,save,load,wipe,changed,now,current} from './state.js'
+import {state,has,count,onChange,magic,FIRST,save,load,wipe,changed,now,current} from './state.js'
+import {firm} from './moved.js'
 import {items,magics,swords} from './data.js'
 import './voice.js'
 import {Pause} from './pause.js'
@@ -71,6 +81,8 @@ import * as stances from './stances.js'
 import {drawCharge} from './charge.js'
 import {Minimap} from './minimap.js'
 import {news} from './points.js'
+import {path} from './path.js'
+import {rite} from './heads.js'
 const $=s=>document.querySelector(s),V=THREE.Vector3
 async function boot(){
  const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});renderer.debug.checkShaderErrors=false
@@ -107,17 +119,18 @@ async function boot(){
  land.steer=()=>pad.tilt>0?{on:true,stick:pad.tilt,aim:pushed().multiplyScalar(6)}:{on:down(held,'up'),back:down(held,'down'),aim:cam.forward(6)}
  // Programs for something new are made beside the game, never in the frame that shows it first.
  fight.warm=o=>{const r=lens.renderer,was=r.getRenderTarget();try{r.setRenderTarget(lens.full);return r.compileAsync(o,camera,scene).catch(()=>{})}catch{}finally{r.setRenderTarget(was)}}
- land.lens=lens;land.camera=camera;land.moves=moves;campfire(land);stories(land);fortress(land,map.site('Shogun’s Temple'));finale(land);prologue(land);places(land);territories(land);hunted(land);hamlet(land);rift(land);curse(land);commanders(land);canoes(land);rock(land);letters(land)
- land.refreshLook=()=>{const m=swordMagic(),c=m?magics[m].color:null;player.redress({...look,...sets[state.armor],steel:swords[state.sword].color,trail:state.sword===FIRST?'#ffffff':c||swords[state.sword].color,first:state.sword===FIRST})}
+ land.lens=lens;land.camera=camera;land.moves=moves;campfire(land);stories(land);fortress(land,map.site('Shogun’s Temple'));finale(land);prologue(land);places(land);territories(land);hunted(land);hamlet(land);rift(land);curse(land);commanders(land);tales(land);canoes(land);rock(land);letters(land)
+ land.refreshLook=()=>{const m=magic(),c=m?magics[m].color:null;player.redress({...look,...sets[state.armor],steel:swords[state.sword].color,trail:state.sword===FIRST?'#ffffff':c||swords[state.sword].color,first:state.sword===FIRST})}
  // Let the camera look at something for a moment.
  // A glance at a place or a Sin: the camera turns to it from behind the player and leans toward it; the player stays on screen.
  land.glance=(pos,t=2.6)=>{borrowed={e:{pos},t,glance:true}}
  markView.occluded=(a,b)=>cam.occluded(a,b,land)
  const menu=new Menu(land,{renderer,kit,lens});land.menu=menu
- const pause=new Pause({toast:t=>hud.toast(t),saving:()=>{if(player.dead||land.waking)return 'You cannot save while you lie dead.';if(land.busy||land.staged||!state.flags.prologue)return 'You cannot save right now.';state.pos=player.boat?.from||[player.pos.x,player.pos.z];return null},onExit:()=>{sessionStorage.setItem('skipCard','1');location.reload()}})
+ const pause=new Pause({toast:t=>hud.toast(t),saving:()=>{if(player.dead||land.waking)return 'You cannot save while you lie dead.';if(land.busy||land.staged||!state.flags.prologue)return 'You cannot save right now.';state.pos=land.offmap||player.boat?.from||[player.pos.x,player.pos.z];return null},onExit:()=>{sessionStorage.setItem('skipCard','1');location.reload()}})
  // Esc (or leaving the window) lets the pointer go: that pauses, as Esc always did.
  cam.onLost=()=>setTimeout(()=>{if(land.chat)hud.leave();if(!pause.open&&!menu.open&&free()&&!hud.talking&&!film.on&&!land.staged&&!land.shot){pause.toggle(true);held.clear();keyed.clear();player.release?.();player.poise?.(false)}},150)
  const multi=new Multikill({fight,player,effects,land,free:()=>free()&&!hud.talking})
+ const thread=new Thread({fight,player,effects,land,scene,grand,free:()=>free()&&!hud.talking})
  // Techniques on 1, 2 and 3; the pouch on the wheel and X (techniques.js).
  const tech=new Techniques({fight,player,effects,land,hud,scene,multi,free:()=>free()&&!hud.talking});tech.aim=()=>cursor();tech.view=()=>camera;land.tech=tech;menu.tech=tech
  fight.onHurt=e=>{killer=e;player.disguise=false;if(player.dead)land.lastcut?.fall(e)}
@@ -136,7 +149,7 @@ async function boot(){
   return input
  }
  // Where the left stick points out in the world.
- const pushed=()=>new V(pad.x,0,pad.y).normalize().applyAxisAngle(new V(0,1,0),cam.yaw)
+ const pushed=()=>new V(pad.x,0,pad.y).normalize().applyAxisAngle(new V(0,1,0),cam.way(pad.x,pad.y))
  // Where the player aims: where the camera looks (the old cursor on the ground, now the middle of the screen).
  function cursor(){return onPad()?sought():cam.forward(6)}
  // Nobody points with a pad. A cut goes to the man the stick leans toward; else to the nearest one, so leaning away from him is still a step back
@@ -170,20 +183,21 @@ async function boot(){
   if(is(c,'menu')||c==='Escape'){if(!hud.talking)menu.toggle();held.clear();return}
   if(is(c,'gear')||is(c,'map')){if(!hud.talking)menu.toggle(true,+is(c,'map'));held.clear();return}
   held.add(e.code);keyed.add(e.code)
+  // A mission may want this button for something of its own (tales.js).
+  if(!player.dead&&!land.busy&&!hud.talking&&land.tale.key(c))return
   if(multi.key(e))return
   if(player.dead&&!land.quiet){if(is(c,'interact')&&deadFor>1.2)wake();return}
   if(!free())return
   if(player.boat&&!['interact','camera','eagle'].some(a=>is(c,a)))return
   // In a stand-off, and while a film talks to you, only the click means anything.
   if(player.refuse&&!['interact','camera'].some(a=>is(c,a)))return
-  if(is(c,'dash')){if(player.rooted)return;if(player.load&&count('Box of Bones')){hud.toast('Not with the box.');return}player.dash(read())}
+  // Against somebody who only one cut can reach, the dash button turns what comes from below, and Q goes in under his sword (circle.js).
+  if(is(c,'dash')){if(player.rooted)return;if(fight.circle?.across())return;if(player.load){if(count('Box of Bones'))hud.toast('Not with the box.');return}player.dash(read())}
   if(is(c,'block')&&!land.chat)fight.block()
-  // Q is the big moment: finish him if you can, otherwise let the sword loose.
-  // Q never lets the magic loose: that is R, so a missing Resolve never spends the power bar.
   // Q works when you have killed enough for it (charge.js). Nothing is said when you have not.
+  if(is(c,'finish')&&(fight.circle?.under()||fight.goUnder?.()))return
   if(is(c,'finish')&&land.mercy.press())return
   if(is(c,'finish')&&!fight.execute()&&!land.takedown.start()&&!multi.start())fight.wantQ=.95
-  if(is(c,'magic')&&fight.near(player.pos,11))fight.unleash()
   if(tech.key(e))return
   if(is(c,'item'))tech.useItem()
   if(is(c,'eagle'))eagle()
@@ -199,14 +213,15 @@ async function boot(){
  const point=e=>mouse.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2)
  addEventListener('pointermove',point)
  // Mouse events, not pointer events: a second button pressed while one is held sends no pointerdown.
- renderer.domElement.addEventListener('mousedown',e=>{point(e);if(!free()||land.chat)return;if(player.refuse){player.onRefuse?.();return}if(e.button===0&&cam.trying){cam.ask();return}if(player.noDraw)return;if(e.button===0)player.press(fight,cursor());if(e.button===2)player.poise(true,fight)})
+ renderer.domElement.addEventListener('mousedown',e=>{point(e);if(e.button===0&&!paused&&!menu.open&&!player.dead&&!land.chat&&!hud.talking&&land.tale.click())return;if(!free()||land.chat)return;if(player.refuse){player.onRefuse?.();return}if(e.button===0&&cam.trying){cam.ask();return}if(player.noDraw)return;if(e.button===0)player.press(fight,cursor());if(e.button===2)player.poise(true,fight)})
  addEventListener('mouseup',e=>{if(e.button===0)player.release();if(e.button===2)player.poise(false,fight)})
  addEventListener('contextmenu',e=>e.preventDefault())
  // After a defeat you wake close to where you fell, and after five dead Sins in the last village you were in (waking.js). A Sin has you back at his own ground.
  async function wake(){
-  if(land.waking)return;land.waking=true;land.fallen(killer);const boss=killer?.rank?.boss&&killer.home;await hud.fade(1);const lost=boss?0:Math.floor(state.coins*.2),spared=boss&&killer.name;state.coins-=lost;
-  // Half of the points you have not spent stay where you fell (Jonathan, 2026-12-22).
-  const half=Math.floor((state.points||0)/2);state.points=(state.points||0)-half
+  if(land.waking)return;land.waking=true
+  // In a mission of the story you get up where its last part began, and nobody takes anything from you.
+  if(land.tale.on){await hud.fade(1);for(const k of ['debtSpent','bloodSpent'])delete state.flags[k];await land.tale.again();deadFor=0;killer=null;changed();save();await hud.fade(0);land.waking=false;return}
+  land.fallen(killer);const boss=killer?.rank?.boss&&killer.home;await hud.fade(1);const lost=boss?0:Math.floor(state.coins*.2),spared=boss&&killer.name;state.coins-=lost;
   let spots=[];const his=boss&&land.beside(boss);if(!his)try{spots=land.waker.spots()}catch(e){console.error('waking',e)}
   land.clear();const a=map.site('Aoba Village'),[x,z]=his||state.pos||[a.x-9,a.y+7],up=()=>{player.reset();player.calmFor=9;player.draw(false);player.gone=0};up();for(const k of ['debtSpent','bloodSpent'])delete state.flags[k]
   if(his||!spots.length)go(x,z)
@@ -219,7 +234,7 @@ async function boot(){
   // Then it stays dark until you stand before him again (stories.js stage): no field, no second fade. Should he not come, the world comes back by itself.
   if(land.retry){land.dark_=true;land.waking=false;for(let i=0;i<40&&land.dark_;i++)await new Promise(r=>setTimeout(r,100));if(land.dark_){land.dark_=false;await hud.fade(0)}}
   else{await hud.fade(0);land.waking=false}
-  if(lost)hud.toast((spots[0]?.town?'Somebody carried you here. ':spots.length?'They left you for dead. ':'Somebody carried you back. ')+lost+' coins are gone.');if(half)hud.toast('You died. '+half+(half>1?' skill points are':' skill point is')+' gone.')
+  if(lost)hud.toast((spots[0]?.town?'Somebody carried you here. ':spots.length?'They left you for dead. ':'Somebody carried you back. ')+lost+' coins are gone.')
  }
  // With no breath left your guard breaks: the empty strokes light up red. Nobody has to say it.
  fight.broke=()=>{const s=$('#stamina');s.classList.remove('broken');void s.offsetWidth;s.classList.add('broken')}
@@ -227,8 +242,7 @@ async function boot(){
  const status=()=>{
   bar.innerHTML='<i></i>'.repeat(player.maxHp);stam.innerHTML='<i></i>'.repeat(player.maxStamina)
   tech.settle();tech.draw();stances.show()
-  $('#power').hidden=!calls();if(calls()){$('#power').style.setProperty('--c',magics.Blood.color);$('#power span').textContent='Blood'}
-  player.straw=player.disguise||state.flags.painter==='bad';player.load=!!count('Box of Bones');land.goalNow()
+  player.straw=player.disguise||state.flags.painter==='bad';land.goalNow()
  }
  land.systems.push(()=>news(land))
  onChange(status)
@@ -252,9 +266,10 @@ async function boot(){
   world.update(time,player.pos,cam.center(focus,held_.k),real);cam.shade(world,cam.center(player.pos,held_.k))
   fight.hold=land.busy;safe('the quiet',()=>land.truce.update(real))
   safe('fight',()=>fight.update(dt))
-  player.update(eyeOpen.on&&player.move===moves.execute?dt*EYE.execute:dt,read(),down(held,'sneak'),time,world.wind,fight,cursor())
+  player.load=!!count('Box of Bones')||!!land.tale.on?.load
+  player.update(eyeOpen.theirs>0?dt*HELD:eyeOpen.on&&player.move===moves.execute?dt*EYE.execute:dt,read(),down(held,'sneak'),time,world.wind,fight,cursor())
   if(fight.slow>0){fight.slow-=real;dt*=.35}
-  const all=[...fight.enemies,...fight.allies];for(const e of all)try{e.update(eyeOpen.on&&!e.ally?dt*(fight.doomed===e&&player.move===moves.execute?EYE.execute:pace(e)):dt,player,time,world.wind,fight);e.bad_=0}catch(x){oops('the enemy '+e.rank?.name,x)
+  const all=[...fight.enemies,...fight.allies];for(const e of all)try{e.update(eyeOpen.theirs>0&&e!==eyeOpen.who?dt*HELD:eyeOpen.on&&!e.ally?dt*(fight.doomed===e&&player.move===moves.execute?EYE.execute:pace(e)):dt*thread.pace(e),player,time,world.wind,fight);e.bad_=0}catch(x){oops('the enemy '+e.rank?.name,x)
    // He keeps failing: he is taken away instead of standing there for good.
    if(!e.rank?.boss&&(e.bad_=(e.bad_||0)+1)>90){for(const l of [fight.enemies,fight.allies]){const i=l.indexOf(e);if(i>=0)l.splice(i,1)}safe('removing him',()=>e.remove())}}
   if(land.chat)land.chat.q.speaks_=hud.talking&&!hud.choices&&land.chat.speaker===land.chat.q.name;safe('the land',()=>land.update(real,time));stances.tick(real,hud)
@@ -264,20 +279,20 @@ async function boot(){
    else if(now_!==shown){shown=now_;hud.hint([,'<b>Hold right click</b>, then click: stance cut · <b>F</b> Block','<b>Shift and click</b> Dash past and cut'][now_+1]||null)}
   }
   clocks(real)
-  const m=swordMagic();if(m&&player.drawn&&Math.random()<real*(calls()&&fight.power>=1?26:7)){const g=player.sword.parent,p=new V(0,0,.3+.6*Math.random()).applyQuaternion(g.quaternion).add(g.position);effects.burst(p,{count:1,color:magics[m].color,speed:.5,fall:-.6,life:.7,size:.07,up:0})}
+  const m=magic();if(m&&player.drawn&&Math.random()<real*7){const g=player.sword.parent,p=new V(0,0,.3+.6*Math.random()).applyQuaternion(g.quaternion).add(g.position);effects.burst(p,{count:1,color:magics[m].color,speed:.5,fall:-.6,life:.7,size:.07,up:0})}
    // The blade collects light while the stance is held.
   if(player.gather>0&&player.inStance&&Math.random()<real*(player.gather>=1?45:18)){const g=player.sword.parent,p=new V(0,0,.15+.85*(player.gather>=1?Math.random():player.gather)).applyQuaternion(g.quaternion).add(g.position);effects.burst(p,{count:1,color:swords[state.sword].color,speed:.35,up:.2,fall:-.3,life:.45,size:player.gather>=1?.12:.08})}
   player.haunt?.(real,effects,time)
-  land.way.update(real,player.pos,world,land.quiet||land.busy||player.dead||!!hud.foe||fight.near(player.pos,12),renderer.domElement.height*1.87)
+  land.way.update(real,player.pos,world,land.quiet||land.apart||land.busy||player.dead||!!hud.foe||fight.near(player.pos,12),renderer.domElement.height*1.87)
   effects.floor=player.pos.y+.03;effects.ground||=(x,z)=>world.height(x,z);effects.grass||=(x,z)=>world.data[((Math.floor(z)&255)*256+(Math.floor(x)&255))*4+1]>.35
   effects.update((fight.freeze>0?real*.25:real)*still,camera)
   if(borrowed){borrowed.t-=real;if(borrowed.t<=0||borrowed.e.dead!==undefined||fight.near(player.pos,9))borrowed=null}
-  if(borrowed?.glance){const b=borrowed.e.pos,d=Math.hypot(b.x-player.pos.x,b.z-player.pos.z);cam.face(b,player.pos,real);focus.lerp(player.pos.clone().lerp(b,Math.min(.4,2.5/Math.max(d,.1))),follow(.3,real))}
-  else focus.lerp(borrowed?borrowed.e.pos:player.pos,follow(borrowed?.3:.08,real));fight.shake*=1-follow(.07,real);fight.pain=Math.max(fight.pain,hud.pain_)*(1-follow(.2,real));hud.pain_=0
-  const base=views[view].distance,want=hud.wide?36:land.indoors?base*.72:hud.free?base*.82:base;away+=(want-away)*follow(.35,real);tilt+=((hud.wide?28-cam.pitch:0)-tilt)*follow(.4,real);land.indoors=false
-  cam.update(real,{player,fight,world,land,focus,away,moving:input.lengthSq()>0&&!player.move,pitch:views[view].pitch,shot:!!land.shot,h:held_})
-  wide+=((hud.wide?1:0)-wide)*follow(.4,real);{const k=land.clearAir||0;scene.fog.near=away+9+10*wide+24*k;scene.fog.far=away+35+42*wide+75*k}
-  const s=land.shot;if(s){const e=held_.k<.001||s.cut?1:follow(s.ease||.5,real);for(const n of ['pitch','yaw','distance'])if(s[n]!==undefined)held_[n]+=(s[n]-held_[n])*e;for(const n of ['fog','ahead'])if(s[n])held_[n]=held_[n].map((v,i)=>v+(s[n][i]-v)*e)}
+  if(borrowed?.glance){const b=borrowed.e.pos,d=Math.hypot(b.x-player.pos.x,b.z-player.pos.z);cam.face(b,player.pos,real,pad);focus.lerp(player.pos.clone().lerp(b,Math.min(.4,2.5/Math.max(d,.1))),follow(.3,real))}
+  else{cam.facing=false;focus.lerp(borrowed?borrowed.e.pos:player.pos,follow(borrowed?.3:.08,real))}fight.shake*=1-follow(.07,real);fight.pain=Math.max(fight.pain,hud.pain_)*(1-follow(.2,real));hud.pain_=0
+  const base=views[view].distance*cam.near_,want=hud.wide?36:land.indoors?base*.72:hud.free?base*.82:base;away+=(want-away)*follow(.35,real);tilt+=((hud.wide?28-cam.pitch:0)-tilt)*follow(.4,real);land.indoors=false
+  cam.update(real,{player,fight,world,land,focus,away,moving:input.lengthSq()>0&&!player.move,pitch:views[view].pitch,view:land.view,shot:!!land.shot,h:held_,going:input,stick:pad})
+  wide+=((hud.wide?1:0)-wide)*follow(.4,real);{const k=land.clearAir||0;scene.fog.near=away+9+10*wide+24*k;scene.fog.far=away+35+42*wide+75*k;const q=world.wt||0;if(q>.004){const c=world.close||0;scene.fog.near+=(away-2.4-c*.5-scene.fog.near)*q;scene.fog.far+=(away+7-c-scene.fog.far)*q}}
+  const s=land.shot;if(s){const e=held_.k<.001||s.cut?1:follow(s.ease||.5,real);for(const n of ['pitch','yaw','distance'])if(s[n]!==undefined){let d=s[n]-held_[n];if(n==='yaw'&&e<1)d-=360*Math.round(d/360);held_[n]+=d*e};for(const n of ['fog','ahead'])if(s[n])held_[n]=held_[n].map((v,i)=>v+(s[n][i]-v)*e)}
   // A shot can hold on a place in the world: whoever runs or lunges, that place stays in the middle.
   if(s?.at){const w=held_.world_||(held_.world_=new V(focus.x+held_.ahead[0],focus.y+held_.ahead[1],focus.z+held_.ahead[2]));if(held_.k<.001||s.cut)w.copy(s.at);else w.lerp(s.at,follow(s.pull||.18,real));held_.ahead=[w.x-focus.x,w.y-focus.y,w.z-focus.z]}else held_.world_=null
   held_.k=s?.cut?1:held_.k+((s?1:0)-held_.k)*follow(s?.ease||.5,real);if(held_.k<.0005)held_.k=0
@@ -299,18 +314,17 @@ async function boot(){
    d.hidden=!o;if(!o)return
    const e=o.e,at=e?e.pos:o.at;if(e)crown(e.askAt_||e,V4);else{V4.copy(at);V4.y+=2};V4.project(camera);if(V4.z>1||Math.abs(V4.x)>1.15||Math.abs(V4.y)>1.2){d.hidden=true;return}
    // The mark never leaves the screen while its owner is near the edge of it.
-   const asks=e&&(land.mercy.ask(e)||multi.ask(e)||land.takedown.ask(e)||fight.ask(e)||(e===canExec?{key:'Q',kill:e.rank.boss&&e.hp<=e.max*fight.bossCut+1e-6}:null)),x=(V4.x+1)/2*innerWidth,y=(1-V4.y)/2*innerHeight;
+   const asks=e&&(land.mercy.ask(e)||multi.ask(e)||thread.ask(e)||land.takedown.ask(e)||fight.ask(e)||(e===canExec?{key:'Q',kill:fight.lastOne(e)}:null)),x=(V4.x+1)/2*innerWidth,y=(1-V4.y)/2*innerHeight;
    d.style.transform=`translate(${asks?Math.max(50,Math.min(innerWidth-50,x)):x}px,${asks?Math.max(document.querySelector('#boss')?.hidden===false?210:120,y):y}px)`;d.classList.toggle('see',!e)
    if(!e){mark(key);bar.hidden=true;word.hidden=false;word.textContent=o.mark;return}
    mark(key,asks?.key==='F'&&document.querySelector('#hint.broken')?null:asks);e.asked_=!key.hidden
    const boss=e.rank.boss,text=boss?'':'■'.repeat(Math.max(0,Math.ceil(e.hp)))+'□'.repeat(Math.max(0,Math.ceil(e.max-Math.ceil(Math.max(0,e.hp)))));if(bar.textContent!==text)bar.textContent=e.max>20?'':text
-   bar.hidden=!e.aware||(e.hp===e.max&&!e.rank.skilled)
+   bar.hidden=!e.aware||(e.hp===e.max&&!e.rank.skilled)||!!e.ran&&e.fleeing>0
    word.hidden=!!e.aware&&!(sight||e.mark)&&!e.rank.captain;const habit=e.rank.captain&&has('Known Habits')?e.rank.ghost?' · cut when it appears':' · opens to a perfect counter':'';word.classList.toggle('spot',!e.aware&&!!e.spot_);word.textContent=e.aware?(e.rank.captain||sight?e.name+habit:''):e.spot_?'!':e.alarm>.05?'?'.repeat(1+Math.floor(e.alarm*3)):sight?'◆ '+(has('Known Routes')&&e.posts?'→':''):player.sneak>.5&&asks?.key!==keyName('finish')&&e.pos.distanceTo(player.pos)<3.2&&has('Silent Kill')?(onPad()?padName('attack'):'Click'):''
   })
-  mini.update();land.mercyDraw()
+  mini.update();land.mercyDraw();land.tale.draw()
   ;[...bar.children].forEach((e,i)=>e.style.setProperty('--f',100*Math.max(0,Math.min(1,player.hp-i))+'%'));[...stam.children].forEach((e,i)=>e.style.setProperty('--f',100*Math.max(0,Math.min(1,player.stamina-i))+'%'))
   drawCharge($('#charge'),player.streak,fight.near(player.pos,12))
-  $('#power').style.setProperty('--f',fight.power*100+'%');$('#power b').hidden=fight.power<1
   $('#pain').style.opacity=Math.max(fight.pain*.8,player.dead?.5:player.hp<=1?.16:0)
   // Death: one dark line, the key to rise small under it. A new line each time you fall.
   {const on=player.dead&&!land.quiet&&deadFor>1.2&&!land.waking,el=$('#say'),up=onPad()?padName('ok'):keyName('interact'),k=on?FALLEN[fallen%FALLEN.length]+'|'+up:'';if(el.dataset.k!==k){el.dataset.k=k;el.replaceChildren();if(on){const b=document.createElement('b'),m=document.createElement('small');b.textContent=killer?.rank?.lose||FALLEN[fallen%FALLEN.length];m.textContent=up+'  ·  rise';el.append(b,m)}}if(!on&&el.dataset.was==='1')fallen++;el.dataset.was=on?'1':''}
@@ -341,7 +355,7 @@ async function boot(){
   requestAnimationFrame(frame);seenAt=performance.now()
   const was=last;left=Math.min(.1,Math.max(0,left+(t-last)/1000));last=t
   // While the title shows, only the title is drawn (title.js). The world is drawn once, hidden, so its shaders are ready.
-  if(title.on){left=0;fresh=true;if(!warm){warm=true;draw()}}else if(menu.open){left=0;fresh=true;if(t-menuAt>12){menu.frame((t-Math.max(menuAt,was-50))/1000);menuAt=t;pictures++}}else if(pause.open||land.reading){left=0;if(fresh||t-drew>250)safe('drawing',draw)}
+  if(title.on){left=0;fresh=true;if(!warm){warm=true;draw()}}else if(menu.open){left=0;fresh=true;if(t-menuAt>(menu.tab===1?3:12)){menu.frame((t-Math.max(menuAt,was-50))/1000);menuAt=t;pictures++}}else if(pause.open||land.reading){left=0;if(fresh||t-drew>250)safe('drawing',draw)}
   else{let n=0;while(left>=RATE-1e-4){try{step(RATE)}catch(e){oops('the step',e)}left-=RATE;n++}if(n||fresh||turnAt!==cam.yaw+cam.pitch*1e3)safe('drawing',draw)}
   safe('the camera',()=>cam.sync(!title.on&&!menu.open&&!pause.open&&!land.reading&&!film.on&&!land.staged&&!land.shot&&(!hud.talking||hud.free)&&free()))
   // Only time spent playing counts.
@@ -354,13 +368,14 @@ async function boot(){
   safe('the spare clock',()=>{const n=performance.now();if(!title.on&&!menu.open&&!pause.open&&!land.reading){step(RATE);draw()}last=n})},33)
  // ---- title ----
  const a=map.site('Aoba Village'),opening=title=>{paused=false;$('#title').hidden=true;if(title)title()}
- $('#continue').hidden=!load()||!(state.flags.prologue||state.flags.grave)||!current(state);rivalry(land);shops(land);dread(land);riders(land);knees(land);mercies(land);truces(land);wakings(land);posts(land);takedown(land,()=>free()&&!hud.talking);informants(land);clans(land);more(land);duelfeel(land);lastcuts(land);mutter(land);land.multi=multi;herald(land)
+ $('#continue').hidden=!load()||!(state.flags.prologue||state.flags.grave)||!current(state);rivalry(land);shops(land);dread(land);riders(land);knees(land);finishers(land);quiets(land);habits(land);mercies(land);truces(land);wakings(land);posts(land);growth(land);takedown(land,()=>free()&&!hud.talking);informants(land);clans(land);more(land);duelfeel(land);lastcuts(land);hidden(land);land.life.place();mutter(land);land.multi=multi;herald(land);path(land);boy(land)
  // The seven are dead: the first time a save from then is opened it starts on the road under the temple (Jonathan, 2026-12-22).
- if(state.sins>6&&state.flags.prologue&&!state.flags.shogun&&!state.flags.underTemple){const s=map.site('Shogun’s Temple');state.flags.underTemple=true;state.pos=[s.x,s.y+50];state.canoe=state.canoe||null}
+ if(state.sins>6&&!rite()&&state.flags.prologue&&!state.flags.shogun&&!state.flags.underTemple){const s=map.site('Shogun’s Temple');state.flags.underTemple=true;state.pos=[s.x,s.y+50];state.canoe=state.canoe||null}
+ if(state.shifted){state.pos=firm(map,state.pos);delete state.shifted}
  const [x,z]=state.pos||[a.x-9,a.y+7];go(x,z);if(state.sins>6&&!state.flags.shogun)cam.behind(Math.PI);land.refreshLook();player.reset();status();hud.task('')
  $('#continue').onclick=()=>opening(()=>{if(!current(state)){wipe();land.clear();player.reset();land.refreshLook();land.begin();return}status();if(!state.flags.prologue)return land.grave();land.lastGoal=null;land.goalNow()})
  $('#new').onclick=()=>opening(()=>{wipe();land.clear();player.reset();land.refreshLook();land.begin()})
- addEventListener('beforeunload',()=>{if(state.flags.prologue&&!player.dead&&!land.quiet){state.pos=player.boat?.from||[player.pos.x,player.pos.z];save()}})
+ addEventListener('beforeunload',()=>{if(state.flags.prologue&&!player.dead&&!land.quiet){state.pos=land.offmap||player.boat?.from||[player.pos.x,player.pos.z];save()}})
  window.feel={pause,res,frame:dt=>menu.frame(dt),move,step,draw,player,fight,held,tune,moves,camera,canvas:renderer.domElement,views,setView:i=>{view=i;away=views[i].distance;cam.pitch=views[i].pitch},cam,renderer,scene,world,map,go,focus,land,hud,menu,state,opening,eagle,wake,status,kit,wipe,lens,film}
  // Frame-by-frame control for recordings: open with ?manual.
  if(!location.search.includes('manual'))requestAnimationFrame(frame);else paused=false

@@ -1,6 +1,6 @@
 // A duel is a test of reading him. Every Sin and the First Shogun fight this way.
-// No light, or blue light: block it. Block in the last moment and it is a perfect parry:
-//  time slows, his guard breaks for a breath, and his posture takes the blow. Blocking early only turns the blade and costs you breath.
+// No light, or blue light: block it while the mark over him is bright (fair.js says how long). It costs nothing then, and his posture takes the blow.
+//  In the last part of that it is a perfect parry: time slows and his guard breaks for a breath. Blocking earlier only turns the blade and costs you breath.
 // Red (the light on his steel, and a red mark with the dash key): you cannot block it. Dash.
 // Dash in the last moment and he loses posture too.
 // Posture is the pale bar under his health. When it is full he is broken and wide open.
@@ -11,7 +11,7 @@ import * as THREE from 'three'
 import {Enemy,parried,blows} from './enemy.js'
 import {moves} from './player.js'
 import {stanceMul} from './stances.js'
-export const PERFECT=.2
+export const PERFECT=.34
 const V=THREE.Vector3
 // segs: his guard is drawn as this many segments (game.js, under his bar). A full segment stays broken: only the one he is filling drains.
 // allow: while he is open (not broken) he takes this many cuts, then turns the next aside and answers with one quick cut. Always the same,
@@ -71,7 +71,7 @@ export function duel(e,fight,{phases=true,onPhase=null,lines=[],segs=4,allow,ope
    if(!e.arena){const m=e.pos.clone().add(P.pos).multiplyScalar(.5);e.arena={x:m.x,z:m.z,r:9}}
    fight.soon=[...(fight.soon||[]),{t:1.3,f:()=>{P.rooted=false}}]}
   if(back){const k=Math.min(back.left,back.v*dt);e.pos.addScaledVector(back.dir,k);back.left-=k;if(back.left<1e-4)back=null}
-  if(opening)ring(dt)
+  if(opening&&!e.ringless_)ring(dt) // practice (sparring.js): you may walk away from it
   if(opening&&(each-=dt)<=0){each=.5;for(const o of fight.alive)if(o!==e&&!o.rank.boss&&!o.foe&&!(o.fleeing>0)&&o.pos.distanceTo(e.pos)<40){o.pattern=null;o.stop?.(.1);o.aware=true;o.fleeing=99;o.ran=true}}
   calm+=dt;if(calm>2.5)e.posture=Math.max(Math.floor(e.posture*e.segs+1e-6)/e.segs,e.posture-dt*.06)
   if(!phases)return
@@ -79,7 +79,7 @@ export function duel(e,fight,{phases=true,onPhase=null,lines=[],segs=4,allow,ope
   if(ph>e.phase_){
    e.phase_=ph;e.posture=0;e.pattern=null;e.stop?.(.15)
    // He steps back and gathers himself. He does not come for you while he does.
-   const away=e.pos.clone().sub(P.pos).setY(0);if(away.lengthSq()<1e-4)away.set(0,0,1);away.normalize();back={dir:away,left:2.4,v:2.4/.45}
+   const away=e.pos.clone().sub(P.pos).setY(0);if(away.lengthSq()<1e-4)away.set(0,0,1);away.normalize();if(!e.planted_)back={dir:away,left:2.4,v:2.4/.45}
    e.wait=Math.max(e.wait,1.6);fight.effects.puff(at(),e.trail?.mesh.material.color.getStyle()||'#ffffff',4.5,46)
    // With something to say the picture goes to him (duelfeel.js). With nothing to say it is his eyes (glare.js), and the fight goes on.
    const l=lines[ph-2];fight.onPart?.(e,l);const t=l||!fight.onPart?fight.between?.(e,l)||0:0;if(t)e.wait=Math.max(e.wait,t+.35);if(l)t?fight.later(.55,()=>{if(e.dead===undefined)e.word?.(l)}):e.word?.(l)
@@ -92,7 +92,7 @@ export function duel(e,fight,{phases=true,onPhase=null,lines=[],segs=4,allow,ope
 export function asks(e,fight){
  const b=e.blow
  if(!e.attacking||!b)return undefined
- if(b.red&&!b.parry&&!b.summon)return {key:'Space',red:true,due:e.left<(e.redLead||.45)}
+ if(b.red&&!b.parry&&!b.summon)return {key:'Space',red:true,due:e.left<(e.redLead||.5)}
  if(!b.ranged&&!b.summon&&!b.spin&&!b.parry)return {key:'F',due:e.left<=(e.perfectWin||PERFECT)*stanceMul('perfect')+.04}
  return undefined
 }

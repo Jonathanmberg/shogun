@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import {moves} from './player.js'
 import * as sfx from './sfx.js'
 import {blind} from './enemy.js'
-import {state,has,count,changed,save} from './state.js'
+import {state,has,count,changed,save,practice} from './state.js'
 import {items} from './data.js'
 import {FORMS,STEP,RED,begin,glow,lookedAt,deathStep,canStep} from './forms.js'
 import {EYE,openEye,eye as sharingan} from './sharingan.js'
@@ -98,8 +98,8 @@ export class Techniques{
  // ---- using them ----
  can(name,quiet){
   const p=this.player,F=this.fight
-  if(name===RIFT)return this.cool[name]>0?(quiet?false:'Not yet.'):p.tearKey?(quiet?false:''):''
-  if(name===EYENAME)return sharingan.on||this.cool[name]>0?(quiet?false:'Your eyes are still bleeding.'):''
+  if(name===RIFT)return practice.on?(quiet?false:'Not with a wooden sword.'):this.cool[name]>0?(quiet?false:'Not yet.'):p.tearKey?(quiet?false:''):''
+  if(name===EYENAME)return practice.on?(quiet?false:'Not with a wooden sword.'):sharingan.on||this.cool[name]>0?(quiet?false:'Your eyes are still bleeding.'):''
   if(FORMS[name])return this.cool[name]>0?(quiet?false:'Not yet.'):''
   return quiet?false:''
  }
@@ -114,7 +114,8 @@ export class Techniques{
  fire(i,queued){
   const name=this.slots[i];if(name===STEP&&this.hunting){this.letGo();return true}
   if(!name){if(!queued&&this.learned().length)this.say('Nothing on '+this.key_(i)+'. Choose in Arts.');return false}
-  if(this.free&&!this.free())return false
+  // (Without a sword there is no art.)
+  if(this.player.fists||this.free&&!this.free())return false
   if(this.busy()){if(!queued)this.wait={i,t:TECH.queue};return false}
   const why=this.can(name);if(why){if(!queued)this.say(why);return false}
   const F=this.fight
@@ -128,7 +129,7 @@ export class Techniques{
   this.used=name;this.wait=null;this.onUse?.(name);return true
  }
  // The Rift: one press. The blade goes up, and when it is up it cuts by itself (player.js update). It only rests once it was cut (rift.js onRift).
- raise(){const p=this.player;if(p.tearKey)return false;this.wait=null;p.tearKey=true;p.poise(true,this.fight);this.used=RIFT;this.onUse?.(RIFT);return true}
+ raise(){const p=this.player;if(p.tearKey||p.fists)return false;this.wait=null;p.tearKey=true;p.poise(true,this.fight);this.used=RIFT;this.onUse?.(RIFT);return true}
  // Death Step: the key starts the aiming, a click ends it. With nobody red a click is only a cut.
  hunt(){this.wait=null;this.hunting=true;this.prey=null;sfx.play('sword_draw',{at:this.player,rate:.7,volume:.7});this.player.ready();this.draw();return true}
  letGo(){this.hunting=false;if(this.prey)this.prey.fx.hunt.value=0;this.prey=null;this.draw()}
@@ -158,8 +159,10 @@ export class Techniques{
  }
  say(t){const n=performance.now();if(n-this.last<900&&t===this.said)return;this.last=n;this.said=t;this.hud.toast(t)}
  // ---- the pouch ----
- pouch(){return Object.keys(items).filter(n=>items[n].use&&count(n))}
- get item(){const l=this.pouch();if(!l.length)return null;if(!l.includes(state.pouch))state.pouch=l[0];return state.pouch}
+ // Food first: it is what you reach for in a fight.
+ pouch(){const l=Object.keys(items).filter(n=>items[n].use&&count(n)),i=l.indexOf('Rice Ball');if(i>0)l.unshift(...l.splice(i,1));return l}
+ // What you picked stays picked for a while. In a fight, hurt, it is the food again.
+ get item(){const l=this.pouch();if(!l.length)return null;const p=this.player;if(!l.includes(state.pouch)||l[0]==='Rice Ball'&&p.hp<p.maxHp&&performance.now()-(this.turned||-1e9)>9000&&this.fight.near(p.pos,12))state.pouch=l[0];return state.pouch}
  wheel(e){
   if(this.free&&!this.free())return;const l=this.pouch();if(l.length<2)return
   this.step+=e.deltaY;const n=performance.now();if(Math.abs(this.step)<40||n-this.turned<110)return

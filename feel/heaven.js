@@ -3,7 +3,6 @@
 import * as THREE from 'three'
 import {blow,blows} from './enemy.js'
 import {glyphs} from './ascii.js'
-import {moves} from './player.js'
 const V=THREE.Vector3,PI=Math.PI,ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)},rnd=(a,b)=>a+(b-a)*Math.random()
 export const RED='#ff3326',BLUE='#a9dcff'
 const C='Sword_Regular_C',crouch=t=>[t,'Crouch_Idle_Loop',0,t]
@@ -88,17 +87,19 @@ export function heaven(e,fight){
   else if(live&&b?.run&&e.t<b.contact){
    const go=b.contact-RUSH,left=go-e.t
    // Too close to read is too close. He steps back first, if there is room.
-   if(e.t<.45&&e.pos.distanceTo(P.pos)<3.4)slide(e.pos.clone().sub(P.pos).setY(0).normalize(),dt*4.5)
-   if(left>.3||dir.lengthSq()<.1)dir.copy(P.pos).sub(e.pos).setY(0).normalize()
+   // (e.aimAt: he runs at a spot, not at you. The blind one does, when he has lost you. bell.js)
+   const at=e.aimAt?.pos||P.pos
+   if(e.t<.45&&e.pos.distanceTo(at)<3.4)slide(e.pos.clone().sub(at).setY(0).normalize(),dt*4.5)
+   if(left>.3||dir.lengthSq()<.1)dir.copy(at).sub(e.pos).setY(0).normalize()
    // He ends just behind you, not across the field, so his opening is yours.
-   if(left>.3||!run)run=Math.max(4.2,Math.min(b.run,e.pos.distanceTo(P.pos)+2))
+   if(left>.3||!run)run=Math.max(4.2,Math.min(b.run,e.pos.distanceTo(at)+2))
    if(left>0)from.copy(e.pos)
    else{
     if(!gone){fx.burst(e.pos.clone().setY(e.pos.y+.2),{count:26,color:pale,speed:4,up:2,life:.6});fight.shake=Math.max(fight.shake,.07)}
     const k=run*ease((e.t+dt-go)/RUSH);slide(dir,Math.max(0,k-gone));gone=Math.max(k,.001);e.lean+=(.8-e.lean)*Math.min(1,dt*18)
     for(let i=0;i<3;i++)fx.burst(e.pos.clone().addScaledVector(dir,-Math.random()*1.5).setY(e.pos.y+rnd(.3,1.6)),{count:1,color:pale,speed:.5,up:.2,fall:0,life:.6,size:.12})
     const d=P.pos.clone().sub(from).setY(0),along=d.dot(dir),side=d.addScaledVector(dir,-along).length(),real=e.pos.clone().sub(from).setY(0).dot(dir)
-    if(!passed&&!P.dead&&along>-.4&&along<real+1.2&&along<run+.8){passed=true;if(b.parry&&side<b.wide&&P.move===moves.block&&P.t<.5){const at=P.pos.clone().setY(P.pos.y+1.3);fx.burst(at,{count:70,color:'#9fe6ff',speed:8});fx.slash(at,.1,{length:9,color:'#bdefff',life:.4});P.gain();P.perfect=true;fight.freeze=.2;fight.shake=.14;e.parried_=(e.parried_||0)+1;e.stun(2)}else if(side<b.wide&&!(P.safe>0))wound(b)}
+    if(!passed&&!P.dead&&along>-.4&&along<real+1.2&&along<run+.8){passed=true;if(b.parry&&side<b.wide&&fight.guarding(.52)){const at=P.pos.clone().setY(P.pos.y+1.3);fx.burst(at,{count:70,color:'#9fe6ff',speed:8});fx.slash(at,.1,{length:9,color:'#bdefff',life:.4});P.gain();P.perfect=true;fight.freeze=.2;fight.shake=.14;e.parried_=(e.parried_||0)+1;e.stun(2)}else if(side<b.wide&&!(P.safe>0))wound(b)}
    }
   }
   else if(run&&!b?.run){run=0;fight.sky=false}
@@ -115,7 +116,7 @@ export function heaven(e,fight){
    const r=P.pos.clone().sub(w.m.position).setY(0),along=r.dot(w.d),side=r.addScaledVector(w.d,-along).length(),edge=Math.sqrt(Math.max(0,4-side*side))
    if(Math.random()<.7)fx.burst(w.m.position.clone().addScaledVector(w.d,1.6),{count:1,color:pale,speed:1.2,up:.3,fall:1,life:.4,size:.1})
    if(!w.done&&side<1.95&&Math.abs(along-edge)<.55&&!P.dead){
-    if(P.move===moves.block&&P.t<.45){w.done=true;w.go=99;const at=P.pos.clone().setY(P.pos.y+1.2);fx.burst(at,{count:46,color:'#9fe6ff',speed:7});fx.slash(at,.3,{length:2.4,color:'#bdefff'});P.gain();fight.freeze=.07;fight.shake=.08}
+    if(fight.guarding(.48)){w.done=true;w.go=99;const at=P.pos.clone().setY(P.pos.y+1.2);fx.burst(at,{count:46,color:'#9fe6ff',speed:7});fx.slash(at,.3,{length:2.4,color:'#bdefff'});P.gain();fight.freeze=.07;fight.shake=.08}
     else if(P.safe>0){w.done=true;P.gain()}
     else{w.done=true;wound({})}
    }

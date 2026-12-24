@@ -7,18 +7,27 @@ import {execLevel,KINDS,BLOOD,SEEN,breaks} from './execution.js'
 import {Gore} from './gore.js'
 import {PERFECT,asks as duelAsks} from './duel.js'
 import {FORMS,FOCUS,echo} from './forms.js'
-import {has,tier,state,armorHas,blade,bladeHas,final,calls,pair,armorTier,changed,FIRST} from './state.js'
+import {has,tier,state,armorHas,blade,bladeHas,final,pair,armorTier,changed,FIRST,practice} from './state.js'
 import {swords,magics} from './data.js'
-import {stanceMul} from './stances.js'
-import {full,spend,paid,worth} from './charge.js'
+import {stanceMul,current,STANCE_COLOR,resting} from './stances.js'
+import {full,spend,paid,worth,need} from './charge.js'
 import {EARLY,ease,plain,green} from './early.js'
 import * as sfx from './sfx.js'
-export const BOSS_CUT=.18
+import {FAIR} from './fair.js'
+import {bladeLight} from './bladelight.js'
+import {kept} from './kept.js'
+// What Q takes from a boss. Less than it used to (.18), because eight cuts that land fill it in his fight (Jonathan, 2026-12-24). A samurai loses more of what little he has.
+export const BOSS_CUT=.1
+const cutOf=e=>e.max*(e.rank.boss?e.rank.cut||BOSS_CUT:e.rank.stout||.2)
+// Three cuts in a row that land while nobody touches you, and the blade takes light: the next one counts double. One hit on you and it is gone (Jonathan, 2026-12-24).
+export const CRIT={row:3,times:2,idle:7,color:'#ffd27a'}
+// Blood gives this much health back, with every cut and with every kill (heads.js, the last magic of the rock).
+const FEEDS={cut:.06,kill:.4}
 // Tells. A glyph flash on the steel GLINT s before contact, one sound per colour (Ghost of Yotei's glints):
 //  none: block with F. blue: parry only, F within PARRY s of contact (an early F is wasted and locks the guard for a breath).
 //  red: dodge only (a block fails). yellow: dodge, or the blow knocks the sword out of your hand for a moment.
 // TIGHT: an F this close to contact is a perfect parry: slow time and the next cut does double. PDODGE: the same for a dash through red.
-export const GLINT=.5,PARRY=.2,COUNTER=.3,TIGHT=.12,PDODGE=.15
+export const GLINT=.5,PARRY=FAIR.blue,COUNTER=.3,TIGHT=.12,PDODGE=.15
 const TELL={blue:'#62c4ff',red:'#ff3326',yellow:'#ffd23a'}
 const BLUE='#58b8ff'
 // The cut back after a perfect counter, on somebody it does not kill.
@@ -29,10 +38,12 @@ const V=THREE.Vector3,flat=v=>v.clone().setY(0)
 // A samurai of the road is a boss: he has to be nearly dead first (e.worn_, bounty.js).
 export const WORN=.5
 const worn=e=>e.hp<=e.max*(e.worn_??WORN)+1e-6,tough=e=>e.rank.boss||e.worn_!==undefined&&!worn(e)
+// Everybody you fight like a duel: Sins, samurai, clan leaders, masters. Magic and the breaking blows bite them as they bite a Sin, or a samurai would never get to lift his sword.
+export const grand=e=>!!(e.rank.boss||e.duel||e.worn_!==undefined)
 export class Fight{
  constructor(scene,kit,player,effects){
-  this.bossCut=BOSS_CUT;this.gore=new Gore(this)
-  Object.assign(this,{scene,kit,player,effects,enemies:[],allies:[],shots:[],freeze:0,shake:0,pain:0,clash:null,cooldown:0,slow:0,zoom:0,power:0,blood:0,tags:0,edge:0,silents:0,silentTime:0,clear:0,lure:null})
+  this.gore=new Gore(this)
+  Object.assign(this,{scene,kit,player,effects,enemies:[],allies:[],shots:[],freeze:0,shake:0,pain:0,clash:null,cooldown:0,slow:0,zoom:0,tags:0,edge:0,silents:0,silentTime:0,clear:0,lure:null})
   player.onContact=m=>this.land(m);player.onBeat=m=>this.beat(m);player.onDash=()=>this.dodge()
  }
  spawn(rank,x,z,{...o}={}){
@@ -70,71 +81,106 @@ export class Fight{
   return {dir,target}
  }
  chest(e){return e.pos.clone().add(new V(0,1.15*e.size,0))}
- get damage(){let d=swords[state.sword].damage*(1+.12*(state.temper?.[state.sword]||0));if(this.edge>0)d*=1.5;if(this.blood>0)d*=2;if(this.keen>0)d*=2;if(this.focus>0)d*=FORMS[FOCUS].damage;return d*stanceMul('damage')}
+ get damage(){let d=swords[state.sword].damage*(1+.12*(state.temper?.[state.sword]||0));if(this.edge>0)d*=1.5;if(this.keen>0)d*=2;if(this.focus>0)d*=FORMS[FOCUS].damage;return d*stanceMul('damage')}
  // ---- the player's blows ----
  land(m){
   const p=this.player,dir=new V(Math.sin(p.goal),0,Math.cos(p.goal));let hit=0
   if(m===moves.execute)return this.finishExecution()
   if(m.tear)return this.onTear?.()
   if(m.act)return m.act(this)
-  const twice=this.double>0&&!m.lethal,hits=[],third=m===moves.cuts[2],wide=!!m.wide||third&&has('Flowing Cut')
+  // The cut that counts double. It never adds up with the one after a clean block (keen).
+  this.crit_=!!p.crit&&!m.silent&&!m.lethal&&!m.quick&&!p.fists&&!(this.keen>0)
+  const twice=this.double>0&&!m.lethal,hits=[],third=m.nth===2,wide=!!m.wide||third&&has('Flowing Cut')
   for(const e of this.enemies.filter(e=>e.dead===undefined)){
    const d=flat(e.pos.clone().sub(p.pos)),far=d.length();let reached
    if((m.heavy||m.pass)&&!m.fall){const s=p.slide,q=flat(e.pos.clone().sub(p.pos)),along=q.dot(s.dir)+p.travel;reached=along>-.4&&along<s.distance+.7&&q.addScaledVector(s.dir,p.travel-along).length()<1.15}
    else if(m.fall)reached=far<(p.full&&has('Falling Sky')?3.4:2.5)*Math.max(1,e.size*.95)&&(d.normalize().angleTo(dir)<(p.full&&has('Falling Sky')?1.5:.8)||far<1)
    else reached=far<(m.wide||(wide?2.6:m.smash?2.35:2.05))*Math.max(1,e.size*.95)&&(wide||d.normalize().angleTo(dir)<1.15)
    if(m.lethal)reached=e===this.doomed||(m===moves.counter&&this.spread?.includes(e))
-   if(reached){const w=this.wound(e,m,{third});if(w!=='passed')hit++;if(w==='hit'||w==='killed')hits.push({e,d:this.lastCut_})}
+   if(reached){const w=this.wound(e,m,{third});if(w!=='passed')hit++;if(w==='hit'||w==='killed'){hits.push({e,d:this.lastCut_});if(!m.blunt&&!e.rank.ghost&&!e.rank.spirit&&!e.rank.jerks&&!practice.on)p.bloody_=true}}
   }
   if(twice)echo(this,m,hits)
+  if(this.crit_&&hit)this.critical(m,hits,dir);this.crit_=false
+  if(m.own&&p.fresh_)this.stanceCut(m,hits,dir)
   if(hit){this.keen=0;this.freeze=Math.max(this.freeze,m.quick?.02:m.heavy||m.lethal||m.breaks?.14:.1);this.shake=m.quick?.05:m.heavy||m.breaks?.16:.07;if(this.edge>0)this.edge--;if(this.tags>0)this.tags--}
   if(m.fall&&p.full){const at=p.pos.clone().addScaledVector(dir,1.4).setY(p.pos.y+.1);this.effects.ring(at,this.player.trail.mesh.material.color.getStyle(),has('Falling Sky')?4:2.4,.4);this.shake=Math.max(this.shake,.18);if(has('Falling Sky'))for(const e of this.hostile)if(!e.rank.boss&&e.pos.distanceTo(p.pos)<4.2&&e.solid)e.stun()}
   // A blade that comes back out: the second half of a string's last cut (player.js finishers).
-  if(m.second&&hits.length){const again={...m,...m.second,second:null};for(const {e} of hits)if(e.dead===undefined&&!e.kneels){if(!e.rank.boss)e.stun?.(m.second.at+.5);this.later(m.second.at,()=>{if(e.dead===undefined&&!e.kneels&&!p.dead&&flat(e.pos.clone().sub(p.pos)).length()<3.4){const w=this.wound(e,again);if(w==='hit'||w==='killed'){this.freeze=.12;this.shake=.18;sfx.play('stab_out',{at:e,volume:.7})}}})}}
+  if(m.second&&hits.length){const again={...m,...m.second,second:null};for(const {e} of hits)if(e.dead===undefined&&!e.kneels){if(!grand(e))e.stun?.(m.second.at+.5);this.later(m.second.at,()=>{if(e.dead===undefined&&!e.kneels&&!p.dead&&flat(e.pos.clone().sub(p.pos)).length()<3.4){const w=this.wound(e,again);if(w==='hit'||w==='killed'){this.freeze=.12;this.shake=.18;sfx.play('stab_out',{at:e,volume:.7})}}})}}
+  // A kick moves him, and nothing more.
+  if(m.push)for(const {e} of hits)if(e.dead===undefined&&!e.kneels&&!e.rank.boss&&!e.duel&&e.move)e.reach(m.push*(e.rank.armored?.7:1),dir,0,.2)
+  if(m.hop){const at=p.pos.clone().addScaledVector(dir,.5);at.y=p.pos.y+.08;this.effects.burst(at,{count:24,color:'#8a8474',speed:2.2,up:.4,life:.6,size:.11});sfx.play('step_dirt',{at:p,volume:.8})}
   // Thrown back with the flat of the hand: whoever stands behind him takes him in the chest.
   if(m.shove)for(const {e} of hits)if(e.dead===undefined&&!e.kneels&&!e.rank.boss){e.stun(1.35);e.reach(m.shove*(e.rank.armored?.7:1),dir,0,.26);sfx.play('punch',{at:e,volume:.8});for(const o of this.hostile)if(o!==e&&!o.rank.boss&&o.solid){const q=flat(o.pos.clone().sub(e.pos)),a=q.dot(dir);if(a>0&&a<m.shove+1&&q.addScaledVector(dir,-a).length()<1){o.stun(1.1);o.reach(.8,dir,.1,.3)}}}
   if(m.silent)this.after(m)
   this.spread=null
  }
  wound(e,m,{third,amount}={}){
-  const p=this.player,at=this.chest(e),dir=flat(e.pos.clone().sub(p.pos)).normalize(),fx=this.effects
+  const p=this.player,steel_=k=>!p.fists&&bladeHas(k),at=this.chest(e),dir=flat(e.pos.clone().sub(p.pos)).normalize(),fx=this.effects
   let d=amount??(m.fall?p.force:m.quick&&e.rank.boss?.3:m.force?m.force:m.pass?has('Reed Cutter')?1.6:1.2:m.heavy?2:1)*this.damage;const s=state.sword;if(!amount&&this.mul_)d*=this.mul_(e,m)
   e.asleep_=!e.aware
   if(!amount){
    if(p.afterBlock>0){if(has('Return Cut'))d+=1;if(blade('Shinku'))d*=1.5;p.afterBlock=0}
    if(blade('Shisha')&&p.stillFor_>1){d*=2;p.stillFor_=0}
    if(!e.aware)d*=2
+   if(this.crit_)d*=CRIT.times
+   if(kept('sword'))d*=1+Math.min(.6,.05*(this.fed_||0))
   }
   // The sword's magic, all of it by itself.
-  const boss=!!e.rank.boss,first=!e.cutOnce_,luck=(a,b,m)=>Math.random()<(final(m)?b:a)*(boss?.5:1);let deep=null,through=false,chill=false
+  const boss=grand(e),first=!e.cutOnce_,luck=(a,b,m)=>Math.random()<(final(m)?b:a)*(boss?.5:1);let deep=null,through=false,chill=false
   if(!m.holy){
-   if(bladeHas('Darkness')&&first){d*=boss?1.5:final('Darkness')?2.5:2;deep='Darkness'}
-   if(bladeHas('Death')&&luck(.15,.25,'Death')){d*=boss?2:3;deep='Death'}
-   through=bladeHas('Curse')&&luck(.35,.55,'Curse');chill=bladeHas('Fear')&&!boss&&luck(.25,.4,'Fear')
+   if(steel_('Darkness')&&first){d*=boss?1.5:final('Darkness')?2.5:2;deep='Darkness'}
+   if(steel_('Death')&&luck(.15,.25,'Death')){d*=boss?2:3;deep='Death'}
+   through=steel_('Curse')&&luck(.35,.55,'Curse');chill=steel_('Fear')&&!boss&&luck(.25,.4,'Fear')
   }
   // The cut of a stand-off takes what the scene says and nothing more (bounty.js win).
   if(e.measured_)d=.001
   this.lastCut_=d;const r=e.struck(d,p.pos,{...m,heavy:m.heavy||m.pass,lethal:m.lethal,third:third&&blade('Kurogane'),holy:this.tags>0||m.holy,pierce:m.pierce||p.pierced||through||(m.breaks&&!e.rank.boss)})
   sfx.wound(e,m,r)
   if(r==='passed'){fx.burst(at,{count:14,color:'#9fc4d0',speed:1.6,fall:-1,life:.7,spread:.5});return r}
-  if(r==='blocked'){fx.burst(at,{count:18,color:'#bfe9ff',speed:5});this.shake=.05;p.streak=0;if(e.rank.boss){if(m.breaks)e.strain?.(.05)}else p.walled=(p.walled||0)+1;return r}
+  if(r==='blocked'){fx.burst(at,{count:18,color:'#bfe9ff',speed:5});this.shake=.05;p.streak=0;if(grand(e)){if(m.breaks)e.strain?.(.05)}else p.walled=(p.walled||0)+1;return r}
   p.walled=0;if(r==='killed')p.flow=1
+  this.fed_=(this.fed_||0)+1
   e.cutOnce_=true
   if(deep){fx.slash(at,(m.angle||0)+.5,{length:6,width:.18,color:magics[deep].color,life:.4});fx.burst(at,{count:30,color:magics[deep].color,speed:5,dir,life:.7});this.freeze=Math.max(this.freeze,.07)}
   if(deep==='Darkness'&&r==='killed'&&pair('Fear'))for(const o of this.hostile)if(o!==e&&!o.rank.boss&&o.pos.distanceTo(e.pos)<11&&!this.stays?.(o))o.fleeing=6
   if(chill&&r==='hit'&&e.solid){e.stun(final('Fear')?1.4:1);fx.burst(at,{count:18,color:magics.Fear.color,speed:2.4,up:1,life:.8})}
-  if(bladeHas('Torment')&&r==='hit')e.torment=Math.max(e.torment||0,final('Torment')?5:3)
+  if(steel_('Torment')&&r==='hit')e.torment=Math.max(e.torment||0,final('Torment')?5:3)
   // The last cut of a string takes something off him.
   if(r==='killed'&&m.gore&&e.dead!==undefined&&!e.kneels&&this.gore?.can(e)&&Math.random()<(m.often??1)){this.gore.apart(e,m.gore==='any'?['head','waist','split'][Math.floor(Math.random()*3)]:m.gore,p.pos,1.25);this.slow=Math.max(this.slow,.16)}
   // The breaking blows: his guard flies wide and he stands open, long enough for a cut or Q.
-  if(m.breaks&&r==='hit'&&!e.rank.boss&&e.solid){e.stun(m===moves.pommel?.95:1.15);fx.burst(at,{count:26,color:'#ffe2a8',speed:6,dir,size:.1,life:.3});sfx.play('deflect',{at:e,volume:.8})}
-  if(m!==moves.counter||true){if(!this.marked_)p.gain();this.marked_=true}
-  p.streak++;this.power=Math.min(1,this.power+(calls()?.07/stanceMul('meter'):0));if(this.blood>0)p.hp=Math.min(p.maxHp,p.hp+.5);e.mark=has('Marked Target')
-  const ghost=e.rank.ghost||e.rank.spirit,c=ghost?'#bfe6f2':e.rank.wet?'#4d7a66':e.rank.jerks?'#c59a62':'#ff6a50',big=r==='killed'
-  fx.slash(at,(m.angle||0)+(Math.random()-.5)*.3,{length:big?5:3,width:big?.2:.12,life:big?.3:.18})
+  if(m.breaks&&r==='hit'&&grand(e)&&!e.rank.boss)e.strain?.(.1)
+  if(m.breaks&&r==='hit'&&!grand(e)&&e.solid){e.stun(m===moves.pommel?.95:1.15);fx.burst(at,{count:26,color:'#ffe2a8',speed:6,dir,size:.1,life:.3});sfx.play('deflect',{at:e,volume:.8})}
+  if(!this.marked_){p.gain();if(!amount&&!m.quick&&!m.silent&&!e.fake)this.count()}this.marked_=true
+  // Against anybody worth a duel it is the cuts that fill Q, eight of them; against everybody else it stays the lives (charge.js).
+  if(!e.fake&&!this.others_&&grand(e)&&r==='hit'&&!practice.on)paid(need()/FAIR.hits*(m.quick?.35:1))
+  p.streak++
+  // Blood: a little with every cut, more with every life.
+  if(steel_('Blood')&&!e.fake)p.hp=Math.min(p.maxHp,p.hp+(r==='killed'?FEEDS.kill:FEEDS.cut)*(pair('Curse')?1.5:1))
+  e.mark=has('Marked Target')
+  const ghost=e.rank.ghost||e.rank.spirit,c=ghost?'#bfe6f2':e.rank.wet?'#4d7a66':e.rank.ice?'#dff3fb':e.rank.jerks?'#c59a62':'#ff6a50',big=r==='killed'
+  // The elbow, the handle, the foot: no blade in it.
+  if(m.blunt){fx.burst(at.clone().addScaledVector(dir,-.2),{count:16,color:'#e9e2d0',speed:4.4,dir,size:.08,life:.24});fx.burst(at,{count:big?30:7,color:c,speed:big?5:3,up:.3,dir,size:.08});return r}
+  fx.slash(at,(m.angle||0)+(Math.random()-.5)*.3,m.thread?{length:2.6,width:.1,life:.22,color:'#ffd2c4'}:{length:big?5:3,width:big?.2:.12,life:big?.3:.18})
   fx.burst(at,{count:big?46:20,color:c,speed:big?6:4.5,dir});fx.burst(at,{count:10,color:'#fff1d8',speed:7,dir,size:.08,life:.25})
   return r
  }
+ // Q would end him: the mark over him says so (game.js).
+ lastOne(e){return tough(e)&&e.hp<=cutOf(e)+1e-6}
+ // ---- cuts in a row ----
+ count(){const p=this.player;if(this.crit_)return;p.row=(p.row||0)+1;p.rowAge=0;if(p.row<CRIT.row||p.crit)return;p.crit=true;sfx.play('sword_draw',{at:p,rate:1.55,volume:.32});try{const s=p.steelAt();this.effects.slash(s.at,(Math.random()-.5)*.6,{length:1.5,width:.05,color:CRIT.color,life:.22})}catch{}}
+ critical(m,hits,dir){
+  const p=this.player;p.crit=false;p.row=0;this.freeze=Math.max(this.freeze,.13);this.shake=Math.max(this.shake,.17);this.slow=Math.max(this.slow,.12)
+  for(const {e} of hits.slice(0,3)){const at=this.chest(e);sfx.play('cut_deep',{at:e,volume:.85});this.effects.slash(at,(m.angle||0)+.1,{length:6,width:.2,color:CRIT.color,life:.3});this.effects.slash(at,(m.angle||0)+1.5,{length:2.6,width:.09,color:'#fff6e0',life:.2});this.effects.burst(at,{count:44,color:'#ff4a38',speed:7,dir,life:.6});this.effects.burst(at,{count:16,color:CRIT.color,speed:5,dir,life:.35,size:.1})}
+ }
+ // The stance's own cut (player.js own): it went through whatever he held up, and it leaves him open.
+ stanceCut(m,hits,dir){
+  const c=STANCE_COLOR[current()];for(const {e} of hits){const at=this.chest(e);this.effects.slash(at,(m.angle||0)+.05,{length:5.4,width:.16,color:c,life:.3});if(e.dead!==undefined||e.kneels)continue
+   if(e.rank.boss||e.duel)e.strain?.(.24);else if(e.solid)e.stun(1.3)}
+  if(hits.length){this.freeze=Math.max(this.freeze,.12);this.shake=Math.max(this.shake,.18);this.effects.burst(this.player.pos.clone().addScaledVector(dir,1.3).setY(this.player.pos.y+.15),{count:20,color:'#a39a86',speed:2.6,up:.6,life:.7,size:.12})}
+ }
+ // What your blade looks like: gold when the next cut counts double, the stance's color while it is raised and ready.
+ steel(dt){const p=this.player;resting(p.stanceRest>0);p.rowAge=(p.rowAge||0)+dt;if(p.dead||!p.drawn&&p.calmFor>1)p.crit=false;if(!p.crit&&p.rowAge>CRIT.idle||!p.drawn&&p.calmFor>1)p.row=0
+  const up=p.poised&&p.drawn&&!p.tearKey&&!(p.stanceRest>0)&&!p.move;bladeLight(p,p.crit?{color:CRIT.color}:up?{color:STANCE_COLOR[current()],power:.8}:null,dt,this.effects)}
  puff(e,n=70){this.effects.burst(this.chest(e),{count:n,color:'#cfe9f0',speed:1.8,fall:-2.2,life:1.1,spread:.8,size:.13,up:1})}
  died(e){
   const r=e.rank;if(this.clash?.e===e)this.clash=null
@@ -163,10 +209,10 @@ export class Fight{
   // Not in a stand-off or while a film talks to you (refuse), and not while your hands are still busy with the last one (staging, kneel.js).
   const p=this.player;if(p.dead||p.refuse||p.move===moves.execute||p.grabbed||this.staging?.())return null
   // Q has to be charged first, by killing (charge.js).
-  if(!full())return null
+  if(!full()||practice.on)return null
   // A captain comes before his men, and one who is open before one who is not.
   const
-   first=e=>(e.opened?4:0)+(e.spares_?.()&&e.rank.captain?3:0)-flat(e.pos.clone().sub(p.pos)).length(),near=this.alive.filter(e=>(e.aware||e.rank.captain&&!e.waits_&&!e.duel&&!p.crouch)&&!e.ally&&!e.kneels&&!(e.fleeing>0)&&e.solid&&!e.fake&&flat(e.pos.clone().sub(p.pos)).length()<(e.rank.captain?5.8:5.2)).sort((a,b)=>first(b)-first(a))
+   first=e=>(e.opened?4:0)+(e.spares_?.()&&e.rank.captain?3:0)-flat(e.pos.clone().sub(p.pos)).length(),near=this.alive.filter(e=>(e.aware||e.rank.captain&&!e.waits_&&!e.duel&&!p.crouch)&&!e.ally&&!e.kneels&&!e.circle_&&!e.threaded_&&!(e.fleeing>0)&&e.solid&&!e.fake&&flat(e.pos.clone().sub(p.pos)).length()<(e.rank.captain?5.8:5.2)).sort((a,b)=>first(b)-first(a))
   // It kills any soldier outright, puts a captain on his knees, and takes a segment of a boss's guard.
   return near[0]?{e:near[0]}:null
  }
@@ -188,9 +234,9 @@ export class Fight{
  }
  beat(){sfx.play('stab_in',{at:this.doomed});this.freeze=.12;this.shake=.1;this.slow=.5;const e=this.doomed;this.effects.burst(this.chest(e),{count:26,color:e.rank.ghost||e.rank.spirit?'#bfe6f2':'#e0382c',speed:3.5,dir:new V(Math.sin(this.player.goal),0,Math.cos(this.player.goal))})}
  finishExecution(){
-  const p=this.player,e=this.doomed,at=this.chest(e);if(this.byMeter&&(!tough(e)||e.hp<=e.max*BOSS_CUT+1e-6))e.byQ_=true;this.zoom=0;this.freeze=.16;this.shake=.18
-  // A boss loses less than a fifth of his life to it, and only dies to it once he has no more than that left.
-  if(tough(e)){const cut=e.max*BOSS_CUT;e.fx.flash.value=1;if(e.hp<=cut+1e-6){e.hp=0;e.die()}else if(this.byMeter&&e.duel){e.stun(1.6);e.strain?.(1/(e.segs||4)+.001)}else{e.hp-=cut;e.stun(1.6)}}else{e.die(flat(e.pos.clone().sub(p.pos)).normalize(),false);this.gore.apart(e,moves.execute.kind,p.pos,BLOOD[execLevel()])}
+  const p=this.player,e=this.doomed,at=this.chest(e);if(this.byMeter&&(!tough(e)||e.hp<=cutOf(e)+1e-6))e.byQ_=true;this.zoom=0;this.freeze=.16;this.shake=.18
+  // A boss loses a tenth of his life to it, and only dies to it once he has no more than that left.
+  if(tough(e)){const cut=cutOf(e);e.fx.flash.value=1;if(e.hp<=cut+1e-6){e.hp=0;e.die()}else{e.hp-=cut;e.stun(1.3)}}else{e.die(flat(e.pos.clone().sub(p.pos)).normalize(),false);this.gore.apart(e,moves.execute.kind,p.pos,BLOOD[execLevel()])}
   sfx.execute(e,e.rank.boss?'boss':moves.execute.kind)
   if(!this.pierce||e.rank.boss)this.effects.slash(at,.25,{length:5,width:.062,life:.4});this.effects.burst(at,{count:this.pierce&&!e.rank.boss?40:80,color:e.rank.ghost||e.rank.spirit?'#bfe6f2':'#ff4a38',speed:7})
   const around=this.alive.filter(o=>o!==e&&o.pos.distanceTo(p.pos)<6).sort((a,b)=>a.pos.distanceTo(p.pos)-b.pos.distanceTo(p.pos))
@@ -239,7 +285,8 @@ export class Fight{
   // Low enough and the turning blade goes over you.
   if(b.spin&&hit&&p.crouch&&!p.move&&!p.dead){this.effects.slash(p.pos.clone().setY(p.pos.y+1.5),0,{length:5,width:.07,color:'#e9f4f8',life:.22});p.gain();this.freeze=.06;e.stun(1.7);return}
   // The guard was already up when it came. A blue blow only meets a guard raised at the last moment.
-  if(hit&&!p.dead&&!this.clash&&!b.red&&!b.grabs&&p.move===moves.block&&p.t<(b.parry?PARRY:.3*stanceMul('perfect'))){this.answered(e,'F');this.meet({e,perfect:!e.duel||p.t<=(e.perfectWin||PERFECT)*stanceMul('perfect')+.05,tight:p.t<=TIGHT,counter:has('Perfect Counter')&&p.t<=this.counterWin(e)});return}
+  const win=this.win(e),g=p.guarded
+  if(hit&&!p.dead&&!this.clash&&!b.red&&!b.cross&&!b.grabs&&this.guarding(b.parry?this.blueWin(e):Math.max(.3*stanceMul('perfect'),e.duel?win+.08:0))){this.answered(e,'F');this.meet({e,perfect:!e.duel||g<=win+.08,sharp:!e.duel||g<=win*FAIR.sharp+.05,tight:g<=TIGHT,counter:has('Perfect Counter')&&g<=this.counterWin(e)});return}
   // A guard against red does nothing: the blow goes through it.
   if(hit&&!p.dead&&!(p.safe>0)&&(b.red||b.disarm)&&p.move===moves.block&&p.t<.4)this.effects.burst(this.chest(p),{count:16,color:TELL.red,speed:5,size:.12})
   if(p.dead||p.safe>0||!hit||this.immune)return
@@ -257,44 +304,58 @@ export class Fight{
   if(armorHas('Torment')&&e.struck&&!e.rank.boss){e.hp-=1;if(e.hp<=0&&e.dead===undefined)e.die()}
   if(this.charm){if(this.charm()){p.safe=1.5;return}}
   if(fatal&&this.onFatal?.(e))return
+  // The blank paper: it burns for you, and is blank again after a while (kept.js).
+  if(fatal&&!sure&&kept('paper')&&!this.noDebt&&(this.clock_||0)>=(this.burnt_||0)){this.burnt_=(this.clock_||0)+300;p.safe=1.8;this.freeze=.12;this.shake=.2;const at=this.chest(p);sfx.play('soot_hum',{at:p,volume:.8,rate:1.3});sfx.play('block_perfect',{at:p,volume:.5,rate:.7})
+   this.effects.burst(at,{count:46,color:'#efe6cc',speed:3.4,up:1.6,fall:-.4,life:1.5,size:.15});this.effects.burst(at,{count:40,color:'#ff8a3c',speed:2.2,up:1.8,fall:-.8,life:1.1,size:.1});this.say?.('The paper burns instead of you.');return}
   if(fatal&&!sure&&has('The Debt')&&!state.flags.debtSpent&&!this.noDebt){state.flags.debtSpent=true;p.hp=2;p.safe=2;p.play(moves.hurt);this.effects.ring(p.pos.clone().setY(p.pos.y+.1),'#ffffff',6);this.say?.('You still owe something.');return}
   // The black water (isles.js) gives you back once.
   if(fatal&&!sure&&state.flags.water&&!this.noDebt){delete state.flags.water;p.hp=2;p.safe=2;p.play(moves.hurt);this.effects.ring(p.pos.clone().setY(p.pos.y+.1),'#5fd0c8',7);this.effects.burst(this.chest(p),{count:60,color:'#5fd0c8',speed:3,up:1.2,life:1.2,size:.12});this.say?.('The black water gives you back.');return}
-  sfx.hurt(e,amount,p)
+  sfx.hurt(e,amount,p);this.fed_=0
   p.hurt(e.pos,amount);this.freeze=.1;this.shake=.2;this.pain=1
   this.effects.burst(this.chest(p),{count:26,color:'#ff3b2e',speed:5});this.effects.slash(this.chest(p),.7,{length:2.6,color:'#ff7a66'});this.onHurt?.(e);e.landed?.()
   if(!p.dead&&p.hp<=1.01){
    if(armorHas('Blood')&&!state.flags.bloodSpent){state.flags.bloodSpent=true;for(const o of this.alive.filter(o=>!o.rank.boss&&!o.kneels&&o.pos.distanceTo(p.pos)<7).slice(0,3)){this.effects.burst(this.chest(o),{count:40,color:'#c23b3b',speed:5});o.die();p.hp=p.maxHp}}
   }
  }
- get threats(){return this.alive.filter(e=>e.attacking&&!e.foe&&!e.blow.red&&!e.blow.ranged&&!e.blow.summon&&e!==this.clash?.e).sort((a,b)=>a.left-b.left)}
+ // ---- how long before the blow which answer is right (fair.js) ----
+ win(e){return (e.perfectWin||PERFECT)*stanceMul('perfect')*(kept('bell')?1.14:1)}
+ blueWin(e){return Math.max(PARRY,e.duel?this.win(e)*.85:0)}
+ redWin(e){return Math.max(FAIR.dash,e.redLead||0)}
+ // The guard you raised this long ago still stands, even if your feet have moved on since. Anything else you do takes it down.
+ guarding(t){const p=this.player;return p.guarded<t&&(p.move===moves.block||!p.move)}
+ // Could this blow reach you from where he stands now? Some of them cross a lot of ground on the way.
+ reaches(e){const b=e.blow;return b.leap?20:b.ranged||b.run?12:b.reach*e.span+(e.cross_||b.rush?6.5:1.2)}
+ get threats(){return this.alive.filter(e=>e.attacking&&!e.foe&&!e.blow.red&&!e.blow.cross&&!e.blow.ranged&&!e.blow.summon&&e!==this.clash?.e).sort((a,b)=>a.left-b.left)}
  get threat(){return this.threats[0]}
  dodge(){
-  const p=this.player,e=this.alive.find(e=>e.attacking&&!e.foe&&e.left<.38&&e.pos.distanceTo(p.pos)<(e.blow.ranged?9:e.blow.reach*e.span+1.2))||this.shots.find(s=>s.from==='foe'&&s.mesh.position.distanceTo(p.pos)<4)
+  // As long as the red mark is bright a dash is in time (Jonathan, 2026-12-24: the mark has to be there for longer).
+  const lead=e=>e.blow.red||e.blow.disarm?this.redWin(e)+.03:.38,p=this.player,e=this.alive.find(e=>e.attacking&&!e.foe&&e.left<lead(e)&&e.pos.distanceTo(p.pos)<this.reaches(e))||this.shots.find(s=>s.from==='foe'&&s.mesh.position.distanceTo(p.pos)<4)
   if(!e)return
   p.gain();this.slow=Math.max(this.slow,.22);if(e.duel&&e.blow?.red&&e.left<.3){this.slow=Math.max(this.slow,.4);e.strain?.(.2)}
   // A perfect dodge: through a red or yellow blow at the last moment. Time slows, and a soldier is left open.
   const b=e.blow;if(b&&(b.red||b.disarm)&&!b.ranged&&e.left<=PDODGE+.03&&!e.fake){this.slow=Math.max(this.slow,.6);this.effects.burst(this.chest(p),{count:30,color:TELL.red,speed:3,life:.5,size:.12});if(!e.rank.boss&&!e.duel)e.pdodge_=b}
   // Slow motion slows them, not your step: keep the dodge's cover until the blow it slowed has landed.
-  for(const o of this.alive)if(o.attacking&&o.blow&&!o.foe&&o.left<.38&&o.pos.distanceTo(p.pos)<(o.blow.leap?20:o.blow.ranged?9:o.blow.reach*o.span+1.2)){const k=.35,s=this.slow,l=Math.max(0,o.left),real=l<=s*k?l/k:s+(l-s*k);p.safe=Math.max(p.safe,real+.08)}if(has('Second Wind'))p.stamina=Math.min(p.maxStamina,p.stamina+1);this.dodged=3
+  for(const o of this.alive)if(o.attacking&&o.blow&&!o.foe&&o.left<lead(o)&&o.pos.distanceTo(p.pos)<this.reaches(o)){const k=.35,s=this.slow,l=Math.max(0,o.left),real=l<=s*k?l/k:s+(l-s*k);p.safe=Math.max(p.safe,real+.08)}if(has('Second Wind'))p.stamina=Math.min(p.maxStamina,p.stamina+1);this.dodged=3
  }
  // The perfect counter (a skill): how long before the blow F turns blue. In a duel it is the moment of the perfect parry.
- counterWin(e){const b=e.blow;return (e.duel?e.perfectWin||PERFECT:b.parry?PARRY:Math.min(COUNTER,e.window*.6))*stanceMul('perfect')}
- blue(e){const b=e.blow;return has('Perfect Counter')&&e.attacking&&!!b&&!b.red&&!b.ranged&&!b.summon&&!b.grabs&&!b.run&&!b.special&&!e.foe&&e.left<=this.counterWin(e)}
+ counterWin(e){const b=e.blow;return (e.duel?Math.min(.24,e.perfectWin||PERFECT):b.parry?PARRY:Math.min(COUNTER,e.window*.6))*stanceMul('perfect')}
+ blue(e){const b=e.blow;return has('Perfect Counter')&&e.attacking&&!!b&&!e.circle_&&!b.red&&!b.ranged&&!b.summon&&!b.grabs&&!b.run&&!b.special&&!e.foe&&e.left<=this.counterWin(e)}
  // Which button answers this one right now. due: pressing it this moment works. blue: pressing it this moment counters.
- ask(e){const a=this.ask_(e);if(a?.key==='F'&&!a.hit&&this.blue(e))a.blue=true;return a}
+ ask(e){if(e.threaded_)return null;const a=this.ask_(e);if(a?.key==='F'&&!a.hit&&this.blue(e))a.blue=true;if(a?.red&&!a.hit&&this.canUnder?.(e)){a.key='Q';a.also=true}return a}
  ask_(e){
   if(e.answer&&performance.now()-e.answer.at<240&&!(e.attacking&&e.blow!==e.answer.blow))return {...e.answer,hit:true}
   if(e.dead!==undefined||e.foe||e.fake||this.clash?.e===e)return null
   // A great attack (signature.js) knows itself what comes next.
   const own=e.sigAsk_?.();if(own!==undefined)return own
   const p=this.player,b=e.blow,far=e.pos.distanceTo(p.pos)
+  // A blow at a place where you are not (e.aimAt) asks nothing of you.
+  if(e.aimAt&&Math.hypot(e.aimAt.pos.x-p.pos.x,e.aimAt.pos.z-p.pos.z)>1.2)return null
   if(e.attacking){
    if(e.duel&&!(this.wail&&e.left>e.window*.55)&&!(e.untold&&e.left>e.window*e.untold)){const a=duelAsks(e,this);if(a!==undefined)return a}
    if(b.summon||(this.wail&&e.left>e.window*.55)||(e.untold&&e.left>e.window*e.untold))return null
-   if(b.red&&!b.parry||b.disarm)return {key:'Space',red:true,due:e.left<.32}
-   if(b.spin)return far<b.reach*e.span+.5?{key:'F',due:e.left<.42}:null
-   if(b.parry)return {key:'F',due:e.left<PARRY+.05}
+   if(b.red&&!b.parry||b.disarm)return {key:'Space',red:true,due:e.left<this.redWin(e)}
+   if(b.spin)return far<b.reach*e.span+.5?{key:'F',due:e.left<Math.max(.42,e.duel?this.win(e):0)}:null
+   if(b.parry)return {key:'F',due:e.left<(b.run?.4:this.blueWin(e)+.03)}
    if(b.ranged)return {key:'F',due:e.left+far/(b.special?13:17)<.36}
    return {key:'F'}
   }
@@ -310,7 +371,7 @@ export class Fight{
  }
  answered(e,key){e.answer={at:performance.now(),key,blow:e.blow}}
  block(){
-  const p=this.player;if(p.dead||(p.move===moves.hurt&&p.t<.16)||p.move===moves.execute||p.move===moves.silent||(p.move?.tear&&p.t<p.move.contact)||this.clash||p.grabbed)return false
+  const p=this.player;if(p.dead||(p.move===moves.hurt&&p.t<.16)||p.move===moves.execute||p.move===moves.silent||(p.move?.tear&&p.t<p.move.contact)||this.clash||p.grabbed||p.bite_>0)return false
   // A block cuts short whatever you were doing.
   const e=this.threat
   if(!e||e.pos.distanceTo(p.pos)>6){if(p.move===moves.block&&p.t<.45||p.move&&!this.near(p.pos,9))return false;for(const o of this.alive){const a=this.ask(o);if(a?.key==='F'&&a.due!==false)this.answered(o,'F')}const n=this.nearest(p.pos);p.parry(n?Math.atan2(n.pos.x-p.pos.x,n.pos.z-p.pos.z):p.yaw);return false}
@@ -318,26 +379,34 @@ export class Fight{
   // In a duel only the last moment is a perfect parry. Earlier only turns the blade, and costs breath; with none left the guard breaks.
   if(this.parryLock>0)return false
   // Blue: only the last moment answers it. An early guard is wasted and locks for a breath, so holding F does nothing.
-  if(e.blow.parry&&!e.blow.run&&e.left>PARRY){this.parryLock=.32;const q=flat(e.pos.clone().sub(p.pos));p.parry(Math.atan2(q.x,q.z));this.effects.burst(p.pos.clone().setY(p.pos.y+1.3).addScaledVector(q.normalize(),.6),{count:6,color:TELL.blue,speed:1.5,life:.3});return false}
-  const perfect=!e.duel||e.left<=(e.perfectWin||PERFECT)*stanceMul('perfect'),tight=e.left<=TIGHT,counter=this.blue(e)
+  if(e.blow.parry&&!e.blow.run&&e.left>this.blueWin(e)+.03){this.parryLock=.32;const q=flat(e.pos.clone().sub(p.pos));p.parry(Math.atan2(q.x,q.z));this.effects.burst(p.pos.clone().setY(p.pos.y+1.3).addScaledVector(q.normalize(),.6),{count:6,color:TELL.blue,speed:1.5,life:.3});return false}
+  // Right: the mark is bright, and it costs nothing. Sharp: the last part of that, and it opens him too.
+  const win=this.win(e),perfect=!e.duel||e.left<=win+.04,sharp=!e.duel||e.left<=win*FAIR.sharp,tight=e.left<=TIGHT,counter=this.blue(e)
   if(!perfect){if(p.stamina<1){this.broke?.();p.parry(Math.atan2(e.pos.x-p.pos.x,e.pos.z-p.pos.z));return false}p.stamina=Math.max(0,p.stamina-1)}
   this.answered(e,'F');const T=e.move.keys?Math.max(.06,Math.min(.1,e.left)):.075;e.hurry=Math.max(1,e.left/T);e.due_=e.move.keys?T:0
   const d=flat(e.pos.clone().sub(p.pos));p.parry(Math.atan2(d.x,d.z));p.safe=e.rank.boss||e.rank.captain||e.rank.echoes?.2:.75
   // A spear is not met blade to blade: you turn the shaft aside with a short step off its line, and he stays at his reach.
   const spear=!!e.rank.spear||!!e.blow.long;if(spear){const s=new V(d.z,0,-d.x).normalize().multiplyScalar(Math.random()<.5?1:-1);p.reach(.6,s,0,.14)}
-  e.turned_=true;this.clash={e,t:T,perfect,tight,counter,spear,from:e.pos.clone(),to:spear?e.pos.clone():p.pos.clone().addScaledVector(d.normalize(),1.3*e.span).setY(e.pos.y)}
+  e.turned_=true;this.clash={e,t:T,perfect,sharp,tight,counter,spear,from:e.pos.clone(),to:spear?e.pos.clone():p.pos.clone().addScaledVector(d.normalize(),1.3*e.span).setY(e.pos.y)}
   return true
  }
+ // No blade to meet his with: you step inside it, take hold of his arm, and he goes past you.
+ bare(c){
+  const p=this.player,e=c.e,d=flat(p.pos.clone().sub(e.pos)).normalize(),s=new V(d.z,0,-d.x).multiplyScalar(Math.random()<.5?1:-1),at=p.pos.clone().lerp(e.pos,.5);at.y=p.pos.y+1.25
+  sfx.play('bandage',{at:e,volume:.7});sfx.play('swish',{at:e,volume:.5});this.effects.burst(at,{count:12,color:'#d9d2c0',speed:3,life:.26});this.freeze=.07;this.shake=.07;p.gain();p.safe=Math.max(p.safe,.4);this.blocks=(this.blocks||0)+1;this.onBlock?.(e)
+  if(e.duel||e.rank.boss)return e.deflected?.(p.pos);p.reach(.6,s,0,.16);e.stun(1.3);e.reach(1.5,d.clone().addScaledVector(s,-.5).normalize(),0,.26);this.later(.24,()=>{sfx.play('step_dirt',{at:e,volume:.8})})
+ }
  meet(c){
-  const p=this.player,e=c.e,at=p.pos.clone().lerp(e.pos,.5);at.y=p.pos.y+1.3
-  this.perfect_=c.perfect!==false;const worth=this.damage
-  if(e.duel){if(this.perfect_){this.slow=Math.max(this.slow,.45);e.strain?.(.3)}else e.strain?.(.06)}
+  if(this.player.fists)return this.bare(c)
+  const p=this.player,e=c.e,at=p.pos.clone().lerp(e.pos,.5);at.y=p.pos.y+(c.low?.62:1.3)
+  this.perfect_=c.perfect!==false&&c.sharp!==false;const worth=this.damage;e.onMeet?.(c)
+  if(e.duel){if(this.perfect_){this.slow=Math.max(this.slow,.45);e.strain?.(.3)}else if(c.perfect!==false){this.slow=Math.max(this.slow,.2);e.strain?.(.15)}else e.strain?.(.06)}
   sfx.parry(at);if(c.spear)sfx.play('deflect',{at})
   // Perfect: time slows for a moment and the next cut does double.
   if(c.tight&&(e.duel||c.counter)){this.slow=Math.max(this.slow,.6);this.keen=1.6;if(!e.duel)this.effects.ring(at.clone().setY(p.pos.y+.1),'#bdefff',3,.35)}
   if(c.spear){const a=p.pos.clone().lerp(e.pos,.35);a.y=p.pos.y+1.2;this.effects.burst(a,{count:30,color:'#9fe6ff',speed:6,size:.09});this.effects.slash(a,0,{length:2.6,width:.07,color:'#bdefff',life:.2})}
   else{this.effects.burst(at,{count:40,color:'#9fe6ff',speed:7,size:.1});this.effects.slash(at,.2,{length:1.8,color:'#bdefff',life:.14});this.effects.slash(at,1.75,{length:1.3,color:'#bdefff',life:.14})}
-  this.freeze=.09;this.shake=.1;p.afterBlock=1.6;p.gain();this.power=Math.min(1,this.power+(calls()?.1/stanceMul('meter'):0));this.blocks=(this.blocks||0)+1;this.onBlock?.(e)
+  this.freeze=.09;this.shake=.1;p.afterBlock=1.6;p.gain();this.blocks=(this.blocks||0)+1;this.onBlock?.(e)
   if(blade('Onikiri'))p.perfect=true
   if(has('Unbroken Circle'))for(const o of this.threats)if(o!==e&&o.pos.distanceTo(p.pos)<4.5)o.deflected(p.pos)
   // Everyone else who was about to strike pulls back. Answer each one in time and nobody ever gets through.
@@ -360,24 +429,14 @@ export class Fight{
   if(has('Still Point')){const o=this.hostile.filter(o=>o!==e&&!o.rank.boss&&o.pos.distanceTo(p.pos)<3).sort((a,b)=>a.pos.distanceTo(p.pos)-b.pos.distanceTo(p.pos))[0];this.spread=o?[o]:null}
   p.play(moves.counter);p.reach(step,fwd)
  }
- // ---- magic ----
- // Blood, the one magic you call yourself.
- unleash(){
-  const p=this.player;if(!calls()||this.power<1||p.dead)return false
-  this.power=pair_()?.2:0;const c=magics.Blood.color
-  sfx.power('Blood')
-  p.ready();this.effects.ring(p.pos.clone().setY(p.pos.y+.1),c,9,.8);this.effects.burst(this.chest(p),{count:70,color:c,speed:5,fall:-1,life:1});this.shake=.15;this.freeze=.14
-  this.blood=(final('Blood')?25:15)+(pair('Curse')?10:0)
-  changed();return true
- }
  turn(e,seconds){if(e.turned||e.dead!==undefined)return;e.turned=seconds;e.pattern=null;e.stop(.1);e.fx.flash.value=1;this.enemies=this.enemies.filter(o=>o!==e);this.allies.push(e);e.ally=true;for(const o of this.enemies)if(o.foe===e)o.foe=null}
  ash(){const p=this.player;this.effects.burst(p.pos.clone().setY(p.pos.y+.8),{count:120,color:'#9a958a',speed:6,fall:1,life:1.4,size:.16});for(const e of this.alive)if(e.pos.distanceTo(p.pos)<5&&!e.rank.boss){e.pattern=null;e.mode='';e.rate=1;e.play(blind)}}
- update(dt){
+ update(dt){this.clock_=(this.clock_||0)+dt;this.thread?.update(dt);
   // Q pressed a moment too early, or half a step too far away: it still counts.
   if(this.wantQ>0){this.wantQ-=dt;if(!this.player.locked&&this.canExecute())this.execute()}
-  const c=this.clash,p=this.player;this.marked_=false
+  const c=this.clash,p=this.player;this.marked_=false;this.steel(dt)
   if(this.soon?.length){const now=this.soon.filter(s=>(s.t-=dt)<=0);this.soon=this.soon.filter(s=>s.t>0);for(const s of now)s.f()}
-  this.blood-=dt;p.afterBlock-=dt;p.stillFor_=Math.max(p.stillFor||0,(p.stillFor_||0)-dt*.5)
+  p.afterBlock-=dt;p.stillFor_=Math.max(p.stillFor||0,(p.stillFor_||0)-dt*.5)
   this.dodged=(this.dodged||0)-dt;this.silentTime-=dt;if(this.silentTime<=0)this.silents=0;this.parryLock=(this.parryLock||0)-dt;if(this.keen>0)this.keen-=dt;if(this.focus>0)this.focus-=dt;if(this.double>0)this.double-=dt
   // Dodged at the last moment: once his blow has gone past, he stands open (dodge).
   for(const e of this.enemies)if(e.pdodge_&&!e.attacking){e.pdodge_=null;if(e.dead===undefined)e.stun(1.2)}
@@ -393,7 +452,7 @@ export class Fight{
   for(const e of this.enemies){
    // A man on his knees, or in his last moments, has had enough: it stops there, and what happens to him is yours to say.
    if(e.kneels||e.dying_)e.torment=0
-   if(e.torment>0&&e.dead===undefined&&!e.staged_){e.torment-=dt;e.hp-=dt*(e.rank.boss?.12:.4);if(pair('Blood'))p.hp=Math.min(p.maxHp,p.hp+dt*.1);if(Math.random()<dt*6)this.effects.burst(this.chest(e),{count:3,color:magics.Torment.color,speed:1.5});if(e.hp<=0)e.die()}
+   if(e.torment>0&&e.dead===undefined&&!e.staged_){e.torment-=dt;e.hp-=dt*(grand(e)?.12:.4);if(pair('Blood'))p.hp=Math.min(p.maxHp,p.hp+dt*.1);if(Math.random()<dt*6)this.effects.burst(this.chest(e),{count:3,color:magics.Torment.color,speed:1.5});if(e.hp<=0)e.die()}
    if(e.foe&&(e.foe.dead!==undefined||!this.allies.includes(e.foe)&&!e.war_))e.foe=null
   }
   // One attacker at a time, two in larger groups. Their hits never land together.
@@ -430,7 +489,7 @@ export class Fight{
   const all=[p,...this.alive.filter(e=>!(e.lift>.8)&&!e.unseen_),...this.allies.filter(a=>a.dead===undefined)]
   for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++){
    // In open play bodies keep a little more room and the player gives way (a man stands his ground), so nobody is shoved for metres or drawn inside another. Scenes (hold) keep the old spacing.
-   const a=all[i],b=all[j];if(a.paired_&&b.paired_)continue;const d=flat(b.pos.clone().sub(a.pos));if(d.lengthSq()<1e-4)d.set(-Math.sin(b.yaw||0)*.01,0,-Math.cos(b.yaw||0)*.01);const far=d.length(),min=(this.hold?.95:1.12)*(a.size+b.size)/2
+   const a=all[i],b=all[j];if(a.paired_&&b.paired_)continue;const d=flat(b.pos.clone().sub(a.pos));if(d.lengthSq()<1e-4)d.set(-Math.sin(b.yaw||0)*.01,0,-Math.cos(b.yaw||0)*.01);const far=d.length(),min=Math.min(this.hold?.95:1.12,i===0&&p.move?.near||9)*(a.size+b.size)/2
    if(far<min&&!(i===0&&(p.move?.pass||p.move===moves.execute))){a.against_=b;b.against_=a;d.multiplyScalar((min-far)/far*(this.hold?.35:.5));if(b.fixed)a.pos.sub(d);else if(i===0){if(this.hold)b.pos.add(d);else a.pos.sub(d.multiplyScalar(1.8))}else{if(!a.fixed)a.pos.sub(d);b.pos.add(d)}}
   }
   const keep=e=>{if(e.gone<1)return true;e.remove();return false}
@@ -438,4 +497,3 @@ export class Fight{
   this.clear=alive.length?0:this.clear+dt
  }
 }
-const pair_=()=>armorHas('Blood')

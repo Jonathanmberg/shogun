@@ -8,13 +8,12 @@ import {solidMaterial} from './structures.js'
 import {dress} from './people.js'
 import {seat} from './routines.js'
 import {move} from './fighter.js'
-import {lacking,armorOpen,hunting} from './strength.js'
-import {state,save,note,give,take,count,befriend,has,changed,now,tier,learn,armorTier,grantPoint} from './state.js'
-import {magics,skills,offerings} from './data.js'
+import {PLACES} from './points.js'
+import {state,save,note,give,take,count,befriend,has,changed,now,tier,learn,armorTier,grantPoint,FIRST} from './state.js'
+import {magics,skills,swords} from './data.js'
 import {ORDER as ORDER_,sins,rankOf,rouse} from './sins.js'
 import {unlocked,LOCKED,notYet} from './missions.js'
 import * as sfx from './sfx.js'
-import {SECOND,chain} from './letters.js'
 import {beckon} from './ritelight.js'
 import {standing} from './shades.js'
 import {kind,ranks,blows,bow} from './enemy.js'
@@ -31,7 +30,7 @@ function tollBridge(c){
  for(let i=1;i<P.length;i+=2){const a=P[i-1],q=P[i];if(Math.hypot(q[0]-c.X,q[1]-c.Z)>20)continue;const dx=q[0]-a[0],dz=q[1]-a[1],l=Math.hypot(dx,dz)||1,side=i%4<2?1:-1,o=(creek.half||1.7)+1+.4*Math.sin(i*2.7),x=q[0]-dz/l*o*side,z=q[1]+dx/l*o*side
   if(Math.hypot(x-c.X-7,z-c.Z-1)<4.8)continue;c.at(x-c.X,z-c.Z,i).add(new THREE.DodecahedronGeometry(.22+.12*(i%3)),'#5b5d5c',0,.04,0,[i,i*2,0],.4)}
  // The bridge lies along the road where it crosses the creek, each end on its own bank top, a low arch between.
- const at=creek?.bridges?.[0]||[884,550],road=[[882.3,551.3],[889.8,550.4]],ang=Math.atan2(-(road[1][1]-road[0][1]),road[1][0]-road[0][0])
+ const at=creek?.bridges?.[0]||[650,418],road=[[648.3,419.3],[655.8,418.4]],ang=Math.atan2(-(road[1][1]-road[0][1]),road[1][0]-road[0][0])
  const zr=road[0][1]+(road[1][1]-road[0][1])*(at[0]-road[0][0])/(road[1][0]-road[0][0]),bx=at[0],bz=(zr+at[1])/2+.5
  const half=4.15,wide=1.6,frame=(y)=>b.frame(bx,bz,ang,y)
  frame();const y0=b.origin.y,G=x=>W.height(b.to(x,0).x,b.to(x,0).z)-y0,end=[G(-half),G(half)],yAt=x=>{const t=(x+half)/(2*half);return end[0]+(end[1]-end[0])*t+.32*Math.sin(Math.PI*t)};frame(y0)
@@ -116,7 +115,7 @@ export function stories(land){
   for(const x of [-1,1]){c.at(x*3.1,-3);c.b.settle(1.4,1.6,.8);for(let i=0;i<6;i++){const k=i+(x>0?7:0),r=[1.7,1.4,1.2,1,.8,.7][i];c.b.add(crag(r,k),['#565a5d','#4d5154','#5f6366'][i%3],x*(.35+.5*Math.sin(k*1.7)),[.9,2.2,3.3,1,2.6,.6][i],[0,.3,-.4,1.3,1,-1.3][i]+.5*Math.sin(k),[k*.3,k*.7,x*.18],.35)}
    c.b.round(0,0,1.7)}c.at(0,-3).well();c.at(6,6,.4).boat();c.use({dx:6,dz:6,r:2.6,label:()=>'Sail back to Tsukimi',act:async()=>{const s=land.landing(site('Tsukimi Islands'));await land.sail('Tsukimi Islands',...s)}})},'Tsukikage. Black plates, a silver moon, still dripping. The winch rope was cut and mended many times.')
  guardian('Empty Graves',s3.x,s3.y,12,'shisha2','Shisha',[0,-4],[['Duelist',-2,0],['Knife Thrower',5,-3]],c=>{for(let i=0;i<7;i++){c.at(-6+i*2,-4).box(0,0,0,.9,.45,1.9,i===3?'#5d4a70':'#5f5c55');c.b.round(0,0,.5)}for(let i=0;i<5;i++)c.at(-8+i*4,4).banner('#6b4a92',2.6);c.at(7,7).boat();c.use({dx:7,dz:7,r:2.6,label:()=>'Row back to Enoshima',act:async()=>{const s=land.landing(site('Enoshima Island'));await land.sail('Enoshima Island',...s)}})},'Shisha. A black hood and violet edging, folded inside a burial cloth that was never needed.')
- land.add('Enoshima cemetery',849,1206,9,c=>{for(let i=0;i<12;i++)c.at(-5+(i%4)*3.2,-4+Math.floor(i/4)*3).grave(.7+.3*(i%3),i===6?'#b4b1a6':undefined,.05*(i%3-1));c.use({dx:1.4,dz:-1,r:1.5,label:()=>'Lift the loose tile',when:()=>state.flags.shisha1&&!state.flags.shisha2,act:async t=>{await t.letter('A child’s drawing','The little island east of here has no road. Father left the oars under the boat.');state.flags.shisha2=state.flags.skiff=true;note('The missing name','A row of empty graves on a small island east of Enoshima. The oars are under the violet skiff.');land.refresh('Enoshima cemetery')}});if(state.flags.skiff){c.at(8,0,.3).boat(4,'#5d4a70');c.use({dx:8,dz:0,r:2.6,label:()=>'Row the violet skiff',act:async()=>land.sail('Isle of Empty Graves',...land.landing(s3))})}})
+ land.add('Enoshima cemetery',619,922,9,c=>{for(let i=0;i<12;i++)c.at(-5+(i%4)*3.2,-4+Math.floor(i/4)*3).grave(.7+.3*(i%3),i===6?'#b4b1a6':undefined,.05*(i%3-1));c.use({dx:1.4,dz:-1,r:1.5,label:()=>'Lift the loose tile',when:()=>state.flags.shisha1&&!state.flags.shisha2,act:async t=>{await t.letter('A child’s drawing','The little island east of here has no road. Father left the oars under the boat.');state.flags.shisha2=state.flags.skiff=true;note('The missing name','A row of empty graves on a small island east of Enoshima. The oars are under the violet skiff.');land.refresh('Enoshima cemetery')}});if(state.flags.skiff){c.at(8,0,.3).boat(4,'#5d4a70');c.use({dx:8,dz:0,r:2.6,label:()=>'Row the violet skiff',act:async()=>land.sail('Isle of Empty Graves',...land.landing(s3))})}})
  // The fourth set. A smith's letter, a mold in a cave and a forge nobody heard.
  const warden={name:'Iron Warden',hp:13,rest:[1.1,1.8],pace:1.5,skilled:true,armored:true,captain:true,near:4.8,patterns:[[blows.over(1.05,{big:true})],[blows.over(.85,{next:.7}),blows.over(1.05)],[blows.cutA(.7,{next:.5}),blows.over(1,{red:true,slam:true,reach:2.7,stick:1.4})]],look:{rim:'#6d7276',steel:'#b9c2c6',trail:'#d9b48a',lite:true,robe:'#33363a',body:'#1c1d20',accent:'#7a3a2c',hat:'#26282c',size:1.15,helmet:true,crest:'#8d9296'}}
  const s4=site('Black Bell Forge')
@@ -143,12 +142,11 @@ export function stories(land){
    Pride:c=>{c.at(0,-13).torii(5,4.6,'#3a2c2a');for(const x of [-9,9])c.at(x,-9).stoneLamp(true);for(let k=0;k<5;k++)c.at(-12.5,-5+k*2.6).grave(.5+.1*(k%3),'#6a675f',.04*(k%3-1))}}[s.sin]
   land.add('sin:'+s.sin,s.at[0],s.at[1],15,c=>{
    arenaDress(c,s.sin,extra);const key='sin:'+s.sin
-   if(state.flags[key]&&!state.swords.includes(s.sword))return drop(c,0,0)
-   function drop(c,dx,dz){c.use({dx,dz,r:2,label:()=>'Take '+s.sword,when:()=>!state.swords.includes(s.sword),act:async t=>{state.swords.push(s.sword);const k=await t.ask(s.sword,'It is lighter than the last one who held it.',['Wear it','Carry it']);if(k===0)state.sword=s.sword;note(s.name+', '+s.title,l_(s));land.refreshLook()}})}
+   // His sword is yours the moment he is dead, and in your hand if it cuts deeper than the one you hold.
+   const take_=()=>{if(state.swords.includes(s.sword))return;state.swords.push(s.sword);if(state.sword!==FIRST&&(swords[s.sword].damage||1)>(swords[state.sword].damage||1)+.12*(state.temper?.[state.sword]||0))state.sword=s.sword;note(s.name+', '+s.title,l_(s))}
+   if(state.flags[key]&&!state.swords.includes(s.sword)){take_();land.refreshLook();save()}
    if(state.flags[key])return
    let seen=false,begun=false,e=null
-   // You are here, and not ready: somebody before you was not either.
-   {const w=unlocked(s.sin)&&lacking();if(w){const id='last:'+s.sin+':'+(w==='lady'?'lady':w==='armorer'?'armor':'wearer'),A=ARENAS[s.sin],b=A.board,x=c.X+A.dx+(b?b[0]+2.6:3.4),z=c.Z+A.dz+(b?b[1]+1.4:7.2);if(!state.flags['paper:'+id])land.lastLetter(c,x,z,id,()=>!begun)}}
    const bring=(x,z,yaw)=>{
    e=fight.spawn(rankOf(s),x,z,{aware:false,yaw:yaw??(s.sin==='Lust'?PI:0),fixed:!s.walks});e.sin_=s.sin;e.word=l=>{e.wordAt_=performance.now();const [who,...r]=l.split(': ');hud.sub(who,r.join(': '),3.6)};const rests={Greed:counting,Gluttony:eating,Sloth:sitting,Lust:brushing,Envy:folded,Pride:waiting}[s.sin];e.patrol=function(dt){if(!this.move&&rests)this.play(rests);this.tick(dt)}
    rouse(e,s,fight);half(land,c,e,s);e.struckWas=e.struck;e.struck=function(...a){if(this.aware)return this.struckWas(...a);if(!unlocked(s.sin)){if(!land.busy&&!P.dead)land.run(locked);return 'blocked'}if(!begun&&!P.dead)begin();return 'blocked'};c.boss=e;e.onFall=fell;land.lastcut?.arm(e,{way:WAY[s.sin],words:s.end})}
@@ -157,7 +155,7 @@ export function stories(land){
    // Nobody asks to be fought (Jonathan, 2026-12-23: "when he sees you. then you start the fight"). He sees you, gets up, says what he has to say
    // while he walks onto his ground, and it starts. You keep your legs and your sword the whole time: the first cut starts it too.
    let called=false,bowed=0,lost=false,said_=0
-   const thin=()=>{if(armorTier()<s.tier)hud.toast('Your armor is thin for this. A heavy blow can kill you.')}
+   const thin=()=>{if(armorTier()<s.tier)hud.toast('Your armor is thin for this. Every blow costs you twice.')}
    const faces=()=>{const a=Math.atan2(P.pos.x-e.pos.x,P.pos.z-e.pos.z)-e.yaw;return Math.cos(a)>.1}
    const sees=()=>{if(!e||e.dead!==undefined||P.dead||land.busy||land.staged||P.hidden>0)return false;const d=Math.hypot(P.pos.x-e.pos.x,P.pos.z-e.pos.z),low=(P.sneak||0)>.5;return d<(low?4.5:7.5)||faces()&&d<(low?8:14)||Math.hypot(P.pos.x-AX,P.pos.z-AZ)<(low?5:8.5)}
    const notice=async()=>{
@@ -231,19 +229,22 @@ export function stories(land){
     if(s.walks&&e.dead===undefined&&(over||d>38)){begun=false;gone();e=null;return}
     if(begun&&e.dead===undefined&&(over||d>30)){begun=called=false;bowed=0;gone();e=null}
    })
-   function fell(){land.world.hush=false;e.keep=60;hud.boss(null);state.flags[key]=true;state.sins=sins.filter(o=>state.flags['sin:'+o.sin]).length;if(state.track===s.sin||state.sins>6){state.track=null;if(state.sins<7){const p=land.player.pos,n=land.goals().filter(g=>g.at&&g.id!==s.sin).map(g=>[Math.hypot(g.at[0]-p.x,g.at[1]-p.z),g]).sort((a,b)=>a[0]-b[0])[0];if(n&&n[0]<300)state.track=n[1].id}}drop(c,e.pos.x-c.X+1,e.pos.z-c.Z+.6);save();const said=!!e.said_;land.after(said?.6:1.5,async t=>{if(!said)for(const l of s.end){const [who,...r]=l.split(': ');await hud.say(who,r.join(': '))}await wait(said?.5:1.1);land.mutter?.('count_'+Math.min(7,state.sins),true);hud.sin(s.name+' is dead',state.sins<7?'Far away, one color goes out.':'Far away, the last color goes out.');grantPoint(1,s.name+' is dead.');if(armorOpen()&&!state.flags.point)land.choose?.(hunting()?'armor:'+hunting():'armorer');if(state.sins===7)land.after(5,async t=>{await t.say('','Seven commanders. Seven swords. The temple steps are open.')})})}
+   // He is dead. Nothing to pick up and nothing to choose: what comes next is said at the black rock (path.js).
+   function fell(){land.world.hush=false;e.keep=60;hud.boss(null);state.flags[key]=true;state.sins=sins.filter(o=>state.flags['sin:'+o.sin]).length;state.track=null;land.fellAt=performance.now();take_();save();const said=!!e.said_
+    land.after(said?.6:1.5,async t=>{if(!said)for(const l of s.end){const [who,...r]=l.split(': ');await hud.say(who,r.join(': '))}await wait(said?.5:1.1);land.refreshLook();land.mutter?.('count_'+Math.min(7,state.sins),true);hud.sin(s.name+' is dead',state.sins<7?'Far away, one color goes out.':'Far away, the last color goes out.');grantPoint(2,s.name+' is dead.')})}
   })
  })
- // ================= magic trials =================
- const learned=(m,t)=>{if(!state.magics.includes(m)){state.magics.push(m);note('The ritual of '+m,'Bring a '+offerings[m].item+' to the black rock on Mizu island. '+offerings[m].how+' '+offerings[m].where+' On armor: '+magics[m].armor+' On a sword: '+magics[m].sword);land.point('You know the ritual of '+m+'. It wants a '+offerings[m].item+'.');land.ritual?.(m)}changed();save()}
- land.learned=learned
- // Runs a trial once for the magic, and again as the ritual of the sealed skill.
+ // ================= the old places of the dead =================
+ // Once each of them gave a magic. Now there are skill points for the one who comes out again, and later its sealed skill (Jonathan, 2026-12-24).
+ const placed=m=>!!state.flags['place:'+m]
+ const cleared=m=>{if(placed(m))return;const [name,n]=PLACES[m];state.flags['place:'+m]=true;if(state.track==='place:'+m)state.track=null;hud.land(name,'Nothing waits here any more');land.after(1.4,()=>grantPoint(n,name+'.'));changed();save();land.lastGoal=null;land.goalNow()}
+ // Runs a trial once for the points, and again as the ritual of the sealed skill. only: the first time is something else (the yard, the man on the reef).
  const rite=(c,m,o,run)=>{
-  const s=skills.find(s=>s.kind==='sealed'&&s.magic===m),ready=()=>!state.magics.includes(m)&&!state.flags['thing:'+m]||(s&&!has(s.name)&&has(s.needs))||(!s&&!state.flags['final:'+m])
-  c.use({r:2.4,...o,label:()=>state.magics.includes(m)?'Begin the ritual':o.label,when:()=>!c.running&&(!o.only||state.magics.includes(m))&&(!o.also||o.also())&&ready(),act:async t=>{
-   const hard=state.magics.includes(m);if(hard){if(await t.ask(s?s.name:m,s?s.rite:'The final form of '+m+'. You begin with one health.',['Begin','Not yet']))return;if(m==='Death'&&!take('Old Name Tag',5))return t.say('','You need five Old Name Tags. The Hollow Guard carry them.')}
-   c.running=true;c.hard=hard;state.flags['tried:'+m]=true;const hp=P.hp;if(hard)P.hp=1;fight.noDebt=true
-   c.win=async()=>{if(!c.running)return;c.running=false;land.trial(null);fight.noDebt=false;P.hp=P.maxHp;hud.timer(null);fight.charm=null;if(hard){if(s){learn(s.name,true);land.point(s.name+' is yours. '+s.text,0)}else{state.flags['final:'+m]=true;hud.toast(m+' has reached its final form. On a sword it is stronger now.')}changed();save()}else if(SECOND[m]?.at){state.flags['thing:'+m]=true;hud.float(SECOND[m].thing);changed();save();land.lastGoal=null;land.goalNow()}else learned(m)}
+  const s=skills.find(s=>s.kind==='sealed'&&s.magic===m),again=()=>placed(m)&&!!s&&!has(s.name)&&has(s.needs)
+  c.use({r:2.4,...o,label:()=>placed(m)?'Begin the ritual':o.label,when:()=>!c.running&&(placed(m)?again():!o.only),act:async t=>{
+   const hard=placed(m);if(hard){if(await t.ask('','',[{text:'Begin',small:s.rite,head:s.name},'Not yet']))return;if(m==='Death'&&!take('Old Name Tag',5)){hud.toast('You need five Old Name Tags. The Hollow Guard carry them.');return}}
+   c.running=true;c.hard=hard;const hp=P.hp;if(hard)P.hp=1;fight.noDebt=true
+   c.win=async()=>{if(!c.running)return;c.running=false;land.trial(null);fight.noDebt=false;P.hp=P.maxHp;hud.timer(null);fight.charm=null;if(hard){learn(s.name,true);land.point(s.name+' is yours. '+s.text,0);changed();save()}else cleared(m)}
    c.lose=text=>{if(!c.running)return;c.running=false;land.trial(null);fight.noDebt=false;fight.charm=null;hud.timer(null);P.hp=Math.max(P.hp,hp);if(P.hp<=0)P.hp=1;hud.toast(text||'The trial ends. Try again when you are ready.');for(const e of c.actors||[])if(fight.enemies.includes(e)&&e.dead===undefined){fight.puff(e,30);e.hp=0;e.dead=3;e.play(move([[1,'Death01',2,2.39]],{stay:true,grip:0}))}}
    c.actors=[];await run(c,t,hard)
   }})
@@ -257,14 +258,14 @@ export function stories(land){
   c.tick(dt=>{const on=want();lt+=dt;lit.forEach((s,i)=>{const w=on?.34+.14*Math.sin(lt*2.2-i*.5):0,m=s.material;m.opacity+=(w-m.opacity)*Math.min(1,dt*2.5);s.visible=m.opacity>.01})})
   const was=c.onLeave;c.onLeave=()=>{was?.();for(const s of lit){land.scene.remove(s);s.material.dispose()}}}
  const MAN={robe:'#26323a',body:'#12181c',accent:'#6f8fb8',hat:'#2b3a46',rim:'#7fb0ff',steel:'#e6f0ff',trail:'#7fb0ff',weapon:'katana',size:1.12,cape:'#161d22',lite:true}
- // The old castle. First the dead in the yard, and their tags on the armor. Then the reef. Then his letter sends you back to the bell: it rings,
- // they come; it rings, more come; the third time nobody does. Then Death is yours, and what the black rock wants for it. Darkness has its own road (lamps.js).
- const stage=()=>chain()?.stage,TOLLS=[['Hollow Guard','Hollow Guard','grass','grass'],['grass','Hollow Guard','grass','Hollow Guard','Hollow Captain']],POINTS=5
+ // The old castle. First the dead in the yard, and their tags on the armor. Then the bell: it rings, they come; it rings, more come;
+ // the third time nobody does.
+ const stage=()=>placed('Death')?null:state.flags['thing:Death']?'toll':'tags',TOLLS=[['Hollow Guard','Hollow Guard','grass','grass'],['grass','Hollow Guard','grass','Hollow Guard','Hollow Captain']]
  const yard=c=>{const F=state.flags,at=(x,y,z)=>new V(c.X+x,land.world.height(c.X+x,c.Z+z)+y,c.Z+z);let told=null,men=null,last=false
   const tell=(k,...a)=>{if(told===k)return;told=k;land.trial(k?a[0]:null,a[1])},calm=()=>!fight.hostile.some(e=>e.aware&&far2(e,c)<30)
   glow(c,()=>stage()==='tags'&&!!F.deadTags)
   c.use({dx:12,dz:11,r:3.4,label:()=>'Hang the name tags',when:()=>stage()==='tags'&&!!F.deadTags&&calm(),act:async()=>{
-   F['thing:Death']=F['tried:Death']=true;delete F.deadTags;fx.ring(at(12,.1,13),'#b7c4c9',14,1.4);sfx.play('bell',{volume:.3,rate:.6});tell(null);if(!F.point&&!state.track)land.choose?.('Death');changed();save();land.lastGoal=null;land.goalNow()}})
+   F['thing:Death']=true;delete F.deadTags;fx.ring(at(12,.1,13),'#b7c4c9',14,1.4);sfx.play('bell',{volume:.3,rate:.6});tell(null);changed();save();land.lastGoal=null;land.goalNow()}})
   const clear=()=>{for(const e of men||[]){const i=fight.enemies.indexOf(e);if(i>=0&&e.dead===undefined){e.remove();fight.enemies.splice(i,1)}}men=null}
   beckon(land,c,c.X,at(0,0,1).y+1.6,c.Z+.6,'#8fb4ff',()=>stage()==='toll'&&!men&&!last,3,3.8)
   c.use({dx:0,dz:1,r:2.8,label:()=>stage()==='toll'&&!F.tolls?'Ring the bell':'Ring it again',when:()=>!men&&!last&&!c.running&&stage()==='toll'&&calm(),act:async()=>{
@@ -273,11 +274,7 @@ export function stories(land){
    if(n>=2){last=true;tell(null);land.after(4,()=>won());return}
    tell('fight'+n,'Put them back down',!n?'They heard it.':'There are more.')
    men=TOLLS[n].map((k,i,l)=>{const a=i/l.length*6.283+.5,p=c.free(c.X+Math.sin(a)*7.5,c.Z+1+Math.cos(a)*7.5),e=fight.spawn(k==='grass'?{...standing(),name:'Castle Dead',hp:3}:k,p.x,p.z,{aware:true});if(!e.rank.captain)e.damage=()=>.8;e.wait=1.2+i*.7;e.emerge?.();return e})}})
-  const keep=m=>{const it=offerings[m].item;if(!count(it)&&!bound_(m)){state.bag[it]=1;hud.float(it)}}
-  const won=()=>{if(F.tolled)return;F.tolled=true;delete F.tolls;const fresh=['Death'].filter(m=>!state.magics.includes(m))
-   for(const m of fresh){state.magics.push(m);F['paper:rite:'+m]=state.days+1;note('The ritual of '+m,'Bring a '+offerings[m].item+' to the black rock on Mizu island. On armor: '+magics[m].armor+' On a sword: '+magics[m].sword)}
-   keep('Death');last=false;if(!F.point)land.choose?.(fresh[0]);changed();save()
-   fx.ring(at(0,.1,1),'#b7c4c9',22,2.4);hud.land('The dead fear you','Nobody answers the bell any more');land.after(1.2,()=>grantPoint(POINTS,'The dead fear you.'));land.after(5.2,()=>{land.lastGoal=null;land.goalNow();if(fresh[0])land.ritual?.(fresh[0])})}
+  const won=()=>{last=false;delete F.tolls;fx.ring(at(0,.1,1),'#b7c4c9',22,2.4);cleared('Death')}
   c.tick(()=>{
    if(P.dead){tell(null);clear();return}
    if(men){if(men.some(e=>e.dead===undefined&&fight.enemies.includes(e)))return
@@ -289,23 +286,20 @@ export function stories(land){
    if(!g.some(e=>e.dead===undefined&&fight.enemies.includes(e))){F.deadTags=true;hud.float('Their name tags');changed();save()}
    else if(g.some(e=>e.aware||e.dead!==undefined))tell('yard','Put down the dead in the yard','Then take their name tags.')})
   const was=c.onLeave;c.onLeave=()=>{was?.();tell(null);clear()}}
- const far2=(e,c)=>Math.hypot(e.pos.x-c.X,e.pos.z-c.Z),bound_=m=>[...Object.values(state.onSword),...Object.values(state.onArmor)].includes(m)||!!state.flags['final:'+m]
+ const far2=(e,c)=>Math.hypot(e.pos.x-c.X,e.pos.z-c.Z)
  // The sealed skill: five tags, laid before the empty armor.
- land.trials={Yard:yard,Death:c=>rite(c,'Death',{dx:12,dz:11,r:3.4,label:'',only:true,also:()=>!chain()},async(c,t,hard)=>{
+ land.trials={Yard:yard,Death:c=>rite(c,'Death',{dx:12,dz:11,r:3.4,label:'',only:true},async(c,t,hard)=>{
   fx.ring(new V(c.X,land.world.height(c.X,c.Z)+.1,c.Z+1),'#b7c4c9',16,1.6)
   for(let i=0;i<4;i++){const e=actor(c,'Hollow Guard',Math.cos(i*2)*6,Math.sin(i*2)*6);e.emerge()}
   land.trial('Kill them before the bell stops');let time=70;c.every=dt=>{time-=dt;hud.timer('The bell',time/70);if(gone(c)){c.every=null;hud.timer(null);c.win()}else if(time<=0)c.lose('The bell goes quiet before they do.')}
  })}
  const isle=(name,m,build)=>{const s=site(name);land.add(name,s.x,s.y,14,c=>{c.village=name;c.at(-7,6,.5).boat();c.use({dx:-7,dz:6,r:2.6,label:()=>'Take the boat',when:()=>!c.running,act:async t=>{const home={'Blind Reef':'Sazanami Harbor','Red Basin':'Tsukimi Islands','White Bell':'Kiyomi Harbor','Split Lantern':'Kiyomi Harbor','Briar Isle':'Kiyomi Harbor','Puppet Isle':'Kiyomi Harbor'}[name];await land.sail(home,...land.landing(site(home)))}});build(c)})}
- // The reef: one man in the middle of it, waiting. Fought like a bounty hunter, only easier. The letter on him
- // sends you back to the old castle, to its bell (land.trials.Yard). Jonathan, 2026-12-22, instead of hiding from a light.
+ // The reef: one man in the middle of it, waiting. Fought like a samurai, only easier.
  isle('Blind Reef','Darkness',c=>{
   c.at(0,-15).lighthouse(6);for(const [x,z,a] of [[-13,4,.4],[12.5,2,1.9],[-12,-8,2.6],[11.5,-10,.9]]){c.at(x,z,a).boat(3.6,'#5b4636');c.b.box(0,.4,0,2.6,1.5,.3,'#6a5642')}
-  const F=state.flags,done=()=>!chain()||chain().word;let man=null
-  const stand=(o={})=>{const e=land.bounty.wait(c.X,c.Z,{damage:o.hard?1:.6,exact:o.hard?14:0,rank:{name:'The Last Ferryman',hp:o.hard?11:7,look:MAN},own:q=>{man=null;if(o.own)return o.own(q);F.reefDead=[q.pos.x,q.pos.z];changed();save();lay(...F.reefDead)}});if(e){e.yaw=e.goal=0;man=e}return e}
-  const lay=(x,z)=>{beckon(land,c,x,land.world.height(x,z)+.9,z,'#4f86ff',()=>!done(),2.4,2.6);return c.use({x,z,r:2.6,label:()=>'Take the letter from his coat',when:()=>!done()&&!land.fight.hostile.length,act:async()=>{await land.paper('toll');if(!F.point&&!state.track)land.choose?.('Death');changed();save();land.lastGoal=null;land.goalNow()}})}
-  if(F.reefDead&&!done())lay(...F.reefDead)
-  let due=0;c.tick(dt=>{if((due-=dt)>0)return;due=.5;if(man&&(man.dead!==undefined||!fight.enemies.includes(man)))man=null;if(!man&&!done()&&!F.reefDead&&!c.running&&!P.dead&&!land.quiet)stand()})
+  const done=()=>placed('Darkness');let man=null
+  const stand=(o={})=>{const e=land.bounty.wait(c.X,c.Z,{damage:o.hard?1:.6,exact:o.hard?14:0,rank:{name:'The Last Ferryman',hp:o.hard?11:7,look:MAN},own:q=>{man=null;if(o.own)return o.own(q);land.after(1.6,()=>cleared('Darkness'))}});if(e){e.yaw=e.goal=0;man=e}return e}
+  let due=0;c.tick(dt=>{if((due-=dt)>0)return;due=.5;if(man&&(man.dead!==undefined||!fight.enemies.includes(man)))man=null;if(!man&&!done()&&!c.running&&!P.dead&&!land.quiet)stand()})
   const was=c.onLeave;c.onLeave=()=>{was?.();if(man&&man.dead===undefined){const i=fight.enemies.indexOf(man);if(i>=0){man.remove();fight.enemies.splice(i,1)}}man=null}
   // Later he comes back for the sealed skill.
   rite(c,'Darkness',{dx:0,dz:0,label:'',only:true},async(c,t,hard)=>{land.trial('Beat him again','One wound and it is over.');P.at(...Object.values(c.free(c.X,c.Z+9)).slice(0,2),PI);const e=stand({hard:true,own:()=>land.after(2.4,()=>c.win())});if(e)c.actors.push(e);else c.lose()})
@@ -357,9 +351,9 @@ export function stories(land){
   })
  })
  // After the rescue the family can be met in Yuzen.
- land.add('Haru and Aki',1204,600,4,c=>{if(state.flags.rope!=='saved')return;c.person({name:'Haru',look:dress('man',1),dx:0,dz:0,village:'Yuzen Village',work:'Idle_FoldArms_Loop',talk:async(t,q)=>t.say(q.name,['I still wake up when somebody drops a bowl. Then I hear her laugh.','I fixed the stand. It is a market table now.'][Math.floor(Math.random()*2)])});c.person({name:'Aki',look:dress('woman',0),dx:1.6,dz:.6,carry:'child',village:'Yuzen Village',talk:async(t,q)=>t.say(q.name,'She has started pointing at men with hats and saying your name. It is getting us into trouble.')})})
+ land.add('Haru and Aki',880,480,4,c=>{if(state.flags.rope!=='saved')return;c.person({name:'Haru',look:dress('man',1),dx:0,dz:0,village:'Yuzen Village',work:'Idle_FoldArms_Loop',talk:async(t,q)=>t.say(q.name,['I still wake up when somebody drops a bowl. Then I hear her laugh.','I fixed the stand. It is a market table now.'][Math.floor(Math.random()*2)])});c.person({name:'Aki',look:dress('woman',0),dx:1.6,dz:.6,carry:'child',village:'Yuzen Village',talk:async(t,q)=>t.say(q.name,'She has started pointing at men with hats and saying your name. It is getting us into trouble.')})})
  const road=(id,x,z,r,build,when)=>{let best=[x,z],d=1e9;for(const l of map.roads)if(!l.climb)for(const q of l.points){const e=Math.hypot(q[0]-x,q[1]-z);if(e<d){d=e;best=q}}land.add(id,best[0],best[1],r,build)}
- road('Two Brothers',585,470,7,c=>{
+ road('Two Brothers',416,369,7,c=>{
   if(over('brothers')){if(state.flags.brothers==='both')c.at(4,3).stoneLamp();return}
   const a=c.person({name:'Jun',look:dress('man',2),dx:3.4,dz:2,yaw:-1.2,brave:true,work:'Idle_No_Loop'}),b=c.person({name:'Sota',look:{...dress('man',0),robe:'#8a6f52',unarmed:false,weapon:'katana',bare:false},dx:1.2,dz:3.2,yaw:1.2,brave:true,work:'Idle_Talking_Loop'})
   const go=async t=>{await t.say('Sota','He walked off the wall at night. I am the one they sent because I know where he would go.');await t.say('Jun','You have one coat between you and winter. I took it. That is what this is about. The coat.');const i=await t.ask('','Sota’s hand rests on his sword. He does not want it to.',['Tell Sota to go home alone','Tell Jun to go back','“Forget both of them. Fight me.”'])
@@ -369,36 +363,36 @@ export function stories(land){
     const L=[a.away_,b.away_];c.tick(()=>{if(c.over||!L.every(e=>e.yield_))return;c.over=true;land.after(.4,async t=>{await t.say('Jun','Enough. Enough.');await t.say('Sota','Did you see that? He did the thing with the elbow. Father’s thing.');state.flags.brothers='both';for(const e of L){e.aware=true;e.fleeing=9;e.still_=false;setTimeout(()=>{e.dead=3.9},6000)}give('Whetstone',2);finish('brothers','They leave together, arguing.',2)})})}}
   a.talk=b.talk=(t)=>go(t)
  })
- road('The Honest Thief',1010,640,7,c=>{
+ road('The Honest Thief',750,509,7,c=>{
   if(state.flags.thief==='friend')return;const k=c.person({name:'a boy',look:dress('child',2),dx:2,dz:2,brave:true,work:'Fixing_Kneeling',talk:async(t,q)=>{
    if(!state.quests.thief){const n=count('Linen Bandage');state.quests.thief=1;if(n){take('Linen Bandage');await t.say('','He bumps into you, apologizes very well and runs. Your satchel is lighter by one bandage.')}else await t.say(q.name,'You have no bandages. What kind of soldier has no bandages?');q.follow_=new V(c.X+13,0,c.Z+9);hud.toast('He is running badly. One leg drags.')}
    else{await t.say(q.name,'I can give it back. It is a bit used.');const i=await t.ask('','There is an arrowhead in his calf. It has been there a while.',['Take it out and bind it','Take the bandage back']);if(i===0){take('Linen Bandage');await t.say(q.name,'That hurt less than stealing from you.');state.flags.thief='friend';befriend('Yuzen Village');give('Ash Powder',3);note('The Honest Thief','The boy watches the Yuzen road now. He whistles when patrols come.');finish('thief','He will whistle when patrols come.')}else{give('Linen Bandage');state.flags.thief='friend';finish('thief','He does not ask again.',0)}}}})
   if(state.quests.thief===1){k.pos.x+=13;k.pos.z+=9;k.home.copy(k.pos)}
  })
- road('Bones for the Sea',470,800,7,c=>{
+ road('Bones for the Sea',324,616,7,c=>{
   if(state.quests.bones)return;c.person({name:'an old man',look:dress('old',0),dx:2.4,dz:1.5,work:'Sitting_Idle_Loop',yaw:-1,brave:true,talk:async(t,q)=>{await t.say(q.name,'My brother wanted the black sand. I can carry him or I can carry myself. Not both, it turns out.');const i=await t.ask(q.name,'He is not heavy. Only, do not run with him. He hated being hurried.',['Carry the box','Not now']);if(i===0){give('Box of Bones');state.quests.bones=1;note('Bones for the Sea','Carry the box to the black sand of Kurohama. Do not dash.');P.load=true;hud.toast('Walk to Kurohama. Do not dash.')}}})
  })
- land.add('black sand',600,968,6,c=>{c.at(0,0).cairn();c.use({dx:0,dz:0,r:3,label:()=>'Set the box down by the water',when:()=>count('Box of Bones'),act:async t=>{take('Box of Bones');P.load=false;await t.say('','The box opens by itself on the second wave. Inside are the bones, a Binding Cord, and a note in a careful hand. For whoever actually did it.');give('Binding Cord');finish('bones','He has the black sand.')}})})
- road('The Wrong Grave',760,960,7,c=>{
+ land.add('black sand',408,746,6,c=>{c.at(0,0).cairn();c.use({dx:0,dz:0,r:3,label:()=>'Set the box down by the water',when:()=>count('Box of Bones'),act:async t=>{take('Box of Bones');P.load=false;await t.say('','The box opens by itself on the second wave. Inside are the bones, a Binding Cord, and a note in a careful hand. For whoever actually did it.');give('Binding Cord');finish('bones','He has the black sand.')}})})
+ road('The Wrong Grave',539,741,7,c=>{
   c.at(4,-3).grave(1,'#a9a498');if(over('grave'))return
   c.person({name:'Noriko',look:dress('woman',4,{robe:'#e2dfd6'}),dx:2.6,dz:-2,yaw:1.6,brave:true,talk:async(t,q)=>{if(state.quests.grave===1)return t.say(q.name,'The outpost by the river. He wears my father’s belt.');await t.say(q.name,'I want this name off this stone. I paid for it. He is not under it.');const i=await t.ask(q.name,'He is a captain at the River Outpost. New name. New wife. Same belt.',['Bring back the belt','Leave it to her']);if(i===0){state.quests.grave=1;note('The Wrong Grave','Noriko’s husband is alive. He is a captain at the River Outpost and wears her father’s belt.')}}})
   if(state.quests.grave===2){c.people[0].talk=async(t,q)=>{await t.say(q.name,'That is the belt.');await t.say('','She works for an hour. She leaves the name. She changes the date.');state.coins+=50;hud.float('+50 coins');finish('grave','The grave is right now.')}}
  })
  land.add('the husband',site('River Outpost').x-6,site('River Outpost').y+5,8,c=>{if(state.quests.grave!==1)return;const e=fight.spawn('Captain',c.X,c.Z,{aware:false,group:'river outpost',name:'Noriko’s husband'});e.onFall=()=>{state.quests.grave=2;hud.toast('You take the belt. Return to Noriko.');save()};c.onLeave=()=>{if(fight.enemies.includes(e)){e.remove();fight.enemies.splice(fight.enemies.indexOf(e),1)}}})
- road('A Seat at the Table',1410,770,9,c=>{
+ road('A Seat at the Table',1029,604,9,c=>{
   const s=c.house(1,9,6,5);if(!s||over('table'))return;c.person({name:'a farmer',look:dress('hat',1),x:s.door[0],z:s.door[1],yaw:s.a,brave:true,talk:async(t,q)=>{
    await t.say(q.name,'Sit, sit. My wife, my son and I were about to eat.');await t.say('','Five bowls. Three people. Outside, the dog watches the north road.');const i=await t.ask('','Who is under the floor?',['A deserter','Their daughter, hidden from the count','Nobody. Eat the rice.'])
    if(i===1){await t.say(q.name,'She is seven. They take them at eight.');await t.say(q.name,'How did you know?');await t.say('','Small bowl. You do not answer out loud.');befriend('Kiyomi Harbor');give('Rice Ball',3);finish('table','A hand comes up through the floor and takes a bowl.',2)}
    else if(i===0){await t.say(q.name,'No. No, sir. Please eat.');await t.say('','He is sweating. Wrong answer, but a safe one to leave him with.');finish('table','You never learn who it was.',0)}else{await t.say('','It is good rice. Nobody speaks until you leave.');give('Rice Ball');finish('table','You ate and asked nothing.')}}})
  })
- road('The Man Who Sold Your Face',1330,520,7,c=>{
+ road('The Man Who Sold Your Face',1004,400,7,c=>{
   c.at(3,-2).stall('#58606b');c.person({name:'the painter',look:dress('man',4,{robe:'#4f5560'}),dx:3,dz:-.2,yaw:0,brave:true,talk:async(t,q)=>{if(state.flags.painter)return t.say(q.name,state.flags.painter==='bad'?'I gave you a chin. You never had a chin.':'Best nose in the province. I am sorry.');await t.say(q.name,'Do not move. No, keep the frown. …Oh.');await t.say(q.name,'They pay me two coins a poster. Nobody told me you would come to check.');const i=await t.ask(q.name,'I could make a mistake. Mistakes are twenty coins.',['Pay twenty coins','“Draw what you saw.”','Break the brushes']);if(i===0&&state.coins>=20){state.coins-=20;state.flags.painter='bad';P.straw=true;note('The painter','My posters now show somebody else. Patrols need longer to recognize me.');finish('painter','Patrols need longer to recognize you.')}else if(i===1){state.flags.painter='true';await t.say(q.name,'Hinata. I drew that too. They did not want to buy it.');give('Village Token');finish('painter','He gives you the drawing of Hinata.')}else{state.flags.painter='broken';finish('painter','He will have new ones by morning.',0)}}})
  })
- road('Horse Shrine',700,600,7,c=>{
+ road('Horse Shrine',489,469,7,c=>{
   c.at(4,-3).statue('#8a7d68');c.at(5.2,-2).stoneLamp(false);if(over('horse'))return c.at(4,-4).bell(1.6,'#b59a58');c.person({name:'Emi',look:dress('child',3),dx:2.6,dz:-1,yaw:.5,brave:true,work:'Sitting_Idle_Loop',talk:async(t,q)=>{if(count('Horse Bell')){take('Horse Bell');await t.say(q.name,'That is hers. It has the dent.');await t.say('','She ties it on the stone horse. She does not cry until it rings.');give('Straw Hat');give('Bitter Root',2);finish('horse','The bell rings when the wind comes from the east.');return}await t.say(q.name,'Bell went to the war. She has a bell. That is why she is called Bell. I will hear her when she comes.');state.quests.horse=1;note('Horse Shrine','A girl waits for a horse called Bell. There was a battlefield on the plains, south of the road.');hud.toast('Look for the battlefield south of the plains road.')}})
  })
- land.add('old battlefield',760,655,10,c=>{for(let i=0;i<9;i++){c.at(Math.sin(i*2.3)*7,Math.cos(i*1.9)*7,i).banner(i%2?'#6d2b27':'#3c4450',1.6+.8*(i%3))}for(let i=0;i<7;i++)c.at(Math.cos(i*2.7)*6,Math.sin(i*3.1)*6,i).grave(.4,'#5d5548',.4);c.pickup('horse bell','Pick up a small brass bell',{dx:1,dz:2,when:()=>state.quests.horse},()=>{give('Horse Bell');hud.float('Horse Bell');hud.toast('It has a dent.')});c.group('mourners',[['Mourner',-3,-4],['Hollow Guard',4,-3],['Hollow Guard',-5,3]],{again:4,aware:false})})
- road('The Last Toll',1500,820,8,c=>{
+ land.add('old battlefield',538,513,10,c=>{for(let i=0;i<9;i++){c.at(Math.sin(i*2.3)*7,Math.cos(i*1.9)*7,i).banner(i%2?'#6d2b27':'#3c4450',1.6+.8*(i%3))}for(let i=0;i<7;i++)c.at(Math.cos(i*2.7)*6,Math.sin(i*3.1)*6,i).grave(.4,'#5d5548',.4);c.pickup('horse bell','Pick up a small brass bell',{dx:1,dz:2,when:()=>state.quests.horse},()=>{give('Horse Bell');hud.float('Horse Bell');hud.toast('It has a dent.')});c.group('mourners',[['Mourner',-3,-4],['Hollow Guard',4,-3],['Hollow Guard',-5,3]],{again:4,aware:false})})
+ road('The Last Toll',1098,638,8,c=>{
   c.at(5.5,0,1.57).palisade(-2,0,2,0);c.at(3,3).box(0,0,0,.9,.7,.6,'#5d4a2a');c.b.round(0,0,.6);if(over('toll'))return;c.person({name:'Captain Ono’s man',look:{...dress('man',0),robe:'#51585f',unarmed:false,weapon:'katana',bare:false,hat:'#39424f'},dx:2.4,dz:1.4,yaw:-1.4,brave:true,talk:async(t,q)=>{await t.say(q.name,'Halt. Two coins. By order of Captain Ono, until relieved.');const i=await t.ask('','Captain Ono has been dead for six years. The man’s collar is clean.',['Pay two coins','“You are relieved.”','“The war is over.”']);if(i===0){state.coins=Math.max(0,state.coins-2);await t.say(q.name,'Thank you. Most people just walk past.')}else if(i===1){await t.say('','You stand straight, the way you used to. You give him the old salute.');await t.say(q.name,'…Relieved. Yes, sir. Permission to sit down, sir.');give('Star Iron');state.coins+=44;hud.float('+44 coins');finish('toll','He sits down for the first time in six years.',2)}else{await t.say(q.name,'Who won?');await t.say('','You do not have an answer he would like.')}}})
  })
  const verses=Object.fromEntries(['Coin, coin, count it slow. Two hands take and one lets go.','Lantern lady, do not run. Step aside and you have won.','Two big spoons and then the pot. Jump the pot and eat the lot.','Grandpa sleeps until you shout. Wait for him to put it out.','Mirror boy does what you do. Do it once and then do two.','Angry man is coming near. Three and jump, then mind your rear.','Teacher bows and so do you. Cut him then and he cuts you.'].map((v,i)=>[['Greed','Lust','Gluttony','Sloth','Envy','Wrath','Pride'][i],v]))
@@ -406,10 +400,10 @@ export function stories(land){
  land.song=async(t,q)=>{const left=sins.filter(o=>!state.flags['sin:'+o.sin]),v=verses[(left[0]||sins[6]).sin];if(q.said===v){const o=['That is all of it, for now. The rest is not true yet.','You heard it already. You did not clap.'],s=o[q.said2===o[0]?1:0];q.said2=s;return t.say(q.name,s)}await t.say(q.name,'We have a song. You have to clap.');await t.say(q.name,v);q.said=v;q.said2=null;note('Counting Song',v);if(left.length<2&&!over('song'))finish('song','You know the whole song now.')}
  land.stories.inn=(c,s)=>{if(!s||over('inn'))return;const ask=(who,line)=>async(t,q)=>{state.flags.inn=(state.flags.inn||0)+1;await t.say(who,line)}
   c.person({name:'the innkeeper',look:dress('woman',4),x:s.door[0]+2,z:s.door[1]+.5,yaw:s.a,brave:true,talk:async(t,q)=>{await t.say(q.name,'Three guests. One of them paid with a poster folded inside the coins. Yours.');const i=await t.ask(q.name,'I do not know which one. I would like to know before you sleep here.',['The monk','The salt seller','The man with the cough','Keep asking around']);if(i===3)return;if(i===1){await t.say('the salt seller','My hands are clean because I wash them.');await t.say('','Salt sellers have cracked hands.');const e=fight.spawn('Duelist',c.X,c.Z+6,{aware:true});e.name='the bounty hunter';for(const p of c.people)if(p.name==='a salt seller')land.kill_(p);e.onFall=()=>finish('inn','The inn is quiet. Really quiet.',2)}else{await t.say('','You were wrong. Behind you, somebody stands up.');const e=fight.spawn('Duelist',P.pos.x-Math.sin(P.yaw)*2,P.pos.z-Math.cos(P.yaw)*2,{aware:true});e.name='the bounty hunter';e.wait=.1;for(const p of c.people)if(p.name==='a salt seller')land.kill_(p);e.onFall=()=>finish('inn','The innkeeper starts on the floor with a cloth.')}}})
-  c.person({name:'a monk',look:dress('old',1,{robe:'#b08a3e'}),...(q=>({dx:q.x-c.X,dz:q.z-c.Z}))(c.free(c.X-4,c.Z+3)),yaw:1,work:'Sitting_Idle_Loop',brave:true,talk:ask('a monk','I am walking to Mizu Shrine. I have been walking there for a month. I may not want to arrive.')})
+  c.person({name:'a monk',look:dress('old',1,{robe:'#b08a3e'}),...(q=>({dx:q.x-c.X,dz:q.z-c.Z}))(c.free(c.X-4,c.Z+3)),yaw:1,work:'Sitting_Idle_Loop',brave:true,talk:ask('a monk','I am walking to the black rock. I have been walking there for a month. I may not want to arrive.')})
   c.person({name:'a salt seller',look:dress('hat',3),dx:5,dz:1,yaw:-1,work:'Idle_FoldArms_Loop',brave:true,talk:ask('a salt seller','Salt, from Kiyomi. Long road. My hands? Soft. My mother says so too.')})
   c.person({name:'a man with a cough',look:dress('man',3),...(q=>({dx:q.x-c.X,dz:q.z-c.Z}))(c.free(c.X-2,c.Z+6)),work:'Sitting_Talking_Loop',brave:true,talk:ask('a man with a cough','I left the army. Can you tell? Everybody can tell.')})}
  land.stories.snow=c=>{if(over('snow'))return;c.person({name:'a man in the snow',look:dress('hat',1,{robe:'#8d949a'}),dx:3,dz:4,yaw:PI,brave:true,work:'Idle_Talking_Loop',talk:async(t,q)=>{await t.say(q.name,'She is just ahead. She walks fast. See? Her feet.');await t.say('','There are prints in the snow. They start beside him and go north. There are none coming back.');state.quests.snow=1;note('Snow Wife','Footprints lead north from Snowfield Pass.');hud.toast('Follow the footprints north.');land.refresh('frozen camp')}})}
- land.add('frozen camp',680,70,8,c=>{if(state.quests.snow!==1)return;c.at(0,0).shed(3,2.4,1.8,'#8d9296');c.at(-2,2).crates(2);for(let i=0;i<14;i++)c.at(26-i*1.9,13-i*.9+(i%2)*.4).box(0,-.04,0,.2,.07,.34,'#59636b');c.use({dx:0,dz:0,r:2.6,label:()=>'Look under the blanket',act:async t=>{await t.say('','She has been here since the first snow of a year long past. She is holding half of a comb.');give('Binding Cord');state.quests.snow=2;await t.say('','When you look back toward the pass, nobody is standing there.');finish('snow','The footprints are gone.',2)}})})
+ land.add('frozen camp',476,66,8,c=>{if(state.quests.snow!==1)return;c.at(0,0).shed(3,2.4,1.8,'#8d9296');c.at(-2,2).crates(2);for(let i=0;i<14;i++)c.at(26-i*1.9,13-i*.9+(i%2)*.4).box(0,-.04,0,.2,.07,.34,'#59636b');c.use({dx:0,dz:0,r:2.6,label:()=>'Look under the blanket',act:async t=>{await t.say('','She has been here since the first snow of a year long past. She is holding half of a comb.');give('Binding Cord');state.quests.snow=2;await t.say('','When you look back toward the pass, nobody is standing there.');finish('snow','The footprints are gone.',2)}})})
  land.kill_=p=>{p.remove();land.people=land.people.filter(q=>q!==p);for(const c of land.live.values())c.people=c.people.filter(q=>q!==p)}
 }

@@ -37,7 +37,7 @@ export function shades(land){
    if(!men.length||flat(g,P.pos)>SHADES.gone&&men.every(e=>flat(e.pos,P.pos)>SHADES.gone)){drop(g);continue}
    if(!g.up&&!P.dead&&!land.busy&&(men.length<g.men.length||men.some(e=>e.aware||e.hp<e.max-.01||flat(e.pos,P.pos)<(P.concealed?2.4:SHADES.wake))))wake(g)
    if(!g.up&&(mist-=dt)<0&&flat(g,P.pos)<60){mist=.12;const e=men[Math.floor(Math.random()*men.length)];fx.burst(e.pos.clone().setY(e.pos.y+.5+Math.random()*1.3),{count:1,color:'#cfd9ef',speed:.25,up:.4,fall:-.3,life:1.7,size:.08,spread:.4})}}
-  if(!state.flags.prologue||land.quiet||land.staged||P.dead)return
+  if(!state.flags.prologue||land.quiet||land.apart||land.staged||P.dead)return
   const p=P.pos;if(last){const m=Math.hypot(p.x-last.x,p.z-last.z);if(m<8&&!P.boat)walked+=m}last=p.clone()
   if((tick-=dt)>0)return;tick=.5
   if(walked<next||groups.length>=SHADES.most||land.busy||P.boat||fight.near(p,30)||map.where(p.x,p.z)||map.villageAt?.(p.x,p.z))return

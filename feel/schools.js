@@ -113,6 +113,25 @@ Object.assign(POSE,{
  // Hung forward from the waist, the blade trailing on the ground behind him.
  cursedclash:S([-.5,-.7,-.34],[-.2,-.42,-.9],{drop:.26,lean:.86,side:.24,turn:-.7,len:.66,wide:.34,lead:'L',left:[.34,-.95,.3]})
 })
+// ---- your own three stances, in the hands of the samurai of the road (senders.js) ----
+const low_={wide:.42,drop:.31}
+Object.assign(POSE,{
+ // Sun: upright, the blade straight up beside his face. He does not bend for anybody.
+ sunside:S([-.4,-.08,.22],[.03,1,.0],{drop:.05,turn:-.22,lean:-.03,len:.3,wide:.14}),
+ suntail:S([-.36,-.24,.28],[.12,.94,.34],{drop:.08,turn:-.28,lean:0,len:.36,wide:.14,lead:'L'}),
+ sunhigh:S([-.07,.45,.05],[0,1,-.32],{drop:.03,turn:-.12,lean:-.08,len:.4,wide:.14,lead:'L'}),
+ sunpoint:S([-.07,-.28,.5],[.02,.1,1],{drop:.16,turn:.05,lean:.08,len:.56,wide:.14}),
+ // Moon: as low and as wide as a man can stand, the blade a level line.
+ moonside:S([-.22,-.3,.32],[-1,.07,.2],{...low_,len:.44,turn:-.22,lean:.05}),
+ moontail:S([-.5,-.54,-.14],[-.8,-.08,-.62],{...low_,len:.5,turn:-.85,lean:.14,lead:'L'}),
+ moonhigh:S([-.1,.37,.04],[-.96,.3,-.12],{...low_,drop:.25,len:.46,turn:-.15,lean:-.06}),
+ moonpoint:S([-.34,-.08,-.06],[.1,0,1],{...low_,drop:.34,len:.6,turn:-.8,lean:.06,lead:'L'}),
+ // Ox: crouched behind his own shoulder, the blade laid back over it. All of him wants to go forward.
+ oxside:S([-.34,.04,-.04],[-.08,.4,-1],{drop:.25,lean:.3,turn:-.5,len:.46,wide:.27,lead:'L'}),
+ oxtail:S([-.42,-.2,-.18],[-.16,.06,-1],{drop:.3,lean:.38,turn:-.8,len:.54,wide:.27,lead:'L'}),
+ oxhigh:S([-.15,.42,-.04],[.04,.62,-1],{drop:.22,lean:.14,turn:-.28,len:.56,wide:.27,lead:'L'}),
+ oxpoint:S([-.36,-.24,-.1],[.08,-.03,1],{drop:.33,lean:.46,turn:-.85,len:.62,wide:.27,lead:'L'})
+})
 const four=n=>({clash:n+'clash',high:n+'high',side:n+'side',tail:n+'tail',point:n+'point'})
 const O=(cut,o)=>()=>CUT[cut](o)
 // a, b: his two ordinary cuts (each time the next one on the list). over: the heavy one. thrust: the point. charge: what he does as he comes past.
@@ -158,7 +177,14 @@ export const SCHOOLS={
  River:{clash:'tail',high:'high',side:'tail',tail:'tail',point:'point',away:'slide',a:[O('rise'),O('flat')],b:[O('liftL'),O('flatL')],over:[O('kesa')],thrust:[O('tsuki')],charge:[O('rise')],walk:(e,dt,k)=>({dir:k.round(e.side),speed:1.5})},
  Mountain:{clash:'high',high:'high',side:'side',tail:'side',point:'point',away:'none',a:[O('kesa',wide)],b:[O('back',wide)],over:[O('cleave',wide)],thrust:[O('tsuki',{lean:.4})],charge:[O('kesa',wide)],walk:(e,dt,k)=>k.far>3?{dir:k.to,speed:1.2}:null},
  Wind:{clash:'lustclash',high:'lusthigh',side:'lusttail',tail:'lusttail',point:'lustpoint',one:true,away:'leap',a:[O('whirl',{left:[.6,-.2,.1]}),O('flat',{left:[.6,-.2,.1]})],b:[O('whirlL',{left:[.6,-.1,.1]}),O('liftL',{left:[.6,-.1,.1]})],over:[O('men')],thrust:[O('reach')],charge:[O('whirl')],walk:(e,dt,k)=>({dir:k.round(e.side),speed:2.7})},
- Snake:{clash:'point',high:'pridehigh',side:'pridepoint',tail:'pridepoint',point:'pridepoint',away:'hop',a:[O('men',{len:.7}),O('rise')],b:[O('tsuki'),O('flatL')],over:[O('men')],thrust:[O('reach')],charge:[O('tsuki')],walk:(e,dt,k)=>{const c=k.t%.8;return {dir:c<.4?k.to:k.to.clone().negate(),speed:c<.4?1.9:1.7}}}
+ Snake:{clash:'point',high:'pridehigh',side:'pridepoint',tail:'pridepoint',point:'pridepoint',away:'hop',a:[O('men',{len:.7}),O('rise')],b:[O('tsuki'),O('flatL')],over:[O('men')],thrust:[O('reach')],charge:[O('tsuki')],walk:(e,dt,k)=>{const c=k.t%.8;return {dir:c<.4?k.to:k.to.clone().negate(),speed:c<.4?1.9:1.7}}},
+ // ---- and yours: Sun, Moon and Ox ----
+ // He comes at you slowly and never gives a step.
+ Sun:{...four('sun'),clash:'sunhigh',away:'slide',a:[O('men'),O('kesa')],b:[O('back'),O('rise')],over:[O('cleave')],thrust:[O('tsuki',{lean:.18})],charge:[O('kesa')],walk:(e,dt,k)=>k.far>2.9?{dir:k.to,speed:1.4}:null},
+ // Sideways, and sideways again, and his head never moves up or down.
+ Moon:{...four('moon'),clash:'moonside',away:'slide',a:[O('flat',wide),O('whirl',wide)],b:[O('flatL',wide),O('liftL',wide)],over:[O('cleave',wide)],thrust:[O('tsuki',wide)],charge:[O('flat',wide)],walk:(e,dt,k)=>({dir:k.round(e.side).addScaledVector(k.to,(k.far-3.9)*.3),speed:1.8})},
+ // Two quick steps, and he catches himself. Two more.
+ Ox:{...four('ox'),clash:'oxside',away:'hop',a:[O('kesa',{lean:.3}),O('rise')],b:[O('back',{lean:.3}),O('flatL')],over:[O('cleave',wide)],thrust:[O('tsuki',{lean:.5})],charge:[O('kesa',{lean:.4})],walk:(e,dt,k)=>{const c=k.t%1.05;return k.far>2.8&&c<.5?{dir:k.to,speed:3.1*Math.sin(c/.5*Math.PI)}:null}}
 }
 // ---- the body ----
 const slerp=(a,b,u)=>{const A=new V(...a).normalize(),B=new V(...b).normalize(),d=Math.max(-1,Math.min(1,A.dot(B))),t=Math.acos(d);if(t<.02)return b;const s=Math.sin(t);if(s<.02)return u<.5?a:b;return A.multiplyScalar(Math.sin((1-u)*t)/s).addScaledVector(B,Math.sin(u*t)/s).toArray()}
@@ -168,9 +194,11 @@ export function between(a,b,u){
  const o={};for(const n of NUM)o[n]=mix(a[n]||0,b[n]||0,u)
  o.hand=mix(a.hand,b.hand,u);o.dir=slerp(a.dir,b.dir,u);o.knee=mix(a.knee,b.knee,u);o.feet=mix(a.feet,b.feet,u)
  // A foot that changes place is lifted there.
- o.up=a.feet.map((f,i)=>Math.min(.12,.22*Math.hypot(f[0]-b.feet[i][0],f[1]-b.feet[i][1]))*Math.sin(Math.PI*u))
+ o.up=a.feet.map((f,i)=>mix(a.up?.[i]||0,b.up?.[i]||0,u)+Math.min(.12,.22*Math.hypot(f[0]-b.feet[i][0],f[1]-b.feet[i][1]))*Math.sin(Math.PI*u))
  // The free hand: where it is wanted; half wanted, half as strong.
  o.free=mix(a.free??(a.left?1:0),b.free??(b.left?1:0),u);if(o.free>.001){const L=a.left||b.left,M=b.left||a.left;o.left=mix(L,M,u)}
+ // An elbow that is wanted somewhere (a blow with it).
+ if(a.elbow||b.elbow){o.elbow=a.elbow||b.elbow;o.bend=mix(a.elbow?a.bend??1:0,b.elbow?b.bend??1:0,u)}
  return o}
 // From one picture to another. If the steel would go through him on the straight way there, it goes round in front, the way anybody brings a sword back.
 const FRONT={hand:[-.1,-.34,.62],dir:[0,.62,.78]},ways=new WeakMap()

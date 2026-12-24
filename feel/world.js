@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import {clouds,glyphs,hash,hero,pool,atlas,ROWS,day} from './ascii.js'
+import {clouds,glyphs,hash,hero,pool,atlas,ROWS,day,pale} from './ascii.js'
 import {mirrorHead,mirrorUniforms} from './mirror.js'
 import {models,material,stoneMaterial,isKept} from './nature.js'
 import {thrift} from './thrift.js'
@@ -15,15 +15,21 @@ const regions={
  blossom:['#6a6367','#121113','#5d6a6c',.36,[['blossom',.014],['stone',.002]]],
  snow:['#b4bcc4','#4c555d','#a9b5bf',.14,[['pine',.006],['bare',.003],['stone',.004]]],
  ash:['#665a59','#140d0d','#6d4843',.26,[['bare',.008],['stone',.005]]],
- bamboo:['#626760','#0e1512','#56705a',.34,[['bamboo',.07],['stone',.002]]]
+ bamboo:['#626760','#0e1512','#56705a',.34,[['bamboo',.07],['stone',.002]]],
+ // The island of the black rock: black stone with a little grass in its cracks.
+ stone:['#3f4348','#0a0c0e','#39444a',.12,[['stone',.02]]],
+ // The water in front of the temple (stages.js).
+ river:['#23292c','#0b1113','#35454b',0],
+ // Nothing at all: around a room that has no outside (ship.js).
+ void:['#000000','#000000','#000000',0]
 }
 // The night mist of each land. Dark, but never plain black: far things stand out against it, and no two lands feel the same.
-const MIST={sea:'#0a1218',lake:'#0a1317',plain:'#0c1213',forest:'#0b1612',field:'#13110b',blossom:'#150d12',snow:'#161e25',ash:'#180c0a',bamboo:'#0c1710'}
+const MIST={sea:'#0a1218',lake:'#0a1317',plain:'#0c1213',forest:'#0b1612',field:'#13110b',blossom:'#150d12',snow:'#161e25',ash:'#180c0a',bamboo:'#0c1710',stone:'#0a1115',river:'#040709',void:'#010102'}
 const names=Object.keys(regions)
 export const rand=(x,y,k=0)=>{let n=Math.imul(x|0,374761393)+Math.imul(y|0,668265263)+Math.imul(k,1442695041);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296}
 export class World{
  constructor(scene,map){
-  this.scene=scene;this.map=map;this.chunks=new Map();this.solids=new Map();this.decks=[];this.queue=[];this.clearings=map.sites.filter(s=>s.icon!=='flower'&&s.icon!=='reed');this.clearings.push({x:442,y:295,r:8},{x:976,y:845,r:7.5},{x:1476,y:824,r:11,wild:true});this.marks=[];this.dirty=new Set()
+  this.scene=scene;this.map=map;this.chunks=new Map();this.solids=new Map();this.decks=[];this.queue=[];this.clearings=map.sites.filter(s=>s.icon!=='flower'&&s.icon!=='reed');this.clearings.push({x:305,y:227,r:8},{x:1074,y:642,r:11,wild:true});this.marks=[];this.dirty=new Set()
   scene.background=new THREE.Color('#050808');scene.fog=new THREE.Fog('#050808',24,50)
   this.sky=new THREE.HemisphereLight('#a3b7c4','#2b322f',1.75);scene.add(this.sky)
   this.moon=new THREE.DirectionalLight('#dfe9f2',2.5)
@@ -36,15 +42,17 @@ export class World{
   this.u={time:{value:0},player:hero,center:{value:new V()},gust:{value:new THREE.Vector2()},lane:{value:new THREE.Vector4()},laneW:{value:new V()},near:{value:this.near},
    unseen:{value:new V()},tide:{value:0},rings:{value:Array.from({length:8},()=>new V(0,0,-99))}}
   this.ringAt=0;this.lastRing=new V()
-  this.groundMaterial=glyphs(new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}),{cell:[.052,.09],gap:.2,land:true,hill:true,line:0,
+  this.groundMaterial=glyphs(new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}),{cell:[.052,.09],gap:.2,land:true,hill:true,line:0,uniforms:{pale},
    vertexHead:'attribute vec4 cover;varying vec4 vCover;varying float vUp;',vertex:'vCover=cover;vUp=normal.y;vSheet=vec2(position.x,-position.z);',
    // vn: soft value noise, so drifts on snow and slopes wander instead of running in regular sine bands.
-   fragmentHead:'varying vec4 vCover;varying float vUp;float vh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(vh(i),vh(i+vec2(1.,0.)),f.x),mix(vh(i+vec2(0.,1.)),vh(i+1.),f.x),f.y);}',
+   fragmentHead:'uniform float pale;varying vec4 vCover;varying float vUp;float vh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(vh(i),vh(i+vec2(1.,0.)),f.x),mix(vh(i+vec2(0.,1.)),vh(i+1.),f.x),f.y);}',
    // cover: dirt, paving, planks, snow. Mountain trails (kind 3) show as trodden earth like village yards, not slabs.
    fragment:`vec2 w=vec2(sheet.x,-sheet.y);
     float patchy=.72+.5*hash(floor(w/vec2(.6,.45)))*.5+.25*sin(w.x*.7+sin(w.y*.5)*2.);
     float drift=3.*(vn(w*vec2(.23,.31))*.65+vn(w*vec2(.71,.93)+17.)*.35)-1.6;
     vec3 base=outgoingLight*patchy*mix(.3,.62*(.4+.6*smoothstep(-1.1,.9,drift))*mix(.35,1.,step(.18*hash(id+71.)+.02,hash(id+73.))),vCover.w);
+    // A storm that turns the whole land white (storm.js): fresh snow, soft drifts, no bare patch left.
+    base=mix(base,(vec3(.30,.345,.375)+outgoingLight*.75)*(.72+.42*smoothstep(-1.2,1.,drift)),pale*vCover.w);
     // Rock strata only on real rock faces, and broken by noise so a gentle snow slope never shows contour stripes.
     float rock=smoothstep(.84,.7,vUp)*(1.-.6*vCover.w);base=mix(base,outgoingLight*(.35+.8*step(.3,fract(vWorld.y*1.1+1.2*vn(w*.3)+.45*vn(w*1.4+5.)+.2*hash(floor(w*1.5))))),rock);
     vec2 brick=vec2(1.5,.82);float row=floor(w.y/brick.y);vec2 b=vec2(w.x/brick.x+.5*mod(row,2.)+hash(vec2(row,3.))*.3,w.y/brick.y),bf=fract(b),e=min(bf,1.-bf)*brick;
@@ -170,7 +178,7 @@ export class World{
    const rm=this.room(x,z,true,near),g=rm<1?this.yard(x,z,rm,c,YD):(this.tuft_=0);c.toArray(C,k*3);K.set([kind===0?(road>.05?road:-g):kind===3||kind===4?-Math.max(road,g):-g,kind===1?road:0,kind===2?road:0,t==='snow'?1:0],k*4)
    if(i<SIZE&&j<SIZE){
     const a=((z%TEX+TEX)%TEX*TEX+(x%TEX+TEX)%TEX)*4
-    const wet=m.creekAt?.(x,z),bare=(m.stop?.(x,z)||wet&&wet[0]<4.5&&h<wet[1]+.8?0:1)*Math.max(0,1-road*5)*(h>.35?1:0)*(q.y>.84?1:0)*Math.max(rm,this.tuft_)
+    const wet=m.creekAt?.(x,z),bare=(m.stop?.(x,z)||m.stage&&m.bare(x,z)||wet&&wet[0]<4.5&&h<wet[1]+.8?0:1)*Math.max(0,1-road*5)*(h>.35?1:0)*(q.y>.84?1:0)*Math.max(rm,this.tuft_)
     this.data.set([h,regions[t][3]*bare*(h>50?.3:1),names.indexOf(t),road],a)
     index.push(k,k+n,k+1,k+1,k+n,k+n+1)
    }
@@ -274,7 +282,7 @@ export class World{
   mat.onBeforeCompile=s=>{
    Object.assign(s.uniforms,this.u,{day})
    s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>
-    attribute vec4 seed;uniform float time;uniform vec3 player,center,unseen;uniform vec2 gust;uniform vec4 lane;uniform vec3 laneW;uniform sampler2D near;uniform vec3 roots[9],tips[9];varying vec3 vTint;uniform float day;${pool}
+    attribute vec4 seed;uniform float time;uniform vec3 player,center,unseen;uniform vec2 gust;uniform vec4 lane;uniform vec3 laneW;uniform sampler2D near;uniform vec3 roots[${names.length}],tips[${names.length}];varying vec3 vTint;uniform float day;${pool}
     vec4 at(ivec2 p){return texelFetch(near,ivec2(p.x&${TEX-1},p.y&${TEX-1}),0);}`)
     .replace('#include <begin_vertex>',`
      vec2 home=seed.xy*${FIELD}.,base=center.xz+mod(home-center.xz,${FIELD}.)-${FIELD/2}.;
@@ -364,8 +372,8 @@ export class World{
  }
  // Creeks above sea level (map.creeks from the bake): a ribbon of the sea's own water, at the creek's level, along its line.
  // Same glyph material and swell; depth is read against the creek's level instead of the tide, so the banks get the lip.
- makeCreeks(){
-  for(const c of this.map.creeks||[]){
+ makeCreeks(list=this.map.creeks||[]){
+  const made=[];for(const c of list){
    const p=c.points,pos=[],idx=[]
    const uv=[];let along=0
    for(let i=0;i<p.length;i++){if(i)along+=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);uv.push(-c.half,along,c.half,along);const a=p[Math.max(0,i-1)],b=p[Math.min(p.length-1,i+1)],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1,nx=-dz/l,nz=dx/l,taper=Math.min(1,i/3+.35)
@@ -373,7 +381,7 @@ export class World{
    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals()
    const mat=glyphs(new THREE.MeshStandardMaterial({color:'#50707c',roughness:.5,transparent:true,opacity:.9,side:THREE.DoubleSide}),{cell:[.07,.11],gap:.3,land:true,uniforms:{...this.u,center:{value:new V(0,0,0)},tide:{value:0},...mirrorUniforms,posts:{value:[0,1,2,3].map(i=>{const b=(c.bridges||[])[i>>1];return b?new V(b[0],b[1]+(i&1?1.18:-1.18),1):new V(0,0,0)})}},
     vertexHead:'uniform float time;uniform vec3 center;varying float vWave,vLevel;float swell(vec2 p){return sin(p.x*.55+time*1.1)*.5+sin(p.y*.8-time*.9+p.x*.2)*.35+sin((p.x+p.y)*1.7+time*2.)*.15;}',
-    vertex:'vec2 wp=position.xz;vLevel=position.y;vSheet=vec2(uv.x,-uv.y+time*.9);vWave=swell(wp);transformed.y+=vWave*.03;',
+    vertex:'vec2 wp=position.xz;vLevel=position.y;vSheet=vec2(uv.x,-uv.y'+(c.still?'':'+time*.9')+');vWave=swell(wp);transformed.y+=vWave*'+(c.still?'.006':'.03')+';',
     fragmentHead:mirrorHead+`uniform float time,tide;uniform sampler2D near;uniform vec3 posts[4];varying float vWave,vLevel;
      float depth(vec2 p){ivec2 c=ivec2(floor(p));vec2 f=fract(p);
       #define AT(o) texelFetch(near,ivec2((c.x+o.x)&${TEX-1},(c.y+o.y)&${TEX-1}),0).x
@@ -387,15 +395,18 @@ export class World{
      outgoingLight*=mix(.34+.24*day,.58+.14*day,lip)+crest*(.6+.3*day)+foam*1.1+bank*(1.+.5*day)+wake*1.4+riffle*(.7+.4*day);
      // Moonlight on moving water: just enough to see where the creek runs at night.
      outgoingLight+=vec3(.03,.04,.05)*(.5+crest+bank*2.+wake+riffle)*(1.-.6*day);
-     outgoingLight+=mirrored(wp,vWorld.y,vec2(sin(wp.y*4.+time*3.),cos(wp.x*3.+time*2.4))*.09)*(1.-.7*lip)*.9;`})
-   const m=new THREE.Mesh(g,mat);m.receiveShadow=true;m.renderOrder=1;this.scene.add(m);(this.creekMeshes||=[]).push(m)
+     outgoingLight+=mirrored(wp,vWorld.y,vec2(sin(wp.y*4.+time*3.),cos(wp.x*3.+time*2.4))*.09)*(1.-.7*lip)*.9;`+(c.still?`
+     // Nothing moves on it: black, a thin pale line at its edge, and whatever stands over it.
+     outgoingLight=diffuseColor.rgb*(.05+.5*bank*step(.3,hash(id+13.)))+vec3(.010,.015,.022)+step(.994,hash(id+floor(time*.6+hash(id+5.)*7.)*1.7))*.3+mirrored(wp,vWorld.y,vec2(sin(wp.y*2.+time*.7),cos(wp.x*1.7+time*.6))*.02)*1.15;`:'')})
+   const m=new THREE.Mesh(g,mat);m.receiveShadow=true;m.renderOrder=1;this.scene.add(m);(this.creekMeshes||=[]).push(m);made.push(m)
    // Fords: river stones on the gravel bar, a few breaking the surface, so the shallow crossing reads from the bank.
    const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),S=new V(),up=new V(0,1,0),list=[]
-   for(const [fx,fz,lv] of c.fords||[]){let a=0,b=1e9;p.forEach((q,i)=>{const d=Math.hypot(q[0]-fx,q[1]-fz);if(d<b){b=d;a=i}});const A=p[Math.max(0,a-1)],B=p[Math.min(p.length-1,a+1)],l=Math.hypot(B[0]-A[0],B[1]-A[1])||1,dx=(B[0]-A[0])/l,dz=(B[1]-A[1])/l
+   for(const [fx,fz,lv] of c.still?[]:c.fords||[]){let a=0,b=1e9;p.forEach((q,i)=>{const d=Math.hypot(q[0]-fx,q[1]-fz);if(d<b){b=d;a=i}});const A=p[Math.max(0,a-1)],B=p[Math.min(p.length-1,a+1)],l=Math.hypot(B[0]-A[0],B[1]-A[1])||1,dx=(B[0]-A[0])/l,dz=(B[1]-A[1])/l
     for(let i=0;i<22;i++){const u=(rand(fx+i,fz,11)-.5)*7,v=(rand(fx,fz+i,12)-.5)*2*(c.half+.6),x=fx+dx*u-dz*v,z=fz+dz*u+dx*v,h=this.map.height(x,z),s=.16+.3*rand(x*3,z*3,13)**1.5*(Math.abs(v)>c.half*.6?1.4:1)
      if(h>lv+.25)continue;Q.setFromAxisAngle(up,6.28*rand(x,z,14));M.compose(new V(x,h-.25*s,z),Q,S.set(s*1.2,s*(.6+.3*rand(x,z,15)),s));list.push(M.clone())}}
-   if(list.length){const st=new THREE.InstancedMesh(models.stone.geometry,stoneMaterial,list.length),cc=new THREE.Color();list.forEach((a,i)=>{st.setMatrixAt(i,a);const t=.7+.35*rand(i,7,16);st.setColorAt(i,cc.setRGB(t,t,t*1.03))});st.castShadow=st.receiveShadow=true;st.computeBoundingSphere();this.scene.add(st);(this.creekMeshes||=[]).push(st)}
+   if(list.length){const st=new THREE.InstancedMesh(models.stone.geometry,stoneMaterial,list.length),cc=new THREE.Color();list.forEach((a,i)=>{st.setMatrixAt(i,a);const t=.7+.35*rand(i,7,16);st.setColorAt(i,cc.setRGB(t,t,t*1.03))});st.castShadow=st.receiveShadow=true;st.computeBoundingSphere();this.scene.add(st);(this.creekMeshes||=[]).push(st);made.push(st)}
   }
+  return made
  }
  // Petals, snow or ash drifting past, depending on where you are.
  makeAir(){
@@ -421,18 +432,20 @@ export class World{
  ripple(x,z){this.u.rings.value[this.ringAt++%8].set(x,z,this.u.time.value)}
  update(time,player,focus,dt=1/60){
   this.stream(player)
-  const strength=(.35+.65*Math.max(0,Math.sin(time*.43)*Math.sin(time*.19+1)))*(this.hush&&!this.duel?.05:1)*(1-Math.min(.8,(this.duel?.wind||0)*.4))+(this.duel?.wind||0)
+  const strength=(.35+.65*Math.max(0,Math.sin(time*.43)*Math.sin(time*.19+1)))*(this.hush&&!this.duel?.05:1)*(1-Math.min(.8,(this.duel?.wind||0)*.4))+(this.duel?.wind||this.storm?.wind||0)
   this.wind.set(2.6,0,-.9).multiplyScalar(strength)
   this.u.time.value=time;clouds.value.set(time*.075,-time*.05,time*.09,0);hero.value.copy(player);this.u.center.value.copy(focus);this.u.gust.value.set(this.wind.x,this.wind.z).multiplyScalar(.28)
   this.water.position.set(focus.x,this.u.tide.value,focus.z)
   this.moon.target.position.copy(player);this.moon.position.copy(player).add(new V(-11,21,8));this.daylight(dt)
   if(player.y<.12+this.u.tide.value&&this.lastRing.distanceTo(player)>.7){this.lastRing.copy(player);this.ripple(player.x,player.z)}
-  const t=this.map.type(player.x,player.z),a=this.air,[color,amount,fall,size]=this.rain?['#b4ccd8',3,13,1.7]:{blossom:['#d98cab',1,.55,1.3],snow:['#e8eef2',3,1.1,1],ash:['#8f7a74',1.6,.35,1],bamboo:['#8fa86a',.35,.5,1.2],forest:['#7c8a5e',.12,.4,1.1]}[t]||['#a99a74',.06,.4,1],D=this.duel?.air
+  const t=this.map.type(player.x,player.z),a=this.air,[color,amount,fall,size]=this.storm?.air||(this.rain?['#b4ccd8',3,13,1.7]:{blossom:['#d98cab',1,.55,1.3],snow:['#e8eef2',3,1.1,1],ash:['#8f7a74',1.6,.35,1],bamboo:['#8fa86a',.35,.5,1.2],forest:['#7c8a5e',.12,.4,1.1]}[t]||['#a99a74',.06,.4,1]),D=this.duel?.air
   if(D){const q=Math.min(1,dt*1.6);a.color.value.lerp(this.dc_||=new THREE.Color(),0);this.dc_.set(D[0]);a.color.value.lerp(this.dc_,q)}
   const k=Math.min(1,dt*.7);if(!D)a.color.value.lerp(new THREE.Color(color),k);a.amount.value+=((D?Math.max(D[1],this.rain?amount:0):amount)-a.amount.value)*Math.min(1,dt*(D?1.6:.7));a.fall.value=D&&!this.rain?D[2]:fall;a.size.value=D?D[3]:size
   // The sky and haze carry the hour: black at night, a cold grey dawn, a dull overcast grey by day, a rust dusk.
   const up=this.up??0,dusk=Math.max(0,1-Math.abs(up-.3)*3.5)*(this.day>.5?1:.35),sky=this.c_sky||=new THREE.Color(),tint=this.c_tint||=new THREE.Color()
   sky.set(MIST[t]||MIST.plain).lerp(tint.set(t==='snow'?'#6c767c':t==='ash'?'#4a3c39':'#566064'),Math.pow(up,.8)).lerp(tint.set('#5a4038'),dusk*.55)
-  this.scene.fog.color.lerp(sky,k);this.scene.background.copy(this.scene.fog.color)
+  // Snow so thick that there is nothing else (whitewoman.js): white says how much of it, wt is how much there is now.
+  pale.value+=((this.pale||0)-pale.value)*Math.min(1,dt*1.6);const W=this.wt=(this.wt||0)+((this.white||0)-(this.wt||0))*Math.min(1,dt*2.6);if(W>.004)sky.lerp(tint.set('#97a5ae'),W)
+  this.scene.fog.color.lerp(sky,W>.004?Math.min(1,dt*7):k);this.scene.background.copy(this.scene.fog.color)
  }
 }

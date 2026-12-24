@@ -1,5 +1,4 @@
-// The Rift: a cut that stays in the air, opens and takes whatever stands near it. And the woods where the dead walk, and where the
-// Cursed Samurai stands once you have it (curse.js).
+// The Rift: a cut that stays in the air, opens and takes whatever stands near it. And the woods where the dead walk.
 import {tempo} from './tempo.js'
 import * as THREE from 'three'
 import {blows,ranks,kind} from './enemy.js'
@@ -16,9 +15,9 @@ wear['set:Fourth']=(K,f)=>{const A='#cdeec4',P='#7f9c84',M='#a9c7a3';K.gosoku(P,
   if(busy&&f.sword){e+=dt*70;while(e>1){e--;f.sword.getWorldPosition(tip);tip.y+=Math.random()*.2;put(fx,tip.clone(),true,true)}}}}
 import {state,save,note,changed} from './state.js'
 import {RIFT,RIFT_REST} from './arts.js'
-import {took} from './heads.js'
+import {took,art,artFull} from './heads.js'
 const V=THREE.Vector3,PI=Math.PI,rnd=(a,b)=>a+(b-a)*Math.random(),{cutA,cutB,over,thrust}=blows,f=()=>state.flags
-export const WOODS=[1476,824]
+export const WOODS=[1074,642]
 // rend: when he is up, when the blade stops, when he starts to let it down.
 const swing=move([[2.8,'Sword_Idle',0,2.8]],{contact:.3,free:.72,chain:.72,sweep:[.15,.302],fade:.08,grip:0,tear:true,rend:[.13,.28,2.25],angle:.1})
 const ease=k=>{k=Math.max(0,Math.min(1,k));return k*k*(3-2*k)}
@@ -129,7 +128,7 @@ export function rift(land){
   // Swords stand in the ground where they fell, and pale lights go between the trees.
   for(let i=0;i<14;i++){const a=i*2.7,r=4+(i*3.7)%15;c.at(Math.sin(a)*r,Math.cos(a)*r,i).add(new THREE.BoxGeometry(.05,1.05,.02),'#8f9a9c',0,.45,0,[.25*Math.sin(i*3),0,.3*Math.cos(i*2)]);b.add(new THREE.CylinderGeometry(.022,.022,.22,6),'#2b2521',.3*Math.cos(i*2)*-.55,1.02,.25*Math.sin(i*3)*.55,[.25*Math.sin(i*3),0,.3*Math.cos(i*2)])}
   for(const [x,z] of [[-7,-7],[8,5],[0,-15]])b.lamps.push({p:new V(X+x,world.height(X+x,Z+z)+1.4,Z+z),color:'#9fc7bd',place:c.def.id})
-  c.use({dx:3,dz:-20,r:2.2,label:()=>'Kneel',when:()=>f().rift&&f().cursed2&&(f().riftUps||0)<3,act:async t=>{const n=f().riftUps||0,[what,cost]=[['Make it wider',3],['Raise it faster',4],['Let it take arrows',5]][n];if(await t.ask('',what+'.',[cost+' skill points','Stand up'])===0){if(state.points<cost)return t.say('','Not yet. You have '+state.points+'.');state.points-=cost;f().riftUps=n+1;fx.ring(new V(X+3,P.pos.y+.1,Z-20),'#ffffff',6,.8);changed();save()}}})
+  c.use({dx:3,dz:-20,r:2.2,label:()=>'Kneel',when:()=>f().rift&&(f().fourth||f().cursed2)&&(f().riftUps||0)<3,act:async t=>{const n=f().riftUps||0,[what,cost]=[['Make it wider',1],['Raise it faster',2],['Let it take arrows',3]][n];if(await t.ask('',what+'.',[cost+(cost===1?' skill point':' skill points'),'Stand up'])===0){if(state.points<cost)return t.say('','Not yet. You have '+state.points+'.');state.points-=cost;f().riftUps=n+1;fx.ring(new V(X+3,P.pos.y+.1,Z-20),'#ffffff',6,.8);changed();save()}}})
   let dead=[],foe=null,still=0,spoke=0
   const gone=e=>{const i=fight.enemies.indexOf(e);if(i>=0){e.remove();fight.enemies.splice(i,1)}}
   const walker=i=>{const a=i*2.1,e=fight.spawn('Hollow Guard',X+Math.sin(a)*(8+i),Z+Math.cos(a)*(8+i),{aware:false,danger:0});e.fake=true;e.way=a;e.fx.gone.value=.98;let seen=0
@@ -152,10 +151,10 @@ export function rift(land){
    e.patrol=function(dt){this.locomote(dt,{dir:this.dir,speed:0,run:0,sneak:0},Math.atan2(P.pos.x-this.pos.x,P.pos.z-this.pos.z),.3)};e.damage=b=>b.big?1.7:1.15
    e.choose=p=>{n++;if(n%3===0){e.play(move([[.7,'Sword_Idle',0,.7],[.5,'Sword_Regular_B',.14,.5]],{stance:.7,fade:.2}));const v=p.vel.clone().multiplyScalar(.5);land.foeTear(p.pos.x+v.x,p.pos.z+v.z,1.05);if(e.hp<8)fight.later(1.1,()=>{if(e.dead===undefined&&!P.dead)land.foeTear(P.pos.x,P.pos.z,.95)});return}e.begin(n%4===1&&e.pos.distanceTo(p.pos)>3.5?special.charge(1.05):undefined)};tempo(e,fight,{haste:1.1,strings:[2,3],tired:1.8});land.lastcut?.arm(e,{way:'kesa'})
    // He carried heads of his own. The rock takes those too.
-   e.onFall=()=>{foe=null;hud.boss(null);f().fourth=true;const at=fight.chest(P);fx.burst(at,{count:60,color:'#cdeec4',speed:2.4,fall:-1,life:1.4});land.point('',2);land.after(1.6,()=>{for(let i=0;i<3;i++)took('captain',hud);if(!f().rift)hud.toast('He carried three captains’ heads.');changed();save()});save()}
+   e.onFall=()=>{foe=null;hud.boss(null);f().fourth=true;const at=fight.chest(P);fx.burst(at,{count:60,color:'#cdeec4',speed:2.4,fall:-1,life:1.4});land.point('',2);land.after(1.6,()=>{if(!art()||artFull())return;let full=null;for(let i=0;i<3;i++)full=took({captain:true})||full;hud.toast('He carried three captains’ heads.');if(full)land.enough?.(full);changed();save()});save()}
    return e}
   c.tick(dt=>{
-   still=P.speed<.15&&!(P.dashing>0)?still+dt:0;const d=Math.hypot(P.pos.x-X,P.pos.z-Z),on=d<27&&!P.dead&&!(f().rift&&!f().cursed2)
+   still=P.speed<.15&&!(P.dashing>0)?still+dt:0;const d=Math.hypot(P.pos.x-X,P.pos.z-Z),on=d<27&&!P.dead
    if(!on){if(dead.length){for(const e of dead)gone(e);dead=[]}if(foe){gone(foe);foe=null;hud.boss(null)}return}
    if(!dead.length)for(let i=0;i<8;i++)walker(i)
    if(foe){const far=foe.pos.distanceTo(P.pos);if(!foe.aware&&far<(foe.rank.boss?10:6.5)){foe.aware=true;foe.wait=1.6;if(foe.rank.boss)hud.boss(foe);else hud.toast(teach[foe.teach].word)}

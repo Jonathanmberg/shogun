@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import {dress} from './people.js'
 import {models as trees,material as treeMaterial} from './nature.js'
-import {knows,chain} from './letters.js'
+import {PLACES,points} from './points.js'
 import {ranks,kind} from './enemy.js'
 import {move} from './fighter.js'
 import {state,save,note,give,take,count,befriend,has,changed,trust,now,tier,learn,FIRST} from './state.js'
@@ -10,7 +10,7 @@ import {magics,items,skills,skillOf,armors,swords} from './data.js'
 import {buildVillage,villageStages} from './vkit.js'
 import {village as plan} from './villages.js'
 import {HELD} from './missions.js'
-import {landAt} from './territories.js'
+import {landAt,ISLES} from './territories.js'
 import {voiced} from './voice.js'
 const pick=a=>a[Math.floor(Math.random()*a.length)],PI=Math.PI
 // Village talk changes with trust and with what you have done.
@@ -25,7 +25,6 @@ const fresh=(q,...pools)=>{pools=pools.filter(a=>a?.length);const all=pools.flat
 // Only lines that have a recorded voice are said (voice.js); a villager with none says nothing and shows no prompt.
 export const chat=(...own0)=>{const f=async(t,q)=>{const v=x=>(x||[]).filter(l=>voiced(l,q.name)),own=v(own0),town=v(small[trust(q.village)]);if(!own.length&&!town.length)return;const a=own.length&&Math.random()<.65?fresh(q,own,town):fresh(q,town,own);await t.say(q.name,a)};f.lines=[...own0,...Object.values(small).flat()];return f}
 const guardRoute=[[-9,0],[9,0],[0,9]]
-import {ladyKnown} from './strength.js'
 import {name as keyName} from './keys.js'
 const bowed=move([[900,'Fixing_Kneeling',.4,.41]],{stay:true,grip:0,fade:.35})
 export function places(land){
@@ -34,11 +33,11 @@ export function places(land){
  const home=(c,s,label='Sleep here')=>s&&c.use({x:s.x,z:s.z,r:2.2,label:()=>label,act:()=>land.rest()})
  const door=(c,s,lines)=>s&&c.use({x:s.door[0],z:s.door[1],r:1.3,label:()=>'Knock',when:()=>state.clock>.8||state.clock<.25,act:async t=>{await t.say('',fresh(null,lines||['Someone inside puts out the lamp.','A child asks who it is. Nobody answers.','The door opens the width of one eye, then closes.']))}})
  const dock=(c,dx,dz,here)=>async t=>{
-  // Land by land, and only where a harbor is free (Jonathan, 2026-12-22), like the man with the horse; then the islands you have heard of.
+  // Land by land, and only where a harbor is free (Jonathan, 2026-12-22), like the man with the horse; then every island that is on your map.
   const ports=['Sazanami Harbor','Kiyomi Harbor','Tsukimi Islands','Enoshima Island'].filter(n=>land.riders.open(n)),list=ports.map(n=>[n,S(n)])
-  if(state.flags.boats)list.push(...['Blind Reef','Red Basin','White Bell','Split Lantern','Briar Isle','Puppet Isle'].filter(n=>n==='Blind Reef'?chain()?.stage==='reef'||state.flags.reefDead||state.magics.includes('Darkness'):knows(Object.keys(magics).find(m=>magics[m].site===n))).map(n=>[n,S(n)]))
+  {const on=points(land),all=state.flags.boats;for(const m in PLACES)if(m!=='Death'){const n=PLACES[m][0];if(all||state.found.includes(n)||on.some(p=>p.id==='place:'+m))list.push([n,S(n)])}
+   for(const k in ISLES){const n=ISLES[k][0];if(S(n)&&(state.found.includes(n)||on.some(p=>p.id===k)))list.push([n,S(n)])}}
   if(state.flags.moonwell)list.push(['Moonwell Grotto',S('Moonwell Grotto')]);if(state.flags.skiff)list.push(['Empty Graves',S('Empty Graves')])
-  for(const [k,n] of [['witch','The Island of Seven Flames'],['spring','The Black Water']])if(k==='witch'?ladyKnown():knows(k)||state.found.includes(n))list.push([n,S(n)])
   const open=list.filter(l=>l[0]!==here&&Math.hypot(l[1].x-land.player.pos.x,l[1].y-land.player.pos.z)>45&&(!l[2]||l[2]())),free=trust('Sazanami Harbor')==='Sheltered';if(!open.length){land.hud.toast('Nowhere to go from here yet.');return}const i=await t.ask(here?'Ferryman':'',here?'Where to? '+(free?'No charge for you.':'Four coins. I do not ask and you do not tell.'):'The boat is still tied where you left it.',[...open.map(l=>ports.includes(l[0])?landAt(l[1].x,l[1].y).name+' · '+l[0]:l[0]),'Stay'])
   if(i>=open.length)return;if(here&&!free){if(state.coins<4&&take('Sake')){await t.say('Ferryman','Sake. That also floats.')}else if(state.coins<4){await t.say('Ferryman','Four. I can count too.');return}else state.coins-=4}
   const s=open[i][1],p=land.landing(s);await land.sail(open[i][0],p[0],p[1])
@@ -82,7 +81,7 @@ export function places(land){
    if(!state.flags.metTetsu){state.flags.metTetsu=true;await t.say(q.name,'So you are the one they want dead.');note('Aoba Village','The house by the edge of the village is mine while I need it.');befriend('Aoba Village')}
    const i=await t.ask(q.name,'I can keep an edge on that. What else?',['Trade','Ask about the cold anvil','Ask about the broken mold','Leave'])
    if(i===0)await land.shop('Aoba Village',['Whetstone','Linen Bandage','Star Iron','Lacquer Plate'],q.name)
-   if(i===1){await t.say(q.name,'Above Tensui Cave. My master climbed it once with a sword and came down with something else. It looked like the same sword.');await t.say(q.name,'Bring cold metal. If it is magic you want, that is not a smith’s work. There is a rock on the island in the lake.');state.flags.anvilHint=true;note('The Cold Anvil','An anvil on the summit above Tensui Cave. Star Iron makes a sword cut deeper. A Lacquer Plate lets armor take one more wound. Magic is tied at the black rock on Mizu island, in the middle of the lake.');if(!state.flags['paper:rock']){await t.say(q.name,'My master went to that rock. He left this for me. I never went. Take it.');await land.paper?.('rock')}}
+   if(i===1){await t.say(q.name,'Above Tensui Cave. My master climbed it once with a sword and came down with something else. It looked like the same sword.');await t.say(q.name,'Bring cold metal. If it is magic you want, that is not a smith’s work. There is a rock on the island in the lake.');state.flags.anvilHint=true;note('The Cold Anvil','An anvil on the summit above Tensui Cave. Star Iron makes a sword cut deeper. A Lacquer Plate lets armor take one more wound. Magic comes from the black rock in the middle of the lake.')}
    if(i===2){
     if(!state.flags['lead:Onikiri'])return t.say(q.name,'It was for a bell. Do not ask about the bell.')
     if(state.flags.oni1)return t.say(q.name,'Tensui Cave. My master’s apprentice was a slow walker. It cannot be far in.')
@@ -172,13 +171,10 @@ export function places(land){
   const s=c.spot(6,5,2.7,17);if(s){c.b.house({w:6,d:5,ruin:1,lit:false});c.use({x:s.x,z:s.z,r:2.4,label:()=>'Turn over the nameplates',when:()=>!state.flags.boats,act:async t=>{await t.say('','Six boards, six names, worn smooth where a thumb goes. On the back of each is a bearing cut with a knife.');state.flags.boats=true;note('Six bearings','Six boats that never came back. A ferryman can read the bearings, once I know which one I am looking for.');t.toast('The ferrymen can take you to the islands you have heard of.')}})}
   c.at(0,1).bell(3.4,'#4f5a58')
   land.trials.Yard(c);land.trials.Death(c)
-  // Once the letter has sent you back, nobody is in the yard until the bell rings.
-  if(chain()?.stage!=='toll')c.yard=c.group('hollow',[['Hollow Guard',8,9],['Hollow Guard',-9,7],['Hollow Guard',-6,-10],['Hollow Guard',11,-7]],{again:0,aware:false}) // back every time you come back
-  // Their captain. While Death magic still wants his jaw he always comes, also right after the trial; otherwise now and then.
-  const wants=()=>!chain()&&state.magics.includes('Death')&&!count('Loose Jaw')&&![...Object.values(state.onSword),...Object.values(state.onArmor)].includes('Death')
-  let cap=null,due=9;const rise=(o={})=>{cap=c.group('hollow captain',[['Hollow Captain',-3,-5]],{again:.7,...o});return cap}
-  if(wants())rise({again:0});else if(!chain()&&(tier('Execution')>=2||state.sins>1))rise()
-  c.tick(dt=>{if(!wants()||c.running||cap&&!cap.done||land.busy||land.reading||land.quiet)return;if((due-=dt)>0)return;due=9;const e=rise({again:0})?.members[0];if(e){e.emerge?.();e.aware=true;land.fight.shake=.06;land.glance?.(e.pos,1.4)}})
+  // Once their tags hang on the armor, nobody is in the yard until the bell rings.
+  const F=state.flags;if(!F['thing:Death']||F['place:Death'])c.yard=c.group('hollow',[['Hollow Guard',8,9],['Hollow Guard',-9,7],['Hollow Guard',-6,-10],['Hollow Guard',11,-7]],{again:0,aware:false}) // back every time you come back
+  // Their captain, now and then, once the bell is quiet.
+  if(F['place:Death']&&(tier('Execution')>=2||state.sins>1))c.group('hollow captain',[['Hollow Captain',-3,-5]],{again:.7})
  })
  site('Shogun’s Temple',c=>{
   // The fortress itself is fortress.js; its gate stands at dz 22.
@@ -211,12 +207,6 @@ export function places(land){
   c.onLeave=()=>{for(const e of c.drowned||[])if(fight.enemies.includes(e)){e.remove();fight.enemies.splice(fight.enemies.indexOf(e),1)}}
   c.pickup('marsh cord','Untie the cord',{dx:13,dz:18},()=>{give('Binding Cord');land.hud.float('Binding Cord')})
  })
- site('Mizu Shrine',c=>{
-  c.at(0,9).torii(3.8,4);if(!(land.map.road(c.X,c.Z)>.3&&c.spot(5.9,4.9,-PI/2,2.5,0)))c.at(0,0);c.b.house({w:5,d:4,wall:'#93392e',door:2});for(const x of [-4,4])for(const z of [3,7])c.at(x,z).stoneLamp();c.reserve(0,0,5)
-  c.person({name:'the shrine keeper',look:dress('woman',0,{robe:'#e6e0d2',accent:'#93392e'}),dx:3,dz:4.6,yaw:0,work:'Farm_Watering',talk:async(t,q)=>{if(!state.flags.isamu1&&!state.flags['sin:Wrath']){await t.say(q.name,'The man with the broken horn. Every month he buys thirty-one prayer strips and pays for thirty-two.');await t.say(q.name,'I asked who the last one was for. He said, for himself.');state.flags.isamu1=true;note('Thirty-one names','Isamu keeps the graves at the old field hospital, south of the road between the Bamboo Grove and River Outpost.');return t.say(q.name,'The old field hospital. South of the road, between the bamboo and the outpost. He will know you are there. He always knows who is at the gate.')}
-   await t.say(q.name,'The dead do not hate you. They only have nothing else to do.');await land.shop('Mizu Shrine',['Prayer Tag','Binding Cord','Rice Ball'],q.name)}})
-  c.use({dx:0,dz:.4,r:2,label:()=>'Pray',act:async()=>land.rest('You kneel until your knees hurt, then a while longer.')})
- })
  site('Snowfield Pass',c=>{c.at(-5,3).cairn();c.at(6,-5).cairn();c.at(0,9).shed(3,2.5,2,'#8d8f8c');land.stories.snow(c);c.group('masks',[['Masked',-11,-8],['Masked',-9,-10],['Masked',-13,-10],['Mourner',-15,-4]],{again:3})})
  site('Kanzan Range',c=>{c.at(0,-8).torii(3,3.2);c.at(5,4).cairn();c.group('kanzan',[['Puppet',-6,-4],['Recruit',7,-7]],{again:3})})
  site('Tensui Cave',c=>{
@@ -242,8 +232,8 @@ export function places(land){
  view('Kurohama Cairn','Black sand, black water. Far to the south an island with a red gate.',0,'Bitter Root')
  site('Hermit’s Ledge',c=>{c.at(0,-3).house({w:4,d:3.4,roof:'#7a6b48'});c.at(3,2).cairn();c.person({name:'the hermit',look:dress('old',0,{robe:'#5f5a50'}),dx:1.5,dz:1.5,work:'Sitting_Idle_Loop',yaw:.6,talk:async(t,q)=>{
   await t.say(q.name,'People climb up here to ask how to win.');const left=skills.filter(s=>s.kind==='sealed'&&!has(s.name)),s=left.find(s=>has(s.needs))||left[0]
-  if(s)await t.say(q.name,'One thing cannot be practiced. '+s.name+'. Learn everything else '+s.branch.toLowerCase()+' has to teach, carry '+s.magic+' with you, and go back to '+s.site+'.');if(!state.flags.hermit){state.flags.hermit=true;note('Sealed skills','Each branch ends in a skill that cannot be bought. Learn the fifth tier, own the right magic and finish the ritual where that magic was found.');land.point('The hermit pours you tea made of snow.')}}})})
- land.add('roadside shrine',1385,575,8,c=>{c.at(0,0).statue();c.at(2,1).stoneLamp()})
+  if(s)await t.say(q.name,'One thing cannot be practiced. '+s.name+'. Learn everything else '+s.branch.toLowerCase()+' has to teach, and go back to '+s.site+'.');if(!state.flags.hermit){state.flags.hermit=true;note('Sealed skills','Each branch ends in a skill that cannot be bought. Learn the fifth tier, then go back to the old place it belongs to.');land.point('The hermit pours you tea made of snow.')}}})})
+ land.add('roadside shrine',1031,445,8,c=>{c.at(0,0).statue();c.at(2,1).stoneLamp()})
 }
 // The Cold Anvil hardens steel. Magic is tied at the black rock.
 async function forge(t,land){

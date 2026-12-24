@@ -154,7 +154,7 @@ export class Fighter{
    if(!c[name].full){this.act[name+'high'].weight=1;this.act[name+'high'].time=a.time}
   }else{
    const set=(name,w,t,high=1)=>{const l=this.act[name+'low'],h=this.act[name+'high'];l.weight=w;h.weight=w*high;l.time=h.time=t%c[name].length}
-   const cycle=k=>c[k].speed*c[k].length*this.size
+   const cycle=k=>c[k].speed*c[k].length*this.size*(this.long_||1)
    const stride=THREE.MathUtils.lerp(THREE.MathUtils.lerp(cycle('Walk_Loop'),cycle('Jog_Fwd_Loop'),r),cycle('Crouch_Fwd_Loop'),s)
    if(mv<.01)this.phase=.12
    else this.phase=(this.phase+this.speed/(stride*Math.max(.45,mv))*dt*(this.backward?-1:1)+1)%1
@@ -171,7 +171,7 @@ export class Fighter{
   this.mixer.update(0);if(clean)for(const k in this.bone){const b=this.bone[k],c=clean.get(b);if(c){c.q.copy(b.quaternion);c.p.copy(b.position)}else clean.set(b,{q:b.quaternion.clone(),p:b.position.clone()})}
   // Moves made of pictures (schools.js, techniques.js) are blended at the very end, whole picture with whole picture: a bend on top of a bend throws him about.
   let old=0;const late=!!(this.school||this.move?.keys);if(this.fade>0){this.fade-=dt;old=smooth(this.fade/this.fadeTime);if(!late)this.melt(old)}
-  this.root.position.copy(this.pos);this.root.position.y+=(this.lift||0)-(this.move?.rend?.05*this.size*this.rending():0);const K=this.move?.keys?this.keySpec():null;this.root.rotation.set(0,this.yaw+(this.spin||0)+(K?.spin||0)+(!this.move&&this.twirl_||0),0)
+  this.root.position.copy(this.pos);this.root.position.y+=(this.lift||0)+this.hopping()-(this.move?.rend?.05*this.size*this.rending():0);const K=this.move?.keys?this.keySpec():null;this.root.rotation.set(0,this.yaw+(this.spin||0)+(K?.spin||0)+(!this.move&&this.twirl_||0),0)
   this.root.rotateX(this.lean*.42+(this.move?0:.035*mv))
   this.bent?.(this.root)
   this.root.updateMatrixWorld(true)
@@ -193,7 +193,7 @@ export class Fighter{
    this.turned=wrap((this.spin||0)+(K?.spin||0)+(!this.move&&this.twirl_||0));if(this.turnBack){const m=TURN*dt;this.turnBack=Math.abs(this.turnBack)<=m?0:this.turnBack-Math.sign(this.turnBack)*m;if(Math.abs(this.turnBack)>.004){r.quaternion.premultiply(new Q().setFromAxisAngle(UP,this.turnBack));on=true}}
    if(on)r.updateMatrixWorld(true)}
   // With a school (schools.js) a hand that is wanted somewhere else lets go of the handle.
-  const wantGrip=this.school?(this.move?this.move.grip*(1-(K?K.free??(K.left?1:0):0)):g*(1-(this.free_||0))):this.move?this.move.grip:Math.max(up,g*(1-this.run*.6))
+  const wantGrip=this.school||this.move?.exact?(this.move?this.move.grip*(1-(K?K.free??(K.left?1:0):0)):g*(1-(this.free_||0))):this.move?this.move.grip:Math.max(up,g*(1-this.run*.6))
   this.hold+=(wantGrip-this.hold)*follow(.05,dt)
   if(this.drawn&&this.hold>.02&&!this.second)this.grip(this.hold)
   this.after?.()
@@ -230,7 +230,7 @@ export class Fighter{
  // and blockedFor tells whoever steers him to pick another way (village life, patrols).
  jam(w,dt){
   if(this.move||this.constructor.name==='Player'){this.blockedFor=0;return}
-  const got=Math.hypot(this.pos.x-this.sure.x,this.pos.z-this.sure.z)/dt,want=this.intent||0
+  const got=Math.hypot(this.pos.x-this.sure.x,this.pos.z-this.sure.z)/Math.max(dt,1e-4),want=this.intent||0
   if(want>.3&&got<Math.min(.35,want*.3))this.blockedFor=(this.blockedFor||0)+dt;else if(got>.3||want<.1)this.blockedFor=0
   if(this.blockedFor>.15){
    // Free again if a small step would bring him forward (between two rocks it only pushes him about), unless it is somebody else who stands there (against_, fight.js).
@@ -240,7 +240,7 @@ export class Fighter{
    this.speed=Math.min(this.speed,got)
   }
  }
- animate(dt,wind,time){this.settle(dt);this.fx.uFloor.value=this.pos.y;this.fx.uTime.value=time;this.pose(dt);this.sweep(dt);this.drape(dt,wind,time);this.trail.update(dt)}
+ animate(dt,wind,time){this.settle(dt);this.fx.uFloor.value=this.pos.y-(this.laid||0);this.fx.uTime.value=time;this.pose(dt);this.sweep(dt);this.drape(dt,wind,time);this.trail.update(dt)}
  // Change clothes without losing position or animation.
  redress(look){
   this.scene.remove(...this.props,...this.cloths.map(c=>c.mesh));for(const c of this.cloths)c.geometry.dispose();for(const c of this.coats)c.parent.remove(c)
@@ -340,9 +340,9 @@ export class Fighter{
   if(this.weapon==='knives'){steel.scale.setScalar(.36);steel.position.z=.06;held.scale.y=.5;disk.visible=false;sheath.visible=false}
   if(this.weapon==='none'){sheath.visible=false;sword.scale.setScalar(.0001)}
   if(look.bare){this.hat.visible=false}
-  sword.add(steel,held,disk)
+  sword.add(steel,held,disk);this.blades=[steel]
   // A second face across the blade, so its color shows from every side.
-  if(!lite&&this.weapon==='katana'){const g=new THREE.PlaneGeometry(1,.03,12,1).rotateX(-Math.PI/2).rotateY(-Math.PI/2),q=g.attributes.position;for(let i=0;i<q.count;i++){const a=q.getZ(i)+.5;q.setXYZ(i,q.getX(i)*(a>.95?.2:1),.045*a*a,.14+a*.78)}sword.add(new THREE.Mesh(g,steel.material))}
+  if(!lite&&this.weapon==='katana'){const g=new THREE.PlaneGeometry(1,.03,12,1).rotateX(-Math.PI/2).rotateY(-Math.PI/2),q=g.attributes.position;for(let i=0;i<q.count;i++){const a=q.getZ(i)+.5;q.setXYZ(i,q.getX(i)*(a>.95?.2:1),.045*a*a,.14+a*.78)}const m=new THREE.Mesh(g,steel.material);sword.add(m);this.blades.push(m)}
   this.extra?.(prop,glyphs,std,look);sword.traverse(o=>o.castShadow=true);prop('handR',sword,[-.085,-.03,0])
   this.drawn=false;this.draw(false)
  }
@@ -360,6 +360,8 @@ export class Fighter{
   const b=this.bone[name],parent=b.parent.getWorldQuaternion(new Q()),turn=new Q().setFromAxisAngle(UP,a)
   b.quaternion.premultiply(parent.clone().invert().multiply(turn).multiply(parent));b.updateMatrixWorld(true)
  }
+ // A move that leaves the ground: [from, to, how high].
+ hopping(){const h=this.move?.hop;if(!h||!(this.t>h[0])||this.t>=h[1])return 0;const u=(this.t-h[0])/(h[1]-h[0]);return h[2]*4*u*(1-u)}
  // Two-bone reach for the left hand, so cuts and guard use both hands on the handle.
  grip(w){
   const B=this.bone,q=new Q(),S=new V(),E=new V(),H=new V(),T=new V()
@@ -447,7 +449,8 @@ export class Fighter{
   const cap=(a,b,r,sided)=>[...a,...b,r*this.size,sided],legs=[],arms=[]
   for(const s of 'LR'){
    const hip=B('thigh'+s),knee=B('shin'+s),foot=B('foot'+s),toe=B('toe'+s)
-   legs.push(cap(hip,knee,.1,true),cap(knee,foot,.075,true),cap(foot,toe,.06))
+   // A leg that kicks comes out where the robe opens. Pushed along by the leg, the cloth only hid it.
+   if((this.bareLeg||this.move?.bare)!==s)legs.push(cap(hip,knee,.1,true),cap(knee,foot,.075,true),cap(foot,toe,.06))
    arms.push([cap(B('upper_arm'+s),B('forearm'+s),.062),cap(B('forearm'+s),B('hand'+s),.05)])
   }
   const torso=cap(B('hips'),B('spine003'),.15),chest=cap(B('spine003'),B('neck'),.145)

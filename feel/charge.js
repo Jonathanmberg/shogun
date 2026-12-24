@@ -1,6 +1,8 @@
 // Q is paid for with lives (Jonathan, 2026-12-23: "it needs to be charged by killing people, then you can press q. its too often now").
 // Every man you kill lights a stroke under your health. When they are all lit, Q works once, and the strokes go out again.
-// Nothing else fills it: no hits, no blocks, no dodges. Nothing empties it either: not time, not death, not leaving the game.
+// Against a Sin, a samurai or anybody else worth a duel there is nobody to kill, so there every cut that lands lights one: eight of them fill it
+// (Jonathan, 2026-12-24, after playing it through: "it needs to be some stuff where you get it after 8 successful hits or so"; fight.js wound, fair.js hits).
+// Nothing else fills it: no blocks, no dodges. Nothing empties it either: not time, not death, not leaving the game.
 import {state,has} from './state.js'
 import {stanceMul} from './stances.js'
 import {name as keyName} from './keys.js'
@@ -17,7 +19,7 @@ export const full=()=>charge()>=need()-1e-6
 export const spend=()=>{state.charge=has('No Witnesses')?CHARGE.left:0}
 export const worth=e=>e.rank.boss||e.worn_!==undefined||e.rival||e.sworn_?CHARGE.strong:e.rank.captain?CHARGE.captain:1
 export const paid=n=>{state.charge=Math.min(need(),(state.charge||0)+n)}
-// ---- under your health: one stroke for every life ----
+// ---- under your health: one stroke for every life, or for every cut that landed in a duel ----
 let was=''
 export function drawCharge(el,streak,near){
  const n=need(),on=Math.floor(charge()+1e-6),all=on>=n,q=keyName('finish'),k=q+'|'+n+'|'+on+'|'+(streak>2?streak:'')+'|'+(!on&&!near)

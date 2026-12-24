@@ -36,6 +36,8 @@ export const lensSide={value:new THREE.Vector3(0,0,0)}
 // How much daylight there is, 0 at night to 1 at noon (cam.js sets it from the clock). By night the light pool around the
 // player is the mood: the land drops to a third beyond 13 m. By day it stays readable to the horizon, with a gentle falloff.
 export const day={value:0}
+// How white the land is in a snowstorm (storm.js): snow on the ground, on the trees and on the stones.
+export const pale={value:0}
 // The land itself (ground, walls, trees) carries further into the dark than the grass does: eerie, not black (Jonathan, 2026-12-21).
 export const poolLand=`float lamp(vec2 p,vec2 h){float r=mix(21.,46.,day);return mix(.62,.72,day)+mix(.72,.5,day)*smoothstep(r,1.5,distance(p,h));}`
 // Shade on the land is dark grey, never black paper: by day a shadowed wall still carries faint letters (the max() after lamp()).
@@ -45,10 +47,11 @@ export const pool=`float lamp(vec2 p,vec2 h){float r=mix(13.,46.,day);return mix
 // cell: letter width and height in meters. space: 'uv' (meters) or 'rest' (undeformed position).
 // land: ground, plants and buildings. They stay gray and quiet so that people stand out.
 // line: how strongly the outline is drawn. gap: above .5 the surface itself glows behind its letters.
+// page: a sheet with dark writing on it, this bright (page_ in the fragment, which may change it. 0: letters are what carries the light, as everywhere else).
 // whole: the same surface without the holes near the lens (clear, hill). A surface that can have holes hides nothing from the graphics chip, so every
 // wall behind a wall is worked out too. thrift.js gives everything that is not near the lens the whole one: the same picture for less.
 export function glyphs(material,options){
- const {cell,space='uv',gap=.22,clear=false,leafy=false,hill=false,land=false,grey=0,line=land?.5:1,exact=false,vertexHead='',vertex='',fragmentHead='',fragment='',uniforms={},whole=false}=options
+ const {cell,space='uv',gap=.22,clear=false,leafy=false,hill=false,land=false,grey=0,page=0,line=land?.5:1,exact=false,vertexHead='',vertex='',fragmentHead='',fragment='',uniforms={},whole=false}=options
  const alive='gone' in uniforms||'cut' in uniforms||'wcut' in uniforms||'veil' in uniforms,near=(clear||hill)&&!whole
  material.holes=alive||near||/\bdiscard\b/.test(fragment)
  if(near&&!alive&&material.isMeshStandardMaterial&&!material.transparent&&!/\bdiscard\b/.test(fragment)){material.reach=leafy?[9,5]:clear?[8.5,1.8]:[0,2.8];material.twin=()=>material.whole||(material.whole=glyphs(Object.assign(material.clone(),{userData:material.userData,holed:material}),{...options,whole:true}))}
@@ -85,6 +88,7 @@ export function glyphs(material,options){
      float dith=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
      // A hillside between the lens and the player: thinned out around the line, above the feet, so the player always shows.
      if(t>0.&&t<.92&&vWorld.y>hero.y+.3&&near<mix(2.4,1.2,t)*(.75+.4*dith))discard;}`:''}
+    ${page?`float page_=${page.toFixed(3)};`:''}
     ${fragment}
     ${land?'outgoingLight=mix(vec3(dot(outgoingLight,vec3(.3,.59,.11))),outgoingLight,.62)*lamp(vWorld.xz,hero.xz);outgoingLight=max(outgoingLight,vec3('+(leafy?'.062,.07,.068':'.05,.055,.06')+')+.05*day);':''}
     ${grey?`// Walls and stones are grey, not holes in the dark: their own colour, washed out, lit from one side.
@@ -103,13 +107,13 @@ export function glyphs(material,options){
     vec3 hue=outgoingLight/max(top,.0001);
     ${land||gap>=.5?'':'if(hash(id+53.)<.09+.16*smoothstep(.75,.3,seen))ink*=.06;'}
     float light=${land?'min(.85,.05+top*.95)':`min(${material.transparent?'1.':'1.3'},.24+1.4*pow(max(top,0.),.62))`}*(.8+.4*hash(id+3.));
-    outgoingLight=hue*light*${gap>=1?'1.':`mix(${paper.toFixed(3)},1.,ink)`};
+    outgoingLight=hue*light*${page?`mix(page_,page_*.12,ink)`:gap>=1?'1.':`mix(${paper.toFixed(3)},1.,ink)`};
     outgoingLight=mix(outgoingLight,vec3(1.,.07,.04)*(.9+2.2*ink),hunt);
     outgoingLight=mix(outgoingLight,vec3(1.)*(.2+ink),flash);
     outgoingLight=mix(outgoingLight,pow(max(solid,0.),vec3(.8))*3.2,bare);
     #include <opaque_fragment>
     ${material.transparent?'':`gl_FragColor.a=${line.toFixed(2)};`}`)
  }
- material.customProgramCacheKey=()=>[space,gap,clear,hill,land,grey,line,vertex,fragment,material.transparent,leafy,whole,alive].join('|')
+ material.customProgramCacheKey=()=>[space,gap,page,clear,hill,land,grey,line,vertex,fragment,material.transparent,leafy,whole,alive].join('|')
  return material
 }

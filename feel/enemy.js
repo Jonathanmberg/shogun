@@ -5,6 +5,7 @@ import {has,armorHas} from './state.js'
 import {ARMY} from './army.js'
 import {perceive,spot,beat,join,gate,calm,lose,search} from './awareness.js'
 import {EARLY,ease} from './early.js'
+import {FAIR} from './fair.js'
 const V=THREE.Vector3
 const common={rim:'#8d8676',steel:'#d7dde0',trail:'#ff8c70',lite:true}
 // One blow: clip segments, when it lands and who it reaches.
@@ -68,7 +69,7 @@ const longOpen=move([[.3,'Hit_Chest',0,.33],[1.35,'Crouch_Idle_Loop',0,1.35]],{g
 const reel=move([[.3,'Hit_Chest',0,.33],[.85,'Idle_No_Loop',.1,.95]],{grip:0,fade:.05,open:true,reel:true})
 export const blind=move([[.3,'Hit_Head',0,.3],[1.7,'Idle_No_Loop',0,1.7]],{grip:0,fade:.06,open:true})
 const fall=move([[1.35,'Death01',.15,2.39]],{stay:true,grip:0,fade:.08})
-const thrown=move([[.7,'Hit_Knockback',.03,.83]],{stay:true,grip:0,fade:.05})
+export const thrown=move([[.7,'Hit_Knockback',.03,.83]],{stay:true,grip:0,fade:.05})
 export const pinned=move([[9,'Hit_Chest',.2,.24]],{stay:true,grip:0,fade:.05})
 const rise=move([[1.5,'LayToIdle',0,1.53]],{grip:0,fade:.01})
 
@@ -125,6 +126,8 @@ export class Enemy extends Fighter{
   let k=1;if(has('Between Blows'))k*=this.beat?1.29:1.12;if(has('Still Point'))k*=1.15;if(armorHas('Fear'))k*=1.15;if(this.slowed)k*=1.2
   // The first hours are slower (early.js).
   k*=1+EARLY.slow*ease(this)
+  // Whoever is fought like a duel gives you more time to see it coming (fair.js).
+  if(this.eager)k*=FAIR.slow
   this.rate=(this.haste||1)/k
  }
  // A string goes on whether its last blow was blocked or missed.

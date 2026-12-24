@@ -11,19 +11,19 @@ const V=THREE.Vector3,rnd=(a,b)=>a+(b-a)*Math.random()
 
 // How many takes of each sound are in sfx/. One take: name.mp3. More: name_1.mp3, name_2.mp3 ...
 const TAKES={sharingan:1,rattle_bell:1,amb_army:1,amb_battle:1,amb_camp:1,amb_fire:1,amb_forest:1,amb_massacre:1,amb_night:1,amb_plains:1,amb_rain:1,amb_river:1,amb_temple:1,amb_village:1,amb_water:1,amb_wind:1,
- appear:1,thunder:1,player_death:1,armor_blood:1,armor_curse:1,armor_darkness:1,armor_death:1,armor_fear:1,armor_hit:3,armor_possession:1,armor_torment:1,bandage:1,beam_collapse:2,behead:2,bell:1,
+ appear:1,thunder:1,player_death:1,armor_blood:1,armor_curse:1,armor_darkness:1,armor_death:1,armor_fear:1,armor_hit:3,armor_possession:1,armor_torment:1,bandage:1,paper_burn:1,beam_collapse:2,behead:2,bell:1,
  block_perfect:2,blood:3,body_fall:3,boss_charge:1,boss_heaven:1,boss_land:1,boss_leap:1,boss_quake:1,boss_rain:1,boss_ring:1,boss_wave:1,clash:4,coins:1,crouch:2,crowd_scream:2,crying:2,cut:4,
  cut_deep:3,dash:3,deflect:3,door_slam:2,execution:2,flee:2,knife:2,offering:1,paddle:3,power_blood:1,power_curse:1,power_darkness:1,power_death:1,power_fear:1,power_possession:1,power_torment:1,
  punch:3,rift_close:1,rift_cut:1,rift_drag:1,rift_hum:1,rift_open:2,rite_blood:1,rite_curse:1,rite_darkness:1,rite_death:1,rite_fear:1,rite_possession:1,rite_torment:1,rite_win:1,scream_m:3,scream_f:1,dying:3,flee_scream:4,fear_scream:2,fear_breath:1,crack:1,jp_sting:1,grunt:5,jump:1,skill:1,
  slam:2,soot_hum:1,stab_in:3,stab_out:2,step_dirt:6,step_grass:6,step_snow:6,step_stone:6,step_water:6,step_wood:6,stones_light:1,swing_heavy:3,swing_light:4,sword_draw:2,sword_drop:2,
- sword_sheathe:2,tear_gather:1,thrust:3,ui_close:1,ui_open:1,vanish:1,wade:1,waypoint:1,white_magic:1}
+ sword_sheathe:2,swish:4,tear_gather:1,thump:4,wood:5,thrust:3,ui_close:1,ui_open:1,vanish:1,wade:1,waypoint:1,white_magic:1}
 // The mix. Files are already evened out; this is how loud each one should sit against the others.
 // Dec 2026 (Jonathan: too many, too loud): grunts and jump about -9 dB, dying and screams about -8 dB, clash and deflect -6 dB, perfect parry ring a little lower.
 const MIX={thunder:1,scream_m:.24,scream_f:.24,dying:.22,flee_scream:.24,fear_scream:.22,fear_breath:.18,crack:.75,jp_sting:.5,grunt:.16,jump:.14,player_death:.9,swing_light:.45,swing_heavy:.55,thrust:.45,clash:.4,block_perfect:.55,deflect:.3,armor_hit:.7,sword_draw:.35,sword_sheathe:.3,sword_drop:.45,
  cut:.75,cut_deep:.85,stab_in:.8,stab_out:.6,execution:.95,behead:.95,body_fall:.6,blood:.45,punch:.8,slam:.85,knife:.5,flee:.5,
  step_stone:.32,step_dirt:.3,step_grass:.3,step_wood:.34,step_snow:.3,step_water:.4,wade:.4,dash:.5,crouch:.25,paddle:.45,
  scream:.22,crowd_scream:.3,crying:.5,door_slam:.5,ui_open:.3,ui_close:.3,bandage:.45,skill:.5,coins:.4,waypoint:.35,sharingan:2.1,rattle_bell:.8,bell:.45,beam_collapse:.6,
- amb_fire:1.8,rite_blood:1.5,rite_possession:1.5,rift_cut:.7,rift_drag:.7,rift_close:.8,rift_open:.95,rite_win:.8,offering:.6,stones_light:.6,white_magic:.85,vanish:.55,appear:.55}
+ amb_fire:1.8,paper_burn:.7,rite_blood:1.5,rite_possession:1.5,rift_cut:.7,rift_drag:.7,rift_close:.8,rift_open:.95,rite_win:.8,offering:.6,stones_light:.6,white_magic:.85,vanish:.55,appear:.55,wood:1.25,thump:.85,swish:.34}
 const MAXD=46
 
 let ac=null,bus=null,master=null,duckG=null,world=null,own=null,quiet=false,on=localStorage.getItem('sfx.mute')!=='1',volume=+(localStorage.getItem('sfx.volume')??.8)
@@ -31,6 +31,8 @@ const buffers={},lastTake={},recent={},loops=new Map()
 const ear=new V(),right=new V(1,0,0)
 export const log=[]      // For tests: the last sounds played, newest last.
 
+// The sound card's own graph, for a voice that has a place (voice.js).
+export const audio=()=>on?ac:null
 function context(){
  if(ac)return ac
  ac=new AudioContext();master=ac.createGain();bus=ac.createGain();bus.connect(master);master.connect(ac.destination);master.gain.value=on?volume:0
@@ -56,8 +58,12 @@ const silenced=()=>!on||globalThis.gameMute===true||localStorage.getItem('game.m
 let speaking=()=>false;import('./voice.js').then(m=>{if(typeof m.speaking==='function')speaking=m.speaking}).catch(()=>{})
 const HUSH=new Set(['grunt','jump','dying','flee_scream','fear_scream','fear_breath','scream_m','scream_f','crowd_scream'])
 // Steel on steel: at most one every 0.18 s. o.layer marks the second layer of the same blow; o.force lets a perfect parry through.
-const STEEL=new Set(['clash','deflect','block_perfect']);let steelAt=-9,steelReal=-9,gruntAt=-9,gruntBy=null
+const STEEL=new Set(['clash','deflect','block_perfect','wood']);let steelAt=-9,steelReal=-9,gruntAt=-9,gruntBy=null
 
+// Practice with wooden swords (sparring.js): steel sounds like wood, nothing rings and nothing is wet. [which sound, how loud, how high]
+const OAK={cut:['thump',1],cut_deep:['thump',1.15,.92],stab_in:['thump',1],stab_out:null,execution:['thump',1.1],behead:null,blood:null,armor_hit:['wood',.6],clash:['wood',1],deflect:['wood',.8,1.1],block_perfect:['wood',1.35,1.22],
+ punch:['thump',.8,1.1],swing_light:['swish',1,1.1],swing_heavy:['swish',1.15,.9],thrust:['swish',1,1.2],sword_sheathe:null,sword_drop:['wood',.7,.8],knife:['swish',.8]}
+let oak=false;export function wooden(v){oak=!!v}
 const where=at=>at?.pos||at
 function fall(d,near=5){return d<near?1:Math.pow(near/d,1.35)}
 function pan(p){const x=(p.x-ear.x)*right.x+(p.z-ear.z)*right.z;return Math.max(-.85,Math.min(.85,x/(Math.abs(x)+5)))}
@@ -70,6 +76,11 @@ let heat=0;export function burn(v){heat=v}
 export const stillness=()=>world?+world.gain.value.toFixed(2):null
 export function play(name,o={}){
  if(!ac||silenced()||ac.state!=='running')return null
+ if(oak){
+  // The light on his blade keeps its own sound (fight.js glint: higher than a sword that is drawn).
+  if(name==='sword_draw'&&(o.rate??1)<1.4)return null
+  if(name in OAK){const q=OAK[name];if(!q)return null;o={...o,volume:(o.volume??1)*q[1],rate:(o.rate??1)*(q[2]??1)};name=q[0]}
+ }
  const list=buffers[name];if(!list)return null
  if(HUSH.has(name)&&speaking())return null
  if(STEEL.has(name)&&!o.layer){const rt=performance.now()/1000;if(clock-steelAt<.18&&rt-steelReal<.18&&!o.force)return null;steelAt=clock;steelReal=rt}
@@ -118,6 +129,7 @@ export function wound(e,m,r){
  if(r==='blocked'){const boss=e.rank?.boss;if(!boss&&Math.random()<.35)return null;return play('clash',{at:e,volume:boss?1.3:1}),Math.random()<.4&&play('deflect',{at:e,volume:.5,delay:.03,layer:true})}
  const ghost=e.rank?.ghost||e.rank?.spirit,heavy=m?.heavy||m?.fall||m?.lethal||r==='killed'
  if(ghost)return play('cut',{at:e,volume:.35,rate:.7}),play('vanish',{at:e,volume:r==='killed'?.8:.3})
+ if(m?.blunt)return play('punch',{at:e,volume:r==='killed'?1:.85}),r==='killed'&&play('blood',{at:e,delay:.05,volume:.4})
  if(e.rank?.armored&&r!=='killed')play('armor_hit',{at:e,volume:.8})
  play(heavy?'cut_deep':'cut',{at:e});if(heavy||Math.random()<.5)play('blood',{at:e,delay:.05,volume:heavy?.9:.5})
 }
@@ -141,6 +153,14 @@ export function rite(m,at){play('offering',{at});play('rite_'+String(m).toLowerC
 export function riteWon(at){play('stones_light',{at});play('rite_win',{at,delay:.9})}
 
 // ---------------- what the game is doing ----------------
+// The strings when you come into another region, and only then (Jonathan, 2026-12-24: every village, samurai and stance rang them, "kinda annoying if too many times").
+// land.entered is the name of the region whose border you just crossed (land.js border). again: seconds until the same region may ring them again, gap: between any two.
+const RING={again:600,gap:40},rang={}
+function region(L){
+ const n=document.querySelector('#place b')?.textContent||'';if(!L?.entered||n!==L.entered)return
+ L.entered=null;if(clock-(rang[n]??-1e9)<RING.again||clock-(rang.last??-1e9)<RING.gap)return
+ rang[n]=rang.last=clock;play('jp_sting')
+}
 const seen=new WeakMap(),memo=e=>{let s=seen.get(e);if(!s)seen.set(e,s={});return s}
 let G=null,clock=0,next=0,landAt=0,lastFilm=null,filmAge=0,ui=false,coins=null,skills=null,scaredAt=0,crowdAt=-99,flags={},fearShown=false
 function ground(x,z,y){
@@ -172,7 +192,7 @@ function player(P){
  }
  s.t=P.t
  if(P.dashing>0&&!(s.dashing>0)){play('dash',{at:P});grunt(P,{name:'jump',chance:.12})}s.dashing=P.dashing
- if(P.drawn!==s.drawn&&s.drawn!==undefined)play(P.drawn?'sword_draw':'sword_sheathe',{at:P});s.drawn=P.drawn
+ if(P.drawn!==s.drawn&&s.drawn!==undefined&&!(P.hush_&&!P.drawn))play(P.drawn?'sword_draw':'sword_sheathe',{at:P});s.drawn=P.drawn;P.hush_=false
  if(P.crouch&&!s.crouch&&!P.move&&clock-(s.crouchAt||-9)>1.2){play('crouch',{at:P});s.crouchAt=clock};s.crouch=P.crouch
  if(!P.boat)feet(P,1,MAXD)
  const g=ground(P.pos.x,P.pos.z,P.pos.y),wet=g==='water'||g==='wade'
@@ -242,14 +262,16 @@ function tears(list,P){
  bed('tear_gather',P.tear>0&&!P.dead?.15+.7*P.tear:0,{fade:.3})
 }
 // What the land around you sounds like. Crossfades as you walk.
-const FILM=[['ten thousand',{amb_army:.8,amb_wind:.2}],['met death',{amb_wind:.5}],['strongest sons',{amb_wind:.4}],['thousand years',{amb_wind:.45}],['commanders',{amb_camp:.3,amb_wind:.3}],
+// (The first ones are the memories the rock takes, memory.js.)
+const FILM=[['born in the rain',{amb_rain:.6}],['afraid of the dark',{amb_night:.3}],['left a lamp out',{amb_night:.45,amb_wind:.12}],['the way I stand',{amb_plains:.35}],['nights of fever',{amb_night:.25,amb_wind:.1}],['back to them',{amb_wind:.4}],['his name here',{amb_forest:.3}],
+ ['ten thousand',{amb_army:.8,amb_wind:.2}],['met death',{amb_wind:.5}],['strongest sons',{amb_wind:.4}],['thousand years',{amb_wind:.45}],['commanders',{amb_camp:.3,amb_wind:.3}],
  ['strongest boys',{amb_wind:.4}],['is burned',{amb_fire:.85,amb_wind:.2}],['dared',{amb_army:.3,amb_wind:.35}],['march on',{amb_army:.6,amb_night:.35}],
  ['one of them once',{amb_army:.5,amb_wind:.25}],['said kill',{amb_wind:.4}],['came for his son',{amb_night:.4,amb_wind:.25}],['Take their heads',{amb_night:.4,amb_fire:.2}],['my wife or son',{amb_night:.4,amb_fire:.2}],
  ['their family die',{amb_night:.4,amb_fire:.2}],['his wife and his boy',{amb_wind:.35}],['let you go',{amb_wind:.5}],['hunts the last',{amb_army:.35,amb_wind:.35}],['he hunts them',{amb_wind:.55}],
  ['war',{amb_battle:.45,amb_wind:.3}],['afraid',{amb_wind:.35}],['one Shogun',{amb_temple:.3,amb_wind:.25}]]
 const FILM_ONCE=[['is burned','beam_collapse',3.2,.6]]
 const ALL=['amb_plains','amb_forest','amb_night','amb_wind','amb_rain','amb_village','amb_water','amb_river','amb_fire','amb_temple','amb_camp','amb_massacre','amb_army','amb_battle','soot_hum']
-const ROCK=[976,845]   // The Black Rock (rock.js).
+const ROCK=[714,657]   // The Black Rock (rock.js).
 function land(ctx){
  const want={},{player:P,world:w,map:m,film}=ctx
  if(film?.on&&film.picture){
@@ -259,13 +281,14 @@ function land(ctx){
   lastFilm=null;const x=P.pos.x,z=P.pos.z,t=m.type(x,z),night=(w.night||0)>.62,site=m.where?.(x,z)
   if(['plain','field'].includes(t))night?(want.amb_night=.5,want.amb_plains=.25):want.amb_plains=.6
   else if(['forest','bamboo','blossom'].includes(t))night?(want.amb_night=.55,want.amb_wind=.1):want.amb_forest=.6
-  else if(t==='snow')want.amb_wind=.6
+  else if(t==='snow')want.amb_wind=w.storm?.loud??.6
   else if(t==='ash')want.amb_wind=.4
   else if(t==='lake'||t==='sea')want.amb_water=.5
   if(!want.amb_night&&night)want.amb_night=.35
   // Water close by: lapping at a shore, running in a river.
   const tide=w.u?.tide?.value||0;let wet=0,dry=0;for(let i=0;i<12;i++){const a=i/12*6.283;for(const r of [4,10]){m.height(x+Math.sin(a)*r,z+Math.cos(a)*r)<tide-.05?wet++:dry++}}
   if(wet){const k=wet/24;if(t==='lake'||t==='sea'||k>.45)want.amb_water=Math.max(want.amb_water||0,.25+.5*k);else want.amb_river=.2+.6*k}
+  if(m.stage&&t==='river'){delete want.amb_night;want.amb_water=.34;want.soot_hum=.42}
   if(w.rain){for(const k in want)want[k]*=.55;want.amb_rain=.65}
   if(site){const k=Math.max(0,Math.min(1,1.3-Math.hypot(site.x-x,site.y-z)/((site.r||15)*1.2))),kind=site.kind||site.icon
    if((kind==='village'||kind==='port')&&!night)want.amb_village=.5*k
@@ -306,7 +329,7 @@ export function update(dt,ctx){
   if(L?.people)people(L.people,fight)
   tears(L?.lens?.tears,P)
  }else{bed('rift_hum',0);bed('tear_gather',0);bed('wade',0)}
- if(clock>=landAt){landAt=clock+.25;land(ctx);const pl=document.querySelector('#place b')?.textContent||'';if(pl&&pl!==flags.place){if(flags.place!==undefined)play('jp_sting');flags.place=pl}}chores(ctx);beds(dt)
+ if(clock>=landAt){landAt=clock+.25;land(ctx);region(L)}chores(ctx);beds(dt)
 }
 // The menu stops the game loop, so its own open and close are heard on a slow clock too.
 setInterval(()=>{if(G?.menu&&!!G.menu.open!==ui){ui=!!G.menu.open;play(ui?'ui_open':'ui_close')}},120)

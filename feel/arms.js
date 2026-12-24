@@ -48,6 +48,7 @@ function put(f,s,b,to,blade,w=1,dry=false){
  const x=(a*a-l*l+c*c)/(2*c),y=Math.sqrt(Math.max(0,a*a-x*x))
  // Where his elbow would go by itself, carried along with the arm, and everything it could do instead.
  const N=REST[s],o=N.o.clone().applyQuaternion(new Q().setFromUnitVectors(N.d,r.clone().applyQuaternion(b.inv))).applyQuaternion(b.q);o.addScaledVector(r,-o.dot(r)).normalize()
+ {const t=f.elbowTo?.[s];if(t&&t[1]>.01){o.multiplyScalar(1-t[1]).addScaledVector(t[0],t[1]);o.addScaledVector(r,-o.dot(r)).normalize()}}
  const p=r.clone().cross(o),st=f.elbow_||={},was=st[s],now=performance.now(),known=was&&now-was.at<140
  const u=new V(),E=new V(),F=new V(),q=new V(),zz=new V(),n=new V()
  const cost=d=>{
@@ -119,4 +120,4 @@ Fighter.prototype.boards=function(g,q,dt){
   const r=out.multiplyScalar(.8);r.y+=.6;r.addScaledVector(k.d,-r.dot(k.d)).normalize();k.n=r}
  if(stand){const X=k.n.clone().multiplyScalar(s),Y=k.d.clone().negate();q.copy(basis(X,Y,X.clone().cross(Y)))}else{const X=k.d.clone().multiplyScalar(s);q.copy(basis(X,k.n,X.clone().cross(k.n)))}}
 const grip=Fighter.prototype.grip
-Fighter.prototype.grip=function(w){return this.school?both(this,w):grip.call(this,w)}
+Fighter.prototype.grip=function(w){return this.school||this.move?.exact?both(this,w):grip.call(this,w)}

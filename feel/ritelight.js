@@ -1,9 +1,10 @@
 // The light of a ritual (Jonathan, 2026-12-22: "that it looks cool and you know what to do"). Each magic has its own color. A seal of written
-// signs turns on the ground round the rock, the seven stones fill one after the other as you pay, and when it is paid a column of light goes up.
+// signs turns on the ground round the rock while it drinks what you brought, and when it is paid a column of light goes up.
 import * as THREE from 'three'
-const V=THREE.Vector3,SIGN={Death:'死',Darkness:'闇',Blood:'血',Fear:'恐',Curse:'呪',Torment:'苦',Possession:'憑'}
-let haze_=null;const haze=()=>haze_||=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,0,32,32,32);for(const [k,v] of [[0,'#ffffffcc'],[.35,'#ffffff55'],[1,'#ffffff00']])r.addColorStop(k,v);g.fillStyle=r;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})()
-const glow=o=>({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:0,...o})
+const V=THREE.Vector3
+export const SIGN={Death:'死',Darkness:'闇',Blood:'血',Fear:'恐',Curse:'呪',Torment:'苦',Possession:'憑'}
+let haze_=null;export const haze=()=>haze_||=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,0,32,32,32);for(const [k,v] of [[0,'#ffffffcc'],[.35,'#ffffff55'],[1,'#ffffff00']])r.addColorStop(k,v);g.fillStyle=r;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})()
+export const glow=o=>({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:0,...o})
 // The seal: two rings of signs with the magic's own sign seven times between them.
 function seal(m){
  const c=document.createElement('canvas');c.width=c.height=1024;const g=c.getContext('2d'),T=Math.PI*2;g.translate(512,512);g.textAlign='center';g.textBaseline='middle';g.fillStyle=g.strokeStyle='#fff'
@@ -20,20 +21,20 @@ function pillar(m){
  g.globalCompositeOperation='destination-in';const v=g.createLinearGradient(0,0,0,1024);for(const [k,a] of [[0,0],[.45,.5],[.9,1],[1,.8]])v.addColorStop(k,'rgba(0,0,0,'+a+')');g.fillStyle=v;g.fillRect(0,0,256,1024)
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t
 }
-// c: the rock's place. slots: where the seven stones carry their mark, as [x,z,angle] round it. top: the height of the slab.
-export function riteLight(land,c,{color,magic,slots,top}){
+// c: the rock's place. top: the height of the slab. The rock behind it fills by itself (monolith.js).
+export function riteLight(land,c,{color,magic,top}){
  const H=(x,z)=>land.world.height(x,z),G=new THREE.Group(),R=4.9;let shown=0,t=0,up=0,over=false
  const g=new THREE.PlaneGeometry(R*2,R*2,28,28).rotateX(-Math.PI/2),p=g.attributes.position,tex=seal(magic),mat=new THREE.MeshBasicMaterial(glow({map:tex,color,side:THREE.DoubleSide})),ring=new THREE.Mesh(g,mat)
  // It lies on the ground as the ground is, so the signs turn (the picture), not the sheet.
  for(let i=0;i<p.count;i++)p.setY(i,H(c.X+p.getX(i),c.Z+p.getZ(i))+.09);tex.center.set(.5,.5);ring.position.set(c.X,0,c.Z);G.add(ring)
- const marks=slots.map(([x,z,a])=>{const X=c.X+x+.2*Math.sin(a),Z=c.Z+z+.2*Math.cos(a),y=H(c.X+x,c.Z+z)+1.06,bar=new THREE.Mesh(new THREE.BoxGeometry(.2,.66,.05),new THREE.MeshBasicMaterial(glow({color}))),s=new THREE.Sprite(new THREE.SpriteMaterial(glow({map:haze(),color})));bar.position.set(X,y,Z);bar.rotation.y=a;s.position.set(X,y,Z);s.scale.set(2,2.6,1);G.add(bar,s);return {bar,s,k:0}})
+
  const heart=new THREE.Sprite(new THREE.SpriteMaterial(glow({map:haze(),color})));heart.position.set(c.X,top+.25,c.Z);heart.scale.set(4.6,2.6,1);G.add(heart)
  const rain=pillar(magic),beam=new THREE.Sprite(new THREE.SpriteMaterial(glow({map:rain,color})));beam.center.set(.5,0);beam.scale.set(3.4,13,1);beam.position.set(c.X,top-.1,c.Z);beam.visible=false;G.add(beam)
- const lamp={p:new V(c.X,top+1.1,c.Z+.6),color,place:c.def.id};c.b.lamps.push(lamp);land.scene.add(G)
+ const lamp={p:new V(c.X,top+1.1,c.Z-.6),color,place:c.def.id};c.b.lamps.push(lamp);land.scene.add(G)
  return {
   tick(dt,paid,won){t+=dt;shown+=(1-shown)*Math.min(1,dt*1.4);if(won)up=Math.min(1,up+dt*1.3)
    tex.rotation+=dt*(.06+.3*paid+1.6*up);mat.opacity=shown*(.4+.3*paid+.08*Math.sin(t*2)+.3*up)
-   marks.forEach((m,i)=>{const w=paid*7>=i+.95||won?1:0;m.k+=(w-m.k)*Math.min(1,dt*5);m.bar.material.opacity=m.k;m.s.material.opacity=m.k*(.42+.08*Math.sin(t*3+i))})
+
    heart.material.opacity=shown*(.3+.3*paid+.1*Math.sin(t*2.6)+.4*up);beam.visible=up>0;beam.material.opacity=Math.min(1,up*1.6);beam.scale.set(2.2+1.4*up,13*Math.min(1,.25+up),1)},
   end(){land.scene.remove(G);const i=c.b.lamps.indexOf(lamp);if(i>=0)c.b.lamps.splice(i,1);tex.dispose();rain.dispose();G.traverse(o=>{o.geometry?.dispose?.();o.material?.dispose?.()})}
  }

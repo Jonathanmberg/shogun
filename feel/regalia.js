@@ -117,6 +117,7 @@ const rnd=(a,b)=>a+(b-a)*Math.random()
 const often=()=>{let d=0;return (dt,n,f)=>{d+=dt*n;while(d>1){d--;f()}}}
 const spot=(f,r,y)=>{const a=Math.random()*6.283;return new V(f.pos.x+Math.sin(a)*r,f.pos.y+y,f.pos.z+Math.cos(a)*r)}
 const round=(K,f,pts,r,m,at)=>{const c=new THREE.CatmullRomCurve3(pts.map(p=>new V(...p))),n=8;for(let i=0;i<n;i++){const a=c.getPoint(i/n),b=c.getPoint((i+1)/n),q=new THREE.Mesh(new THREE.CylinderGeometry(r*(1.04-(i+1)/n),r*(1.06-i/n),a.distanceTo(b)*1.15,8),m);q.position.copy(a).lerp(b,.5);q.quaternion.setFromUnitVectors(UP,b.sub(a).normalize());q.castShadow=true;f.hat.add(q)}}
+export const bits={coin,bead,horn,often,spot,round}
 // Every Sin has the player's body and robe. Only the armor, the mask, the sword and the air around them differ.
 export const wear={
  // Black lacquer bought with other people's money.

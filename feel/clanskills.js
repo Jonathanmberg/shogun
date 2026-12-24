@@ -17,7 +17,7 @@ F.update=function(dt){
  return update.call(this,dt)}
 F.died=function(e,...a){const r=died.call(this,e,...a);if(has('The Last Shovel')&&!e.fake)this.wide_=4;if(state.sword==='Yonaki'&&!e.fake&&!e.ally){const p=this.player;p.hp=Math.min(p.maxHp,p.hp+.35);this.effects.burst(this.chest(p),{count:12,color:'#9fd8ff',speed:1.4,fall:-.6,life:.9})}return r}
 F.land=function(m){
- const p=this.player,full=m.fall&&p.full,third=m===moves.cuts[2],wide=this.wide_>0&&!m.lethal&&!m.silent,was=m.wide;this.crowHit_=this.foxHit_=false
+ const p=this.player,full=m.fall&&p.full,third=m.nth===2,wide=this.wide_>0&&!m.lethal&&!m.silent,was=m.wide;this.crowHit_=this.foxHit_=false
  if(wide){m.wide=Math.max(m.wide||0,3.1);this.wide_=0}
  let r;try{r=land.call(this,m)}finally{m.wide=was}
  if(this.crowHit_)this.crow_=0;if(this.foxHit_)this.fox_=0

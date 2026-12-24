@@ -8,11 +8,13 @@
 
 You are Sanada Yukimura. You were one of the Shogun's men, and when he said kill, you killed. Then they came for your son. They told you to kill your own wife and boy, and you refused. They killed them in front of you, and because you had been one of them, they let you go. Now all seven of the Shogun's commanders hunt you, and you hunt them.
 
-The country is split into seven lands, each ruled by one of the Shogun's commanders. It's an open world: you go wherever you like. The commanders themselves come in order. Free a village, beat one of their soldiers to his knees and make him talk: that's the only way to find out where the next one sits.
+The country is split into seven lands, each ruled by one of the Shogun's commanders. It's an open world: you go wherever you like. The commanders themselves come in order. Free the village that burns, do what has to be done in that land, then beat one of their soldiers to his knees and make him talk: that's the only way to find out where the next one sits. A line on the left always says what comes next.
 
-- **The map:** each land starts dark and opens up only once you've walked into it. Small points show where magic waits and who can teach you something.
+What has to be done is different every time, and nothing in one land plays like it does in the next. You get into a salt yard under a cart. You cross a battlefield to stop a drum. You wake up in a box under the ground. You sit down to dinner with ten men who mean to kill you. You row out to a ship that has never sailed. You follow footprints through a storm that talks to you. You hold a village for one night, and you choose how. And before the last door there's a river, and everybody you've killed is in it.
+
+- **The map:** each land starts dark and opens up only once you've walked into it. Small points show who and what is worth a visit. Press one, and that's where the wind blows you.
 - **Villages:** you can free them from the soldiers holding them, and their people trade with you, talk to you and remember what you did. A man with a horse takes you from one free village to another. Stay away too long and the soldiers may take one back.
-- **The wild:** forests, mountain passes, snowfields, rivers and coastline, with roadside shrines you can break open for their magic.
+- **The wild:** forests, mountain passes, snowfields, rivers and coastline, with sealed shrines, market stands by the road and boats on nearly every beach.
 - **Being hunted:** the more you kill, the more famous you get. Wanted posters with your face and a growing reward go up on village walls, and samurai start tracking you.
 - **The Lone Pine:** a campfire under a lone tree in the middle of the country, where you can sit, heal and let the night pass.
 
@@ -29,28 +31,30 @@ Every fight with a commander opens with a clash of blades. Win it and he loses a
 
 You see him before the fight does: he turns, he says what he has to say, and just before his great attack his eyes fill the screen. And every duel ends the same way, whether he's a commander, a samurai or a captain on his knees: the world goes black and red for the last cut.
 
-Your own strongest blow has to be earned. Kill, and it fills. Nothing else fills it.
+Three cuts in a row without being hit, and your blade takes light: the next one counts double. Every stance has a cut of its own that goes through any guard. And your strongest blow has to be earned: every kill fills it, and in a duel every cut that lands.
 
-Lone samurai fight you like that too. Some come looking for you. Others stand at a bridge, on a mountain pass or on an empty stretch of road and wait. You never know if one is there, and you can always walk away.
+Lone samurai fight you like that too. Each is sent by a commander who is still alive, and you can see and hear which one: he wears his colors and knows one of his blows. Some come looking for you. Others stand at a bridge, on a mountain pass or on an empty stretch of road and wait. You never know if one is there, and you can always walk away.
 
 When you die, you wake close to where you fell. Once five of the commanders are dead, you wake in the last village you were in.
 
-Two more kinds of enemy are worth looking for:
+More people are worth looking for:
 
 - **The clans:** the Ash Crows, the Iron Oxen, the White Foxes and the Black Eels. Leave their banners alone and some of their camps let you pass. Cut one down and all of that clan attacks you on sight. Cut down all of them and its leader comes out to meet you.
 - **The masters:** eight swordsmen who each wait alone somewhere in the wild.
+- **The ones in no story:** some of the people you kill carry a letter, and a letter leads you to somebody who lives far from every road. A monk with a bell for a head who can only hear you. A ferryman with an anchor. A man made of paper. Every one of them fights by a rule of his own and leaves something that stays with you. Against one of them your sword never gets through: you block and wait until he lifts his blade, and then you dive under it.
+- **Two who fight with wood:** an old man who can copy every commander, and a lady who copies you. Nobody dies there, and you learn from it.
 
-There are seven magics. You only hear about one in the land it belongs to. Win what's kept on its island, take it to the place that glows, beat what comes for it, and lay what's left on the black rock with a sword or an armor. From then on it works by itself; only Blood has a button. The rock asks a different price for each. Each has its own color on the map, and the next one has a bright ring around it. It won't tell you what waits there.
+In the middle of the country, on a small island in the lake, stands a black rock. It's the only place magic comes from. After every commander you kill, a voice tells you how many heads the rock wants. Bring them, kneel, and one more magic goes into your sword and your armor, for good. There are seven.
 
-Skills you unlock with points are always on. One of them is the perfect counter: press block the moment its key flashes blue, and you cut back.
+Once three commanders are dead, the rock teaches combat arts too. You pick one, bring what it asks for, and it's yours. One lets you point at an enemy you can see, however far away, and be there with your sword in him. The last one cuts a hole in the world itself. And there is a forbidden art the rock doesn't have. A man with red eyes does.
 
-There are also five combat arts, and you find people out in the world who teach them. You have three keys for five arts, so you have to choose. One lets you point at an enemy you can see, however far away, and be there with your sword in him. The last one, taught by the dead in a forest, cuts a hole in the world itself.
+Skills you unlock with points are always on. One of them is the perfect counter: press block the moment its key flashes blue, and you cut back. A late one lets you go from kill to kill on a red thread.
 
 You also learn sword stances:
 
 - **Sun:** your cuts do more damage.
-- **Moon:** you get longer to block, and the enemy's attacks come slower.
-- **Ox:** your strongest blow takes one kill less, and Blood fills faster.
+- **Moon:** the enemy's blows come slower, and its cut goes all the way round.
+- **Ox:** your strongest blow takes one kill less, and its cut reaches six meters.
 
 There is no marker line on the ground. When you have somewhere to go, the wind blows that way through the grass.
 
@@ -62,15 +66,15 @@ You can play with a keyboard and mouse, or with a PlayStation or Xbox controller
 |---|---|---|
 | Attack (hold: lunge) | □ | X |
 | Dash | ✕ | A |
-| Block (hold: raise your sword) | △ | Y |
+| Block | △ | Y |
 | Execute | ○ | B |
 | Dash attack | L2 + □ | LT + X |
 | Talk and use | R2 | RT |
 | Humiliate or question a man on his knees | L2 | LT |
-| Sword magic | L1 | LB |
+| Stance cut | Hold L1, then □ | Hold LB, then X |
 | Change stance (hold: hide your face) | R1 | RB |
 | Combat arts | D-pad ← ↑ → | D-pad ← ↑ → |
-| Use what you carry | D-pad ↓ | D-pad ↓ |
+| Use what you carry (food works in a fight) | D-pad ↓ | D-pad ↓ |
 | Crouch | R3 (press the right stick) | Press the right stick |
 | Eagle Eye | L3 (press the left stick) | Press the left stick |
 | Map | Touchpad | View |
@@ -80,17 +84,17 @@ You don't have to aim with a controller. Your sword goes to the man you push the
 
 For full screen, press **Cmd + F** on a Mac or **F11** on Windows, or turn it on in the options under **Display**.
 
-The story is told mostly without words, through short scenes and painted gold-screen pictures. Scattered letters and clues lead you to what the Shogun is hiding.
+The story is told mostly without words, through short scenes and painted gold-screen pictures.
 
-The main story takes about 5–7 hours, and about 20 hours if you explore everything.
+The main story takes about five hours if you go straight for it, and a lot longer if you look for everybody.
 
 ## Download
 
 Get the file for your computer from the [latest release](../../releases/latest).
 
-- **Mac (Apple Silicon):** `Shogun-0.18.0-mac-arm64.dmg`. Open it and drag Shogun into Applications.
-- **Mac (Intel):** `Shogun-0.18.0-mac-x64.dmg`. Open it and drag Shogun into Applications.
-- **Windows:** `Shogun-Setup-0.18.0.exe`. Run it to install.
+- **Mac (Apple Silicon):** `Shogun-0.21.0-mac-arm64.dmg`. Open it and drag Shogun into Applications.
+- **Mac (Intel):** `Shogun-0.21.0-mac-x64.dmg`. Open it and drag Shogun into Applications.
+- **Windows:** `Shogun-Setup-0.21.0.exe`. Run it to install.
 
 The first time you open it, your computer may warn you about it.
 

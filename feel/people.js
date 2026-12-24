@@ -14,7 +14,7 @@ export const dress=(kind='man',i=0,o={})=>{
 export class Person extends Fighter{
  constructor(scene,kit,{name,look,x,z,yaw=0,work='Idle_Loop',route,talk,carry,...rest}){
   super(scene,kit,look);Object.assign(this,rest);this.name=name;this.person=true;this.talk=talk;this.work=work;this.route=route;this.face0=yaw;this.draw(false)
-  this.at(x,z,yaw);this.home=this.pos.clone();this.leg=0;this.pause=1+Math.random()*3;this.turn=0;this.standing=Math.random()*5
+  this.at(x,z,yaw);this.home=this.pos.clone();this.leg_=0;this.pause=1+Math.random()*3;this.turn=0;this.standing=Math.random()*5
   if(carry)this.hold_(carry)
  }
  hold_(kind){
@@ -40,9 +40,9 @@ export class Person extends Fighter{
    const goal=this.follow_.pos?this.follow_.pos:this.follow_,d=goal.clone().sub(this.pos).setY(0),D=d.length(),near=this.follow_.pos?2.4:.4
    if(D>near)this.locomote(dt,{dir:d.normalize(),speed:D>5?this.pace.run*.95:1.5,run:D>5?1:0,sneak:0});else{this.locomote(dt,{dir:this.dir,speed:0,run:0,sneak:0});if(!this.follow_.pos){this.follow_=null;this.onArrive?.()}}
   }else if(this.route&&!this.bound){
-   const g=this.route[this.leg%this.route.length],d=new V(g[0],0,g[1]).sub(this.pos).setY(0)
+   const g=this.route[this.leg_%this.route.length],d=new V(g[0],0,g[1]).sub(this.pos).setY(0)
    if(this.pause>0){this.pause-=dt;if(this.move)this.tick(dt);else{this.locomote(dt,{dir:this.dir,speed:0,run:0,sneak:0});if(g[2]&&!this.move)this.play(clip(this.kit,g[2]))}if(this.pause<=0&&this.move)this.stop(.3)}
-   else if(d.length()<.5||this.blockedFor>1){this.leg++;this.pause=3+Math.random()*5;this.blockedFor=0}else this.locomote(dt,{dir:d.normalize(),speed:this.stride||1.1*this.size,run:0,sneak:0},undefined,.2)
+   else if(d.length()<.5||this.blockedFor>1){this.leg_++;this.pause=3+Math.random()*5;this.blockedFor=0}else this.locomote(dt,{dir:d.normalize(),speed:this.stride||1.1*this.size,run:0,sneak:0},undefined,.2)
   }else{
    const d=this.home.clone().sub(this.pos).setY(0)
    if(this.blockedFor>1){this.home.copy(this.pos);this.blockedFor=0}

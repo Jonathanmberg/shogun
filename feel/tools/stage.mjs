@@ -44,13 +44,15 @@ function opus(from,to,kbps,mono){
  files.set(to,{abs:cached})
 }
 let music=read('music.js')
-for(const m of [...music.matchAll(/src:'(music\/[^']+)'/g)]){
- const f=m[1],to=f.replace(/\.(mp3|ogg)$/,'.ogg'),ch=+execFileSync('ffprobe',['-v','error','-select_streams','a:0','-show_entries','stream=channels','-of','csv=p=0',path.join(SRC,f)]).toString().trim()
+for(const f of new Set([...music.matchAll(/'(music\/[^']+\.(?:mp3|ogg))'/g)].map(m=>m[1]))){
+ const to=f.replace(/\.(mp3|ogg)$/,'.ogg'),ch=+execFileSync('ffprobe',['-v','error','-select_streams','a:0','-show_entries','stream=channels','-of','csv=p=0',path.join(SRC,f)]).toString().trim()
  const kbps=+execFileSync('ffprobe',['-v','error','-show_entries','format=bit_rate','-of','csv=p=0',path.join(SRC,f)]).toString().trim()/1000
  if(f.endsWith('.ogg')&&kbps<=110)add(f)          // Already compact Opus (the hour-long piece): copied as it is.
  else opus(f,to,96,ch<2)
  if(to!==f)music=swap(music,`'${f}'`,`'${to}'`)
 }
+// The four pieces for the road share one track; music.js puts their file names together itself.
+for(const n of Object.keys(Function('return '+music.match(/ROADS=(\{[^}]*\})/)[1])()))add('music/road-'+n+'.ogg')
 text('music.js',music)
 let sfx=read('sfx.js')
 const takes=Function('return '+sfx.match(/const TAKES=(\{[\s\S]*?\})\n/)[1])()

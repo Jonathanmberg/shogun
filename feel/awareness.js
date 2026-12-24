@@ -13,19 +13,20 @@ import {EARLY,ease} from './early.js'
 
 // ---- tuning (old values in brackets) ----
 export const AWARE={
- see:9,            // m, sight range walking or standing in the open [11]
+ see:10.5,         // m, sight range walking or standing in the open [9: "it takes a little too long before the enemies notice you", 2026-12-24]
  sneakSee:4.8,     // m, sight range when you are crouched [6]
  grassSee:1.8,     // m, crouched with cover under you but not hidden [2.2]
  cone:.55,         // cos of the half angle he sees in: about 57 deg [.45, about 63 deg]
  wary:.08,         // ...and the men of a clan you are at war with: nearly all that is in front of them
- rate:1.05,        // alarm a second once he notices you [1.3]
- close:2.3,        // ...and under 4 m [3]
+ rate:1.65,        // alarm a second once he notices you on your feet [1.05]
+ close:3.3,        // ...and under 4 m [2.3]
+ soft:[1.05,2.3],  // the same two while you creep: stealth stays as easy as it was
  hear:{sneak:.9,walk:2.4,run:5},   // m [1.1, 3, 6]
  still:.85,        // standing upright and still: sight times this (new; crouching already counts)
  margin:.06,       // how far past the frame edge still counts as on screen (NDC)
- beat:2,           // s, the "that is him" hold before the line
- beatOdd:.9,       // s, the same hold for things that do not speak (ghosts, the drowned, puppets)
- tail:.45,         // s after the line starts before he moves
+ beat:1.15,        // s, [2] the "that is him" hold before the line
+ beatOdd:.6,       // s, the same hold for things that do not speak (ghosts, the drowned, puppets)
+ tail:.28,         // s after the line starts before he moves
  near:3.6,         // m, walk this close to him in the beat and he stops staring and answers
  lineGap:2.5,      // s, no two recognition lines closer than this
  join:[.3,.6],     // s, turn and draw for those who join a fight already going
@@ -92,7 +93,7 @@ export function perceive(e,dt,player,far,fight,time,world,sense,has){
  const eyes=vis&&ahead>(e.wary?AWARE.wary:AWARE.cone)&&far<see&&clear(e,player,dt)
  // For a breath after a silent kill nobody understands what they saw. That breath is for the next one.
  const noticed=!player.dead&&!(fight.silentTime>1.9)&&!(player.hidden>0)&&(eyes||far<hear)
- let a=Math.max(0,Math.min(1,(e.alarm||0)+(noticed?dt*(far<4?AWARE.close:AWARE.rate)*k.rate*(armorHas('Darkness')?.5:1):-dt*.5*k.decay)))
+ let a=Math.max(0,Math.min(1,(e.alarm||0)+(noticed?dt*(far<4?sneaking?AWARE.soft[1]:AWARE.close:sneaking?AWARE.soft[0]:AWARE.rate)*k.rate*(armorHas('Darkness')?.5:1):-dt*.5*k.decay)))
  // Heard but not in the frame: he turns and looks, he does not come.
  if(!vis)a=Math.min(a,.9)
  return a
@@ -205,10 +206,13 @@ export function calm(e){e.awareSeen_=false;e.join_=0}
 
 // ---- losing you ----
 // One step of an aware man. True when he has just lost you: he is no longer in the fight, and goes to look (search).
-const CHASERS=e=>!e.bounty&&!e.waits_&&!e.arena&&!e.fixed&&!e.cursed_&&!String(e.group||'').startsWith('siege ')
+// (keen_: a man who never loses you. storm.js)
+const CHASERS=e=>!e.keen_&&!e.bounty&&!e.waits_&&!e.arena&&!e.fixed&&!e.cursed_&&!String(e.group||'').startsWith('siege ')
 export function lose(e,dt,player,far,fight){
  e.search_=null
- if(!regular(e,fight)&&!(e.rival&&!e.fixed&&state.flags?.prologue&&!feel().land?.staged)||!CHASERS(e)||player.dead||e.move||e.join_>0)return false
+ // Who never loses you does not remember a moment without you either: he would wait with his blow for the rest of the fight (fight.js).
+ if(!CHASERS(e)){e.trail_=null;return false}
+ if(!regular(e,fight)&&!(e.rival&&!e.fixed&&state.flags?.prologue&&!feel().land?.staged)||player.dead||e.move||e.join_>0)return false
  const s=e.trail_||(e.trail_={at:player.pos.clone(),blind:0,chase:0}),hid=player.concealed||player.hidden>0
  if(far<AWARE.feel||(!hid&&clear(e,player,dt))){s.at.copy(player.pos);s.blind=0}else s.blind+=dt
  s.chase=far>Math.max(5.5,(e.ring||0)+2.5)&&player.speed>1.5?s.chase+dt:Math.max(0,s.chase-dt*(far<5?6:1))
