@@ -1,21 +1,20 @@
-// Skill points, made easy to get (Jonathan, 2026-12-24: "Skillpoint must be much much easier to get. now we only had perfect counter and didnt unlock any").
+// Skill points. First there were none ("we only had perfect counter and didnt unlock any"), then there were far too many ("after genzo im almost maxed out", both
+// Jonathan, 2026-12-24). Now a point is always something you did: a captain, a samurai, a town, a Sin. Killing twenty of the same soldier is not one.
 // What gives how many, except where one deed hands out its own: Sins (stories.js), old places (points.js PLACES), clans, masters and the bosses of the letters.
 import {state,changed,save,grantPoint,blocked} from './state.js'
 import {skills} from './data.js'
 import {name as keyName} from './keys.js'
-// men: so many ordinary soldiers make a point. ghosts: so many of the dead. told: seconds between two reminders that there is something to learn.
-export const GIVES={captain:1,back:1,samurai:2,men:20,ghosts:5,town:1,told:420}
+// ghosts: so many of the dead make a point. told: seconds between two reminders that there is something to learn.
+export const GIVES={captain:1,back:1,samurai:1,ghosts:10,town:1,told:420}
 const F=()=>state.flags
 // Called for everybody you kill (land.js killed). It answers with nothing; the point shows up by itself.
 export function earned(e){
  const r=e.rank,ghost=r.ghost||r.spirit;if(e.fake)return
  if(e.bounty)return void grantPoint(GIVES.samurai,e.waits_?'He is dead.':'The samurai is dead.')
  if(e.rival)return void grantPoint(GIVES.back,'He is dead.')
- if(r.captain&&(!ghost||r.name==='Hollow Captain'||r.shade))return void grantPoint(GIVES.captain,ghost?'It is quiet now.':'The captain is dead.')
+ if(r.captain&&(!ghost||r.name==='Hollow Captain'||r.shade))return void grantPoint(GIVES.captain,ghost?'It is quiet now.':r.thief?r.name+' is dead.':'The captain is dead.')
  if(r.boss)return
- if(ghost){const n=F().ghosts=(F().ghosts||0)+1;if(n%GIVES.ghosts===0)grantPoint(1,'Five of the dead lie down again.');return}
- if(r.jerks||r.wet||r.shade)return
- const n=F().men=(F().men||0)+1;if(n%GIVES.men===0)grantPoint(1,n+' of his soldiers are dead.')
+ if(ghost){const n=F().ghosts=(F().ghosts||0)+1;if(n%GIVES.ghosts===0)grantPoint(1,'Ten of the dead lie down again.')}
 }
 // Something you could learn now. The clans' skills count, the ones without an end (Mastery) do not.
 export const learnable=()=>skills.filter(s=>s.kind!=='mastery'&&!blocked(s.name))

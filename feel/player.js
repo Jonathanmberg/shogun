@@ -4,12 +4,20 @@ import {glyphs} from './ascii.js'
 import {Fighter,move,follow,wrap,smooth} from './fighter.js'
 import {has,state,blade,armorHas} from './state.js'
 import {pose as stancePose,current as stance} from './stances.js'
+import {onPad} from './keys.js'
 import {kept} from './kept.js'
 // What a dash costs you.
 const breathOf=()=>(has('Light Step')?.75:1)*(kept('snow')?.5:1)
 const V=THREE.Vector3,Q=THREE.Quaternion
 // The stance's own cut: seconds until it is ready again. A bite of rice: seconds until it is down.
 export const OWN={rest:4,quick:.65},BITE=.5
+// The dash attack: seconds until the next one (Jonathan, 2026-12-24: "the easiest thing is just to hold l2 then square and you kill so many instant").
+export const REED={rest:3.5}
+// A plain cut takes you to him by itself ("when youre in a certain vicinity of a person, especially boss, let only square with no dash lock in kinda so you can lunge from
+// further away so you dont have to dash all the time"). duel, man: how far away he may be. go: how far it carries you.
+export const LUNGE={duel:7.5,man:5,go:6.2}
+// And a dash next to somebody is a step ("sometimes, you dash too far"). near: this close to somebody worth a duel, or to an ordinary man, it is short.
+export const STEP={near:[8,5.5],side:[3.9,4.4],back:4.5,past:1.9,before:1.7,more:.8}
 
 // Measured from the reference clips. Distances in meters, times in seconds.
 export const tune={
@@ -104,7 +112,7 @@ export class Player extends Fighter{
  }
  reset(){
   this.move=null;this.hp=this.maxHp;this.stamina=this.maxStamina;this.disarmed=0;this.streak=0;this.grabbed=null;this.hidden=0;this.healing=0;
-  this.cooldown=0;this.dashing=0;this.safe=0;this.guarded=9;this.stanceRest=0;this.fresh_=false;this.row=0;this.crit=false;this.bite_=0;this.onBitten=null
+  this.cooldown=0;this.dashing=0;this.safe=0;this.guarded=9;this.stanceRest=0;this.reedRest=0;this.dashGo=0;this.fresh_=false;this.row=0;this.crit=false;this.bite_=0;this.onBitten=null
   this.poised=false;this.raised=this.gather=this.tear=0;this.tearKey=false;this.reeds=0;this.reedT=0
   this.combo=0;this.comboTime=0;this.walled=0;this.dashedAt=9;this.flow=0;this.queued=null;this.pressed=null;this.calmFor=9;this.dead=false
  }
@@ -161,8 +169,8 @@ export class Player extends Fighter{
  // Past him, and the blade goes with you. False without the breath for it.
  reed(fight,aim){
   // The second cut back is free once you have learned it.
-  const free=has('Second Reed')&&this.reeds===1&&this.reedT>0,cost=breathOf();if(!free&&this.stamina<cost)return false
-  if(!free)this.stamina-=cost;this.reeds=free?0:1;this.reedT=.9;this.strike(moves.reed,fight,aim);return true
+  const free=has('Second Reed')&&this.reeds===1&&this.reedT>0,cost=breathOf();if(!free&&(this.reedRest>0||this.stamina<cost))return false
+  if(!free){this.stamina-=cost;this.reedRest=REED.rest}this.reeds=free?0:1;this.reedT=.9;this.strike(moves.reed,fight,aim);return true
  }
  // Mangekyō Sharingan: every click is another cut in the man you are on, until he falls. The next click takes you to the next one.
  flurry(fight,aim){
@@ -178,9 +186,17 @@ export class Player extends Fighter{
   this.reach(Math.max(-.2,gap-1.3*e.size),d,0,.055);this.pierced=!e.rank.boss;this.perfect=false
   if(!e.rank.boss&&!e.duel)e.stun?.(.6);return true
  }
+ // Somebody who fights you, further off than the blade reaches. With a stick and nobody pointed at, a duel looks after itself: he is the one you mean.
+ lock(fight,aim){
+  if(this.crouch||fight.hold)return null;let best=null,score=1e9;const a=aim.lengthSq()>.01?aim.clone().setY(0).normalize():new V(Math.sin(this.yaw),0,Math.cos(this.yaw)),loose=onPad()&&!(this.wish?.lengthSq()>0)
+  for(const e of fight.hostile){if(!e.solid||e.fake||e.ally||Math.abs(e.pos.y-this.pos.y)>1.6)continue;const d=e.pos.clone().sub(this.pos).setY(0),far=d.length(),duel=this.worthy_?.(e);if(far>(duel?LUNGE.duel:LUNGE.man))continue
+   const off=far>.01?d.normalize().angleTo(a):0;if(off>(duel&&loose?3.2:.95))continue;const s=far+off*1.6;if(s<score){score=s;best=e}}
+  return best}
  strike(m,fight,aim){
   this.last_=m;this.ready();this.play(m);this.comboTime=m.length+.25;this.queued=null
-  const {dir,target}=fight.aim(this,aim,m.far?m.far+1.2:m.heavy?(blade('Tsukikage')&&fight.dodged>0?8:5.5):m===moves.reed&&kept('chain')?8.6:m.pass||this.flow>0?5:3.4);this.target=target
+  let {dir,target}=fight.aim(this,aim,m.far?m.far+1.2:m.heavy?(blade('Tsukikage')&&fight.dodged>0?8:5.5):m===moves.reed&&kept('chain')?8.6:m.pass||this.flow>0?5:3.4)
+  if(!target&&(m.nth!==undefined||m===moves.riposte)){const e=this.lock(fight,aim);if(e){target=e;dir=e.pos.clone().sub(this.pos).setY(0).normalize()}}
+  this.target=target
   this.goal=Math.atan2(dir.x,dir.z)
   const far=blade('Tsukikage')&&fight.dodged>0?2.5:0;if(m.heavy)fight.dodged=0
   const gap=target?target.pos.distanceTo(this.pos):0
@@ -189,6 +205,8 @@ export class Player extends Fighter{
   else if(m.back){this.safe=Math.max(this.safe,.16);const end=this.pos.clone().addScaledVector(dir,-2.1);Fighter.world?.sweep(this.pos,end,.32);const go=end.sub(this.pos).setY(0);this.reach(go.length(),go.lengthSq()>1e-4?go.normalize():dir.clone().negate(),.05,.3)}
   else if(m.pass){const far=(m!==moves.draw&&has('Reed Cutter')?6:4.2)+(m===moves.reed&&kept('chain')?3.2:0),end=this.pos.clone().addScaledVector(dir,target?THREE.MathUtils.clamp(gap+1.8,3,far):far);Fighter.world?.sweep(this.pos,end,.32);const go=end.sub(this.pos).setY(0);this.freeze(go);this.lean=1;this.safe=Math.max(this.safe,.2);this.reach(go.length(),dir,0,.15)}
   else if(m.heavy)this.reach(target?THREE.MathUtils.clamp(gap+1.3,2.2,5.2+far):3.5+far,dir,0,.1)
+  // Across to him in one leap, and what you leave behind shows where you came from.
+  else if(target&&gap>3.4&&(m.nth!==undefined||m===moves.riposte)){const end=this.pos.clone().addScaledVector(dir,Math.min(LUNGE.go,gap-1.3*target.size));Fighter.world?.sweep(this.pos,end,.32);const go=end.sub(this.pos).setY(0),l=go.length();if(l>1.6)this.freeze(go,Math.round(l/1.3));this.lean=Math.max(this.lean||0,.7);this.reach(l,l>.01?go.normalize():dir,.02)}
   // near: a blow with the body has to touch him, the sword does not.
   else this.reach(target?THREE.MathUtils.clamp(gap-(m.near??1.3)*target.size,-.25,m.smash?2.6:this.flow>0?3.7:2):.55,dir)
   if(this.flow>0&&gap>3&&!m.pass)this.freeze(dir.clone().multiplyScalar(gap-1.3),4)
@@ -226,6 +244,12 @@ export class Player extends Fighter{
   if(this.hp<=0){this.dead=true;this.play(moves.death);this.reach(.5,away,0,.3)}
   else{this.play(moves.hurt);this.reach(.45,away,0,.2)}
  }
+ // How far this dash goes. Straight at him: out on his other side, or if he is too far for that, to a sword's length in front of him.
+ dashFor(dir){
+  const e=this.foe_?.();if(!e)return this.dashLength;const d=e.pos.clone().sub(this.pos).setY(0),far=d.length(),duel=this.worthy_?.(e)?0:1;if(far>STEP.near[duel])return this.dashLength
+  const to=far>.01?d.divideScalar(far).dot(dir):1,more=has('Long Step')?STEP.more:0
+  if(to>.86)return Math.min(this.dashLength,far<4?Math.max(3.2,far+STEP.past*e.size):far-STEP.before)
+  return (to<-.4?STEP.back:STEP.side[duel])+more}
  dash(input){
   if(this.dead||this.move===moves.hurt||this.cooldown>0||this.stamina<breathOf()||this.move===moves.execute||this.locked)return false
   if(this.tearKey){this.tearKey=false;this.poised=false}
@@ -233,7 +257,7 @@ export class Player extends Fighter{
   if(input.lengthSq())this.dir.copy(input).normalize()
   else this.dir.set(Math.sin(this.yaw),0,Math.cos(this.yaw))
   this.goal=Math.atan2(this.dir.x,this.dir.z);this.pressed=this.queued=null
-  const end=this.pos.clone().addScaledVector(this.dir,this.dashLength);Fighter.world?.sweep(this.pos,end,.32)
+  const end=this.pos.clone().addScaledVector(this.dir,this.dashGo=this.dashFor(this.dir));Fighter.world?.sweep(this.pos,end,.32)
   // One copy for every step of the way: a dash that a wall or a big man cuts short leaves fewer, not a heap.
   const way=end.sub(this.pos);this.freeze(way,Math.max(2,Math.min(tune.ghosts,Math.round(way.length()/.8))))
   this.stop(.08)
@@ -245,12 +269,12 @@ export class Player extends Fighter{
   this.fx.flash.value*=Math.pow(.5,dt/.05)
   if(this.grabbed||this.locked)input=input.clone().set(0,0,0)
   this.wish=input.clone();if(this.wish.lengthSq())this.wish.normalize();this.dashedAt=(this.dashedAt??9)+dt;this.flow=(this.flow||0)-dt;if(this.comboTime<=0)this.walled=0
-  this.guarded+=dt;this.stanceRest-=dt;if(this.bite_>0&&(this.bite_-=dt)<=0){this.bite_=0;const f=this.onBitten;this.onBitten=null;f?.()}this.chew_=(this.chew_||0)+((this.bite_>0?1:0)-(this.chew_||0))*follow(.07,dt)
+  this.guarded+=dt;this.stanceRest-=dt;this.reedRest-=dt;if(this.bite_>0&&(this.bite_-=dt)<=0){this.bite_=0;const f=this.onBitten;this.onBitten=null;f?.()}this.chew_=(this.chew_||0)+((this.bite_>0?1:0)-(this.chew_||0))*follow(.07,dt)
   this.crouch=sneak=sneak||!!this.tearKey;this.reedT-=dt;this.poisedAt=(this.poisedAt||0)+dt
   const up=this.inStance,slow=up&&this.crouch?this.tearing?.()||0:0;if(slow){this.ready();const was=this.tear;this.tear=Math.min(1,this.tear+dt/slow);if(was<1&&this.tear>=1){this.onTorn?.();this.tear=0;this.tearKey=false;this.poised=false;this.onRift(aim||new V(Math.sin(this.yaw),0,Math.cos(this.yaw)))}}else{this.tear=0;if(up){this.ready();if(this.raised>.6&&this.gather<1){this.gather=Math.min(1,this.gather+dt/this.poiseTime);if(this.gather>=1)this.onGathered?.()}}}
   this.raised=(this.raised||0)+((up?1:0)-(this.raised||0))*follow(up?.09:.07,dt)
   const moving=input.lengthSq()>0&&!this.dead,danger=fight.near(this.pos,9)
-  this.cooldown-=dt;this.safe-=dt;this.comboTime-=dt;this.breath=(this.breath||0)-dt;if(this.breath<=0)this.stamina=Math.min(this.maxStamina,this.stamina+dt*(this.rest||1)*(armorHas('Possession')?1.4:1)/(this.bitter>0?tune.recover*2:tune.recover));this.bitter-=dt;this.hidden-=dt;this.gainAge=(this.gainAge||0)+dt
+  this.cooldown-=dt;this.safe-=dt;this.comboTime-=dt;this.breath=(this.breath||0)-dt;if(this.breath<=0)this.stamina=Math.min(this.maxStamina,this.stamina+dt*(this.rest||1)*(armorHas('Possession')?1.2:1)/(this.bitter>0?tune.recover*2:tune.recover));this.bitter-=dt;this.hidden-=dt;this.gainAge=(this.gainAge||0)+dt
   // A yellow blow took the sword out of your hand: it comes back after a moment.
   if(this.disarmed>0){this.disarmed-=dt;this.sword.visible=false;if(this.disarmed<=0){this.disarmed=0;this.sword.visible=this.drawn}}
   if(this.gainAge>4)this.streak=0
@@ -302,7 +326,7 @@ export class Player extends Fighter{
   }
   let blink=0
   if(this.dashing>0){
-   blink=Math.min(dt,this.dashing)/tune.dashTime*this.dashLength
+   blink=Math.min(dt,this.dashing)/tune.dashTime*this.dashGo
    this.dashing-=dt;if(this.dashing<1e-5)this.dashing=0
    const was=this.pos.clone();this.pos.addScaledVector(this.dir,blink)
    Fighter.world?.sweep(was,this.pos,.32);blink=this.pos.clone().sub(was).setY(0).length()

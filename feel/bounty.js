@@ -14,11 +14,11 @@ import {duel as duelist} from './duel.js'
 import {teach} from './schools.js'
 import {move} from './fighter.js'
 import {moves} from './player.js'
-import {say as voice} from './voice.js'
+import {say as voice,speaking} from './voice.js'
 import {danger} from './territories.js'
 import {blockTime,dashTime} from './fair.js'
 import {ISLE_LETTERS} from './isles.js'
-import {arm,flames,greeting,look as dressed,ready,sender,still,stout,word} from './senders.js'
+import {arm,flames,greeting,look as dressed,ready,remark,sender,still,stout,word} from './senders.js'
 import {gone,hunts,isClan,ring,rings} from './clanduel.js'
 import * as sfx from './sfx.js'
 const V=THREE.Vector3,{cutA,cutB,over,thrust}=blows,flat=v=>v.clone().setY(0),rnd=(a,b)=>a+(b-a)*Math.random(),pick=a=>a[Math.floor(Math.random()*a.length)]
@@ -26,7 +26,9 @@ export const BOUNTY={
  window:.32,         // seconds after the light in which attack kills him
  wait:[1.9,5.2],     // seconds of standing still before it
  first:420,every:[540,840],after:[280,460], // seconds of play before the first one, and between them
- meet:5.8            // meters: where he stops
+ meet:5.8,           // meters: where he stops
+ greet:8.8,          // and where he says who he is. The two of you wait until he has said it, but not longer than this many seconds:
+ hear:4.6
 }
 // Every boss you have beaten makes the next man on the road better: 0 at the start, 9 when the Shogun is dead.
 export const level=()=>Math.min(9,(state.sins||0)+(state.flags.cursed2?1:0)+(state.flags.shogun==='dead'?1:0))
@@ -49,7 +51,7 @@ export function bounties(land){
  const {fight,player:P,effects:fx,hud,world,map}=land,E=land.encounters
  let on=null,duel=null
  // from: whose man he is (senders.js). Those who wait at one spot belong to nobody.
- const rank=(n,b,from)=>{const l=level(),k=1-.018*l;return {name:b?'Scarred Samurai':'Samurai',hp:Math.round((20+6.6*l+(b?3*b.scars:0))*stout(from).hp),stout:stout(from).stout,rest:[.55,1.1],pace:2.9,skilled:true,armored:true,captain:true,elite:true,
+ const rank=(n,b,from)=>{const l=level(),k=1-.018*l;return {name:b?'Scarred Samurai':'Samurai',hp:Math.round((34+12*l+(b?3*b.scars:0))*stout(from).hp),stout:stout(from).stout,rest:[.55,1.1],pace:2.9,skilled:true,armored:true,captain:true,elite:true,
   patterns:[[cutA(.5*k,{next:.22}),cutB(.44*k,{next:.22}),cutA(.46*k)],[cutB(.52*k,{next:.3}),thrust(.68*k,{red:false,parry:true,reach:3.6})],[cutA(.48*k,{next:.2}),over(.72*k,{red:true,big:true})],[cutB(.5*k,{next:.75}),cutA(.44*k,{next:.22}),cutB(.46*k,{big:true})],[thrust(.8*k,{next:.25}),cutB(.48*k)]].slice(0,l<2?3:5),
   look:from?dressed(from,{scars:b?.scars||0}):{...LOOKS[(b?b.look:n)%LOOKS.length],scars:b?.scars||0,weapon:'katana',size:1.08,cape:n%2?'#1f1d22':undefined,lite:true}}}
  // ---- he comes ----
@@ -73,7 +75,8 @@ export function bounties(land){
  // He stands where he is, and turns to you when you are near enough to matter.
  const watch=e=>{e.patrol=function(dt){const d=flat(P.pos.clone().sub(this.pos)),near=d.length()<26;this.locomote(dt,{dir:this.dir,speed:0,run:0,sneak:0},near?Math.atan2(d.x,d.z):this.yaw,.12)}}
  // He walks up to you, sword in its sheath, and never hurries.
- const walk=e=>{e.patrol=function(dt){const d=flat(P.pos.clone().sub(this.pos)),l=d.length();this.locomote(dt,{dir:d.normalize(),speed:l>BOUNTY.meet?1.75:0,run:0,sneak:0},Math.atan2(d.x,d.z),.25)}}
+ // Round a rock, a fence or a bank if one stands between you (world.js detour): he used to walk against it and never arrive.
+ const walk=e=>{e.patrol=function(dt){const d=flat(P.pos.clone().sub(this.pos)),l=d.length(),w=l>BOUNTY.meet?world.detour?.(this,P.pos,l):null;if(w)d.set(w.x-this.pos.x,0,w.z-this.pos.z);d.normalize();this.locomote(dt,{dir:d,speed:l>BOUNTY.meet?1.75:0,run:0,sneak:0},Math.atan2(d.x,d.z),.25)}}
  // A man who waits at one spot and is fought exactly like a hunter. No price, no scars, no next one: own() is called when he falls.
  const wait=(x,z,o)=>{
   if(on){if(on.e.aware||on.own||duel)return null;const i=fight.enemies.indexOf(on.e);if(i>=0){on.e.remove();fight.enemies.splice(i,1)}state.flags.bountyAt=(state.played||0)+120;on=null}
@@ -145,10 +148,12 @@ export function bounties(land){
   e.armed_=true;if(isClan(e.sent)){ring(e,fight,level());return}
   if(!e.style_)e.sent?ready(e,land.stance_):teach(e,['River','Wind','Mountain','Snake'][kindOf(e,on?.n)%4]);const l=level();heaven(e,fight);if(l>2)vanishing(e,fight,{ash:e.rank.look.body,pale:e.rank.look.trail,ring:e.rank.look.trail,first:14-l*.5,gap:[20,28],away:[1,2]});if(l>7)steps(e,fight,{first:16,gap:[24,32]})
   // His own art first, then the others he knows. The scars taught him one more each.
-  const own=kindOf(e)%Math.min(ARTS.length,l+2),know=ARTS.slice(0,l+1+(e.back_?.scars||0)),every=l<3?4:3;let k=0;know.unshift(ARTS[own])
+  const own=kindOf(e)%Math.min(ARTS.length,l+2),know=ARTS.slice(0,l+1+(e.back_?.scars||0)),every=l<2?3:2;let k=0;know.unshift(ARTS[own])
   e.choose=()=>{k++;if(e.due?.())return e.vanish(Math.random()<.3);if(e.walks?.())return e.stalk(l>8?2:1);if(k%every===0)return e.begin(know[(k/every-1)%know.length]());e.begin()}
-  const breath={haste:1.04+.028*l,strings:l<2?[1,2]:[2,3],tired:.9-.03*l,hold:[.65-.03*l,1.3-.04*l]};tempo(e,fight,{...breath,rows:l<4?3:2,bite:.55})
-  e.worn_=.15;e.perfectWin=blockTime('samurai',l/9);e.redLead=dashTime('samurai',l/9);e.guardRate=.4;duelist(e,fight,{opening:false,phases:l>1,segs:l<4?3:4,allow:l<3?4:3});e.phase_=e.hp>e.max*2/3?1:e.hp>e.max/3?2:3
+  // He goes for you, and he takes your cuts on his blade: one lands, then he blocks until he has struck himself. Every boss you have beaten makes the next one better at both
+  // (Jonathan, 2026-12-24: "check that the samurais attack more so you have to block more and not just spam until dead").
+  const breath={haste:1.05+.028*l,strings:l<3?[2,3]:[3,4],tired:.88-.035*l,hold:[Math.max(.2,.5-.035*l),Math.max(.5,1-.055*l)]};tempo(e,fight,{...breath,rows:l<1?2:1,turns:l<1?3:9,firm:l>0,bite:l<1?.5:Math.max(.28,.42-.015*l)});e.answers_=l>3
+  e.worn_=.15;e.perfectWin=blockTime('samurai',l/9);e.redLead=dashTime('samurai',l/9);e.guardRate=.4;duelist(e,fight,{opening:false,phases:l>1,segs:l<4?3:4,allow:l<2?4:3});e.phase_=e.hp>e.max*2/3?1:e.hp>e.max/3?2:3
   if(e.sent)arm(e,fight,l,breath)}
  const end=()=>{if(land.shot===duel?.shot)land.shot=null;duel=null;star.visible=false}
  // When the Shogun is dead the land belongs to nobody, and more of them come.
@@ -182,12 +187,18 @@ export function bounties(land){
    if(e.dying_)return
    const d=e.pos.distanceTo(P.pos);if(d>75&&!e.aware){const i=fight.enemies.indexOf(e);e.remove();fight.enemies.splice(i,1);if(!on.own&&!on.post)state.flags.bountyAt=(state.played||0)+120;on=null;return}
    if(on.post&&!on.seen&&d<25&&!e.aware){on.seen=true;greet(e)}
-   if(e.aware){if(!e.armed_)stand(e);return}
+   if(e.aware){if(!e.armed_)stand(e)
+    // In the middle of it, once: he has bled, and there is a breath between two of his strings. And when he is on his knees.
+    on.fought=(on.fought||0)+dt;if(!e.waits_&&!on.mid&&on.fought>5&&e.hp<e.max*.6&&!e.kneels&&!e.attacking&&!e.sig_&&!speaking()){on.mid=true;const id=remark(e,'mid');if(id)voice(id)}
+    if(e.kneels&&!on.last&&!e.waits_){on.last=true;const id=remark(e,'last');if(id)land.timers.push({t:.7,r:()=>{if(e.dead===undefined&&e.kneels)voice(id)}})}
+    return}
    if(e.hp<e.max-.01){e.aware=true;return}
-   if(!on.said&&d<13){on.said=true;const id=greeting(e);if(id)voice(id)}
+   // He says it to your face, and he does not draw before he has said it.
+   if(!on.said&&d<BOUNTY.greet){on.said=true;const id=greeting(e);if(id){const q=on;q.talks=BOUNTY.hear;voice(id).then(()=>{q.talks=Math.min(q.talks,.25)})}}
+   if(on.talks>0)on.talks-=dt
    // He has stopped, and so have you, or you have walked up to him.
    // (Men who are busy with somebody else far down the road do not count: he would stand before you and nothing would happen.)
-   if(d<BOUNTY.meet+.5&&!land.busy&&!land.chat&&!P.boat&&!P.dead&&!P.move&&!land.shot&&!fight.hostile.some(q=>q!==e&&q.pos.distanceTo(P.pos)<24)&&e.dead===undefined){if((on.t+=dt)>.35)start(on)}else on.t=0
+   if(d<BOUNTY.meet+.5&&!land.busy&&!land.chat&&!P.boat&&!P.dead&&!P.move&&!land.shot&&!(on.talks>0)&&!fight.hostile.some(q=>q!==e&&q.pos.distanceTo(P.pos)<24)&&e.dead===undefined){if((on.t+=dt)>.35)start(on)}else on.t=0
    return}
   if((look-=dt)>0)return;look=3
   const F=state.flags;if(!F.prologue||land.quiet||land.apart||land.busy||land.staged||land.ambushing||P.dead||P.boat||hud.foe||land.shot)return

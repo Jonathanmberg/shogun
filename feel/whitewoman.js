@@ -165,14 +165,14 @@ function ground(c,h){
  h.tick=dt=>{const e=h.e,w=land.world.wt||0;u.k.value=Math.min(1,w*1.25);snow.visible=w>.01;if(e&&h.fight.enemies.includes(e)){if(!h.cold||h.cold.e!==e){h.cold?.dispose();h.cold=new Cold(e,h.fight,land)}h.cold.update(dt)}else if(h.cold&&!h.fight.enemies.includes(h.cold.e)){h.cold.dispose();h.cold=null}}
 }
 const LOOK={robe:'#a9cbdc',body:'#d7e4ea',accent:'#cfe2ec',hat:'#a9cbdc',rim:'#cfe2ec',steel:'#eefaff',trail:FROST,sleeve:1.05,set:'Snow',weapon:'katana',size:1}
-export const snow={id:'snow',name:'The White Woman',sign:'雪',land:'snow',r:13,points:5,from:3,task:'Find the white woman',why:'On Mount Yomi, on a frozen pond.',keep:'snow',
+export const snow={id:'snow',name:'The White Woman',sign:'雪女',land:'snow',r:13,points:5,from:3,task:'Find the white woman',why:'On Mount Yomi, on a frozen pond.',keep:'snow',
  letter:{title:'A letter that will not get warm',to:'To whoever goes up there',text:'She went into the snow after somebody she loved, and she left her sandals at the edge of the pond.\n\nNine of us went to bring her home. I am the one who turned round.\n\nWhen it goes white, look at the ground. Follow no footprints that stop.'},
  guard:'snowclash',pose:'snowtalk',way:'rise',build:ground,
- make:h=>{const n=h.level(),e=h.fight.spawn({name:'The White Woman',hp:42+4.6*n,rest:[.5,1],pace:2.8,boss:true,skilled:true,armored:true,elite:true,look:LOOK,patterns:[[cutA(.5)]]},h.c.X,h.c.Z,{aware:false,danger:0,yaw:0});e.home=new V(h.c.X,e.pos.y,h.c.Z);teach(e,'Snow');e.kuso_=true;return e},
+ make:h=>{const n=h.level(),e=h.fight.spawn({name:'The White Woman',hp:46+10*n,rest:[.5,1],pace:2.8,boss:true,skilled:true,armored:true,elite:true,look:LOOK,patterns:[[cutA(.5)]]},h.c.X,h.c.Z,{aware:false,danger:0,yaw:0});e.home=new V(h.c.X,e.pos.y,h.c.Z);teach(e,'Snow');e.kuso_=true;return e},
  begin:(e,h)=>{const n=h.level(),{fight,P}=h,k=1-.012*n;let last=-1
   const L=[()=>[out(1.0*k,{next:.34}),back(.52*k)],()=>ice(e.phase_>1?4:3,k),()=>[gust(1.15*k)],()=>[cutA(.52*k,{next:.22}),cutB(.46*k,{next:.22}),cutA(.46*k)],()=>[cutB(.5*k,{next:.22}),cutA(.44*k,{next:.36}),gust(1.0*k)],()=>[out(.92*k,{next:.12}),cutB(.5*k,{next:.12}),back(.42*k)],()=>ice(5,.94*k)]
   e.arts_=L
-  lone(e,fight,{school:'Snow',n,hard:.3+.05*n,haste:1.08+.015*n,strings:[2,3],tired:.9,great:white(h),first:[9,11],gap:[22,28],hurt:[1,1.4],bite:.55,
+  lone(e,fight,{school:'Snow',n,hard:.3+.05*n,haste:1.08+.015*n,strings:[2,3],tired:.9,great:white(h),first:[7,9],gap:[11,15],hurt:[1,1.4],bite:.55,
    choose:()=>{const far=flat(e.pos,P.pos)>4.4;let i;do i=Math.floor(Math.random()*(e.phase_>1?7:5));while(i===last||far&&(i===3));last=i;e.begin(L[i]());return true}})
   // Met at the last moment on its way back, the fan goes home by itself.
   const deflected=e.deflected;e.deflected=function(from){const b=this.blow||this.move,hit=fight.perfect_&&b?.cold==='back'&&!this.sig_&&h.cold,r=deflected.call(this,from);if(!hit)return r;h.cold.returned();this.pattern=null;this.stun(1.6);return true}

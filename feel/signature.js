@@ -55,9 +55,9 @@ export const PIC={
 // o: for the men a Sin sends after you (senders.js). They know a small part of what their master can do: small (one beat of it, the slowest one),
 // soft (how much of the darkness is his: 0 none, 1 all), make (a kit of his own instead), first and gap (seconds), quiet (no close-up of his eyes).
 export function signature(e,name,fight,o={}){
- const make=o.make||GREAT[name],soft=o.soft??1,sky=v=>1-(1-v)*soft;if(!make||e.signature)return e
+ const o_=o,make=o.make||GREAT[name],soft=o.soft??1,sky=v=>1-(1-v)*soft;if(!make||e.signature)return e
  const P=fight.player,fx=fight.effects,H=(x,z)=>Fighter.world?.height(x,z)??e.pos.y,box=new THREE.Group(),air=[];fight.scene.add(box)
- let w=null,clock=0,next=rnd(...(o.first||[5,6.5])),part=1,dim=null,was=9,now=0,wind=null,night=0
+ let w=null,clock=0,next=rnd(...(o.first||[4.5,6])),part=1,dim=null,was=9,now=0,wind=null,night=0
  const far=()=>Math.hypot(P.pos.x-e.pos.x,P.pos.z-e.pos.z),to=()=>{const d=new V(P.pos.x-e.pos.x,0,P.pos.z-e.pos.z);return d.lengthSq()<1e-4?d.set(0,0,1):d.normalize()},angle=()=>Math.atan2(e.pos.x-P.pos.x,e.pos.z-P.pos.z),chest=(q=P,y=1.2)=>q.pos.clone().setY(q.pos.y+y*(q.size||1))
  // Open ground inside his ring, without a hole in it (halves.js, Daigo's stage).
  const good=(x,z)=>{const A=e.arena,W=Fighter.world;return (!A||Math.hypot(x-A.x,z-A.z)<A.r-.2)&&(!W||W.open(x,z)&&Math.abs(H(x,z)-P.pos.y)<1.3)&&!e.pits_?.some(q=>q.state>0&&Math.abs(x-q.x)<1.7&&Math.abs(z-q.z)<1.7)}
@@ -135,7 +135,7 @@ export function signature(e,name,fight,o={}){
   light:(v,shut=0,fast=4.5)=>{w.light=sky(v);w.shut=shut*soft;w.fast=fast},small:!!o.small,soon:(red,t,who)=>{w.soon={red,at:w.t+t,who}},tint:c=>e.trail.mesh.material.color.set(c),ink:e.rank.look.trail||'#ffffff',get w(){return w},get time(){return now},get wind(){return wind}}
  const kit=make(k)
  fight.warm?.(box)
- const quit=()=>{if(!w)return;const o=w;w=null;e.stand_=null;e.twirl_=0;e.askAt_=null;if(e.move&&(e.move.stay||e.move.keys&&!e.move.attack))e.stop(.18);if(o.gone){e.fx.gone.value=0;o.gone=false}k.tint(k.ink);sfx.burn(0);if(o.hush)sfx.still(false);kit.clear?.();for(const s of air)if(!s.done||s.when)s.gone=true;next=clock+rnd(...(o.gap||[14,18]))}
+ const quit=()=>{if(!w)return;const o=w;w=null;e.stand_=null;e.twirl_=0;e.askAt_=null;if(e.move&&(e.move.stay||e.move.keys&&!e.move.attack))e.stop(.18);if(o.gone){e.fx.gone.value=0;o.gone=false}k.tint(k.ink);sfx.burn(0);if(o.hush)sfx.still(false);kit.clear?.();for(const s of air)if(!s.done||s.when)s.gone=true;next=clock+rnd(...(o.gap||[8,11]))}
  const start=n=>{if(w)quit();e.pattern=null;e.counter_=0;e.stand_=null;e.hot_=false;w={t:0,ph:e.phase_,light:sky(.4),shut:.2*soft,fast:4.5,k:o.small?1:n||Math.min(3,Math.max(1,e.phase_||1))};w.run=kit.run(w.k);if(!o.quiet)fight.onGreat?.(e);return true}
  // Not later than the next time he may choose.
  e.sigSoon_=()=>{next=Math.min(next,clock)}
@@ -157,8 +157,8 @@ export function signature(e,name,fight,o={}){
     if(w.run.next(dt*TIME).done){quit();e.stun(2.2)}}}
   else if(e.aware&&e.dead===undefined&&!P.dead){clock+=dt;if((e.phase_||1)!==part){part=e.phase_||1;if(!o.small)next=Math.min(next,clock)}}
   update(dt,p,time,wi,...a);fly(dt);kit.draw?.(dt);lights(dt)}
- // Your sword counts all the time, at half its worth, and it does not stop him.
- e.struck=function(d,from,o={}){if(!w||o.lethal)return struck.call(this,d,from,o);if(w.gone)return 'passed';return struck.call(this,d*.5,from,{...o,pierce:true})}
+ // Your sword counts all the time, at half its worth or less (o.worth), and it does not stop him.
+ e.struck=function(d,from,o={}){if(!w||o.lethal)return struck.call(this,d,from,o);if(w.gone)return 'passed';return struck.call(this,d*(o_.worth??.5),from,{...o,pierce:true})}
  // Only a broken guard ends it early.
  e.stun=(t,long)=>{if(w){if(!long)return;quit()}return stun.call(e,t,long)}
  e.strain=n=>strain?.call(e,w?n*.4:n)

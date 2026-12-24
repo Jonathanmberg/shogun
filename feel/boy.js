@@ -35,7 +35,9 @@ export function boy(land){
    if(!b.leaving&&(D<BOY.near||!calm()||b.walked>b.far||D>46||land.way.path!==b.path&&Math.hypot(this.pos.x-p.x,this.pos.z-p.z)>30))b.leaving=true
    if(land.way.path&&land.way.path!==b.path){b.path=land.way.path;const c=land.way.along();let best=0,d=1e9;for(let i=0;i<b.path.length;i++){const e=Math.hypot(b.path[i][0]-this.pos.x,b.path[i][1]-this.pos.z);if(e<d){d=e;best=i}}b.s=c[best]}
    const want=b.leaving?1:.06;this.fx.gone.value+=(want-this.fx.gone.value)*(1-Math.exp(-dt*(b.leaving?3.4:2.6)));if(b.leaving&&this.fx.gone.value>.97){b.over=true;return}
-   b.go=b.t>b.look&&D<BOY.keep[1]+(b.go?3:.5)
+   // The way can be gone from one moment to the next (you pressed something else on the map): then so is he.
+   if(!land.way.path)b.leaving=true
+   b.go=!!land.way.path&&b.t>b.look&&D<BOY.keep[1]+(b.go?3:.5)
    if(b.go){const w=land.way,c=w.along(),ahead=place(Math.min(c[c.length-1],b.s+1.6)),want=Math.max(1.1,Math.min(BOY.top,b.pace+(BOY.keep[0]-D)*.8)),speed=b.v+=(want-b.v)*Math.min(1,dt*7),run=speed>2.3?1:0;this.long_=1+.6*Math.max(0,Math.min(1,(speed-2.6)/4))
     if(!ahead){b.leaving=true}else{const ax=ahead.x-this.pos.x,az=ahead.z-this.pos.z,l=Math.hypot(ax,az)||1;this.locomote(dt,{dir:new V(ax/l,0,az/l),speed,run,sneak:0},undefined,.2);if(l<1.7)b.s+=speed*dt*1.15;b.walked+=speed*dt;if(b.s>=c[c.length-1]-3)b.leaving=true}}
    else{b.v=0;this.locomote(dt,{dir:this.dir,speed:0,run:0,sneak:0},face,.18)}

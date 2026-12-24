@@ -29,7 +29,7 @@ const names=Object.keys(regions)
 export const rand=(x,y,k=0)=>{let n=Math.imul(x|0,374761393)+Math.imul(y|0,668265263)+Math.imul(k,1442695041);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296}
 export class World{
  constructor(scene,map){
-  this.scene=scene;this.map=map;this.chunks=new Map();this.solids=new Map();this.decks=[];this.queue=[];this.clearings=map.sites.filter(s=>s.icon!=='flower'&&s.icon!=='reed');this.clearings.push({x:305,y:227,r:8},{x:1074,y:642,r:11,wild:true});this.marks=[];this.dirty=new Set()
+  this.scene=scene;this.map=map;this.chunks=new Map();this.solids=new Map();this.decks=[];this.queue=[];this.clearings=map.sites.filter(s=>s.icon!=='flower'&&s.icon!=='reed');this.clearings.push({x:360,y:273,r:8},{x:1260,y:750,r:11,wild:true});this.marks=[];this.dirty=new Set()
   scene.background=new THREE.Color('#050808');scene.fog=new THREE.Fog('#050808',24,50)
   this.sky=new THREE.HemisphereLight('#a3b7c4','#2b322f',1.75);scene.add(this.sky)
   this.moon=new THREE.DirectionalLight('#dfe9f2',2.5)

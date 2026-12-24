@@ -1,5 +1,5 @@
 // Making a soldier talk (Jonathan, 2026-12-24: "it should be a mission to free a town, so that you interrogate after the village is free").
-// It is one step of the story, and only then: the rock has its heads, his town is free, and the next Sin has to be found (missions.js nextSin).
+// It works once his town is free and as long as the next Sin has to be found (missions.js nextSin). In the first round it is one step after the others.
 // The blow that should kill the next soldier puts him on his knees instead, the way a captain goes down (mercy.js). Q kills him. T makes him
 // talk, and he always tells: the Sin is on the map from then on, his name in the task. Then he runs.
 import * as THREE from 'three'
@@ -14,16 +14,16 @@ export const ASK={seconds:20,grace:.7,near:9}
 export const WEAK={wound:'an old wound',nerve:'loses his nerve',alone:'his men hate him'}
 export function informants(land){
  const {fight,hud,player:P,effects:fx,map}=land,marks=()=>state.told||=[]
- const human=e=>!!e.owner_&&!e.fake&&!e.ally&&!e.rival&&!e.bounty&&!e.siege_&&!e.cursed_&&!['boss','captain','elite','ghost','spirit','shade','wet','jerks','echoes','wails'].some(k=>e.rank[k])
+ const human=e=>!!e.owner_&&!e.fake&&!e.ally&&!e.rival&&!e.bounty&&!e.siege_&&!e.cursed_&&!['boss','captain','elite','ghost','spirit','shade','wet','jerks','echoes','wails','thief'].some(k=>e.rank[k])
  const spawn=fight.spawn;fight.spawn=function(...a){const e=spawn.apply(this,a);if(!e.rank.captain&&!e.rank.boss)arm(e);return e}
  const arm=e=>{
   const die=e.die;e.die=function(...a){
    // An execution, a silent kill or a string through several men leaves nobody to ask.
-   if(!nextSin()||this.final||this.kneels||this.swallowed||this.asked_told||!human(this)||!this.aware||land.quiet||land.staged||P.dead||fight.doomed===this&&P.move===moves.execute||P.move?.silent||land.multi?.on||flat(this.pos,P.pos)>ASK.near
+   if(!nextSin()||this.final||this.kneels||this.swallowed||this.asked_told||!human(this)||!this.aware||land.quiet||land.apart||land.staged||P.dead||fight.doomed===this&&P.move===moves.execute||P.move?.silent||land.multi?.on||flat(this.pos,P.pos)>ASK.near
     ||fight.alive.some(o=>o!==this&&o.kneels)||!(this.news_=news()))return die.apply(this,a)
    this.hp=.5;this.kneels=true;this.tells=true;this.kneelFor=ASK.seconds;this.grace=ASK.grace;this.pattern=null;this.rate=1;this.mode='';this.fx.flash.value=.6;land.knees.fall(this)}
  // Q on him while a Sin has to be found: his knees first, like a captain (fight.js execute).
-  e.spares_=()=>!!nextSin()&&human(e)&&e.dead===undefined&&!e.kneels&&!e.final&&!e.asked_told&&e.aware&&!land.quiet&&!land.staged&&!P.dead&&!fight.alive.some(o=>o!==e&&o.kneels)
+  e.spares_=()=>!!nextSin()&&human(e)&&e.dead===undefined&&!e.kneels&&!e.final&&!e.asked_told&&e.aware&&!land.quiet&&!land.apart&&!land.staged&&!P.dead&&!fight.alive.some(o=>o!==e&&o.kneels)
   // On his knees he is yours to decide about (Q or T): a blow never takes the choice away.
   const struck=e.struck;e.struck=function(d,from,o={}){if(!this.tells||!this.kneels)return struck.call(this,d,from,o);return 'passed'}
   const up=e.update;e.update=function(dt,...a){if(this.tells&&this.kneels&&this.dead===undefined){this.wait=9;this.grace-=dt;if(this.move!==land.knees.still)this.play(land.knees.still)

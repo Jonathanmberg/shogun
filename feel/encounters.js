@@ -14,7 +14,7 @@ import {move} from './fighter.js'
 import {Enemy,kind as KIND} from './enemy.js'
 import {perceive,spot,calm} from './awareness.js'
 import {sense} from './stealth.js'
-import {state,save,changed,give,has,now,grantPoint} from './state.js'
+import {state,save,changed,give,has,now} from './state.js'
 import {lands,landAt,danger,turn} from './territories.js'
 import {spared} from './lonely.js'
 import {sins} from './sins.js'
@@ -359,8 +359,8 @@ export function encounters(land){
    if(given)return;given=true
    if(!heard){heard=true;await speak('stranger_'+n,'The stranger',STRANGER_TEXT[n])}
    if(first)f().strangerMet=true
-   // The first one leaves a skill point, the others what a dead man still has on him.
-   if(first)grantPoint(1);else{const k=20+Math.floor(Math.random()*30);state.coins+=k;hud.float('+'+k+' coins');const it=pick(['Rice Ball','Rice Ball','Linen Bandage','Star Iron','Lacquer Plate']);if(give(it))hud.float(it)}
+   // What a dead man still has on him.
+   {const k=20+Math.floor(Math.random()*30);state.coins+=k;hud.float('+'+k+' coins');const it=pick(['Rice Ball','Rice Ball','Linen Bandage','Star Iron','Lacquer Plate']);if(give(it))hud.float(it)}
    fade=.001;changed();save()
   }
   c.tick((dt,time)=>{

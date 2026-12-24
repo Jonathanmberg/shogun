@@ -172,11 +172,11 @@ export function rousing(e,fight,{lines=[],onPart}={}){
   let key=TURN[ph-1][n++%TURN[ph-1].length];if(far>5&&!['cross','fall','moons','wheel'].includes(key))key=['cross','moons','fall'][n%3]
   if(kill)last=clock
   e.trail.mesh.material.color.set(WHITE);e.begin(kill?special.heaven():STRING[key]())}
- tempo(e,fight,{haste:1.24,strings:[2,4],tired:.7,hold:[.3,.85]})
+ tempo(e,fight,{haste:1.28,strings:[3,4],tired:.62,hold:[.22,.65],rows:1,turns:9,bite:.3,firm:true});e.answers_=true
  duel(e,fight,{segs:6,lines,onPhase:ph=>{if(ph===3)e.haste+=.04;onPart?.(ph)}});e.perfectWin=.32;e.redLead=.5;e.guardRate=.2
  e.rank.lose='You kneel, at last.';e.strings_=STRING // (for tests)
- e.damage=b=>{const gap=5-armorTier();return b.kills?P.maxHp*.6:gap<=0?(b.big?1.6:1.05):thin(gap,b.big)}
- signature(e,'Risen',fight,{make:great,first:[4,5.5],gap:[8.5,12],quiet:true})
+ e.damage=b=>{const gap=5-armorTier();return b.kills?P.maxHp*.6:gap<=0?(b.big?1.75:1.2):thin(gap,b.big)}
+ signature(e,'Risen',fight,{make:great,first:[4,5.5],gap:[6.5,8.5],quiet:true})
 }
 // ================= his great attacks =================
 const FIRST=['chain','three','echoes'],DECK=[['chain','rings','thrown'],['three','rings','thrown','chain'],['echoes','rings','three','thrown','chain']]

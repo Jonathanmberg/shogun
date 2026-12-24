@@ -16,20 +16,20 @@ export const POSTS={
 const dead=sin=>()=>!!state.flags['sin:'+sin]
 // at: where he can stand. With two, he takes the far one, so you walk onto the bridge and he is at the end of it.
 export const PLACES=[
- {id:'island bridge',chance:.4,always:true,at:[[694.8,595.5],[693.9,602.3]]},
- {id:'koyata bridge',at:[[771.3,554.8],[762.3,555.2]]},
- {id:'river bridge',at:[[977.5,670.2],[983.4,672.3]]},
- {id:'toll bridge',at:[[655.8,418.4]],when:dead('Greed')},
- {id:'watch bridge',at:[[359.5,191.7]]},
- {id:'blossom road',at:[[1223.9,659.4]]},
- {id:'bamboo road',at:[[734.3,758.3]]},
- {id:'cedar pass',at:[[929.1,247.8]]},
- {id:'snow path',at:[[423.6,96.5]],when:dead('Lust')},
- {id:'castle lookout',at:[[353.4,647.7]]},
- {id:'shore road',at:[[473.1,656.4]]},
- {id:'castle road',at:[[412.5,510.3]]},
- {id:'east road',at:[[1019.9,411.6]]},
- {id:'ledge path',at:[[819.8,133]]}]
+ {id:'island bridge',chance:.4,always:true,at:[[809,698],[809.2,708]]},
+ {id:'koyata bridge',at:[[896.5,641.8],[884.4,643.2]]},
+ {id:'river bridge',at:[[1139.5,784.2],[1147.8,786.7]]},
+ {id:'toll bridge',at:[[755.8,490.4]],when:dead('Greed')},
+ {id:'watch bridge',at:[[421.2,226.1]]},
+ {id:'blossom road',at:[[1423.9,771.4]]},
+ {id:'bamboo road',at:[[853.8,889.6]]},
+ {id:'cedar pass',at:[[1078.6,295.9]]},
+ {id:'snow path',at:[[514.2,111.1]],when:dead('Lust')},
+ {id:'castle lookout',at:[[413.4,759.7]]},
+ {id:'shore road',at:[[553.7,770.8]]},
+ {id:'castle road',at:[[501.1,592.9]]},
+ {id:'east road',at:[[1174.3,489.7]]},
+ {id:'ledge path',at:[[959.4,156]]}]
 const flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 export function posts(land){
  const {fight,player:P,hud}=land,F=()=>state.flags,played=()=>state.played||0,memo=id=>(state.posts||={})[id]||={}

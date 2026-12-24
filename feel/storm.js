@@ -14,7 +14,7 @@ import {son} from './boy.js'
 import {rnd,clamp,smooth,chop,puppet} from './talekit.js'
 import * as sfx from './sfx.js'
 import * as music from './music.js'
-const V=THREE.Vector3,PI=Math.PI,UP=new V(0,1,0),X=471,Z=93
+const V=THREE.Vector3,PI=Math.PI,UP=new V(0,1,0),X=563,Z=107
 export const STORM={
  step:.5,          // meters between two of his steps
  ahead:7,          // so far in front of you he walks

@@ -6,7 +6,7 @@ import {state,save,changed} from './state.js'
 import {blows} from './enemy.js'
 import {move} from './fighter.js'
 import {moves} from './player.js'
-import {rite} from './heads.js'
+import {tale} from './missions.js'
 import * as sfx from './sfx.js'
 const V=THREE.Vector3,flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const offer=move([[.5,'Interact',0,.34],[900,'Interact',.34,.35]],{stay:true,grip:0,fade:.25})
@@ -15,7 +15,7 @@ const rank=()=>({name:'',hp:99,rest:[9,9],pace:1.6,boss:true,skilled:true,armore
 export const called=()=>!!state.flags.duel
 export function herald(land){
  const {fight,player:P,world,map,effects:fx}=land,f=()=>state.flags;let e=null,use=null,sheet=null,quiet=0,at='',t=0,cuts=0,tried=0
- const ready=()=>state.sins>6&&!rite()&&f().prologue&&!f().duel&&!f().templeOpen&&!f().shogun&&!land.busy&&!land.staged&&!land.quiet&&!land.apart&&!land.reading&&!land.hud?.talking&&!P.dead&&!P.boat&&!P.locked&&!P.grabbed&&!land.cursed?.on&&!fight.hostile.length
+ const ready=()=>state.sins>6&&!tale()&&f().prologue&&!f().duel&&!f().templeOpen&&!f().shogun&&!land.busy&&!land.staged&&!land.quiet&&!land.apart&&!land.reading&&!land.hud?.talking&&!P.dead&&!P.boat&&!P.locked&&!P.grabbed&&!land.cursed?.on&&!fight.hostile.length
  const gone=()=>{if(use)land.uses=land.uses.filter(u=>u!==use);use=null;if(sheet)land.scene.remove(sheet);sheet=null;if(e){const i=fight.enemies.indexOf(e);if(i>=0)fight.enemies.splice(i,1);e.remove()}e=null;at='';quiet=0}
  // Somewhere he can walk from in a straight line, ahead of you if there is room.
  const start=()=>{const yaw=(window.feel?.cam?.yaw??P.yaw)+Math.PI;for(const r of [19,15,11])for(const o of [0,.4,-.4,.8,-.8,1.3,-1.3,2,-2,3.1]){const a=yaw+o,dx=Math.sin(a),dz=Math.cos(a);let ok=true,x=P.pos.x,z=P.pos.z

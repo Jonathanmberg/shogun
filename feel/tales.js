@@ -7,7 +7,7 @@ import {state,changed,save,note,grantPoint,has} from './state.js'
 import {Fighter} from './fighter.js'
 import {perceive,spot} from './awareness.js'
 import {sense} from './stealth.js'
-import {TALES,quarry} from './missions.js'
+import {TALES,quarry,town} from './missions.js'
 import {STAGES} from './stages.js'
 import {Person} from './people.js'
 import {Builder} from './structures.js'
@@ -26,14 +26,15 @@ import {storm} from './storm.js'
 import {lastnight} from './lastnight.js'
 import {river} from './river.js'
 const V=THREE.Vector3
-export const TALE={points:2,coins:60,leash:42,breath:2.5,
+export const TALE={points:1,coins:60,leash:42,breath:2.5,
  heal:1.5}  // health you get back between two parts of a mission
 const OVER={over:true}
 const KEYS={attack:'Click',finish:'Q',block:'F',dash:'Space',interact:'E'}
 
 class Session{
- constructor(land,def,part,again){
-  Object.assign(this,{land,def,part,again,P:land.player,fight:land.fight,fx:land.effects,hud:land.hud,world:land.world,map:land.map,scene:land.scene})
+ // memo: what stays true when you fall and stand up again in the same part (who is dead already, who has said his line).
+ constructor(land,def,part,again,memo={}){
+  Object.assign(this,{land,def,part,again,memo,P:land.player,fight:land.fight,fx:land.effects,hud:land.hud,world:land.world,map:land.map,scene:land.scene})
   this.open=true;this.fresh=true;this.t=0;this.jobs=[];this.ends=[];this.men=[];this.folk=[];this.ticks=[];this.rings=[];this.locked=false
   this.cut=new Promise((_,x)=>this.break_=x);this.cut.catch(()=>{});this.ready=new Promise(r=>this.lit=r)}
  get c(){return this.land.live.get(this.def.name)}
@@ -150,16 +151,19 @@ export function tales(land){
   d.r||=40;const key='tale:'+d.id;for(const [x,z,r] of d.clear||[])land.world.clearings.push({x,y:z,r})
   TALES[d.sin]={def:d,first:d.first,done:()=>!!F()[key]||!!d.past?.(),step:()=>({id:key,text:d.text,why:d.why,at:d.at,name:d.name})}
   if(d.place)land.add(d.name,...d.at,d.reach||26,c=>{c.after=!!F()[key]||!!(T.on?.def===d&&T.on.over);c.part=T.on?.def===d?T.on.part:0;d.place(c)})}
- // The mission that is the next step of the story right now (path.js decides), or none.
- const now=()=>{if(!F().prologue||!F().seven)return null;const id=land.step?.()?.id||'';return id.startsWith('tale:')?defs.find(d=>'tale:'+d.id===id)||null:null}
+ // What is open: his mission once the town before it is free, and after his death still the ones you went past, unless he himself was in them (host).
+ const ORDER=['Greed','Wrath','Envy','Gluttony','Sloth','Lust','Pride','Temple']
+ const left=()=>{if(!F().prologue||!F().seven)return [];const at=ORDER.indexOf(quarry()||'Temple');return defs.filter(d=>{const i=ORDER.indexOf(d.sin);return !TALES[d.sin].done()&&(i<at?!d.host:i===at&&!town())})}
+ // The one you are on the way to: pressed on the map, or the next step of the story (path.js), or none.
+ const now=()=>{const id=String(state.track||'').startsWith('tale:')?state.track:land.step?.()?.id||'';return left().find(d=>'tale:'+d.id===id)||null}
  const run=async s=>{const {def}=s
   try{
    const from=s.part;for(let n=from;n<=def.parts.length;n++){s.part=n;if(n>from&&!P.dead)P.hp=Math.min(P.maxHp,P.hp+TALE.heal)
     F()['part:'+def.id]=n;if(n>1||s.again)save();await def.parts[n-1](s)}
    s.close();T.on=null;land.apart=false;win(def)}
   catch(e){const mine=T.on===s;s.close();if(mine){T.on=null;land.apart=false}if(e!==OVER){console.error('Mission '+def.id+' part '+s.part+' failed:',e?.stack||e);s.lit();if(map.stage){map.stage=null;land.offmap=null;document.body.classList.remove('afar');land.go(...(def.back||def.at))}hud.fade(0)}}}
- const begin=(def,part=F()['part:'+def.id]||1,again=false)=>{
-  if(T.on)return null;part=Math.max(1,Math.min(def.parts.length,part));const s=T.on=new Session(land,def,part,again);land.apart=true;land.pin=def.name;state.track=null;document.body.classList.add('tale')
+ const begin=(def,part=F()['part:'+def.id]||1,again=false,memo)=>{
+  if(T.on)return null;part=Math.max(1,Math.min(def.parts.length,part));const s=T.on=new Session(land,def,part,again,memo);land.apart=true;land.pin=def.name;state.track=null;document.body.classList.add('tale')
   // What you followed on the map is behind you now.
   land.lastGoal=null;land.way?.clear?.();if(!again&&part===1)hud.title(def.title,'');run(s);return s}
  const win=def=>{F()['tale:'+def.id]=true;delete F()['part:'+def.id];state.track=null;state.coins+=def.coins??TALE.coins;hud.float('+'+(def.coins??TALE.coins)+' coins');if(def.note)note(def.title,def.note);grantPoint(def.points??TALE.points,'');land.lastGoal=null;rest=TALE.breath;changed();save();land.goalNow()}
@@ -168,15 +172,16 @@ export function tales(land){
  land.systems.push(dt=>{
   const s=T.on
   if(s){s.step(dt);if(s.open&&!map.stage&&!P.dead&&s.def.leash!==0){const [x,z]=s.leash||s.def.at,far=Math.hypot(P.pos.x-x,P.pos.z-z);if(far>(s.def.r||40)+(s.def.leash||TALE.leash)){s.close();T.on=null;land.apart=false;land.lastGoal=null;land.goalNow()}}return}
-  if((rest-=dt)>0)return;rest=.4;const d=now();if(!d||!free())return
-  const p=F()['part:'+d.id]||1,far=Math.hypot(P.pos.x-d.at[0],P.pos.z-d.at[1])
-  // Somebody who follows something else on the map is only passing by.
-  const else_=state.track&&state.track!=='tale:'+d.id;if(far<(else_?14:p>1?Math.min(d.r,24):d.r)&&!fight.near(P.pos,14))begin(d)})
+  if((rest-=dt)>0)return;rest=.4;if(!free())return
+  const away=d=>Math.hypot(P.pos.x-d.at[0],P.pos.z-d.at[1]),l=left();if(!l.length)return
+  const d=l.reduce((a,b)=>away(a)<=away(b)?a:b),far=away(d),p=F()['part:'+d.id]||1;if(far>d.r)return
+  // Somebody who follows something else on the map is only passing by. One you went past begins when you walk right into it.
+  const else_=state.track&&state.track!=='tale:'+d.id;if(far<(else_?14:p>1||now()!==d?Math.min(d.r,24):d.r)&&!fight.near(P.pos,14))begin(d)})
  // ---- what the rest of the game asks ----
- T.begin=begin;T.now=now;T.win=win
+ T.begin=begin;T.now=now;T.left=left;T.win=win
  T.key=c=>!!T.on?.key(c);T.click=()=>!!T.on?.click();T.draw=()=>T.on?.draw()
  // You fell: the same part again, from its beginning. Nobody takes a coin from you here.
- T.again=async()=>{const s=T.on;if(!s)return false;const {def,part}=s;s.close();T.on=null;land.clear();P.reset();P.calmFor=4;P.draw(false);P.gone=0;const n=begin(def,part,true);await Promise.race([n.ready,new Promise(r=>setTimeout(r,6000))]);return true}
+ T.again=async()=>{const s=T.on;if(!s)return false;const {def,part,memo}=s;s.close();T.on=null;land.clear();P.reset();P.calmFor=4;P.draw(false);P.gone=0;const n=begin(def,part,true,memo);await Promise.race([n.ready,new Promise(r=>setTimeout(r,6000))]);return true}
  // Out at sea you stand nowhere the map knows: what is remembered is the place the mission goes out from.
  const home=d=>[...(d.back||d.at)].slice(0,2)
  T.where=()=>{const d=T.on?.def;return land.offmap||(d&&!map.open(P.pos.x,P.pos.z)?home(d):null)}

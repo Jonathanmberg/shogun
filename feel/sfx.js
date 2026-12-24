@@ -15,6 +15,7 @@ const TAKES={sharingan:1,rattle_bell:1,amb_army:1,amb_battle:1,amb_camp:1,amb_fi
  block_perfect:2,blood:3,body_fall:3,boss_charge:1,boss_heaven:1,boss_land:1,boss_leap:1,boss_quake:1,boss_rain:1,boss_ring:1,boss_wave:1,clash:4,coins:1,crouch:2,crowd_scream:2,crying:2,cut:4,
  cut_deep:3,dash:3,deflect:3,door_slam:2,execution:2,flee:2,knife:2,offering:1,paddle:3,power_blood:1,power_curse:1,power_darkness:1,power_death:1,power_fear:1,power_possession:1,power_torment:1,
  punch:3,rift_close:1,rift_cut:1,rift_drag:1,rift_hum:1,rift_open:2,rite_blood:1,rite_curse:1,rite_darkness:1,rite_death:1,rite_fear:1,rite_possession:1,rite_torment:1,rite_win:1,scream_m:3,scream_f:1,dying:3,flee_scream:4,fear_scream:2,fear_breath:1,crack:1,jp_sting:1,grunt:5,jump:1,skill:1,
+ flute:1,note:1,note_long:1,horn:1,gallop:1,surf:1,snap:3,rip:2,amb_paper:1,
  slam:2,soot_hum:1,stab_in:3,stab_out:2,step_dirt:6,step_grass:6,step_snow:6,step_stone:6,step_water:6,step_wood:6,stones_light:1,swing_heavy:3,swing_light:4,sword_draw:2,sword_drop:2,
  sword_sheathe:2,swish:4,tear_gather:1,thump:4,wood:5,thrust:3,ui_close:1,ui_open:1,vanish:1,wade:1,waypoint:1,white_magic:1}
 // The mix. Files are already evened out; this is how loud each one should sit against the others.
@@ -23,7 +24,9 @@ const MIX={thunder:1,scream_m:.24,scream_f:.24,dying:.22,flee_scream:.24,fear_sc
  cut:.75,cut_deep:.85,stab_in:.8,stab_out:.6,execution:.95,behead:.95,body_fall:.6,blood:.45,punch:.8,slam:.85,knife:.5,flee:.5,
  step_stone:.32,step_dirt:.3,step_grass:.3,step_wood:.34,step_snow:.3,step_water:.4,wade:.4,dash:.5,crouch:.25,paddle:.45,
  scream:.22,crowd_scream:.3,crying:.5,door_slam:.5,ui_open:.3,ui_close:.3,bandage:.45,skill:.5,coins:.4,waypoint:.35,sharingan:2.1,rattle_bell:.8,bell:.45,beam_collapse:.6,
- amb_fire:1.8,paper_burn:.7,rite_blood:1.5,rite_possession:1.5,rift_cut:.7,rift_drag:.7,rift_close:.8,rift_open:.95,rite_win:.8,offering:.6,stones_light:.6,white_magic:.85,vanish:.55,appear:.55,wood:1.25,thump:.85,swish:.34}
+ amb_fire:1.8,paper_burn:.7,rite_blood:1.5,rite_possession:1.5,rift_cut:.7,rift_drag:.7,rift_close:.8,rift_open:.95,rite_win:.8,offering:.6,stones_light:.6,white_magic:.85,vanish:.55,appear:.55,wood:1.25,thump:.85,swish:.34,
+ // The eight masters (eight.js).
+ flute:.34,note:.34,note_long:.42,horn:.34,gallop:.8,surf:.62,snap:.95,rip:.85,amb_paper:.9}
 const MAXD=46
 
 let ac=null,bus=null,master=null,duckG=null,world=null,own=null,quiet=false,on=localStorage.getItem('sfx.mute')!=='1',volume=+(localStorage.getItem('sfx.volume')??.8)
@@ -271,7 +274,7 @@ const FILM=[['born in the rain',{amb_rain:.6}],['afraid of the dark',{amb_night:
  ['war',{amb_battle:.45,amb_wind:.3}],['afraid',{amb_wind:.35}],['one Shogun',{amb_temple:.3,amb_wind:.25}]]
 const FILM_ONCE=[['is burned','beam_collapse',3.2,.6]]
 const ALL=['amb_plains','amb_forest','amb_night','amb_wind','amb_rain','amb_village','amb_water','amb_river','amb_fire','amb_temple','amb_camp','amb_massacre','amb_army','amb_battle','soot_hum']
-const ROCK=[714,657]   // The Black Rock (rock.js).
+const ROCK=[832,769]   // The Black Rock (rock.js).
 function land(ctx){
  const want={},{player:P,world:w,map:m,film}=ctx
  if(film?.on&&film.picture){

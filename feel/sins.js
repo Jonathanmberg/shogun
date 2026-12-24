@@ -31,7 +31,7 @@ Object.assign(wear,{
 })
 export const sets={Akatsuki:{},Shinku:{robe:'#7b1f28',accent:'#c22b35',hat:'#2a2023',rim:'#e2b25a',body:'#241c1e',set:'Shinku'},Tsukikage:{robe:'#26314a',accent:'#4f86d8',hat:'#1c2334',rim:'#2a4674',body:'#1a1f2b',set:'Tsukikage'},Shisha:{robe:'#2b2336',accent:'#9a62d8',hat:'#1d1824',rim:'#9a62d8',body:'#1b1722',set:'Shisha'},Onikiri:{robe:'#22232a',accent:'#e0343a',hat:'#191a1f',rim:'#e0343a',body:'#17171c',set:'Onikiri'}}
 export const sins=[
- {sin:'Greed',lose:'The toll is paid in full.',name:'Genzō',title:'the Toll Keeper',tier:1,hp:19,sword:'Shinku',at:[643,418],place:'Toll Bridge',pace:2,open:1.25,
+ {sin:'Greed',lose:'The toll is paid in full.',name:'Genzō',title:'the Toll Keeper',tier:1,hp:19,sword:'Shinku',at:[743,490],place:'Toll Bridge',pace:2,open:1.25,
   habit:'He is counting coins onto a dead man’s chest.',
   lines:['Genzō: They paid me well for your family.','Genzō: It was just orders.','You: Count this.'],
   end:['Genzō: I still have his sandals. Nobody would buy them.'],lead:'The name of a dyer in Yuzen Village is scratched into the toll box. Under it, one word. Sash.',
@@ -42,7 +42,7 @@ export const sins=[
   patterns:{toll:[cutA(.72)],pair:[cutA(.72,{next:.3}),cutB(.7)],reach:[cutA(.7,{next:.34}),thrust(.78,{red:false,parry:true,reach:3.8,lane:.8,big:true})],
    grasp:[thrust(.88,{disarm:true,reach:3.6,lane:.8,big:true})],slow:[cutA(.72,{next:.62}),cutB(.78,{big:true})],late:[cutA(.66,{next:.32}),over(.84,{red:true,big:true})]},
   choose(e,low,n){const ph=e.phase_||1;return (ph===1?['toll','pair','toll','reach']:ph===2?['pair','grasp','reach','slow']:['reach','grasp','late','pair'])[n%4]}},
- {sin:'Wrath',lose:'The gate keeps one more name.',name:'Isamu',title:'the Broken Gate',tier:2,hp:24,sword:'Raimei',at:[893,727],place:'Broken Gate',pace:3,open:.95,walks:true,near:7.5,
+ {sin:'Wrath',lose:'The gate keeps one more name.',name:'Isamu',title:'the Broken Gate',tier:2,hp:24,sword:'Raimei',at:[1045,851],place:'Broken Gate',pace:3,open:.95,walks:true,near:7.5,
   habit:'He is already walking toward you.',
   lines:['Isamu: I held the door that night.','Isamu: I heard them call your name.','Isamu: It was an order. I have never broken one.','You: Then die at that door.'],
   half:'Isamu: You broke your oath! They died for it!',
@@ -53,7 +53,7 @@ export const sins=[
    charge:[thrust(.85,{next:.3,reach:4.6,rush:6}),cutB(.42,{big:true})]},
   // He never lets you rest at a distance. Two flashes of his pommels mean one more cut at the end.
   choose(e,low,n,far){return far>4.4?'charge':low&&n%2?'knock':'rush'}},
- {sin:'Envy',lose:'He walks home in your face.',name:'Ren',title:'the Second Shadow',tier:2,hp:27,sword:'Utsushi',at:[1116,262],place:'Cedar Clearing',pace:2.4,open:1.1,
+ {sin:'Envy',lose:'He walks home in your face.',name:'Ren',title:'the Second Shadow',tier:2,hp:27,sword:'Utsushi',at:[1308,302],place:'Cedar Clearing',pace:2.4,open:1.1,
   habit:'Someone has been walking in step with you between the cedars.',
   lines:['Ren: I wanted your house. Your wife. Your name.','Ren: So I watched them burn.','You: You were never me.'],
   end:['Ren: He called me father. Once.'],lead:'A stopper of blue glass hangs from his belt. Sazanami glass. Someone there still collects it.',
@@ -63,28 +63,28 @@ export const sins=[
    const of={down:()=>cutA(.43,{next:.28}),rise:()=>cutB(.43,{next:.28}),over:()=>over(.5,{next:.3}),lunge:()=>thrust(.7,{next:.35}),dash:()=>thrust(.75,{next:.35})}
    let last=(player.style||[]).slice(-2);if(last.length<2)last=['down','rise'];if(low)last.reverse();const list=last.map(k=>(of[k]||of.down)());if(low)list.push(cutA(.45,{big:true}));return list
   }},
- {sin:'Gluttony',lose:'The table is cleared.',name:'Daigo',title:'the Siege Ox',tier:3,hp:32,sword:'Kurogane',at:[1174,416],place:'Festival Stage',pace:1.5,open:1.4,heavy:true,
+ {sin:'Gluttony',lose:'The table is cleared.',name:'Daigo',title:'the Siege Ox',tier:3,hp:32,sword:'Kurogane',at:[1364,492],place:'Festival Stage',pace:1.5,open:1.4,heavy:true,
   habit:'He is eating. He does not stand up.',
   lines:['Daigo: Your wife had rice on the fire.','Daigo: I ate it. After.','You: Choke on it.'],
   end:['Daigo: …It was cold. The rice was cold.'],lead:'Under the stage are the grain books of nine villages. Every page ends with the same word. Dead.',
   look:{...base,robe:'#55412f',body:'#2c211b',accent:'#8d7642',hat:'#3a3431'},
   patterns:{siege:[cutA(.5,{reach:2.5,next:.35}),cutB(.5,{reach:2.5,next:.55}),over(1,{red:true,slam:true,big:true,reach:2.6,stick:1.5})],low:[cutA(.5,{reach:2.5,next:.35}),over(1,{red:true,slam:true,reach:2.6,next:.3}),cutB(.7,{red:true,reach:3,big:true,stick:1.2})],smash:[over(1,{red:true,slam:true,big:true,reach:2.6,stick:1.5})]},
   choose(e,low,n){return n%4===3?'smash':low&&n%2?'low':'siege'}},
- {sin:'Sloth',lose:'The water closes over you.',name:'Sōen',title:'the Still Water',tier:3,hp:32,sword:'Shisha',at:[530,898],place:'Tide Pool',pace:.8,open:1,waits:true,
+ {sin:'Sloth',lose:'The water closes over you.',name:'Sōen',title:'the Still Water',tier:3,hp:32,sword:'Shisha',at:[624,1046],place:'Tide Pool',pace:.8,open:1,waits:true,
   habit:'He has not moved in so long that crabs walk over his sleeves.',
   lines:['Sōen: I could have stopped it.','Sōen: It was late. I was tired.','You: You will sleep. I promise.'],
   end:['Sōen: I still hear the boy. Now… I can sleep.'],lead:'Seven lines are tied around his sheath. Only six have knots. In Kurohama a bell keeper also counts to seven and rings six.',
   look:{...base,robe:'#6f7867',body:'#2b302a',accent:'#4c3a52',hat:'#c9c8b6'},
   patterns:{still:[cutB(.46,{next:.5}),cutA(.46,{next:.2}),cutB(.4)],long:[cutB(.46,{next:.8}),cutA(.46,{next:.2}),cutB(.4)],point:[cutB(.46,{next:.5}),cutA(.46,{next:.25}),thrust(.8,{big:true,stick:.9})]},
   choose(e,low,n){return low&&n%2?'point':n%2?'long':'still'}},
- {sin:'Lust',lose:'The lantern goes out.',name:'Ayame',title:'the Lantern Dancer',tier:4,hp:37,sword:'Tsukikage',at:[434,46],place:'Ayame’s Summit',pace:2.5,open:1,retreat:true,
+ {sin:'Lust',lose:'The lantern goes out.',name:'Ayame',title:'the Lantern Dancer',tier:4,hp:37,sword:'Tsukikage',at:[526,60],place:'Ayame’s Summit',pace:2.5,open:1,retreat:true,
   habit:'She is brushing snow from a lantern with her back to you.',
   lines:['Ayame: She asked me to be quick.','Ayame: I was not.','You: I will not be quick either.'],
   end:['Ayame: She was not afraid of me. Why?'],lead:'A drawing is rolled inside the last lantern. A bell that was never cast. On the back, one word. Aoba.',
   look:{...base,robe:'#262a3d',body:'#14151c',accent:'#a52f48',hat:'#dfe3ec',cape:'#eceaf2'},
   patterns:{dance:[cutA(.54,{next:.45}),thrust(.85,{stick:1.6,still:true,reach:5})],feint:[cutA(.54,{next:.9}),thrust(.75,{stick:1.6,still:true,reach:5,big:true})],lane:[thrust(.9,{stick:1.6,still:true,reach:5})]},
   choose(e,low,n){return n%4===3?'lane':low&&n%2?'feint':'dance'}},
- {sin:'Pride',lose:'He bows to what is left of you.',name:'Masanori',title:'the First Sword',tier:5,hp:48,sword:'Onikiri',at:[100,606],place:'Tsukimi Islands',pace:2.2,open:.95,
+ {sin:'Pride',lose:'He bows to what is left of you.',name:'Masanori',title:'the First Sword',tier:5,hp:48,sword:'Onikiri',at:[118,710],place:'Tsukimi Islands',pace:2.2,open:.95,
   habit:'He bows first.',
   lines:['Masanori: I let you go. They paid for it.','You: You should have killed me.'],
   half:'Masanori: Your son stood in front of her. He was braver than you.',
@@ -97,7 +97,7 @@ export const sins=[
   borrowed:{greed:['Shinku','Genzō’s. He always reached.'],lust:['Tsukikage','Ayame’s. Do not chase.'],ox:['Kurogane','Daigo’s. Mind the floor.'],pair:['Shisha','Sōen’s, and then Ren’s.'],lesson:['Onikiri','This is what I held back.']},
   choose(e,low,n){const q=e.hp/e.max;if(q<=.3){e.rank.openRate=1.15/1.3;return 'lesson'}return q<=.65?(n%3===2?'ox':'pair'):['greed','lust','ox'][n%3]}}
 ]
-Fighter.prototype.extra=function(prop,glyphs,std,look){if(look.set)wear['set:'+look.set](forge(this,prop,glyphs,std),this);if(look.first)wear.gild(forge(this,prop,glyphs,std),this);if(look.sin){this.regal=true;wear[look.sin](forge(this,prop,glyphs,std),this,look.steel);if(this.blade)this.sword.scale.set(...this.blade)}trim.call(this,prop,glyphs,std,look);look.also?.(forge(this,prop,glyphs,std),this)}
+Fighter.prototype.extra=function(prop,glyphs,std,look){if(look.set)wear['set:'+look.set](forge(this,prop,glyphs,std),this);if(look.first)wear.gild(forge(this,prop,glyphs,std),this);if(look.sin){this.regal=true;wear[look.sin](forge(this,prop,glyphs,std),this,look.steel);if(this.blade)this.sword.scale.set(...this.blade)}if(look.asleep)forge(this,prop,glyphs,std).asleep(...look.asleep);trim.call(this,prop,glyphs,std,look);look.also?.(forge(this,prop,glyphs,std),this)}
 // Their special attacks. Each later one starts sooner and knows more. [first third, second third, how many strings between, last third]
 // Most of it is blocked; the red light means dash. pass: the crossing from the low guard, met with F.
 const {charge,charges,pass,ring,wave,waves,leap,leaps,slam,flurry}=special,plans={
@@ -124,20 +124,24 @@ const FADE={Greed:{from:2,first:9,gap:[20,25],away:[1.6,2.4],feint:0},Wrath:{fro
 const EXTRA=[()=>[cutB(.52,{next:.9}),cutA(.44,{next:.28}),cutB(.46,{big:true})],()=>[over(.8,{next:.4}),thrust(.75,{reach:4.6,big:true,stick:1})]]
 // Turn a Sin into something the fight can run.
 // span: how far his blows reach, times a man's. He stands 1.45 tall; his reach grows less, so his blows stay fair.
-export function rankOf(s){return {name:s.name,lose:s.lose,hp:tuning(s).hp||s.hp,span:1.2,rest:[.7,1.25],pace:s.pace,boss:true,skilled:true,armored:true,sin:s.sin,openRate:1.15/s.open,patterns:[Object.values(s.patterns)[0]||[cutA(.43)]],look:s.look,far:s.waits?2.1:2.9,near:s.near||5.2}}
+export function rankOf(s){return {name:s.name,lose:s.lose,hp:tuning(s).hp||s.hp,cut:tuning(s).cut,span:1.2,rest:[.7,1.25],pace:s.pace,boss:true,skilled:true,armored:true,sin:s.sin,openRate:1.15/s.open,patterns:[Object.values(s.patterns)[0]||[cutA(.43)]],look:s.look,far:s.waits?2.1:2.9,near:s.near||5.2}}
 // How hard each Sin is, in the order you meet them. Change the order here and every number follows.
 // haste: how fast his tells run (higher = shorter tells). strings: blows per string. chain: from phase 2, every n-th string is a red-red-blue chain (0: phase 3 only).
 // allow: while he is open, how many cuts land before he turns one aside (duel.js), the same every time; Pride keeps the chance (guard). segs: segments of his guard bar.
 // guard: while he is open, the share of your cuts he still turns aside (and answers). hp: his health (this wins over the hp in his entry). p3: extra haste in his last third. dmg: what a hit costs, times the base (later Sins guard more and fight longer, so each cut costs a little less; their big blows still cost 1.5 × this). perfect: the perfect-parry window (s). red: how early the red mark shows (s).
 export const ORDER=['Greed','Wrath','Envy','Gluttony','Sloth','Lust','Pride']
+// The first one is as he was ("First boss was the right pace"). From the second on each one is harder than the one before ("now it should become harder and harder", Jonathan,
+// 2026-12-24): your swords get better all the time, so his health has to grow faster than they do. rows: how many cuts into his guard land; turns: how many after that he takes on the blade
+// (tempo.js); bite: what one of those that land is worth. The cuts that count are the ones after his string, when you have blocked it or dashed out of it.
+// great: seconds between two of his great attacks. cut: the part of his health one Q takes.
 export const TUNING=[
- {guard:0.35,allow:3,segs:4,hp:34,haste:1.05,strings:[1,2],chain:0,p3:.04,dmg:.75,perfect:.42,red:.65},
- {guard:0.4,allow:2,segs:4,hp:48,haste:1.12,strings:[1,2],chain:5,p3:.05,dmg:1,perfect:.4,red:.62},
- {guard:0.45,allow:2,segs:4,hp:44,haste:1.16,strings:[2,2],chain:5,p3:.05,dmg:.95,perfect:.38,red:.6},
- {guard:0.5,allow:1,segs:5,hp:50,haste:1.17,strings:[2,3],chain:4,p3:.06,dmg:.85,perfect:.37,red:.57},
- {guard:0.52,allow:1,segs:5,hp:46,haste:1.23,strings:[2,3],chain:4,p3:.06,dmg:.95,perfect:.35,red:.55},
- {guard:0.56,allow:1,segs:5,hp:56,haste:1.25,strings:[2,3],chain:4,p3:.07,dmg:.95,perfect:.34,red:.52},
- {guard:0.6,segs:6,hp:80,haste:1.26,strings:[3,4],chain:4,p3:.08,dmg:1.25,perfect:.3,red:.48}
+ {guard:0.35,allow:3,rows:3,turns:1,bite:.5,cut:.09,segs:4,hp:34,haste:1.05,strings:[1,2],chain:0,p3:.04,dmg:.75,perfect:.42,red:.65,great:[10,13]},
+ {guard:0.4,allow:3,rows:2,turns:3,bite:.42,cut:.08,segs:4,hp:64,haste:1.13,strings:[2,3],chain:5,p3:.05,dmg:1,perfect:.4,red:.62,great:[9.5,12]},
+ {guard:0.45,allow:3,rows:2,turns:4,bite:.38,cut:.075,segs:4,hp:72,haste:1.16,strings:[2,3],chain:5,p3:.05,dmg:1,perfect:.38,red:.6,great:[9,11.5]},
+ {guard:0.5,allow:2,rows:1,turns:5,bite:.36,cut:.07,segs:5,hp:88,haste:1.18,strings:[2,3],chain:4,p3:.06,dmg:1,perfect:.36,red:.57,great:[8.5,11]},
+ {guard:0.52,allow:2,rows:1,turns:6,bite:.34,cut:.065,segs:5,hp:102,haste:1.23,strings:[2,3],chain:4,p3:.06,dmg:1.05,perfect:.34,red:.54,great:[8,10.5]},
+ {guard:0.56,allow:2,rows:1,turns:9,bite:.32,cut:.06,segs:5,hp:120,haste:1.26,strings:[3,3],chain:4,p3:.07,dmg:1.1,perfect:.32,red:.51,great:[7.5,10]},
+ {guard:0.6,rows:1,turns:9,bite:.3,cut:.05,segs:6,hp:166,haste:1.28,strings:[3,4],chain:3,p3:.08,dmg:1.3,perfect:.3,red:.48,great:[7,9]}
 ]
 export const tuning=s=>TUNING[Math.max(0,ORDER.indexOf(s.sin))]||TUNING[3]
 // quiet: nothing is said between the parts (the old man who copies them, sparring.js).
@@ -147,7 +151,8 @@ export function rouse(e,s,fight,{quiet}={}){
  const F=FADE[s.sin];let n=0,since=1,turn=0;e.noCounter=true;heaven(e,fight);const [early,late,gap0,last]=plans[s.sin]
  e.choose=p=>{
   // Three parts: the first third, the second (new moves), the last (all of them, more often, and red chains).
-  const ph=e.phase_||1,low=ph>=2,gap=ph===3?1:Math.min(2,gap0)
+  // ("the special attacks should happen much more", Jonathan, 2026-12-24: every other string is one. Only the first of the seven still waits longer, at the start.)
+  const ph=e.phase_||1,low=ph>=2,gap=low||s.sin!=='Greed'?1:Math.min(2,gap0)
   if(low&&!e.low){e.low=true
    // Masanori opens his second half with the cut from the beginning of the game. This time it can be blocked.
    if(s.sin==='Pride'){turn=0;since=gap}}
@@ -171,10 +176,10 @@ export function rouse(e,s,fight,{quiet}={}){
  }
  // Armor decides how much a mistake costs.
  // The later he comes, the less he rests between two rushes. That is what makes him hard now, not how little time you get to read a blow (fair.js).
- const far_=ORDER.indexOf(s.sin)/6;tempo(e,fight,{haste:T.haste,strings:T.strings,tired:(.6+.2*s.open)*(1-.34*far_),rows:T.allow??2,hold:[.6-.32*far_,1.25-.68*far_]})
+ const far_=ORDER.indexOf(s.sin)/6;tempo(e,fight,{haste:T.haste,strings:T.strings,tired:(.6+.2*s.open)*(1-.34*far_),rows:T.rows,turns:T.turns,bite:T.bite,firm:far_>0,hold:[.6-.32*far_,1.25-.68*far_]})
  duel(e,fight,{lines:!quiet&&taunts[s.sin]||[],segs:T.segs,allow:T.allow,onPhase:ph=>{if(ph===3)e.haste+=T.p3}})
  vanishing(e,fight,{ash:s.look.accent,pale:s.look.trail,ring:s.look.trail,first:F.first,gap:F.gap,away:F.away})
  e.damage=b=>{const gap=s.tier-armorTier();return gap<=0?(b.big?1.5:.9)*T.dmg:thin(gap,b.big)}
  // The one great attack that is his alone.
- signature(e,s.sin,fight)
+ signature(e,s.sin,fight,{gap:T.great,worth:T.bite});e.answers_=far_>.4
 }

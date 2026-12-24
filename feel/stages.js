@@ -1,7 +1,7 @@
 // Ground that is on no map. Far out in the south-east, where no road and no boat goes, a field of snow or a long black shallow lies in the sea,
 // but only while a mission stands on it (tales.js). The world dresses it like any other ground: snow and trees, ripples, the sound of your steps.
 // Where it is not wanted the sea is empty, on the map page and under your canoe.
-const X=1292,Z=900
+const X=1508,Z=1048
 // Where the far bank of the black water begins (river.js), meters east of its middle.
 export const BANK=152
 // ---- the storm: a way between two slopes that winds for more than three hundred meters. u runs east, v south, from the middle. ----
@@ -30,8 +30,8 @@ export const STAGES={
  river:{x:X,z:Z,hx:186,hz:46,type:'river',height:(u,v)=>(Math.abs(v)<19?-.3+.05*Math.sin(u*.21+v*.17):-.3-ss(19,24,Math.abs(v))*3)+ss(BANK-9,BANK,u)*.62,stop:()=>false}
 }
 // The still water under the temple road (river.js): a round hollow under the rocks, filled to the level y.
-export const POOL={x:1328.5,z:199.4,y:.46,low:-.06,wide:1.3,r:[3.9,6.9]}
-const sunk=(x,z,h)=>{if(x<1318||x>1339||z<191||z>208)return h;const d=Math.hypot((x-POOL.x)/POOL.wide,z-POOL.z),k=1-ss(POOL.r[0],POOL.r[1],d);return h-Math.max(0,h-POOL.low)*k}
+export const POOL={x:1552.5,z:233.4,y:.46,low:-.06,wide:1.3,r:[3.9,6.9]}
+const sunk=(x,z,h)=>{if(x<1542||x>1563||z<225||z>242)return h;const d=Math.hypot((x-POOL.x)/POOL.wide,z-POOL.z),k=1-ss(POOL.r[0],POOL.r[1],d);return h-Math.max(0,h-POOL.low)*k}
 export function offshore(map){
  const base={height:map.height,road:map.road,type:map.type,stop:map.stop,kind:map.kind,bare:map.bare},at=(x,z)=>{const s=map.stage;return s&&Math.abs(x-s.x)<s.hx&&Math.abs(z-s.z)<s.hz?s:null}
  map.stage=null

@@ -233,7 +233,7 @@ export function places(land){
  site('Hermit’s Ledge',c=>{c.at(0,-3).house({w:4,d:3.4,roof:'#7a6b48'});c.at(3,2).cairn();c.person({name:'the hermit',look:dress('old',0,{robe:'#5f5a50'}),dx:1.5,dz:1.5,work:'Sitting_Idle_Loop',yaw:.6,talk:async(t,q)=>{
   await t.say(q.name,'People climb up here to ask how to win.');const left=skills.filter(s=>s.kind==='sealed'&&!has(s.name)),s=left.find(s=>has(s.needs))||left[0]
   if(s)await t.say(q.name,'One thing cannot be practiced. '+s.name+'. Learn everything else '+s.branch.toLowerCase()+' has to teach, and go back to '+s.site+'.');if(!state.flags.hermit){state.flags.hermit=true;note('Sealed skills','Each branch ends in a skill that cannot be bought. Learn the fifth tier, then go back to the old place it belongs to.');land.point('The hermit pours you tea made of snow.')}}})})
- land.add('roadside shrine',1031,445,8,c=>{c.at(0,0).statue();c.at(2,1).stoneLamp()})
+ land.add('roadside shrine',1201,525,8,c=>{c.at(0,0).statue();c.at(2,1).stoneLamp()})
 }
 // The Cold Anvil hardens steel. Magic is tied at the black rock.
 async function forge(t,land){

@@ -19,20 +19,19 @@ const controls=()=>{if(onPad())return padRows();const k=keyName,w=k('up')+' '+k(
  ['Eagle eye',k('eagle')],['Change stance',k('stance')],['Hide your face',k('hide')],['Gear',k('gear')],['Map',k('map')],['Menu',k('menu')],['Camera',k('camera')],['Music',k('music')],['Pause','Esc']]}
 // Short, and the most important first: it fits on one page. With the large text of a TV it scrolls (wheel, right stick).
 const HOW=[
- ['What to do','The line on the left always says what comes next. Free the town. Do what has to be done there. Make a soldier talk. Kill the Sin he names.'],
- ['The black rock','After every Sin a voice says how many heads it wants. Bring them and kneel: one more magic in your sword and your armor, for good. After three Sins it teaches arts too. The Forbidden art is not there. A man with red eyes has it.'],
- ['Better armor','After each of the first four Sins the armorer knows a man who wears better armor. Beat him and it is yours. If your armor is too weak, a Sin kills you with two or three blows.'],
- ['Fighting','Cut. Block while the mark over him is bright. Dash out of what is red. A blocked man is open, and then your cuts go deep.'],
- ['Three in a row','Three cuts that land while nobody touches you, and your blade takes light: the next one counts double.'],
- ['The stance cut','Hold right click, then click. It goes through any guard and leaves him open. It rests four seconds. Every stance has its own.'],
+ ['What to do','The line on the left says what comes next. Free the town, make a soldier talk, kill the Sin he names. After the first Sin the rest is up to you: choose it on the map.'],
+ ['The black rock','After every Sin a voice says how many heads it wants. Bring them and kneel: one more magic in your sword and armor, for good. After three Sins it teaches arts too, all but one. A man with red eyes has it.'],
+ ['Better armor','After each of the first four Sins the armorer knows better armor. Kill the man who has a piece of it and bring it back. Then he shows you who wears the rest. In weak armor two or three blows kill you.'],
+ ['Fighting','Cut. Block while the mark over him is bright. Dash out of what is red. A blocked man is open. A boss strikes in quick strings, then he tires: that is when your cuts go deep.'],
+ ['Three in a row','Three cuts that land while nobody touches you, and your blade takes light: the next one counts almost double.'],
+ ['The stance cut','Hold right click, then click. It goes through any guard and leaves him open. It rests four seconds. Each stance has one.'],
  ['Sword strings','Four cuts, and the fourth turns all the way round. Hold the second or third to break a guard. Cut out of a dash and you go through him.'],
  ['Finish him','Kills light the strokes under your health: a man one, a captain two, a samurai or a Sin three. Against those two every cut lights one. When all are lit, Q. Everybody else stands still meanwhile.'],
  ['Food','A rice ball gives one health in half a second, also in a fight. A hit on you stops it. You carry three.'],
- ['Bosses','They strike in quick strings, then tire. Red cannot be blocked: dash. Your sword always hurts them, and most when they are winded.'],
  ['Sneaking','Shift to crouch. Behind a man who has not seen you, Q kills without a sound. A captain loses half his health, and then he fights you.'],
- ['Letters','Some of the dead carry one. They lead to fighters far from every road, and each has something that stays with you.'],
- ['Growing','Captains, samurai, Sins, free towns and every twentieth soldier give skill points.'],
- ['Dying','You wake close to where you fell, after five Sins in the last village you were in. A mission goes on from its last part. A Sin waits for you on his own ground.'],
+ ['People to look for','Masters, heads of clans, men in armors, and the ones the letters on the dead speak of. They only come when you have chosen them on the map.'],
+ ['Growing','Captains, samurai, Sins, free towns and big deeds give skill points. The better a skill, the more of them it costs.'],
+ ['Dying','You wake close to where you fell, after five Sins in your last village. A mission goes on from its last part. A Sin waits on his own ground.'],
  ['The way','Press M, click a place to mark it, and follow the wind. Press V to see what is hidden. Press E to talk, and walk away whenever you like.']]
 export class Pause{
  constructor({onExit,toast,saving}){

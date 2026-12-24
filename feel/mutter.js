@@ -7,7 +7,7 @@ const SETS={grave:3,hang:2,burn:2,field:2,hurt:3,back:3,many:3,cap:2,duel:2,quie
 export const MUTTER={gap:38,walk:[210,420],again:1500}
 export function mutter(land){
  const {fight,player:P,hud,map}=land,said=()=>(state.said||={}),now=()=>state.played||0
- const calm=()=>state.flags.prologue&&!land.over_&&!land.busy&&!land.quiet&&!land.apart&&!land.reading&&!land.staged&&!land.shot&&!hud.foe&&!land.bounty?.duel&&!hud.talking&&!speaking()&&!P.dead&&!land.waking&&!P.locked&&!fight.enemies.some(e=>e.kneels&&e.dead===undefined)
+ const calm=()=>state.flags.prologue&&!land.over_&&!land.busy&&!land.quiet&&!land.apart&&!land.reading&&!land.staged&&!land.shot&&!hud.foe&&!land.bounty?.duel&&!(land.bounty?.on&&land.bounty.on.e.pos.distanceTo(P.pos)<50)&&!hud.talking&&!speaking()&&!P.dead&&!land.waking&&!P.locked&&!fight.enemies.some(e=>e.kneels&&e.dead===undefined)
  let gap=8,want=null,walk=120,tick=0,streak=[],low=false,met=new Set()
  // The one of the set he has not said yet, or, after a long while, the one he said longest ago.
  const next=l=>{const ok=l.filter(i=>files.has(i)),fresh=ok.filter(i=>said()[i]===undefined);if(fresh.length)return pick(fresh);const old=ok.filter(i=>now()-said()[i]>MUTTER.again).sort((a,b)=>said()[a]-said()[b]);return old[0]||null}
@@ -23,11 +23,11 @@ export function mutter(land){
  const fallen=land.fallen;land.fallen=(...a)=>{fallen?.(...a);want=null;land.timers.push({t:4,r:()=>about('back',{chance:.75,t:20})})}
  {const s=land.knees.shame;land.knees.shame=(e,o={})=>s(e,{...o,done:(...a)=>{o.done?.(...a);about('shame',{chance:.4,t:12})}})}
  {const s=fight.spawn;fight.spawn=function(rank,...a){const e=s.call(this,rank,...a);if(rank?.name==='The Sword’s Owner'&&said().me_blade===undefined&&files.has('me_blade'))land.timers.push({t:.5,r:()=>speak('me_blade')});return e}}
- const kindOf=id=>/^mass grave/.test(id)?'grave':/^gibbets/.test(id)?'hang':/^event field/.test(id)?'field':/^the hundred$/.test(id)?'hundred':/^master /.test(id)?'master':map.sites.find(s=>s.name===id)?.icon==='massacre'?'burn':null,been=new Set()
+ const kindOf=id=>/^mass grave/.test(id)?'grave':/^gibbets/.test(id)?'hang':/^event field/.test(id)?'field':/^the hundred$/.test(id)?'hundred':map.sites.find(s=>s.name===id)?.icon==='massacre'?'burn':null,been=new Set()
  land.systems.push(dt=>{gap-=dt;walk-=dt;if((tick-=dt)>0)return;tick=.5
   if(P.dead||!state.flags.prologue)return
   // Places, when he stands in them.
-  for(const [id,c] of land.live){if(been.has(id))continue;const k=kindOf(id);if(!k)continue;const d=Math.hypot(c.X-P.pos.x,c.Z-P.pos.z),R=k==='grave'?24:k==='hang'?18:k==='burn'?15:k==='master'?24:k==='hundred'?13:8;if(d<R){been.add(id);about(k,{t:30})}}
+  for(const [id,c] of land.live){if(been.has(id))continue;const k=kindOf(id);if(!k)continue;const d=Math.hypot(c.X-P.pos.x,c.Z-P.pos.z),R=k==='grave'?24:k==='hang'?18:k==='burn'?15:k==='hundred'?13:8;if(d<R){been.add(id);about(k,{t:30})}}
   for(const id of land.clans?.IDS||[])if(state.clans?.[id]?.known&&!met.has(id)){met.add(id);about(id.toLowerCase(),{t:60})}
   if(P.hp<P.maxHp*.3&&fight.near(P.pos,16))low=true
   if(low&&!fight.near(P.pos,18)){low=false;about('hurt',{chance:.6,t:10})}

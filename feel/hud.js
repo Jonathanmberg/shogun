@@ -13,6 +13,7 @@ document.head.append(Object.assign(document.createElement('style'),{textContent:
 #task .count{margin-top:7px;font-size:15px;letter-spacing:.3px;color:#f2eee2}#task .count em{font-style:normal;margin-left:10px;color:var(--c,#e6e3d6);font-variant-numeric:tabular-nums}#task .count+.count{margin-top:4px}#task .count.full{color:#fff}
 #task .count.up em{animation:counted .9s ease-out}@keyframes counted{0%{color:#fff;text-shadow:0 0 14px #fff}100%{text-shadow:none}}
 #task .note{margin-top:8px;font-size:12px;color:#97917f}
+#task .side{position:relative;margin:5px 0 0 21px;padding-left:17px;color:#a8a293}#task span:not(.side)+.side,#task b+.side{margin-top:12px}#task .side::before{content:"";position:absolute;left:1px;top:5px;width:5px;height:5px;transform:rotate(45deg);border:1px solid var(--k,#97917f)}#task .side em{font-style:normal;margin-left:8px;color:var(--k,#97917f);font-variant-numeric:tabular-nums}#task .side.up em{animation:counted .9s ease-out}
 #goalcard{position:fixed;left:0;top:104px;padding:16px 90px 18px 49px;max-width:560px;pointer-events:none;opacity:0;transform:translateX(-12px);transition:opacity .9s,transform .9s;background:linear-gradient(90deg,#040606ea 0,#040606d0 72%,#04060600);text-shadow:0 1px 3px #000,0 0 8px #000}
 #goalcard.on{opacity:1;transform:none}
 #goalcard b{display:block;font:400 30px/1.15 "Spectral SC",Copperplate,serif;letter-spacing:6px;color:var(--c);text-shadow:0 0 18px #000,0 2px 6px #000}
@@ -123,9 +124,10 @@ export class Hud{
  vista(on){if(on)this.scene();this.wide=on;return new Promise(r=>setTimeout(r,this.fast?1:900))}
  goal(at,text){this.target=at;$('#goal').hidden=!at;if(at)$('#goal span').textContent=text||''}
  // The goal, top left: what to do, and under it, smaller, where or why.
- // more: what is being counted, as {text,n,of}. note: one last small line about something else.
- task(text,sub,color,more=[],note=''){const t=$('#task');if(this.carding&&this.carding!==text){clearTimeout(this.timers.card);this.carding=null;const c=$('#goalcard');if(c)c.className='';this.cardDone()}t.replaceChildren();t.classList.toggle('on',!!text);const was=this.counts_||{},now=this.counts_={};if(!text)return;const b=el('b','',text);if(color)t.style.setProperty('--c',color);else t.style.removeProperty('--c');t.append(b);if(sub)t.append(el('span','',sub))
+ // more: what is being counted, as {text,n,of}. side: what you may do besides, small, each with the color it has on the map. note: one last line of news.
+ task(text,sub,color,more=[],note='',side=[]){const t=$('#task');if(this.carding&&this.carding!==text){clearTimeout(this.timers.card);this.carding=null;const c=$('#goalcard');if(c)c.className='';this.cardDone()}t.replaceChildren();t.classList.toggle('on',!!text);const was=this.counts_||{},now=this.counts_={};if(!text)return;const b=el('b','',text);if(color)t.style.setProperty('--c',color);else t.style.removeProperty('--c');t.append(b);if(sub)t.append(el('span','',sub))
   for(const m of more){const s=el('span','count'+(m.n>=m.of?' full':'')+(was[m.text]!==undefined&&was[m.text]<m.n?' up':''),m.text);s.append(el('em','',m.n+' / '+m.of));t.append(s);now[m.text]=m.n}
+  for(const m of side){const s=el('span','side'+(m.of&&was[m.text]!==undefined&&was[m.text]<m.n?' up':''),m.text);if(m.color)s.style.setProperty('--k',m.color);if(m.of){s.append(el('em','',m.n+' / '+m.of));now[m.text]=m.n}t.append(s)}
   if(note)t.append(el('span','note',note))}
  // A banner held back while the card showed comes once the card has gone.
  cardDone(){if(!this.cardOn)return;this.cardOn=false;const q=this.pendingTitle;this.pendingTitle=null;if(q)setTimeout(()=>{if(q[2]==='land')this.land(q[0],q[1],q[3],q[4]);else this.title(q[0],q[1],q[2])},this.fast?1:1000)}

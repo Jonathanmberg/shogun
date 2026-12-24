@@ -185,14 +185,14 @@ function ground(c,h){
   else if(h.slips&&!h.fight.enemies.includes(h.slips.e)){h.slips.dispose();h.slips=null;h.sheets?.clear();h.storming=false}}
 }
 const LOOK={robe:PAPER,body:'#0e0c0a',accent:'#cfc5ab',hat:PAPER,rim:PAPER,steel:'#fbf3dc',trail:'#e9dfc4',sleeve:1.15,set:'Paper',weapon:'katana',size:1}
-export const paper={id:'paper',name:'The Paper Man',sign:'紙',land:'blossom',r:13,points:5,from:4,task:'Find the paper man',why:'In the Red Orchard, where the paper hangs.',keep:'paper',
+export const paper={id:'paper',name:'The Paper Man',sign:'白紙',land:'blossom',r:13,points:5,from:4,task:'Find the paper man',why:'In the Red Orchard, where the paper hangs.',keep:'paper',
  letter:{title:'A sheet with writing on both sides',to:'To whoever can read',text:'My master wrote one word on ten thousand slips, and on the last night they got up.\n\nWe tried it with fire. Fire does nothing. We cut him, and he was only paper, and then he stood behind us.\n\nHe is always where the word is. Cut the word.'},
  guard:'paperclash',pose:'papertalk',way:'kesa',build:ground,
- make:h=>{const n=h.level(),e=h.fight.spawn({name:'The Paper Man',hp:62+5.4*n,rest:[.35,.75],pace:3,boss:true,skilled:true,armored:true,elite:true,look:LOOK,patterns:[[cutA(.5)]]},h.c.X,h.c.Z,{aware:false,danger:0,yaw:0});e.home=new V(h.c.X,e.pos.y,h.c.Z);teach(e,'Paper');e.kuso_=true;return e},
+ make:h=>{const n=h.level(),e=h.fight.spawn({name:'The Paper Man',hp:58+11*n,rest:[.35,.75],pace:3,boss:true,skilled:true,armored:true,elite:true,look:LOOK,patterns:[[cutA(.5)]]},h.c.X,h.c.Z,{aware:false,danger:0,yaw:0});e.home=new V(h.c.X,e.pos.y,h.c.Z);teach(e,'Paper');e.kuso_=true;return e},
  begin:(e,h)=>{const n=h.level(),{fight,P,land}=h,fx=fight.effects,k=1-.012*n;let last=-1,cuts=0,since=0,fly=null,turn=1
   const L=[()=>[stream(1.0*k,1,{next:.1}),stream(.46*k,-1)],()=>[...swarm(1.12*k,true,{next:.42}),cutB(.5*k)],()=>[cutA(.54*k,{next:.1}),man(.62*k)],()=>[cutA(.52*k,{next:.22}),cutB(.46*k,{next:.22}),cutA(.46*k)],()=>[man(.95*k,{next:.08}),man(.5*k,{next:.1}),...swarm(.95*k,true)],()=>[stream(.95*k,1,{next:.06}),stream(.42*k,-1,{next:.06}),stream(.42*k,1,{next:.2}),cutB(.5*k)],()=>[...swarm(1.0*k,false,{next:.2}),...swarm(.92*k,true)]]
   e.arts_=L
-  lone(e,fight,{school:'Paper',n,hard:.46+.05*n,haste:1.12+.015*n,strings:[2,4],tired:.72,hold:[.4,.85],great:pages(h),first:[10,12],gap:[22,28],hurt:[1,1.4],bite:.55,
+  lone(e,fight,{school:'Paper',n,hard:.46+.05*n,haste:1.12+.015*n,strings:[2,4],tired:.72,hold:[.4,.85],great:pages(h),first:[7,9],gap:[11,15],hurt:[1,1.4],bite:.55,
    choose:()=>{const far=flat(e.pos,P.pos)>4.4;let i;do i=Math.floor(Math.random()*(e.phase_>1?7:5));while(i===last||far&&(i===3||i===2));last=i;e.begin(L[i]());return true}})
   // ---- one sheet per blow ----
   let was=null,sheet=null

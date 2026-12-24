@@ -19,7 +19,7 @@ import * as sfx from './sfx.js'
 const V=THREE.Vector3,PI=Math.PI,rnd=(a,b)=>a+(b-a)*Math.random(),{cutA,cutB,over,thrust}=blows,f=()=>state.flags
 const IRON='#2b3034',BONE='#fff8e2',ASH='#8d8c86',PALE='#ece8da',RED='#ff2a1c'
 export const HUNT={
- hp:66,            // his life
+ hp:124,           // his life
  first:[24,38],    // how far you walk in the Imperial Lands before he is behind you
  again:[55,80],    // and after he has beaten you, or you got away
  near:95,          // this close to the temple he does not wait any longer
@@ -80,8 +80,8 @@ export function curse(land){
   e.patrol=function(dt){this.locomote(dt,{dir:this.dir,speed:0,run:0,sneak:0},Math.atan2(P.pos.x-this.pos.x,P.pos.z-this.pos.z),.4)}
   e.damage=b=>second?(b.big?1.8:1.3):(b.big?1.7:1.2)
   e.choose=p=>{const far=e.pos.distanceTo(p.pos);if(e.due())return e.vanish(second&&Math.random()<.5);const k=far>5?['pass','wave','charge'][n%3]:['pair','pass','wait','wave','fall','flurry','pair','leap','ring','wait','pass','charges'][n%12];n++;e.begin(special[k]?special[k]():own[k]())}
-  tempo(e,fight,{haste:1.15,strings:[2,4],tired:.75,hold:[.4,1.1]})
-  if(second){let kit=null;signature(e,'Cursed',fight,{make:k=>kit=years(k),first:[8,10],gap:[17,22],quiet:true});e.more_=()=>kit.more();const up=e.update;e.phase_=1;e.update=(dt,...a)=>{const q=e.hp/e.max;if(e.aware)e.phase_=q>2/3?1:q>1/3?2:3;up(dt,...a)}}
+  tempo(e,fight,{haste:1.15,strings:[2,4],tired:.75,hold:[.35,.95],rows:1,turns:9,bite:.4,firm:true})
+  if(second){let kit=null;signature(e,'Cursed',fight,{make:k=>kit=years(k),first:[6,8],gap:[9,12],quiet:true});e.more_=()=>kit.more();const up=e.update;e.phase_=1;e.update=(dt,...a)=>{const q=e.hp/e.max;if(e.aware)e.phase_=q>2/3?1:q>1/3?2:3;up(dt,...a)}}
   return e
  }
  // ================= seen from far away =================

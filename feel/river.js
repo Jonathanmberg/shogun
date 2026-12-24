@@ -15,7 +15,7 @@ import {state} from './state.js'
 import {rnd,clamp,smooth,puppet} from './talekit.js'
 import * as sfx from './sfx.js'
 import * as music from './music.js'
-const V=THREE.Vector3,PI=Math.PI,UP=new V(0,1,0),X=1328,Z=199,S=STAGES.river
+const V=THREE.Vector3,PI=Math.PI,UP=new V(0,1,0),X=1552,Z=233,S=STAGES.river
 export const RIVER={
  from:-166,     // where you begin, meters from the middle of the stage
  leg:41,        // meters for each of the seven
@@ -288,7 +288,7 @@ export const river=land=>{
   await s.wait(2.75);const from=lamp.position.clone(),turn=PI+.86,h=new V(),r=new V();let u=0;s.tick(dt=>{u=Math.min(1,u+dt/1);const e=smooth(u);q.turn_=PI+.86*e;q.bone.handL.getWorldPosition(h);q.bone.handR.getWorldPosition(r);h.add(r).multiplyScalar(.5);h.y-=.2;lamp.position.copy(from).lerp(h,e);lamp.rotation.y=.6+(turn-.6)*e})
   await s.wait(2.1);const p=lamp.position.clone();P.hide(true);s.shot({pitch:7,yaw:turn*180/PI,distance:1.62,at:new V(p.x,p.y-.47,p.z),ahead:0,fog:[10,30],cut:true,low:true});await s.wait(4.4)
   // The light goes out by itself.
-  await s.until(dt=>(lit=Math.max(0,lit-dt/1.1))<=0);await s.wait(.5);await s.fade(1);P.hide(false);land.knees.cast.get(P)?.off();s.shot(null);s.hold(false);s.load=false;s.gone(q);s.ashore(1346,197,PI);land.clearAir=0;land.world.flood=1;land.world.storm=null;P.brisk_=1;Object.assign(feel().cam,{yaw:0,pitch:16,snap:2});music.set(null);await s.wait(.5);s.fade(0).catch(()=>{});await s.wait(.6)}
+  await s.until(dt=>(lit=Math.max(0,lit-dt/1.1))<=0);await s.wait(.5);await s.fade(1);P.hide(false);land.knees.cast.get(P)?.off();s.shot(null);s.hold(false);s.load=false;s.gone(q);s.ashore(X+18,Z-2,PI);land.clearAir=0;land.world.flood=1;land.world.storm=null;P.brisk_=1;Object.assign(feel().cam,{yaw:0,pitch:16,snap:2});music.set(null);await s.wait(.5);s.fade(0).catch(()=>{});await s.wait(.6)}
 
  return {id:'river',sin:'Temple',name:'The Still Water',title:'The river',at:[X,Z],r:17,reach:15,leash:30,back:[X+5,Z+12],text:'Go to the still water',why:'It lies under the temple road.',first:'Walk through the still water first.',
   clear:[[POOL.x,POOL.z,13]],past:()=>!!(state.flags.shogun||state.flags.risen),place,note:'I walked through the black water. Everyone I killed came the other way. I read their names. One I could not read.',points:2,coins:60,parts:[walk,...[0,1,2,3,4,5,6].map(stretch),bank]}

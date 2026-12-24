@@ -17,7 +17,7 @@ import {state,save,note,changed} from './state.js'
 import {RIFT,RIFT_REST} from './arts.js'
 import {took,art,artFull} from './heads.js'
 const V=THREE.Vector3,PI=Math.PI,rnd=(a,b)=>a+(b-a)*Math.random(),{cutA,cutB,over,thrust}=blows,f=()=>state.flags
-export const WOODS=[1074,642]
+export const WOODS=[1260,750]
 // rend: when he is up, when the blade stops, when he starts to let it down.
 const swing=move([[2.8,'Sword_Idle',0,2.8]],{contact:.3,free:.72,chain:.72,sweep:[.15,.302],fade:.08,grip:0,tear:true,rend:[.13,.28,2.25],angle:.1})
 const ease=k=>{k=Math.max(0,Math.min(1,k));return k*k*(3-2*k)}

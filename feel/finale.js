@@ -76,9 +76,9 @@ wear.gild=(K,f)=>{
 }
 Object.assign(sets,{[FIRST]:{robe:CLOTH,accent:LACE,hat:PLATE,rim:LACE,body:'#cfd5d9',cape:CLOTH,set:FIRST,get style(){return state.shogunLook??2}}})
 const suit={...sets[FIRST],lite:false,steel:LACE,trail:LACE,first:true}
-const rank=()=>({name:'The First Shogun',hp:46,span:1.05,rest:[.65,1.15],pace:2.3,boss:true,skilled:true,armored:true,spirit:true,sin:'First',openRate:1.15,patterns:[[cutA(.46)]],look:{...suit,set:null,sin:'First',ghost:true,size:1.14},far:2.9,near:10})
+const rank=()=>({name:'The First Shogun',hp:84,span:1.05,rest:[.65,1.15],pace:2.3,boss:true,skilled:true,armored:true,spirit:true,sin:'First',openRate:1.15,patterns:[[cutA(.46)]],look:{...suit,set:null,sin:'First',ghost:true,size:1.14},far:2.9,near:10})
 // The first life is the shorter one: two parts. The second has three.
-const risen=()=>({...rank(),hp:118,cut:.06,pace:2.6,far:3,look:{...suit,set:null,robe:'#17191c',body:'#101214',accent:'#eef3f6',hat:'#1b1e21',rim:LACE,cape:'#131518',sin:'Risen',size:1.22}})
+const risen=()=>({...rank(),hp:275,cut:.045,pace:2.6,far:3,look:{...suit,set:null,robe:'#17191c',body:'#101214',accent:'#eef3f6',hat:'#1b1e21',rim:LACE,cape:'#131518',sin:'Risen',size:1.22}})
 // His own sword first. Then each magic in turn, in its own color.
 const own={pair:()=>[cutA(.46,{next:.3}),cutB(.46,{big:true})],wait:()=>[cutA(.5,{next:.8}),cutB(.44,{next:.3}),thrust(.78,{reach:4.6,big:true,stick:1})],fall:()=>[over(.85,{big:true,next:.35}),cutB(.46,{stick:.9})]}
 const magic={
@@ -120,14 +120,14 @@ function rouse(e,fight,raise){
   const c=now?magics[now].color:LACE;e.trail.mesh.material.color.set(c);if(now){fight.effects.puff(at(),c,2.4,30);fight.effects.burst(fight.chest(e),{count:26,color:c,speed:3,life:.5})}
   e.begin(special[key]?special[key]():(own[key]||storm[key]||magic[key])(p))
  }
- tempo(e,fight,{haste:1.25,strings:[2,4],tired:.7,hold:[.35,1]})
+ tempo(e,fight,{haste:1.25,strings:[2,4],tired:.7,hold:[.3,.85],rows:1,turns:9,bite:.36,firm:true});e.answers_=true
  duel(e,fight,{segs:6,lines:['The First Shogun: I have had a hundred sons. I wore them all.']});e.parts=()=>{e.marks_=[e.hp*.5,-1]};e.perfectWin=.32;e.redLead=.5;e.guardRate=.2;
 e.rank.lose='You kneel, at last.'
  // A wound from him costs whatever that magic costs.
  e.landed=()=>{if(now==='Blood'){e.hp=Math.min(e.max,e.hp+1);fight.effects.burst(fight.chest(e),{count:30,color:magics.Blood.color,speed:2,fall:-1})}if(now==='Torment')P.stamina=0}
  e.damage=b=>{const gap=5-armorTier();return b.kills?P.maxHp*.6:gap<=0?(b.big?1.6:1.05):thin(gap,b.big)}
  // The swords of everybody who fell for him (signature.js).
- signature(e,'First',fight)
+ signature(e,'First',fight,{gap:[7.5,10]})
 }
 // Painted gold, like the beginning. Three hundred years in four pictures.
 const box=(w,h,d=1)=>new THREE.BoxGeometry(w,h,d),ghostly={...suit,set:null,sin:'First',lite:true},plain={robe:'#555',body:'#333',accent:'#777',hat:'#555',rim:'#999',steel:'#ddd',trail:'#fff'}

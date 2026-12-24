@@ -10,7 +10,7 @@ import {S} from './schools.js'
 const V=THREE.Vector3,PI=Math.PI,follow=(h,dt)=>1-Math.pow(.5,dt/h)
 export const SIGN={Greed:'強欲',Wrath:'憤怒',Envy:'嫉妬',Gluttony:'暴食',Sloth:'怠惰',Lust:'色欲',Pride:'傲慢',First:'将軍',Cursed:'呪',
  // The masters (more.js), in their order there.
- m0:'虚無',m1:'十剣',m2:'鹿角',m3:'唐傘',m4:'櫂',m5:'白息',m6:'包帯',m7:'金面'}
+ m0:'虚無',m1:'十剣',m2:'鹿角',m3:'唐傘',m4:'櫂櫓',m5:'白息',m6:'包帯',m7:'金面'}
 // How each of them stands while he talks. Upright, the blade down: he is not afraid of you. (hand: from the head; x his left, y up, d forward.)
 Object.assign(POSE,{
  talk:S([-.4,-.77,.08],[-.24,-.85,.42],{drop:0,turn:-.12,lean:-.03,len:.1,wide:.12,left:[.37,-.78,.05]}),

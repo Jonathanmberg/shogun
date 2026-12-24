@@ -5,10 +5,11 @@ import {glyphs} from './ascii.js'
 import {dress} from './people.js'
 import {melt} from './lone.js'
 import {rnd,clamp,smooth,pick,charred,lantern} from './talekit.js'
+import {chief} from './chief.js'
 import * as sfx from './sfx.js'
 import * as music from './music.js'
 import {name as keyName} from './keys.js'
-const V=THREE.Vector3,PI=Math.PI,X=1136,Z=203
+const V=THREE.Vector3,PI=Math.PI,X=1328,Z=243
 export const BURIED={
  deep:3.6,       // meters from the grass to the floor of the box
  air:52,         // seconds of breath
@@ -181,7 +182,11 @@ export const buried=land=>{
   await s.enter(HOME[0],HOME[1]-1.2,PI);P.hide(false);bare(false);P.draw(true);P.calmFor=0
   const ring=n=>{const l=[];for(let i=0;i<n;i++){let q=null;for(let t=0;t<12&&!q;t++){const a=i*2.1+t*.5+(n>3?0:1),r=8.5+(t%3),x=P.pos.x+Math.sin(a)*r,z=P.pos.z+Math.cos(a)*r;if(world.open(x,z)&&Math.abs(H(x,z)-P.pos.y)<1.2)q=[x,z]}if(!q)continue
     const e=s.foe('Duelist',...q,{name:'the other hat',greet:'',danger:.1,group:'hats'}),lk=mine({ghost:false,robe:'#a9b8a6',accent:'#3f7a5c',rim:'#cfe3d2',hat:'#8fa394',set:undefined,first:false});e.rank={...e.rank,look:lk,name:'The other hat'};e.redress(lk);e.yaw=e.goal=Math.atan2(P.pos.x-q[0],P.pos.z-q[1]);e.fx.gone.value=1;e.fadeIn=1.1;l.push(e)}return l}
-  s.tell('Kill the six men in your hat','');sfx.play('knife',{volume:.5});const a=ring(3);await s.wait(1.1);s.rouse(a);await s.until(()=>s.alive(a).length<2);const b=ring(3);await s.wait(.8);s.rouse(b);await s.done([...a,...b]);await s.wait(1.2)
+  const M=s.memo;let second=false,was=-1;const say=()=>{const n=M.five?5:5-Math.min(5,s.alive().filter(e=>e.group==='hats').length+(second?0:2));if(n!==was)s.tell('Kill the six men in your hat',(was=n)+' of 6')}
+  if(!M.five){sfx.play('knife',{volume:.5});const a=ring(3);say();await s.wait(1.1);s.rouse(a);const off=s.tick(()=>say());await s.until(()=>s.alive(a).length<2);const b=ring(2);second=true;await s.wait(.8);s.rouse(b);await s.done([...a,...b]);off();M.five=true}
+  // The sixth is the one who showed the others how you walk.
+  say();{const l=ring(1)[0];if(l){l.rank={...l.rank,look:{...l.rank.look,size:1.06}};await chief(s,l,{name:'The Other Hat',sign:'分身',title:'He is wearing your hat',at:{x:HOME[0],z:HOME[1]-2},hp:20,school:'Sun',sin:'Envy',lines:['The Other Hat: Which one of us did they bury?']})}}
+  await s.done();await s.wait(.6)
   // ---- the ones who buried you ----
   // They stand behind their graves, and somebody small has found him.
   s.tell('');s.hold(true);await s.fade(1);const [hx,hz]=HOME,y=H(hx,hz);P.draw(false);s.place(hx+.6,hz-2.7,.1);P.draw(false);for(const e of s.men)if(e.dead!==undefined)e.keep=.01

@@ -19,7 +19,7 @@ import * as sfx from './sfx.js'
 import {name as keyName} from './keys.js'
 import {lines} from './lines.js'
 const V=THREE.Vector3,PI=Math.PI
-export const ROCK=[714,657],NAME='The Black Rock'
+export const ROCK=[832,769],NAME='The Black Rock'
 // Pieces of the dark that come loose from the stone. They hide what is behind them.
 const soot=n=>{
  const g=new THREE.BufferGeometry(),a=new Float32Array(n*3);for(let i=0;i<a.length;i++)a[i]=Math.random();g.setAttribute('position',new THREE.BufferAttribute(a,3));g.boundingSphere=new THREE.Sphere(new V(),9)

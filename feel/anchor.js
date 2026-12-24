@@ -150,14 +150,14 @@ function ground(c,h){
  h.tick=dt=>{const e=h.e;if(e&&h.fight.enemies.includes(e)){if(!h.anchor||h.anchor.e!==e){h.anchor?.dispose();h.anchor=new Anchor(e,h.fight,land)}h.anchor.update(dt)}else if(h.anchor&&!h.fight.enemies.includes(h.anchor.e)){h.anchor.dispose();h.anchor=null}}
 }
 const LOOK={robe:'#2f484c',body:'#152022',accent:'#5b7d77',hat:'#10181a',rim:'#5f8a80',steel:'#cfe6e0',trail:SEA,sleeve:.8,set:'Chain',weapon:'none',size:1}
-export const chain={id:'chain',name:'The Drowned Ferryman',sign:'錨',land:'shore',r:13,points:4,from:1,near:(X,Z,map)=>sea((x,z)=>map.height(x,z),X,Z,9,12),task:'Find the drowned ferryman',why:'On the coast, at the old pier.',keep:'chain',
+export const chain={id:'chain',name:'The Drowned Ferryman',sign:'水鬼',land:'shore',r:13,points:4,from:1,near:(X,Z,map)=>sea((x,z)=>map.height(x,z),X,Z,9,12),task:'Find the drowned ferryman',why:'On the coast, at the old pier.',keep:'chain',
  letter:{title:'A wet letter',to:'To the harbor master',text:'Nobody takes the old pier any more, and you know why.\n\nHe went down with his boat, and he came up again. He did not let go of the anchor. He swings it, and it comes back. It always comes back.\n\nSend somebody. Not one of us.'},
  guard:'chainclash',pose:'chaintalk',way:'cleave',build:ground,
- make:h=>{const n=h.level(),e=h.fight.spawn({name:'The Drowned Ferryman',hp:33+4*n,rest:[.6,1.1],pace:2.3,boss:true,skilled:true,armored:true,elite:true,look:LOOK,patterns:[[cast(1)]]},h.c.X,h.c.Z,{aware:false,danger:0,yaw:0});e.home=new V(h.c.X,e.pos.y,h.c.Z);teach(e,'Chain');e.kuso_=true;return e},
+ make:h=>{const n=h.level(),e=h.fight.spawn({name:'The Drowned Ferryman',hp:40+8.5*n,rest:[.6,1.1],pace:2.3,boss:true,skilled:true,armored:true,elite:true,look:LOOK,patterns:[[cast(1)]]},h.c.X,h.c.Z,{aware:false,danger:0,yaw:0});e.home=new V(h.c.X,e.pos.y,h.c.Z);teach(e,'Chain');e.kuso_=true;return e},
  begin:(e,h)=>{const n=h.level(),{fight,P}=h,k=1-.012*n;let last=-1
   const L=[()=>[cast(.98*k,{next:.34}),cast(.8*k,{big:true})],()=>[sweep(1.12*k)],()=>[hook(1.5*k)],()=>[cast(.95*k,{next:.4}),drop(1.12*k)],()=>[hook(1.42*k,{next:.4}),cast(.82*k)],()=>[sweep(1.1*k,{next:.5}),cast(.9*k,{big:true})]]
   e.arts_=L
-  lone(e,fight,{school:'Chain',n,hard:.12+.05*n,haste:1.02+.015*n,strings:[1,2],tired:1.05,great:tide(h),first:[9,11],gap:[24,30],hurt:[1,1.4],bite:.6,
+  lone(e,fight,{school:'Chain',n,hard:.12+.05*n,haste:1.02+.015*n,strings:[1,2],tired:1.05,great:tide(h),first:[7,9],gap:[12,16],hurt:[1,1.4],bite:.5,
    choose:()=>{const d=flat(e.pos,P.pos);if(d<2.5&&Math.random()<.65){e.begin([club(.6*k,{next:.3}),club(.52*k)]);return true}let i;do i=Math.floor(Math.random()*(e.phase_>1?6:4));while(i===last);last=i;e.begin(L[i]());return true}})
   // Your blade in the chain at the last moment: he comes to you.
   const deflected=e.deflected;e.deflected=function(from){const b=this.blow||this.move,perfect=fight.perfect_&&(b?.anchor==='throw'||b?.anchor==='hook');const r=deflected.call(this,from);if(!perfect||this.sig_)return r

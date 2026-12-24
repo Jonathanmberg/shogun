@@ -8,15 +8,16 @@ import {rnd,clamp,smooth,pick,lantern,puppet} from './talekit.js'
 import {melt} from './lone.js'
 import * as sfx from './sfx.js'
 import * as music from './music.js'
-const V=THREE.Vector3,PI=Math.PI,X=1176,Z=484
+const V=THREE.Vector3,PI=Math.PI,X=1362,Z=572
 export const TABLE={
  w:14.4,d:21.6,step:2.4,   // the hall, and how wide one sheet of paper is, in meters
  ring:[1.6,1.3,1.1,.9],    // seconds each ring takes to close: the longer you eat, the faster
  good:[.3,.27,.24,.22],
  late:1.5,                 // health the last man takes when you never draw
- men:30,most:[2,5],        // how many come, and how many are inside at once (first and last)
+ men:30,most:[3,7],        // how many come, and how many are inside at once (first and last)
+ hp:[.8,1.9,3.4],          // most of them die of one cut; every third one can fence, every ninth one better
  shadow:[1.5,.85],         // seconds you see him on the paper before he is through it
- feed:8}                   // every eighth one gives you a health
+ feed:10}                  // every tenth one gives you a health
 const FLOOR=.2,SEAT=4.35,HEAD=-7.1
 // ---- the paper ----
 const MAN=`uniform float who,there,arm,warm,slit;
@@ -129,18 +130,19 @@ export const table=land=>{
   const outside=(e,dt)=>{const q=c.sheets.reduce((a,b)=>Math.hypot(b.x-e.pos.x,b.z-e.pos.z)<Math.hypot(a.x-e.pos.x,a.z-e.pos.z)?b:a),o=(e.pos.x-q.x)*q.out.x+(e.pos.z-q.z)*q.out.z>.2;e.out_=o?(e.out_||0)+dt:0;if(e.out_<2.2)return;e.out_=0;if(q.whole){sfx.play('crack',{at:q.q.position,volume:.5,rate:1.3});tear(q)}e.at(q.x-q.out.x*.7,q.z-q.out.z*.7,q.yaw+PI);e.sure=null;for(const l of e.cloths)l.first=true;e.keen_=true;if(!e.aware)s.rouse([e])}
   s.all=all;s.tick(dt=>{glow.p.set(P.pos.x,P.pos.y+2.6,P.pos.z);let n=0;for(const e of all)if(e.dead===undefined&&!e.gone_&&e.come_)outside(e,dt);for(const e of all)if(e.dead!==undefined||e.gone_)n++;if(n!==dead){for(let i=dead+1;i<=n;i++)if(i%TABLE.feed===0&&P.hp<P.maxHp){P.hp=Math.min(P.maxHp,P.hp+1);hud.float('One health')}dead=n}if(shown!==left()){shown=left();s.tell(shown?'Kill everybody who comes in':'',shown>1?`${shown} men left. Watch the paper walls.`:'One man left.')}
    for(const e of all)if(e.dead>2.4&&!e.swept_){e.swept_=true;e.keep=Math.min(e.keep??9,3.2)}})
+  const kindOf=(e,n)=>{const k=n%9===0?2:n%3===0?1:0;e.rank={...e.rank,skilled:k>0};e.hp=e.max=TABLE.hp[k]}
   // Through the paper: his shadow, his arm, one bright line, and he is in the room.
   const through=async(q,wait)=>{
    q.busy=true;sent++;const [slow,fast]=TABLE.shadow,T=wait??(slow+(fast-slow)*clamp(sent/total)),side=Math.random()<.5?-1:1,e=s.foe(sent%9===0?'Duelist':'Recruit',q.x+q.out.x*1.5,q.z+q.out.z*1.5,{look:{...BLACK,robe:pick(['#23262e','#2b2622','#22282a'])},danger:0,yaw:q.yaw+PI,name:'a man in the dark',greet:''})
-   e.rank={...e.rank,skilled:false};e.hp=e.max=sent%9===0?2:.8;e.draw(true);s.still(e,q.yaw+PI,true);all.push(e);let t=0;sfx.play('step_wood',{at:e,volume:.5})
+   kindOf(e,sent);e.draw(true);s.still(e,q.yaw+PI,true);all.push(e);let t=0;sfx.play('step_wood',{at:e,volume:.5})
    await s.until(dt=>{t+=dt;const p=clamp(t/T);q.u.who.value=side*(1-smooth(clamp(p*1.7)))*1.1;q.u.there.value=Math.min(1,q.u.there.value+dt*5);q.u.arm.value=smooth(clamp((p-.45)/.4));return p>=1})
    sfx.play('swing_light',{at:e,volume:.5});sfx.play('tear_gather',{at:e,volume:.25,rate:1.8});await s.until(dt=>(q.u.slit.value+=dt*9)>=1);tear(q);sfx.play('crack',{at:q.q.position,volume:.5,rate:1.3});q.busy=false
    s.sends(e,q.x-q.out.x*1.7,q.z-q.out.z*1.7,{speed:4.6,run:.7,near:.6});{let w=0;await s.until(dt=>e.there||e.dead!==undefined||(w+=dt)>1.1)}e.come_=e.keen_=true;if(e.dead===undefined){s.rouse([e]);e.wait=rnd(.25,.9)}}
   // Later ones use the holes that are already there.
-  const hole=async()=>{const q=pick(c.sheets.filter(q=>!q.whole).sort((a,b)=>Math.hypot(b.x-P.pos.x,b.z-P.pos.z)-Math.hypot(a.x-P.pos.x,a.z-P.pos.z)).slice(0,9));if(!q)return;sent++;const e=s.foe('Recruit',q.x+q.out.x*2.4,q.z+q.out.z*2.4,{look:BLACK,danger:0,yaw:q.yaw+PI,name:'a man in the dark',greet:''});e.rank={...e.rank,skilled:false};e.hp=e.max=.8;e.draw(true);all.push(e);s.sends(e,q.x-q.out.x*1.5,q.z-q.out.z*1.5,{speed:4.4,run:.7,near:.6});let w=0;await s.until(dt=>e.there||e.dead!==undefined||(w+=dt)>1.6);e.come_=e.keen_=true;if(e.dead===undefined){s.rouse([e]);e.wait=rnd(.3,1)}}
+  const hole=async()=>{const q=pick(c.sheets.filter(q=>!q.whole).sort((a,b)=>Math.hypot(b.x-P.pos.x,b.z-P.pos.z)-Math.hypot(a.x-P.pos.x,a.z-P.pos.z)).slice(0,9));if(!q)return;sent++;const e=s.foe('Recruit',q.x+q.out.x*2.4,q.z+q.out.z*2.4,{look:BLACK,danger:0,yaw:q.yaw+PI,name:'a man in the dark',greet:''});kindOf(e,sent%9?sent:1);e.draw(true);all.push(e);s.sends(e,q.x-q.out.x*1.5,q.z-q.out.z*1.5,{speed:4.4,run:.7,near:.6});let w=0;await s.until(dt=>e.there||e.dead!==undefined||(w+=dt)>1.6);e.come_=e.keen_=true;if(e.dead===undefined){s.rouse([e]);e.wait=rnd(.3,1)}}
   const free=(far=3.4)=>c.sheets.filter(q=>q.whole&&!q.busy&&Math.hypot(q.x-P.pos.x,q.z-P.pos.z)>far),jobs=[];const go=p=>{p.catch(()=>{});jobs.push(p)}
   await s.wait(1.2);let gap=0;const last=8
-  while(sent<total-last){const n=s.alive(all).length,[a,b]=TABLE.most,most=a+(b-a)*clamp(sent/(total-last));if(n<most&&gap<=0){const l=free();if(l.length>last+1)go(through(l.sort((p,q)=>Math.hypot(p.x-P.pos.x,p.z-P.pos.z)-Math.hypot(q.x-P.pos.x,q.z-P.pos.z))[Math.floor(Math.random()*Math.min(l.length,9))]));else go(hole());gap=rnd(.35,1)}gap-=await step(s)}
+  while(sent<total-last){const n=s.alive(all).length,[a,b]=TABLE.most,most=a+(b-a)*clamp(sent/(total-last));if(n<most&&gap<=0){const l=free();if(l.length>last+1)go(through(l.sort((p,q)=>Math.hypot(p.x-P.pos.x,p.z-P.pos.z)-Math.hypot(q.x-P.pos.x,q.z-P.pos.z))[Math.floor(Math.random()*Math.min(l.length,9))]));else go(hole());gap=rnd(.25,.75)}gap-=await step(s)}
   // The last eight: nobody moves, and then all the paper is full of them.
   await s.until(()=>s.alive(all).length<2);await s.wait(1.5);{const l=free(2.2).sort(()=>Math.random()-.5),n=total-sent;for(let i=0;i<n;i++){if(l[i])go(through(l[i],2.6+i*.34));else go(hole())}}
   await s.until(()=>sent>=total&&!s.alive(all).length);fight.slow=.9;music.set('silent');s.tell('');await s.wait(2.6)
@@ -150,6 +152,6 @@ export const table=land=>{
   s.shot({pitch:13,yaw:-14,distance:9.6,at:new V(X+.25,y-.1,Z+HEAD+1.2),ahead:0,fog:[24,60],cut:true});await s.wait(.4);await s.fade(0);await s.wait(1.4);await s.say('table_1');await s.wait(1.6);s.shot(null);s.hold(false);land.torch_=null}
  const step=s=>{let d=0;return s.until(dt=>{d=dt;return true}).then(()=>d)}
 
- return {id:'table',sin:'Gluttony',name:'The Long Table',title:'The table',at:[X,Z],r:34,reach:26,leash:40,back:[X,Z+21],text:'Go to the long table',why:'You have been asked to dinner.',first:'Go to the long table first.',
+ return {id:'table',sin:'Gluttony',host:true,name:'The Long Table',title:'The table',at:[X,Z],r:34,reach:26,leash:40,back:[X,Z+21],text:'Go to the long table',why:'You have been asked to dinner.',first:'Go to the long table first.',
   clear:[[X,Z,15],[X,Z+15,8],[X,Z-9,9]],note:'He asked me to dinner. The other guests had come the day before. When somebody lit a lamp again, his place was empty and his bowl was too.',place:build,parts:[sit,dark]}
 }

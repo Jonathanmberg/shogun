@@ -15,12 +15,13 @@ import {pose} from './stances.js'
 import * as sfx from './sfx.js'
 const V=THREE.Vector3,PI=Math.PI
 // n: how far you are (bounty.js level). hard: 0 the easy ones, 1 the hard ones. arts: blows he throws in every so often. great: his great attack.
-export function lone(e,fight,{school,n=0,hard=.4,haste=1.05,strings=[2,3],tired=.85,hold=[.5,1.15],rows=3,bite=.55,guard=.3,arts=[],every=4,segs=4,allow=4,hurt=[1,1.4],leave,great,first=[6,8],gap=[18,24],choose,quiet,phases=true,onPhase}={}){
+// lines: what he says at the start of the second part and of the third ('Name: …', needs e.word).
+export function lone(e,fight,{school,n=0,hard=.4,haste=1.05,strings=[2,3],tired=.85,hold=[.5,1.15],rows=2,turns=3,bite=.45,guard=.3,arts=[],every=4,segs=4,allow=4,hurt=[1,1.4],leave,great,first=[6,8],gap=[18,24],choose,quiet,phases=true,onPhase,lines=[]}={}){
  teach(e,school);e.kuso_=true;e.noCounter=true;e.perfectWin=blockTime('samurai',hard);e.redLead=dashTime('samurai',hard);e.guardRate=guard
  heaven(e,fight);let i=0
  e.choose=()=>{i++;if(choose?.(i))return;if(e.due?.())return e.vanish(Math.random()<.2);if(arts.length&&i%every===0)return e.begin([arts[(i/every-1)%arts.length]()].flat());e.begin()}
- tempo(e,fight,{haste,strings,tired,hold,rows,bite})
- duel(e,fight,{opening:false,phases,segs,allow,onPhase})
+ tempo(e,fight,{haste,strings,tired,hold,rows,turns,bite,firm:n>0})
+ duel(e,fight,{opening:false,phases,segs,allow,onPhase,lines})
  if(leave)vanishing(e,fight,leave)
  e.damage=b=>(b?.big?hurt[1]:hurt[0])*(.95+.04*n)
  if(great)signature(e,school,fight,{make:great,first,gap,quiet})

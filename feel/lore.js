@@ -40,7 +40,7 @@ export function lore(land){
    if((spark-=dt)<0&&Math.hypot(P.pos.x-p.pos.x,P.pos.z-p.pos.z)<50){spark=.2;fx.burst(p.pos.clone().setY(p.pos.y+.4+Math.random()*1.4),{count:1,color:'#bcd6e2',speed:.2,up:.5,fall:-.3,life:1.7,size:.07,spread:.4})}
    if(fade){fade+=dt;p.fx.gone.value=Math.min(1,.25+fade/2.6);if(fade>2.6){p.gone_=true;p.root.visible=false;p.talk=null;p.pos.y-=50}}})}))
  // ---- his own thoughts ----
- const quietNow=()=>state.flags.prologue&&!land.over_&&!land.busy&&!land.quiet&&!land.apart&&!land.reading&&!hud.foe&&!land.bounty?.duel&&!hud.talking&&!speaking()&&!P.dead&&!fight.near(P.pos,30)&&!fight.enemies.some(e=>e.kneels&&e.dead===undefined)&&!land.staged&&!land.shot&&!P.locked
+ const quietNow=()=>state.flags.prologue&&!land.over_&&!land.busy&&!land.quiet&&!land.apart&&!land.reading&&!hud.foe&&!land.bounty?.duel&&!(land.bounty?.on&&land.bounty.on.e.pos.distanceTo(P.pos)<50)&&!hud.talking&&!speaking()&&!P.dead&&!fight.near(P.pos,30)&&!fight.enemies.some(e=>e.kneels&&e.dead===undefined)&&!land.staged&&!land.shot&&!P.locked
  const rock=map.sites.find(s=>/rock/i.test(s.name)),near=(s,d)=>s&&Math.hypot(P.pos.x-s.x,P.pos.z-s.y)<d
  let lands_=null,since=0,gap=0,look=1
  const wants=()=>{const id=landAt(P.pos.x,P.pos.z)?.id,at=map.where(P.pos.x,P.pos.z)?.name

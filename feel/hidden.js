@@ -22,6 +22,7 @@ import {hungry} from './hungry.js'
 import {headsman} from './headsman.js'
 import {wayUnder} from './circle.js'
 import {kept,told} from './kept.js'
+import {hint} from './clans.js'
 const V=THREE.Vector3
 // The order the letters come in: the easiest first.
 export const LIST=[bell,chain,headless,snow,paper,hungry,headsman,eyes]
@@ -45,16 +46,18 @@ export function hidden(land){
  {const points=C.points;C.points=()=>{const out=points();for(const d of LIST)if(known(d))out.push(['hidden:'+d.id,d.kind||'lone',at[d.id],d.dot||d.name,d.of]);return out}}
  // ---------------- his ground ----------------
  function place(c,d){
-  const {X,Z}=c,h={land,fight,P,hud,fx:land.effects,c,d,level,open:here(d)&&!beaten(d.id)};d.h=h;d.build?.(c,h)
+  // He is only there while you are looking for him: his letter pressed, or his point on the map (Jonathan, 2026-12-24).
+  const track=d.of?.[0]||'hidden:'+d.id,sought=()=>state.track===track,there=()=>here(d)&&!beaten(d.id)
+  const {X,Z}=c,h={land,fight,P,hud,fx:land.effects,c,d,level,get open(){return there()&&(sought()||!!h.e&&h.e.aware&&h.e.dead===undefined)}};d.h=h;d.build?.(c,h)
   let still=false;const hush=on=>{if(on===still)return;still=on;land.world.hush=on};const was=c.onLeave;c.onLeave=()=>{was?.();hush(false);h.gone?.()}
   c.tick((dt,time)=>{hush(!beaten(d.id)&&!land.staged&&flat({x:X,z:Z},P.pos)<d.r+15);h.tick?.(dt,time)})
-  if(!h.open)return
-  if(d.stand)return d.stand(c,h,end)
-  const [x,z]=d.at||[0,0];h.man=C.stander(c,{x:X+x,z:Z+z,id:null,guard:d.guard,far:d.far||42,face:{key:'hid:'+d.id,sign:d.sign,name:d.name,...d.face},
+  if(!there())return
+  if(known(d))hint(land,c,sought,track,d.r+2)
+  const [x,z]=d.at||[0,0];h.man=C.stander(c,{x:X+x,z:Z+z,id:null,when:sought,guard:d.guard,far:d.far||42,face:{key:'hid:'+d.id,sign:d.sign,name:d.name,...d.face},
    make:()=>{f()['seen:hid:'+d.id]=true;const e=d.make(h);e.form=(dt,up,mv)=>pose(e,dt,up,mv,e.stand_||'none');e.stand_=d.pose||null;e.hidden=d.id;d.made?.(e,h);land.lastcut?.arm(e,{way:d.way||'neck'});h.e=e;return e},
    begin:e=>{e.stand_=null;d.begin(e,h)},end})
   function end(e){
-   mine().dead.push(d.id);if(state.track===(d.of?.[0]||'hidden:'+d.id))state.track=null;h.open=false
+   mine().dead.push(d.id);if(sought())state.track=null
    if(d.points)grantPoint(d.points,d.name+' is dead.');d.prize?.(h,e);if(d.after)note(d.name,d.after);if(d.keep&&kept(d.keep)){const [n,t]=told(d.keep);land.after(3.2,()=>hud.toast(n+'. '+t))}land.dread?.add(8,'master');land.lastGoal=null;changed();save();land.goalNow()}}
  // ---------------- the letters ----------------
  // Somebody you killed had one on him. The easiest one first.

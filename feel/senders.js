@@ -33,7 +33,7 @@ export const sender=()=>quarry()||(over()?strong():'Shogun')
 // Whose man is he now, who was somebody's man when you last saw him? A dead master pays nobody.
 export const still=from=>!!from&&!isClan(from)&&(STRONG.includes(from)?over():from==='Shogun'?!over():!state.flags['sin:'+from]&&!over())
 // What they stand compared with an ordinary hunter: his health, and how much of it one strongest blow (Q) takes. The last ones are the best there are.
-export const stout=from=>STRONG.includes(from)?{hp:1.4,stout:.12}:from==='Shogun'?{hp:1.35,stout:.15}:{hp:1}
+export const stout=from=>STRONG.includes(from)?{hp:1.3,stout:.07}:from==='Shogun'?{hp:1.2,stout:.08}:{hp:1,stout:.12}
 export const word=from=>isClan(from)?wordOf(from):STRONG.includes(from)?'He wants to be the strongest in the land':'Sent by '+who(from)
 // ---- what he wears ----
 export const LOOK={
@@ -229,13 +229,18 @@ const AGAIN={elite:['sam_back_1','sam_back_2'],soldier:['sam_back_3','sam_back_4
 export const greeting=e=>{
  const [role,...own]=SAYS[e.sent]||SAYS.Greed,said=state.said||={},ok=l=>(l||[]).filter(i=>files.has(i)),first=l=>{const q=l.filter(i=>said[i]===undefined);return q.length?pick(q):[...l].sort((a,b)=>said[a]-said[b])[0]}
  const again=e.back_?ok(AGAIN[role]).filter(i=>said[i]===undefined):[],id=first(again.length?again:ok(own))||first(ok(['bounty_1','bounty_2','bounty_3']));if(id)said[id]=state.played||0;return id}
+// And two more times, in the voice he greeted you with (Jonathan: "the samurais dont say lines either"): when 'mid', in the middle of the fight, and 'last', on
+// his knees. Once all of these have been heard, he keeps his mouth shut more often than not.
+export const remark=(e,when)=>{
+ const role=(SAYS[e.sent]||SAYS.Greed)[0],said=state.said||={},l=[1,2].map(i=>'sam_'+when+'_'+role+'_'+i).filter(i=>files.has(i)),q=l.filter(i=>said[i]===undefined)
+ const id=q.length?pick(q):l.length&&Math.random()<.4?[...l].sort((a,b)=>said[a]-said[b])[0]:null;if(id)said[id]=state.played||0;return id}
 // ---- everything that makes him one of them, on top of an ordinary duel (bounty.js stand) ----
 // l: his level (0..9). base: his breath, which every stance bends a little (tempo.js retune).
 export function arm(e,fight,l,base){
  const P=fight.player,fx=fight.effects,from=e.sent,land=fight.land_,hot=FIRES[from==='Shogun'?'cold':'hot'],kind=from==='Shogun'?'cold':'hot',far=()=>Math.hypot(e.pos.x-P.pos.x,e.pos.z-P.pos.z)
  const breathe=()=>{const o=STYLE[e.style_]||{},s=base.strings.map(n=>Math.max(1,n+(o.more||0)-(o.less||0)));e.retune({haste:base.haste*(o.haste||1),strings:s,tired:base.tired*(o.tired||1),hold:base.hold.map(h=>h*(o.hold||1))})}
  const damage=e.damage;e.damage=b=>damage.call(e,b)*(STYLE[e.style_]?.hits||1)
- signature(e,MASTER[from]||from,fight,{small:true,soft:.45,first:[6.5-.5*l,9-.65*l],gap:[16,22],quiet:true,make:from==='Wrath'?beat:KITS[from]})
+ signature(e,MASTER[from]||from,fight,{small:true,soft:.45,first:[5-.35*l,7-.5*l],gap:[11-.3*l,15-.4*l],quiet:true,make:from==='Wrath'?beat:KITS[from]})
  breathe()
  let clock=0,swapAt=rnd(9,13),third=e.phase_||1,glow=0,tint='#fff',lit=0,next=rnd(...FIRE.first)*(1-.07*l)+(Math.random()<.5?6-.35*l:0),tell=null,flare=0
  // Another stance: the blade goes once across him and stands up again somewhere else, and for a moment its color runs along the steel.

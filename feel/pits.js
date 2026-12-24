@@ -8,7 +8,7 @@ const dug=(p,x,z)=>{const c=Math.cos(p.a),s=Math.sin(p.a),dx=x-p.x,dz=z-p.z,u=(d
 export function digGraves(map,landAt){
  if(map.graves_)return map;map.graves_=FIELDS;FIELDS.length=0
  const h0=map.height,cand=[]
- for(let x=698;x<1335;x+=7)for(let z=455;z<958&&z<map.depth-40;z+=7){
+ for(let x=817;x<1562;x+=7)for(let z=532;z<1121&&z<map.depth-40;z+=7){
   if(landAt(x,z).id!=='war')continue;let lo=1e9,hi=-1e9,ok=true,wood=0
   for(let k=0;k<33&&ok;k++){const r=k?[8,16,23][k%3]:0,a=k*.785+k*.07,px=x+Math.cos(a)*r,pz=z+Math.sin(a)*r,h=h0(px,pz);if(['forest','bamboo'].includes(map.type(px,pz)))wood++;lo=Math.min(lo,h);hi=Math.max(hi,h);if(h<1.2||hi-lo>4.6||map.slope(px,pz)>.22||map.road(px,pz)>.12||map.stop(px,pz)||map.villageAt?.(px,pz)||landAt(px,pz).id!=='war')ok=false}
   if(!ok||!spared(x,z,24)||map.sites.some(s=>Math.hypot(s.x-x,s.y-z)<s.r*1.2+22)||(map.creekAt?.(x,z)?.[0]??99)<12||map.creeks.some(c=>c.points.some(([a,b])=>Math.hypot(a-x,b-z)<34)))continue

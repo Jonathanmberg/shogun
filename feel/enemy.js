@@ -4,7 +4,7 @@ import {sense} from './stealth.js'
 import {has,armorHas} from './state.js'
 import {ARMY} from './army.js'
 import {perceive,spot,beat,join,gate,calm,lose,search} from './awareness.js'
-import {EARLY,ease} from './early.js'
+import {EARLY,ease,wary} from './early.js'
 import {FAIR} from './fair.js'
 const V=THREE.Vector3
 const common={rim:'#8d8676',steel:'#d7dde0',trail:'#ff8c70',lite:true}
@@ -121,9 +121,9 @@ export class Enemy extends Fighter{
   const b=this.pattern[this.beat]
   // A bow in the middle of a string is not a blow. Cutting into it is answered.
   if(b.bow){this.rate=1;this.mode='';this.play(b,()=>this.follow());return}
-  this.play(b);this.hurry=0;this.struckYet=false;this.mode=''
+  this.play(b);this.hurry=0;this.struckYet=false;this.mode='';this.took_=0;this.soft_=0
   // Skills and Fear give the player more time to read the blow.
-  let k=1;if(has('Between Blows'))k*=this.beat?1.29:1.12;if(has('Still Point'))k*=1.15;if(armorHas('Fear'))k*=1.15;if(this.slowed)k*=1.2
+  let k=1;if(has('Between Blows'))k+=this.beat?.16:.08;if(has('Still Point'))k+=.08;if(armorHas('Fear'))k+=.06;if(this.slowed)k*=1.2
   // The first hours are slower (early.js).
   k*=1+EARLY.slow*ease(this)
   // Whoever is fought like a duel gives you more time to see it coming (fair.js).
@@ -145,12 +145,15 @@ export class Enemy extends Fighter{
   if(this.move?.bow&&this.move.answer&&this.aware&&!lethal){this.pattern=[this.move.answer];this.beat=0;this.swing();this.scorned?.();return 'blocked'}
   const behind=away.x*Math.sin(this.yaw)+away.z*Math.cos(this.yaw)>.35
   if(r.jerks&&behind)lethal=true
-  const opened=this.opened||this.move===hurt||(!!this.blow&&!r.boss)
+  // soft_: his string has just come to nothing. That is the moment to cut (fight.js meet).
+  // turn_: a duelist takes this one on the blade, also in the middle of a blow of his own (tempo.js).
+  // (A soldier who has just been cut gets his blade up again after a moment: you cannot keep him from it by cutting on and on.)
+  const opened=!this.turn_&&(this.opened||this.move===hurt&&(this.duel||this.t<.2)||this.soft_>0||(!!this.blow&&!r.boss))
   if(r.boss&&lethal){lethal=false;damage=Math.max(damage,2)}
-  if(r.skilled&&!lethal&&!pierce&&!opened&&!this.slowed&&(!heavy||r.boss)&&(!r.armored||r.boss)&&this.aware){
-   if(!this.blow&&!(this.eager&&(this.move===guard||this.move?.like===guard))){this.rate=1;this.play(guard)}this.reach?.(.25,away,0,.15);this.wait=Math.min(this.wait,this.eager?0:.35);return 'blocked'}
+  if(!lethal&&!pierce&&!opened&&!this.slowed&&(!heavy||r.boss)&&this.aware&&(this.turn_||r.skilled&&(!r.armored||r.boss)||wary(this))){
+   if(!this.blow&&!(this.eager&&(this.move===guard||this.move?.like===guard))){this.rate=1;this.play(guard)}this.reach?.(.25,away,0,.15);this.wait=Math.min(this.wait,this.eager?0:r.captain?.1:.35);return 'blocked'}
   if(r.armored&&!r.boss&&!opened&&!pierce&&!lethal&&!heavy&&!third)damage*=.5
-  this.hp=lethal?0:this.hp-damage;this.fx.flash.value=.9;this.aware=true;this.search_=this.trail_=null
+  this.took_=(this.took_||0)+1;this.hp=lethal?0:this.hp-damage;this.fx.flash.value=.9;this.aware=true;this.search_=this.trail_=null
   if(this.hp<=0.01){this.die(away,heavy);return 'killed'}
   if((!r.armored||this.move?.open)&&!r.boss){if(!this.move?.open){this.play(hurt);this.pattern=null;this.wait=Math.max(this.wait,.5)}if(!this.slide||this.move===hurt)this.reach(.35,away,this.t,this.t+.15)}
   return 'hit'
@@ -172,7 +175,7 @@ export class Enemy extends Fighter{
   // Round a bank too steep to climb, or a house, instead of pressing into it (world.js detour). Only on his way to somebody: whoever swings, stares or flees looks where he must.
   this.way_=this.dead===undefined&&this.aware&&!this.move&&!this.spot_&&!(this.fleeing>0)&&Fighter.world?.detour?.(this,target.pos,far)||null;if(this.way_)to.set(this.way_.x-this.pos.x,0,this.way_.z-this.pos.z).normalize()
   const face=Math.atan2(to.x,to.z),turn=r.slowTurn
-  this.backward=false;if(this.hopped>0)this.hopped-=dt;if(this.slowed)this.slowed=Math.max(0,this.slowed-dt)
+  this.backward=false;if(this.hopped>0)this.hopped-=dt;if(this.soft_>0)this.soft_-=dt;if(this.slowed)this.slowed=Math.max(0,this.slowed-dt)
   if(this.dead!==undefined){
    this.dead+=dt;this.tick(dt);this.look(dt,.1)
    // Ghosts burst at once. Water takes the drowned. People stay a while.
@@ -206,7 +209,7 @@ export class Enemy extends Fighter{
    if(r.jerks&&b&&this.t<b.contact&&!this.hurry){const q=this.t/b.contact;k*=q>.3&&q<.5?.35:1.15}
    const was=this.move;this.tick(dt*k)
    if(b&&this.move===b&&this.t>b.contact+(b.next??.28)&&this.pattern&&this.beat<this.pattern.length-1)this.follow()
-   else if(!this.move&&was===b){this.pattern=null;if(r.ghost)this.mode='mist'}
+   else if(!this.move&&was===b){this.pattern=null;if(!this.duel)this.soft_=.45;if(r.ghost)this.mode='mist'}
    if(!this.attacking&&!this.hurry_)this.hurry=0
    if(!this.move&&r.ghost)this.mode='mist'
   }else if(this.fleeing>0){

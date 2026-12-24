@@ -41,6 +41,7 @@ export function duel(e,fight,{phases=true,onPhase=null,lines=[],segs=4,allow,ope
  // Turned aside: mid-string it only knocks his blade away; the last blow of a string, parried perfectly, opens him (tempo.js).
  // A perfect parry in the middle of a string still breaks it for a breath.
  const deflected=e.deflected;e.deflected=function(from){
+  if(this.firm_&&this.pattern&&this.beat<this.pattern.length-1)return deflected.call(this,from)
   if(!fight.perfect_){this.pattern=null;this.rate=1;this.play(parried);this.reach(.3,this.pos.clone().sub(from).setY(0).normalize(),0,.12);this.wait=.05;return false}
   if(this.pattern&&this.beat<this.pattern.length-1){Enemy.prototype.stun.call(this,.9);this.reach(.45,this.pos.clone().sub(from).setY(0).normalize(),0,.15);return true}
   return deflected.call(this,from)
@@ -61,7 +62,7 @@ export function duel(e,fight,{phases=true,onPhase=null,lines=[],segs=4,allow,ope
   body();if(e.dead!==undefined||!e.aware)return
   e.clock_+=dt;if(e.freeT_>0)e.freeT_-=dt;if(!e.opened)e.openCuts_=0
   // His answer to a cut he turned aside: one quick blue cut, parryable.
-  if(e.counter_>0&&(e.counter_-=dt)<=0&&!e.pattern&&!e.attacking&&!P.dead){e.counter_=0;e.wait=0;const w=(e.counterBig_?.42:.5);e.begin([e.counterBig_?blows.cutB(w,{big:true}):blows.cutA(w)])}
+  if(e.counter_>0&&(e.counter_-=dt)<=0&&!e.pattern&&!e.attacking&&!P.dead){e.counter_=0;e.wait=0;e.answering_=true;const w=(e.counterBig_?.42:.5);e.begin(e.counterBig_?[blows.cutB(w,{big:true})]:e.answers_?[blows.cutA(w,{next:.22}),blows.cutB(.44)]:[blows.cutA(w)])}
   // The standoff: the world goes quiet, you face each other, and nobody else is part of it.
   if(!began&&e.met_)began=true
   if(!began){began=true;P.rooted=true;e.stop?.(.3);e.pattern=null;e.wait=Math.max(e.wait,2);const d=e.pos.clone().sub(P.pos);P.goal=Math.atan2(d.x,d.z)

@@ -16,8 +16,8 @@ export function erase(n){localStorage.removeItem(slotKey(n))}
 // Stop all saving until the page reloads (used when switching slots, so the old journey is not written into the new slot).
 let frozen=false;export const freeze=()=>{frozen=true}
 let KEY=slotKey(slot)
-const fresh=()=>({skills:['Timed Block'],points:3,coins:20,bag:{'Linen Bandage':2},armor:'Akatsuki',sword:'Akatsuki',armors:['Akatsuki'],swords:['Akatsuki'],
- rites:[],given:null,tally:{heads:0,sam:0},art:null,bank:0,flags:{},trust:{},cheap:{},quests:{},journal:[],found:[],sins:0,clock:.35,days:0,pos:null,marked:{},rivals:[],kills:0,rested:true,way:null,canoe:null,temper:{},plated:{},saved:[],hid:null,kept:[],map:2})
+const fresh=()=>({skills:['Timed Block'],points:2,coins:20,bag:{'Linen Bandage':2},armor:'Akatsuki',sword:'Akatsuki',armors:['Akatsuki'],swords:['Akatsuki'],
+ rites:[],given:null,tally:{heads:0,sam:0},art:null,bank:0,flags:{},trust:{},cheap:{},quests:{},journal:[],found:[],sins:0,clock:.35,days:0,pos:null,marked:{},rivals:[],kills:0,rested:true,way:null,canoe:null,temper:{},plated:{},saved:[],hid:null,kept:[],map:3})
 export const state=fresh()
 const listeners=[]
 export const onChange=f=>listeners.push(f)
@@ -99,5 +99,5 @@ function rocked(s){
  const GONE=/^(castle|reef|basin|bell|lantern|briar|puppet|rock|toll|isle_master|isle_witch|last:|rite:)/;state.journal=(s.journal||[]).filter(j=>!/^The ritual of /.test(j.title)&&!(j.paper&&GONE.test(j.paper)))
  for(const k in F)if(/^(paper|unread|drop|late):/.test(k)&&GONE.test(k.slice(k.indexOf(':')+1)))delete F[k]
 }
-export function load(){KEY=slotKey(slot);try{const s=JSON.parse(localStorage.getItem(KEY));if(!s)return false;if(!(s.map>1))moveSave(s);Object.assign(state,fresh(),s);renamed();rocked(s);changed();return true}catch(e){console.error('This save could not be read:',e);return false}}
+export function load(){KEY=slotKey(slot);try{const s=JSON.parse(localStorage.getItem(KEY));if(!s)return false;if(!(s.map>2))moveSave(s);Object.assign(state,fresh(),s);renamed();rocked(s);changed();return true}catch(e){console.error('This save could not be read:',e);return false}}
 export function wipe(){KEY=slotKey(slot);if(!frozen)localStorage.removeItem(KEY);for(const k in state)delete state[k];Object.assign(state,fresh());changed()}

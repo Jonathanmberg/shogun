@@ -7,9 +7,10 @@ import {move} from './fighter.js'
 import {moves} from './player.js'
 import {strew} from './graves.js'
 import {Volley,rnd,clamp,pick} from './talekit.js'
+import {chief,VOLLEY} from './chief.js'
 import * as sfx from './sfx.js'
 import * as music from './music.js'
-const V=THREE.Vector3,PI=Math.PI,X=856,Z=560
+const V=THREE.Vector3,PI=Math.PI,X=1002,Z=638
 export const FLAGS={
  drum:31,             // how far the drum stands from the middle
  beat:1.18,           // seconds between two strokes
@@ -20,7 +21,7 @@ const RED={robe:'#7a2d28',accent:'#d8ccb0',hat:'#3a2a26'},BLUE={robe:'#34507a',a
 const armed=(red,i,o={})=>({...dress('hat',i),...(red?RED:BLUE),body:'#2b2826',unarmed:false,weapon:i%4===1?'spear':'katana',steel:'#cfd4d6',...o})
 // u: to the side, v: towards the drum. Who fights where, and what you can stand behind.
 const PAIRS=[[-7,-19],[8,-15],[-12,-10],[2,-9.5],[13,-4],[-6,-2],[7,3],[-14,5],[-1,9.5],[11,12],[-9,15],[4,18.5]]
-const SHIELDS=[[-2.5,-22],[4,-16],[-4.5,-9.5],[3.2,-3.4],[-3.4,3.2],[5,8.6],[-4,13.4],[1.6,20.4],[-12,-17],[13,-11],[-15,0],[15,4.4],[12.6,18.6],[-13,20]]
+const SHIELDS=[[-2.5,-22],[4,-16],[-4.5,-9.5],[3.2,-3.4],[-3.4,3.2],[5,8.6],[-4,13.4],[-12,-17],[13,-11],[-15,0],[15,4.4],[12.6,18.6],[-13,20]]
 const chops=['Sword_Regular_A','Sword_Regular_B','Sword_Regular_C'],fallen=move([[1.35,'Death01',.15,2.39]],{stay:true,grip:0,fade:.08,loop:false})
 const strike=move([[.34,'Sword_Regular_C',.18,.5],[.1,'Sword_Regular_C',.5,.66],[.6,'Sword_Regular_C',.66,1.1]],{fade:.12})
 
@@ -106,14 +107,19 @@ export const flags=land=>{
 
  // ================= 3 · both armies =================
  const both=async s=>{
-  await s.enter(...at(0,FLAGS.drum-6),A+PI);if(!s.war){place()?.split();war(s,{calm:true});hush(s)}
-  s.tell('Kill the two captains','Both armies want you now.');P.draw(true)
-  const lead=[1,0].map(red=>{const [x,z]=at(red?-17:17,FLAGS.drum-17),e=s.foe('Captain',x,z,{look:{...(red?RED:BLUE),banner:red?'#c8352f':'#4b7fc0'},yaw:Math.atan2(P.pos.x-x,P.pos.z-z),group:'two flags',danger:.12});e.rank={...e.rank,calls:false};e.name=red?'the red captain':'the blue captain';s.still(e,e.yaw,true);return e})
-  await s.say('flags_3');const near=()=>s.war.pairs.filter(p=>!p.gone&&p.men.some(q=>q.dead===undefined)).sort((a,b)=>Math.hypot(a.x-P.pos.x,a.z-P.pos.z)-Math.hypot(b.x-P.pos.x,b.z-P.pos.z))
-  const come=n=>near().slice(0,n).flatMap(p=>turn(s,p))
-  let men=[...s.alive().filter(e=>!lead.includes(e)),...come(2)];await s.until(()=>s.alive(men).length<=1)
-  s.rouse(lead);men=[...men,...come(1)];await s.until(()=>s.alive(lead).length<2);men=[...men,...come(1)]
-  await s.done(lead);await s.done(men)
+  await s.enter(...at(0,FLAGS.drum-6),A+PI);music.set(null);if(!s.war){place()?.split();war(s,{calm:true});hush(s)}
+  P.draw(true);const M=s.memo,near=()=>s.war.pairs.filter(p=>!p.gone&&p.men.some(q=>q.dead===undefined)).sort((a,b)=>Math.hypot(a.x-P.pos.x,a.z-P.pos.z)-Math.hypot(b.x-P.pos.x,b.z-P.pos.z))
+  const come=n=>near().slice(0,n).flatMap(p=>turn(s,p)),[mx,mz]=at(0,FLAGS.drum-5.6),stand=()=>{for(const q of s.war.all())if(q.follow_){q.pos.set(q.follow_.x,H(q.follow_.x,q.follow_.z),q.follow_.z);q.follow_=null;for(const c of q.cloths)c.first=true}}
+  if(!M.met){s.tell('Kill the two captains','Both armies want you now.');await s.say('flags_3');await s.done([...s.alive(),...come(2)]);M.met=true}else s.rouse()
+  // The rest of them make room, all round. They stand as they come now, red beside blue, and nobody lifts a hand.
+  {const all=s.war.all().map(q=>({q,a:Math.atan2(q.pos.x-mx,q.pos.z-mz)})).sort((p,q)=>p.a-q.a);let last=-9;for(const [i,o] of all.entries()){const a=Math.max(o.a,last+.3);last=a;if(i>19){s.gone(o.q);continue}const R=12.6+.9*(i%3);o.q.follow_=new V(mx+Math.sin(a)*R,0,mz+Math.cos(a)*R);o.q.onArrive=()=>{o.q.follow_=null}}}
+  for(const red of [1,0]){
+   if(M['captain'+red])continue
+   s.tell('Kill the two captains',red?'The red one first. 0 of 2':'Now the blue one. 1 of 2');if(!red&&!s.again)await s.done(come(1))
+   const [x,z]=at(red?-11:11,FLAGS.drum-9),e=s.foe('Captain',x,z,{look:{...(red?RED:BLUE),banner:red?'#c8352f':'#4b7fc0',size:1.14,asleep:[red?'#ff7a4a':'#bfe0ff',[0,.088,.136],.042,.24]},yaw:Math.atan2(P.pos.x-x,P.pos.z-z),group:'two flags',danger:0});if(M.said)e.fadeIn=.4
+   await chief(s,e,{name:red?'The Red Captain':'The Blue Captain',sign:red?'赤備':'青備',title:red?'He leads the red army':'He leads the blue army',at:{x:mx,z:mz},axis:[Math.cos(A)*(red?-1:1),-Math.sin(A)*(red?-1:1)],before:stand,hp:red?17:20,school:red?'Mountain':'River',lines:[(red?'The Red Captain':'The Blue Captain')+': We were winning.'],...(red?{sin:'Wrath'}:{kit:{great:VOLLEY('#b9cfe6')}})})
+   M['captain'+red]=true;P.hp=Math.min(P.maxHp,P.hp+1.5)}
+  await s.done()
   // ---- nobody is left to tell them ----
   s.tell('','');P.draw(false);const rest=s.war.all();await s.wait(1.2);for(const q of rest)s.land.timers.push({t:rnd(0,1.6),r:()=>{if(s.open)land.knees.kit.drop(q)}});await s.wait(2)
   await s.say('drum_1');s.shot({pitch:4,yaw:(A+PI)*180/PI+16,distance:19,at:spot(0,FLAGS.drum,3),ahead:0,fog:[40,90],ease:1.6,cut:true});for(const q of rest){const [x,z]=at(q.red_?-44:44,rnd(-8,14));q.follow_=new V(x,0,z);q.onArrive=()=>s.gone(q)}

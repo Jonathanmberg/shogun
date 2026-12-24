@@ -8,7 +8,7 @@ import * as THREE from 'three'
 import {state,save,changed,learn,grantPoint,note,now} from './state.js'
 import {Enemy,ranks,kind,bow} from './enemy.js'
 import {CLANS,arm,lord,headRank,smoke} from './clanmen.js'
-import {SEATS} from './lonely.js'
+import {SEATS,HIDES} from './lonely.js'
 import {landAt,danger} from './territories.js'
 import {LETTERS,carry} from './letters.js'
 import {COLORS} from './points.js'
@@ -22,6 +22,15 @@ const V=THREE.Vector3,PI=Math.PI,f=()=>state.flags,flat=(a,b)=>Math.hypot(a.x-b.
 export const IDS=Object.keys(CLANS)
 // The skill each clan pays for at two banners, at four, and with the life of the one who leads it.
 export const TAUGHT={Crow:['Carrion','Black Feathers','The Last Shovel'],Ox:['Thick Hide','Iron Rhythm','Anvil'],Fox:['Fox Step','Second Face','Nine Tails'],Eel:['Undertow','Still Water','The Flood']}
+// What each of them says before the blades meet, in the middle of it, and last.
+export const SAYS={
+ Crow:{sign:'墓守',lines:['The Gravedigger: I dug this one for you.','The Gravedigger: Lie down and see if it fits.'],mid:'The Gravedigger: You make a lot of noise for a dead man.',last:'The Gravedigger: It fits me too.'},
+ Ox:{sign:'鍛冶',lines:['The Blind Smith: I burned my eyes out at the forge.','The Blind Smith: I hear your heart better without them.'],mid:'The Blind Smith: That blade is mine. I know its voice.',last:'The Blind Smith: That was good steel.'},
+ Fox:{sign:'妖狐',lines:['The First Fox: Nobody has seen my face and walked home.','The First Fox: Come closer.'],mid:'The First Fox: Which one of me did you cut?',last:'The First Fox: Did you like it?'},
+ Eel:{sign:'水底',lines:['The River Widow: My husband is in this river.','The River Widow: Go down and tell him I am late.'],mid:'The River Widow: Hold your breath.',last:'The River Widow: I am coming.'}}
+// You stand on the ground of somebody who only comes when you are looking for him: once, a word about the map.
+const hinted=new Set()
+export const hint=(land,c,sought,key,r=11)=>{if(hinted.has(key))return;let done=false;c.tick(()=>{if(done||hinted.has(key)||sought()||!f().prologue||land.quiet||land.staged||land.apart||land.fight.near(land.player.pos,16)||Math.hypot(c.X-land.player.pos.x,c.Z-land.player.pos.z)>r)return;done=true;hinted.add(key);land.hud.toast('Nobody is here. Choose this place on your map to look for him.')})}
 const LANDS={Crow:['plains','war','blossom','west','shogun'],Ox:['plains','cedar','war','snow','blossom'],Fox:['plains','cedar','shore','snow','west'],Eel:['plains','shore','war','west','cedar']}
 const HOME={Crow:'war',Ox:'snow',Fox:'cedar',Eel:'shore'}
 const KINDS={Crow:['camp','ambush','kneel','war','one'],Ox:['kneel','camp','one','ambush','war'],Fox:['camp','one','ambush','kneel','war'],Eel:['ambush','kneel','war','camp','one']}
@@ -77,12 +86,19 @@ export function clans(land){
  const men=(id,n)=>Array.from({length:n},(_,i)=>CLANS[id].kinds[(i+Math.floor(Math.random()*3))%CLANS[id].kinds.length])
  // ================= where their banners stand =================
  // Placed once, the same in every game: open ground, off the roads, far from everything else.
- let find;const posts={},seats={},taken=[...E.camps.map(c=>[c.x,c.z,46])]
- {const grid={};for(let x=36;x<map.width-36;x+=17)for(let z=36;z<map.depth-36;z+=17){const X=x+(rand(x,z,71)-.5)*11,Z=z+(rand(x,z,72)-.5)*11;(grid[landAt(X,Z).id]||=[]).push({x:X,z:Z,k:rand(x,z,73)})}
+ // (Everybody you go and look for keeps the land round him to himself: hidden bosses, the men in the armors, the thieves, the seven and the places of the story.
+ // The first hour of the game lies between one village, the salt yard and a bridge: no banner of a clan beside that road.)
+ let find;const posts={},seats={},taken=[...E.camps.map(c=>[c.x,c.z,46]),...Object.values(HIDES).map(p=>[...p,32]),...[land.wearersAt,land.piecesAt].flatMap(o=>Object.values(o||{})).map(p=>[...p,26]),
+  ...land.defs.filter(d=>d.id.startsWith('sin:')).map(d=>[d.x,d.z,58]),...(land.tale?.defs||[]).map(d=>[...d.at,46])]
+ // (Never on a small island: nobody should need a boat for them.)
+ {const grid={},W=land.way,big=(x,z)=>!W?.isle||W.isle.size[W.isleAt(x,z)]>2500;for(let x=36;x<map.width-36;x+=17)for(let z=36;z<map.depth-36;z+=17){const X=x+(rand(x,z,71)-.5)*11,Z=z+(rand(x,z,72)-.5)*11;if(big(X,Z))(grid[landAt(X,Z).id]||=[]).push({x:X,z:Z,k:rand(x,z,73)})}
   for(const l in grid)grid[l].sort((a,b)=>a.k-b.k)
-  find=(l,R,apart)=>{for(const slack of [1,.6,.35])for(const q of grid[l]||[]){if(taken.some(([x,z,r])=>Math.hypot(x-q.x,z-q.z)<(r+apart)*slack)||!E.clear_(q.x,q.z,R)||!E.ground(q.x,q.z,R,.15))continue;taken.push([q.x,q.z,R]);return [q.x,q.z]}return null}
+  const fits=(q,R)=>q['ok'+R]??=E.clear_(q.x,q.z,R)&&E.ground(q.x,q.z,R,.15),left=(q,slack,apart)=>Math.min(...taken.map(([x,z,r])=>Math.hypot(x-q.x,z-q.z)-(r+apart)*slack))
+  // As far from everything as he wants to be. Where a land has no such place, the loneliest one it has.
+  find=(l,R,apart)=>{const g=(grid[l]||[]).filter(q=>!q.used),take=q=>{q.used=true;taken.push([q.x,q.z,R]);return [q.x,q.z]};for(const slack of [1,.6]){const q=g.find(q=>left(q,slack,apart)>=0&&fits(q,R));if(q)return take(q)}
+   let best=null,far=0;for(const c of g)for(const [i,j] of [[0,0],[6,0],[-6,0],[0,6],[0,-6],[6,6],[-6,6],[6,-6],[-6,-6]]){const q={x:c.x+i,z:c.z+j},d=left(q,.35,apart);if(d>far&&landAt(q.x,q.z).id===l&&fits(q,R)){far=d;best=q}}return best&&take(best)}
   // The one who leads them stands on ground that was kept for him.
-  for(const id of IDS){seats[id]=SEATS[id];taken.push([...SEATS[id],13])}
+  for(const id of IDS){seats[id]=SEATS[id];taken.push([...SEATS[id],26])}
   for(let i=0;i<5;i++)for(const id of IDS){let l=LANDS[id][i],at=find(l,8.5,62);if(!at)for(const o of [...LANDS[id],'plains','war','blossom','west','shore','snow','cedar'])if(at=find(o,8.5,31)||find(o,7,19)){l=o;break}if(at)(posts[id]||=[]).push({clan:id,i,land:l,type:KINDS[id][i],x:at[0],z:at[1],a:rand(at[0]|0,at[1]|0,5)*6.283})}
   for(const id of IDS){posts[id].sort((a,b)=>danger(a.x,a.z)-danger(b.x,b.z));for(const p of posts[id]){p.id='clan '+id+' '+p.i;land.world.clearings.push({x:p.x,y:p.z,r:9.5})}if(seats[id])land.world.clearings.push({x:seats[id][0],y:seats[id][1],r:14})}
   // Some of the fires by the road are theirs.
@@ -136,16 +152,29 @@ export function clans(land){
 
  // ================= one who waits for you =================
  // He stands. When you are close enough both of you take your marks, and it opens with the clash.
- function stander(c,{x,z,id,make,begin,end,far=34,guard,face}){
-  let e=null,on=false,over=false,cool=0;const put=()=>{e=make();e.noCounter=true;e.sign_=face?.sign;e.patrol=function(dt){const d=P.pos.clone().sub(this.pos).setY(0),near=d.length()<30;this.locomote(dt,{dir:this.dir,speed:0,run:0,sneak:0},near?Math.atan2(d.x,d.z):this.yaw,.12)};on=false
+ // when: he is only there while this is true (Jonathan, 2026-12-24: "have that mission active and cant just stumble upon them").
+ // from: the first time he comes out of the dark so many meters behind his place, and walks up to you. mid: {x,z}, the middle of his ground.
+ // face.lines: what he says the first time, filmed (stare.js). Without lines he is only looked at.
+ function stander(c,{x,z,id,make,begin,end,far=34,guard,face,when,from,mid}){
+  let e=null,on=false,over=false,cool=0,drawn=false;const W=()=>land.world,set=(X,Z)=>{e.pos.set(X,W().height(X,Z),Z);e.sure=null},round=(R,a,ok)=>{for(const k of [0,.5,-.5,1,-1,1.6,-1.6,2.3,-2.3,PI]){const X=x+Math.sin(a+k)*R,Z=z+Math.cos(a+k)*R;if(W().open(X,Z)&&ok(X,Z))return [X,Z]}return null}
+  const put=()=>{e=make();e.noCounter=true;e.sign_=face?.sign;on=drawn=false;let walks=false
+    // Until the two of you have drawn he takes everything on his blade (Jonathan: "i killed him in 1 hit").
+    {const me=e,hit=me.struck;me.struck=function(...a){return drawn||me!==e?hit.apply(this,a):'blocked'}}
+    if(when){
+     const a=Math.atan2(x-P.pos.x,z-P.pos.z),q=from&&!f()['met:'+face?.key]?round(from,a,()=>true):Math.hypot(x-P.pos.x,z-P.pos.z)<6?round(7,a,(X,Z)=>Math.hypot(X-P.pos.x,Z-P.pos.z)>6):null;if(q){set(...q);walks=true}
+     e.yaw=e.goal=e.headYaw=Math.atan2(P.pos.x-e.pos.x,P.pos.z-e.pos.z);e.fadeIn=1;for(const q of e.cloths)q.first=true}
+    e.patrol=function(dt){const d=P.pos.clone().sub(this.pos).setY(0),l=d.length(),near=l<30,go=walks&&l>7.4&&l<46;this.locomote(dt,{dir:go?d.clone().divideScalar(l):this.dir,speed:go?1.6:0,run:0,sneak:0},near||go?Math.atan2(d.x,d.z):this.yaw,.12)}
     e.onFall=()=>{if(over)return;over=true;hud.boss(null);end(e)}}
   const drop=()=>{if(e){const i=fight.enemies.indexOf(e);if(i>=0){e.remove();fight.enemies.splice(i,1)}if(hud.foe===e)hud.boss(null)}e=null}
-  put();const was=c.onLeave;c.onLeave=()=>{was?.();drop()}
-  c.tick(dt=>{if(over)return;cool-=dt;if(!e||!fight.enemies.includes(e)&&e.dead===undefined){if(!P.dead&&!over&&cool<0)put();return}
+  if(!when||when())put();const was=c.onLeave;c.onLeave=()=>{was?.();drop()}
+  c.tick(dt=>{if(over)return;cool-=dt
+   // You are not looking for him any more: he goes.
+   if(when&&!on&&!when()){if(e&&fight.enemies.includes(e)&&e.dead===undefined){fx.burst(fight.chest(e),{count:80,color:e.rank.look?.body||'#8d8c86',speed:3.4,fall:-.4,life:1,size:.13,spread:.7});drop()}return}
+   if(!e||!fight.enemies.includes(e)&&e.dead===undefined){if(!P.dead&&!over&&cool<0&&(!when||live()))put();return}
    if(P.dead||!live())return;const d=flat(e.pos,P.pos)
-   if(!on){if(e.aware){e.aware=false;e.alarm=0;e.spot_=null}if(d<8.5&&!P.boat&&!land.busy&&!land.shot&&!P.move&&!fight.near(P.pos,12)&&!hud.foe){on=true;if(id)meet(id);const me=e,clash=filmed=>{if(e!==me||e.dead!==undefined||P.dead||!land.bounty.clash(e,{guard:guard||CLANS[id].guard,cut:filmed,take:e.take_,done:()=>{if(e!==me||e.dead!==undefined)return;delete e.patrol;if(e.move)e.stop(.15);e.draw(true);e.aware=true;e.alarm=1;e.wait=.5;begin(e);hud.boss(e)}}))on=false}
-     // The first time you stand in front of him you see who he is (stare.js).
-     if(face&&!f()['met:'+face.key]){f()['met:'+face.key]=true;land.stare.show(e,{gap:5.8,...face}).then(clash)}else clash()}return}
+   if(!on){if(e.aware){e.aware=false;e.alarm=0;e.spot_=null}if(d<8.5&&!P.boat&&!land.busy&&!land.shot&&!P.move&&!fight.near(P.pos,12)&&!hud.foe){on=true;if(id)meet(id);const me=e,clash=filmed=>{if(e!==me||e.dead!==undefined||P.dead){on=false;return}let now=true;const ok=land.bounty.clash(e,{guard:guard||CLANS[id].guard,cut:filmed,at:filmed?undefined:mid,take:e.take_,cost:e.cost_,done:()=>{if(now||e!==me||e.dead!==undefined)return;drawn=true;delete e.patrol;if(e.move)e.stop(.15);e.draw(true);e.aware=true;e.alarm=1;e.wait=.5;begin(e);hud.boss(e)}});now=false;if(!ok)on=false}
+     // You see who he is, with his letters beside him (stare.js): the first time all of it, after that only a short look. That is how you know it is a boss.
+     if(face){const met=f()['met:'+face.key];f()['met:'+face.key]=true;(!met&&face.lines?.length?land.stare.talk(e,face.lines,{gap:6.2,at:mid,...face}):land.stare.show(e,{gap:5.8,at:mid,...face,...(met&&{seconds:1.4})})).then(clash)}else clash()}return}
    if(e.aware&&d>far&&!e.kneels){drop();cool=2}
    if(e.kneels&&hud.foe===e)hud.boss(null)})
   return {get e(){return e}}}
@@ -165,7 +194,8 @@ export function clans(land){
   if(sworn(id)){E.fireAt(c,c.X,c.Z,{});const l=[[2.3,0,-PI/2],[-1.6,1.7,2.4],[-1.4,-1.9,.6]];l.forEach(([x,z,a],i)=>friend(c,id,i,x,z,a,i===0?'Sitting_Talking_Loop':'Sitting_Idle_Loop'));c.use({dx:0,dz:2.2,r:2.4,label:()=>'Rest by their fire',when:()=>!fight.near(P.pos,20),act:()=>land.rest()});return}
   if(!open)return
   const S=C(id);let boss=null
-  const st=stander(c,{x:c.X,z:c.Z-3,id,far:40,face:{key:id,sign:CLANS[id].mark,name:CLANS[id].head},make:()=>{const n=level(),e=fight.spawn(headRank(id,n),c.X,c.Z-3,{aware:false,danger:0,yaw:0});e.home=new V(c.X,e.pos.y,c.Z);e.damage=b=>(b?.big?1.4:1.05)*(.95+.05*n);boss=e;e.sworn_=()=>swear(e);return e},begin:e=>lord(e,fight,level()),
+  if(!f()['met:'+id])hint(land,c,()=>state.track==='clan:'+id,'clan:'+id)
+  const st=stander(c,{x:c.X,z:c.Z-3,id,far:40,when:()=>state.track==='clan:'+id,mid:{x:c.X,z:c.Z},face:{key:id,sign:SAYS[id].sign,name:CLANS[id].head,title:'Head of the '+CLANS[id].name,lines:SAYS[id].lines},make:()=>{const n=level(),e=fight.spawn(headRank(id,n),c.X,c.Z-3,{aware:false,danger:0,yaw:0});e.home=new V(c.X,e.pos.y,c.Z);e.worn_=.15;e.word=l=>{const i=l.indexOf(': ');hud.sub(l.slice(0,i),l.slice(i+2),3.6)};e.damage=b=>(b?.big?1.4:1.05)*(.95+.05*n);boss=e;e.sworn_=()=>swear(e);land.lastcut?.arm(e,{words:[SAYS[id].last]});return e},begin:e=>lord(e,fight,level(),[SAYS[id].mid]),
    end:e=>{S.head='dead';flag.cut();const art=TAUGHT[id][2];learn(art,true);grantPoint(3,CLANS[id].head+' is dead.');hud.float(art);land.dread?.add(20,'clan');note(CLANS[id].name,'I killed the one who led them. I took what '+(id==='Fox'||id==='Eel'?'she':'he')+' knew.');fate(id)}})
   // Let stand: on his feet, one bow, and his men are yours.
   const swear=e=>{if(!e.kneels||S.head)return;e.kneels=false;S.head='sworn';hud.boss(null);e.stop?.(.2);e.aware=false;e.wait=1e9;e.held_by=true;e.patrol=function(dt){this.speed=0;this.goal=Math.atan2(P.pos.x-this.pos.x,P.pos.z-this.pos.z);this.look(dt,.15);this.tick(dt)}

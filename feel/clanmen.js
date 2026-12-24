@@ -7,8 +7,9 @@ import {wear} from './regalia.js'
 import {special,heaven} from './heaven.js'
 import {tempo} from './tempo.js'
 import {vanishing} from './vanish.js'
-import {duel} from './duel.js'
-import {blockTime,dashTime} from './fair.js'
+import {lone} from './lone.js'
+import {signature} from './signature.js'
+import {flood} from './eight.js'
 import {teach} from './schools.js'
 import {pose} from './stances.js'
 const V=THREE.Vector3,PI=Math.PI,{cutA,cutB,over,thrust,poke,sweep}=blows,rnd=(a,b)=>a+(b-a)*Math.random(),often=()=>{let d=0;return (dt,n,f)=>{d+=dt*n;while(d>1){d--;f()}}}
@@ -106,7 +107,7 @@ const ARTS={
 const SMOKE={Crow:['#262a35','#8fa0c4'],Ox:['#5a4338','#ff9a5c'],Fox:['#efe7d8','#9fd8ff'],Eel:['#1c3a3e','#7be0e6']}
 // The head of a clan. n: 0 to 9, how many bosses you have behind you.
 export const headRank=(id,n)=>{const c=CLANS[id],k=1-.016*n,s={Crow:1.1,Ox:1.42,Fox:1.02,Eel:1.12}[id]
- return {name:c.head,hp:Math.round((id==='Ox'?50:42)+3.8*n),rest:[.6,1.1],pace:id==='Ox'?2.1:2.8,skilled:true,armored:true,captain:true,elite:true,clan:id,tier:3,head:true,look:{...LOOK[id],tier:3,size:s},
+ return {name:c.head,hp:Math.round((id==='Ox'?56:46)+9.6*n),rest:[.6,1.1],pace:id==='Ox'?2.1:2.8,skilled:true,armored:true,captain:true,elite:true,clan:id,tier:3,head:true,look:{...LOOK[id],tier:3,size:s},
   patterns:[[cutA(.5*k,{next:.22}),cutB(.44*k,{next:.22}),cutA(.44*k)],[cutB(.52*k,{next:.6}),cutA(.44*k,{next:.22}),cutB(.44*k,{big:true})],[cutA(.48*k,{next:.2}),over(.72*k,{red:true,big:true})],[cutB(.5*k,{next:.26}),thrust(.66*k,{red:false,parry:true,reach:3.7})]]}}
 export const smoke=(fight,e,n=70)=>{const [a,b]=SMOKE[e.rank.clan]||['#555','#999'],at=fight.chest(e);fight.effects.burst(at,{count:n,color:a,speed:3.6,fall:-.3,life:1,size:.15,spread:.6});fight.effects.burst(at,{count:n/2|0,color:b,speed:4.6,fall:0,life:.7,size:.09,spread:.4})}
 // Called for every clansman the moment he exists.
@@ -120,11 +121,12 @@ function champion(e,fight){
  const id=e.rank.clan,own=ARTS[id];heaven(e,fight);if(id==='Crow'||id==='Fox')vanishing(e,fight,{ash:SMOKE[id][0],pale:SMOKE[id][1],ring:SMOKE[id][1],first:9,gap:[16,24],away:[1,2]})
  let k=0;e.choose=()=>{k++;if(e.due?.())return e.vanish(false);if(k%4===0)return e.begin(own[(k/4-1)%2]());e.begin()}
  tempo(e,fight,{haste:1.02,strings:[1,2],tired:.95,hold:[.7,1.4],bite:.6})}
-// The duel with the head of a clan, once the blades have met. n as above.
-export function lord(e,fight,n){
- const id=e.rank.clan,own=ARTS[id],c=CLANS[id];teach(e,c.school);heaven(e,fight);e.armed_=true
- vanishing(e,fight,{ash:SMOKE[id][0],pale:SMOKE[id][1],ring:SMOKE[id][1],first:id==='Ox'?26:12,gap:id==='Ox'?[34,44]:[17,25],away:[1,2]})
- let k=0;e.choose=()=>{k++;if(e.due?.())return e.vanish(Math.random()<.35);if(k%3===0)return e.begin(own[(k/3-1)%own.length]());e.begin()}
- tempo(e,fight,{haste:1.06+.024*n,strings:id==='Ox'?[1,2]:[2,3],tired:.88-.02*n,hold:[.6,1.25],rows:3,bite:.55})
- e.worn_=.15;e.noCounter=true;e.perfectWin=blockTime('samurai',n/9);e.redLead=dashTime('samurai',n/9);e.guardRate=.4
- duel(e,fight,{opening:false,phases:true,segs:4,allow:4});e.phase_=e.hp>e.max*2/3?1:e.hp>e.max/3?2:3;return e}
+// Each of them has one great attack too (signature.js): the graves give their swords back, the anvil comes down, there are more of her than one, the river comes.
+const GRAND={Crow:['First',{small:true}],Ox:['Gluttony',{small:true}],Fox:['Envy',{small:true}],Eel:['Eel',{make:flood}]}
+// The duel with the head of a clan, once the blades have met. n as above. lines: what he says in the middle of it.
+export function lord(e,fight,n,lines=[]){
+ const id=e.rank.clan,c=CLANS[id],[way,o]=GRAND[id];e.armed_=true
+ lone(e,fight,{school:c.school,n:Math.max(1,n),hard:Math.min(1,.05+.11*n),haste:(id==='Ox'?1.03:1.07)+.022*n,strings:id==='Ox'?[2,2]:n<5?[2,3]:[3,3],tired:.86-.03*n,hold:[Math.max(.25,.52-.03*n),Math.max(.6,1.1-.055*n)],rows:n<3?2:1,turns:Math.min(9,2+n),bite:Math.max(.32,.46-.014*n),guard:.35,
+  segs:n<3?4:5,allow:3,every:3,arts:ARTS[id],hurt:id==='Ox'?[1.05+.04*n,1.5+.05*n]:[.92+.04*n,1.32+.05*n],lines,leave:{ash:SMOKE[id][0],pale:SMOKE[id][1],ring:SMOKE[id][1],first:id==='Ox'?26:12,gap:id==='Ox'?[34,44]:[17,25],away:[1,2]}})
+ signature(e,way,fight,{soft:.7,first:[5,6.5],gap:[Math.max(7.5,10-.3*n),Math.max(10,13-.35*n)],...o})
+ e.worn_=.15;return e}

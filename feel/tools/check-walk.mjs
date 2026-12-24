@@ -19,7 +19,7 @@ const fails=[],warns=[],islands=[]
 const reach=k=>R[k]&&E[k]?'main':R[k]?'trap':touchesWater[comp[k]]?'island':'unreached'
 // 1. Every place stands on open ground you can walk to and back from, or on an island shore you sail to.
 // The Lone Pine (campfire.js) and the Aoba start (game.js) live in code, not in map.json.
-const places=[...map.sites.map(s=>[s.name,s.x,s.y,s.r]),['The Lone Pine',989,643,5.5],['Aoba start',...start,3]]
+const places=[...map.sites.map(s=>[s.name,s.x,s.y,s.r]),['The Lone Pine',855,599,5.5],['Aoba start',...start,3]]
 let placesOk=0
 for(const [name,x,y,r] of places){
  const near=Math.max(3,Math.round(Math.min(r||6,8)*.5)),k=nearestOpen(x,y,near)

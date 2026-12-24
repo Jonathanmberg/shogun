@@ -122,7 +122,7 @@ export class Chart{
  under(p){const near=(x,z,r)=>{const s=this.screen(x,z);return Math.hypot(s[0]-p[0],s[1]-p[1])<r},way=state.track==='mark'&&state.way
   if(way&&near(way[0],way[1],13))return {way:true,text:'Your mark'}
   const told=underPoint(this,p)||this.land.informants?.under(this,p);if(told)return told
-  const q=this.land.goals().find(q=>q.at&&(q.sin||this.lit(...q.at))&&near(q.at[0],q.at[1],q.sin?DOT:q.r?Math.max(14,q.r*this.view.k*.7):14));if(q)return {goal:q,dot:!!q.sin,text:q.sin?q.sin.name+' last known location':q.text||q.name,color:q.color,at:q.at}
+  const q=this.land.goals().find(q=>q.at&&(q.sin||q.story||this.lit(...q.at))&&near(q.at[0],q.at[1],q.sin?DOT:q.r?Math.max(14,q.r*this.view.k*.7):14));if(q)return {goal:q,dot:!!q.sin,text:q.sin?q.sin.name+' last known location':q.text||q.name,color:q.color,at:q.at}
   const s=this.places?.find(q=>near(q.s.x,q.s.y,12));if(s)return {text:s.known?s.s.name:s.s.icon==='port'?'A harbor':'A village',at:[s.s.x,s.s.y]}
   return null
  }
@@ -140,7 +140,7 @@ export class Chart{
   this.dirty=false;const land=this.land,m=this.map,way=land.way;this.open_=new Set(lands.filter(this.seen));this.lits=new Map();this.compose()
   this.places=m.sites.map(s=>({s,town:['village','port'].includes(s.icon),known:state.found.includes(s.name)})).filter(q=>(q.known||q.town)&&this.lit(q.s.x,q.s.y))
   this.boats=[...way.moor.map(c=>[c.x,c.z]),...(state.canoe?[state.canoe]:[])].filter(c=>this.lit(c[0],c[1]))
-  const g=land.goals();this.goal=land.goalStep()[2];this.asks=g.filter(q=>q.at&&!q.paint&&(q.sin||this.lit(...q.at)))
+  const g=land.goals();this.goal=land.goalStep()[2];this.asks=g.filter(q=>q.at&&!q.paint&&(q.sin||q.story||this.lit(...q.at)))
   this.trail=way.path?{path:way.path,lit:way.path.map(q=>this.lit(q[0],q[1]))}:null
   const out=this.stay=[],add=at=>{if(at&&!out.some(o=>Math.hypot(o[0]-at[0],o[1]-at[1])<2))out.push([at[0],at[1]])}
   for(const q of points(land))add(q.at);for(const q of g)if(q.at&&(q.sin||this.lit(...q.at)))add(q.at);for(const q of state.told||[])if(q.kind!=='verse')add([q.x,q.z]);for(const q of this.places)add([q.s.x,q.s.y]);if(state.way)add(state.way)

@@ -16,7 +16,7 @@ import {strew} from './graves.js'
 import {rnd,clamp,smooth,pick,friend,Volley,lantern,puppet,strolls,swing,mover,chop} from './talekit.js'
 import * as sfx from './sfx.js'
 import * as music from './music.js'
-const V=THREE.Vector3,PI=Math.PI,X=426,Z=450,R=20
+const V=THREE.Vector3,PI=Math.PI,X=526,Z=522,R=20
 export const NIGHT={
  pace:12.5,                                   // meters a second: a horse at the gallop
  ring:[1.35,.3],                              // how long you wait before you give the word, and how close to the end it must be
@@ -367,6 +367,6 @@ export const lastnight=land=>{
   // ---- the ones who did not see it either ----
   const [gx,gz]=at(PI*1.03+(mounds()-1)*.0425,26.8);s.shot({pitch:3,yaw:328,distance:9.2,at:new V(gx,H(gx,gz)+.25,gz),ahead:0,fog:[24,80],cut:true,low:true});land.alone=false;await s.wait(.3);await s.fade(0);await s.wait(4);await s.fade(1);s.shot(null);s.place(X-1,Z+1,PI*1.25);s.hold(false);await s.wait(.2);s.fade(0).catch(()=>{});await s.wait(.6)}
 
- return {id:'lastnight',sin:'Pride',name:'The Last Village',title:'The last night',at:[X,Z],r:36,reach:31,leash:46,back:at(FIELD.a,24),text:'Go to the last village',why:'The only one he has not burned. Yet.',first:'Hold the last village first.',
+ return {id:'lastnight',sin:'Pride',host:true,name:'The Last Village',title:'The last night',at:[X,Z],r:36,reach:31,leash:46,back:at(FIELD.a,24),text:'Go to the last village',why:'The only one he has not burned. Yet.',first:'Hold the last village first.',
   clear:[[X,Z,23],...GATES.flatMap(g=>[25,33,41,50,60].map((d,i)=>[...at(g.a,d),[7.5,7.5,8,8.5,9][i]]))],note:NOTE,points:2,coins:60,place,parts:[choose,horses,crowd,ram,last,duel]}
 }

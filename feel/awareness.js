@@ -93,7 +93,7 @@ export function perceive(e,dt,player,far,fight,time,world,sense,has){
  const eyes=vis&&ahead>(e.wary?AWARE.wary:AWARE.cone)&&far<see&&clear(e,player,dt)
  // For a breath after a silent kill nobody understands what they saw. That breath is for the next one.
  const noticed=!player.dead&&!(fight.silentTime>1.9)&&!(player.hidden>0)&&(eyes||far<hear)
- let a=Math.max(0,Math.min(1,(e.alarm||0)+(noticed?dt*(far<4?sneaking?AWARE.soft[1]:AWARE.close:sneaking?AWARE.soft[0]:AWARE.rate)*k.rate*(armorHas('Darkness')?.5:1):-dt*.5*k.decay)))
+ let a=Math.max(0,Math.min(1,(e.alarm||0)+(noticed?dt*(far<4?sneaking?AWARE.soft[1]:AWARE.close:sneaking?AWARE.soft[0]:AWARE.rate)*k.rate*(armorHas('Darkness')?.7:1):-dt*.5*k.decay)))
  // Heard but not in the frame: he turns and looks, he does not come.
  if(!vis)a=Math.min(a,.9)
  return a

@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import {atlas,ROWS} from './ascii.js'
 import {state,save} from './state.js'
 const G=4,V=THREE.Vector3,GUSTS=3,STREAKS=4,GLYPHS=48
+const NONE=[]
 export class Way{
  constructor(scene,map){
   this.scene=scene;this.map=map;this.w=Math.ceil(map.width/G);this.h=Math.ceil(map.depth/G);this.path=null;this.t=0;this.moor=[]
@@ -64,12 +65,12 @@ export class Way{
  deck(){
   if(this.deck_!==undefined)return this.deck_
   const c=(this.map.creeks||[]).find(k=>/Toll/.test(k.name))||(this.map.creeks||[])[0];if(!c?.bridges?.[0])return this.deck_=null
-  const at=c.bridges[0],r=[[648.3,419.3],[655.8,418.4]],ang=Math.atan2(-(r[1][1]-r[0][1]),r[1][0]-r[0][0]),zr=r[0][1]+(r[1][1]-r[0][1])*(at[0]-r[0][0])/(r[1][0]-r[0][0]),bx=at[0],bz=(zr+at[1])/2+.5,ca=Math.cos(ang),sa=Math.sin(ang)
+  const at=c.bridges[0],r=[[748.3,491.3],[755.8,490.4]],ang=Math.atan2(-(r[1][1]-r[0][1]),r[1][0]-r[0][0]),zr=r[0][1]+(r[1][1]-r[0][1])*(at[0]-r[0][0])/(r[1][0]-r[0][0]),bx=at[0],bz=(zr+at[1])/2+.5,ca=Math.cos(ang),sa=Math.sin(ang)
   return this.deck_={at,bx,bz,ca,sa,half:4.15,local:(x,z)=>[(x-bx)*ca-(z-bz)*sa,(x-bx)*sa+(z-bz)*ca],world:(lx,lz)=>[bx+ca*lx+sa*lz,bz-sa*lx+ca*lz]}
  }
  shut(){
   if(state.flags['sin:Greed'])return null
-  if(!this.toll){const c=(this.map.creeks||[]).find(k=>/Toll/.test(k.name))||(this.map.creeks||[])[0],at=c?.bridges?.[0]||[650,418],r=[[648.3,419.3],[655.8,418.4]],ang=Math.atan2(-(r[1][1]-r[0][1]),r[1][0]-r[0][0]),zr=r[0][1]+(r[1][1]-r[0][1])*(at[0]-r[0][0])/(r[1][0]-r[0][0]),bx=at[0],bz=(zr+at[1])/2+.5,ca=Math.cos(ang),sa=Math.sin(ang)
+  if(!this.toll){const c=(this.map.creeks||[]).find(k=>/Toll/.test(k.name))||(this.map.creeks||[])[0],at=c?.bridges?.[0]||[750,490],r=[[748.3,491.3],[755.8,490.4]],ang=Math.atan2(-(r[1][1]-r[0][1]),r[1][0]-r[0][0]),zr=r[0][1]+(r[1][1]-r[0][1])*(at[0]-r[0][0])/(r[1][0]-r[0][0]),bx=at[0],bz=(zr+at[1])/2+.5,ca=Math.cos(ang),sa=Math.sin(ang)
    this.toll=new Set();for(let j=Math.floor((bz-12)/G);j<=Math.floor((bz+12)/G);j++)for(let i=Math.floor((bx-12)/G);i<=Math.floor((bx+12)/G);i++){const dx=(i+.5)*G-bx,dz=(j+.5)*G-bz,lx=dx*ca-dz*sa,lz=dx*sa+dz*ca;if(lx>-5.8&&lx<4.6&&Math.abs(lz)<3.2)this.toll.add(j*this.w+i)}}
   return this.toll}
  find(x0,z0,x1,z1){
@@ -130,7 +131,7 @@ export class Way{
   this.halo=new THREE.Points(g,mk(true));this.halo.frustumCulled=false;this.halo.renderOrder=5;this.halo.visible=false;this.scene.add(this.halo)
  }
  // Distance along the path to a point on it, and back: arc lengths are kept per path.
- along(){const p=this.path;if(this.cum?.of===p)return this.cum;const c=new Float32Array(p.length);for(let i=1;i<p.length;i++)c[i]=c[i-1]+Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);c.of=p;return this.cum=c}
+ along(){const p=this.path||NONE;if(this.cum?.of===p)return this.cum;const c=new Float32Array(p.length);for(let i=1;i<p.length;i++)c[i]=c[i-1]+Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);c.of=p;return this.cum=c}
  spot(s,o){const p=this.path,c=this.cum,n=p.length-1;if(s<=0||n<1){const b=p[Math.min(1,n)],a=p[0],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;o.x=a[0];o.z=a[1];o.dx=(b[0]-a[0])/l;o.dz=(b[1]-a[1])/l;o.wet=a[2];return o}
   let lo=0,hi=n;if(s>=c[n])lo=n-1;else while(hi-lo>1){const m=lo+hi>>1;if(c[m]<=s)lo=m;else hi=m}
   const a=p[lo],b=p[lo+1],l=c[lo+1]-c[lo]||1,f=Math.min(1,(s-c[lo])/l);o.x=a[0]+(b[0]-a[0])*f;o.z=a[1]+(b[1]-a[1])*f;o.dx=(b[0]-a[0])/l;o.dz=(b[1]-a[1])/l;o.wet=a[2]&&b[2];return o}

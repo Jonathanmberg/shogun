@@ -164,15 +164,15 @@ function ground(c,h){
   for(const [g,q] of h.shown){if(q.t>3.2)continue;q.t+=dt;g.fx.gone.value=0;g.tick(dt);g.animate(dt,land.world.wind,time)}
   h.fly?.update(dt)}
 }
-export const hungry={id:'sword',name:'The Hungry Sword',sign:'餓',land:'war',r:13,points:5,from:5,task:'Find the hungry sword',why:'In the Killing Fields, where nobody buried them.',keep:'sword',
+export const hungry={id:'sword',name:'The Hungry Sword',sign:'妖刀',land:'war',r:13,points:5,from:5,task:'Find the hungry sword',why:'In the Killing Fields, where nobody buried them.',keep:'sword',
  letter:{title:'A list of names, all crossed out',to:'To the quartermaster',text:'I found one good sword on the field and gave it to my brother.\n\nHe killed nine of theirs. Then he killed eleven of ours. He had been dead since noon.\n\nDo not pick it up. And when he falls, look who gets up.'},
  guard:'hungryclash',pose:'hungrytalk',way:'cleave',build:ground,
- make:h=>{const n=h.level(),e=h.fight.spawn({name:'The Hungry Sword',hp:60+5.4*n,rest:[.38,.78],pace:3,boss:true,skilled:true,armored:true,elite:true,look:LOOK[0],patterns:[[cutA(.5)]]},h.c.X,h.c.Z,{aware:false,danger:0,yaw:0});e.home=new V(h.c.X,e.pos.y,h.c.Z);teach(e,'Hungry');e.kuso_=e.planted_=true;return e},
+ make:h=>{const n=h.level(),e=h.fight.spawn({name:'The Hungry Sword',hp:60+12*n,rest:[.38,.78],pace:3,boss:true,skilled:true,armored:true,elite:true,look:LOOK[0],patterns:[[cutA(.5)]]},h.c.X,h.c.Z,{aware:false,danger:0,yaw:0});e.home=new V(h.c.X,e.pos.y,h.c.Z);teach(e,'Hungry');e.kuso_=e.planted_=true;return e},
  made:(e,h)=>{limp(e,h.land);h.left=null;e.woken_=c=>{h.left=c;return !h.fly?.rests}},
  begin:(e,h)=>{const n=h.level(),{fight,P,land}=h,fx=fight.effects,W=land.world,k=1-.012*n;let last=-1,film=null
   const L=[()=>[stab(.95*k,{next:.3}),...drag(.85*k)],()=>[cutA(.64*k,{next:.16}),cutB(.5*k,{next:.16}),cutA(.48*k)],()=>yank(),()=>[cutB(.52*k,{next:.18}),stab(.6*k)],()=>[cutA(.52*k,{next:.18}),cutB(.46*k,{next:.3}),...yank(.3,.66)],()=>[stab(.9*k,{next:.34}),stab(.56*k,{next:.32}),...drag(.8*k)],()=>[fin(1.5*k,{next:.34,stick:0}),cutB(.5*k)],()=>[fin(1.35*k,{next:.3,stick:0}),fin(1.15*k)]],SET=[[0,1,2,3],[0,1,4,5,2],[6,7,1,5,3]]
   e.arts_=L
-  lone(e,fight,{school:'Hungry',n,hard:.42+.05*n,haste:1.1+.015*n,strings:[2,4],tired:.76,hold:[.38,.85],great:hunt(h),first:[9,11],gap:[21,27],hurt:[1,1.45],bite:.55,
+  lone(e,fight,{school:'Hungry',n,hard:.42+.05*n,haste:1.1+.015*n,strings:[2,4],tired:.76,hold:[.38,.85],great:hunt(h),first:[7,9],gap:[10,14],hurt:[1,1.45],bite:.55,
    choose:()=>{const far=flat(e.pos,P.pos)>4.6,s=SET[(e.phase_||1)-1];let i;do i=s[Math.floor(Math.random()*s.length)];while(i===last||far&&(i===1||i===3||i===4));last=i;e.begin(L[i]());return true},
    onPhase:ph=>{h.changing=true;film=change(ph)}})
   // ---- from one body into the next ----

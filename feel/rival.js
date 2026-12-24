@@ -32,7 +32,7 @@ export function rivalry(land){
   const e=fight.spawn(rankFor(r),x,z,{aware:false,danger:0,...o});e.rival=r;e.greet=r.said!==r.wins?memory(r)||'You should still be in the ground.':pick(['Again.','Stand up straight this time.','I kept the flag clean for you.']);e.noCounter=true
   e.damage=()=>1+.12*r.wins+.5*danger(x,z)
   if(gifts.slice(0,r.wins).includes('rush')){heaven(e,fight);let n=0;e.choose=()=>e.begin(++n%4===0?special.charge(1.1):undefined)}
-  tempo(e,fight,{haste:1.08,strings:[1,2],tired:.8,rest:[.15,.5]})
+  tempo(e,fight,{haste:1.08,strings:[2,2],tired:.8,rest:[.15,.5],rows:2,turns:2,bite:.5})
   // Beaten, he goes to his knees first. What happens then is up to you.
   const struck=e.struck;e.struck=function(d,from,o={}){
    if(this.kneels)return 'passed'

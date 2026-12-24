@@ -168,6 +168,9 @@ export class Land{
   if(state.sins>6&&!f.shogun&&!this.over_&&(f.duel||f.templeOpen))out.unshift({id:'shogun',text:'Climb the temple steps',why:'He wants to fight you himself. He will wait.',at:S('Shogun’s Temple'),color:'#ffffff',name:'The Shogun'})
   // The next step of the story is always on the map too (path.js).
   const s=this.step?.();if(s?.at&&!out.some(g=>g.id===s.id))out.unshift(s)
+  // So is whatever else you may do now: big missions you went past, his men, the samurai the rock wants.
+  for(const d of this.tale?.left?.()||[])if(!out.some(g=>g.id==='tale:'+d.id))out.push({id:'tale:'+d.id,text:d.text,why:d.why,at:d.at,color:'#ff5f4d',name:d.name,story:true})
+  for(const o of this.others?.()||[])if(!out.some(g=>g.id===o.id))out.push(o)
   return explain(out,this)
  }
  // The one line at the top left (path.js mission): what a trial asks, else what you pressed on the map or chose at the rock, else the next step
@@ -185,10 +188,10 @@ export class Land{
  goalNow(){
   if(this.way&&!this.way.want)this.way.want=()=>{const [t,at,g]=this.goalStep();return t&&at?(!g?.picked&&via(this,g)?.at||at):null}
   if(this.quiet)return
-  // Below it what counts (heads), and at most one small line about something else.
-  const [t,,g]=this.goalStep(),sub=g?.where&&g.sin?g.where:g?.why||'',more=g?.more||[],note=t&&g?.id!=='trial'&&this.noted?.()||'',key=[t,sub,note,...more.map(m=>m.text+m.n+'/'+m.of)].join('|')
+  // Below it what counts (heads), then small what you may do besides (path.js), and at most one line of news.
+  const [t,,g]=this.goalStep(),sub=g?.where&&g.sin?g.where:g?.why||'',more=g?.more||[],side=g?.id!=='trial'&&g?.side||[],note=t&&g?.id!=='trial'&&this.noted?.()||'',key=[t,sub,note,...[...more,...side].map(m=>m.text+m.n+'/'+m.of)].join('|')
   if(key===this.lastGoal)return;this.lastGoal=key
-  if(t)this.hud.task(t,sub,g?.color,more,note);else this.hud.task('')
+  if(t)this.hud.task(t,sub,g?.color,more,note,side);else this.hud.task('')
   tell(this,g)}
  // The one call that starts the story once the opening hands over (missions.js).
  beginStory(){return begin(this)}

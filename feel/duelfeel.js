@@ -10,6 +10,10 @@ const AIR={
  Lust:['#eef5ff',3,1,1.7,3.1],Pride:['#ff3040',2.6,.7,1.9,2.5],First:['#f3efe2',3,.35,1.8,3.2],
  Crow:['#7f8fb0',2.4,.6,2,2.4],Ox:['#ff8a4a',2.2,-.4,1.3,1.6],Fox:['#ffd9d0',2.4,.6,1.6,2.1],Eel:['#7fdbe2',3,3.2,1.2,2],
  Bell:['#e7c66a',1.8,.3,1.5,1.3],Chain:['#8fcabf',3,11,1.5,1.7],Head:['#b9d46a',1.7,-.25,1.6,1.3],Snow:['#f4f9fc',3,1.5,1.8,3.2],Paper:['#efe6cc',2.4,.8,2.4,2.2],Hungry1:['#c23a2b',2.3,-.35,1.5,2],Hungry2:['#c23a2b',2.3,-.35,1.5,2],Blood:['#ff2414',3,-.6,1.7,2.4],Flames:['#ffb060',2.2,-.55,1.35,1.7],Block:['#e9e3d6',1.2,.35,1.7,.7],Eyes:['#ff4a5e',1.7,-.2,1.5,1.5],
+ // The men in the better armors (wearers.js).
+ Shinku:['#ff4048',2.5,1.4,1.3,1.9],Tsukikage:['#8fd8ff',3,2.8,1.2,1.7],Shisha:['#b18cff',2.3,.7,1.7,1.6],Onikiri:['#c4343a',1.5,-.35,1.5,.9],
+ // The eight masters (more.js).
+ m0:['#e6cf8c',2.1,.5,1.4,1.8],m1:['#ff8a5c',2.2,-.3,1.3,2.1],m2:['#9af0b4',2,-.15,1.4,1.5],m3:['#ffb0cc',2.8,1.1,1.6,2.3],m4:['#bfe6f4',2.6,2.2,1.3,2.6],m5:['#f4f9fc',3.2,1.5,1.7,2.9],m6:['#d8c8a0',2.6,.7,1.5,2.8],m7:['#ffd86a',2.2,-.35,1.4,1.7],
  man:['#e9e6d8',1.6,.5,1.5,2]}
 export function duelfeel(land){
  const {fight,player:P,hud}=land,world=()=>land.world,held=new Set();let k=0,gust=0

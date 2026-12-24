@@ -7,7 +7,7 @@ import * as sfx from './sfx.js'
 const V=THREE.Vector3,F=Fight.prototype,flat=v=>v.clone().setY(0),plain=e=>!e.rank.boss&&!e.duel
 const ahead=(F,r)=>{const p=F.player,f=new V(Math.sin(p.goal),0,Math.cos(p.goal));return F.hostile.filter(e=>{if(e.kneels||e.fake)return false;const d=flat(e.pos.clone().sub(p.pos)),a=d.dot(f);return a>-.3&&a<r&&d.addScaledVector(f,-a).length()<1.5})}
 // What one cut is worth (fight.js wound).
-F.mul_=function(){let k=1+.02*rank('Edge');if(has('Carrion')&&this.crow_>0){k*=1.4;this.crowHit_=true}if(this.fox_>0){k*=2;this.foxHit_=true}if(has('Still Water'))k*=1+Math.min(.4,.04*(this.water_||0));return k}
+F.mul_=function(){const l=[1+.02*rank('Edge')];if(has('Carrion')&&this.crow_>0){l.push(1.35);this.crowHit_=true}if(this.fox_>0){l.push(1.8);this.foxHit_=true}if(has('Still Water'))l.push(1+Math.min(.3,.03*(this.water_||0)));return l}
 F.fills_=()=>1+.03*rank('Spirit')
 const {update,land,hurt,meet,dodge,block,died,reset}=F
 F.reset=function(){for(const k of ['fox_','wide_','face_','under_','flood_','crow_','water_'])this[k]=0;return reset.call(this)}

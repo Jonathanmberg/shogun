@@ -92,7 +92,7 @@ function ground(c,h){
 }
 const LOOK={robe:'#bdb7aa',body:'#4c1412',accent:'#8e1c1a',hat:'#2c2930',rim:'#2c2930',steel:'#e9edee',trail:'#f4efe2',sleeve:.6,set:'Block',weapon:'katana',size:1}
 const tell=land=>land.trial('Only '+name('finish')+' cuts him',name('block')+' blocks high, '+name('dash')+' blocks low.')
-export const headsman={id:'lone',name:'The Headsman',sign:'斬',land:'shogun',r:13,points:6,from:6,task:'Find the headsman',why:'On the Shogun’s killing ground.',keep:'lone',
+export const headsman={id:'lone',name:'The Headsman',sign:'斬首',land:'shogun',r:13,points:6,from:6,task:'Find the headsman',why:'On the Shogun’s killing ground.',keep:'lone',
  letter:{title:'From a court book',to:'To the next one who is sent there',text:'Four hundred and eleven. He never needed a second stroke, and nobody has ever touched him.\n\nWhatever you do he has seen it. He turns it, and then he does it to you.\n\nBut his hands go up before he ends it. Every time. Do not run then. Go under it.'},
  guard:'blockclash',pose:'blocktalk',way:'under',at:[0,-1.2],build:ground,
  make:h=>{const n=h.level(),e=h.fight.spawn({name:'The Headsman',hp:50,rest:[.6,1.1],pace:2.7,boss:true,skilled:true,armored:true,elite:true,look:LOOK,patterns:[[blows.cutA(.7)]]},h.c.X,h.c.Z-1.2,{aware:false,danger:0,yaw:0});e.home=new V(h.c.X,e.pos.y,h.c.Z-1.2);teach(e,'Block');e.kuso_=true;e.take_=1/CUTS;return e},

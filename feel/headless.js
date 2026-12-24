@@ -118,15 +118,15 @@ function ground(c,h){
  h.tick=dt=>{const e=h.e;if(e&&h.fight.enemies.includes(e)){if(!h.head||h.head.e!==e){h.head?.dispose();h.head=new Head(e,h.fight,land)}if(e.dead===undefined&&!e.hid)e.fx.cut.value.set(0,-1,0,-NECK);h.head.update(dt)}else if(h.head&&!h.fight.enemies.includes(h.head.e)){h.head.dispose();h.head=null}}
 }
 const LOOK={robe:'#445449',body:'#1a211c',accent:'#5c1d1a',hat:'#26302a',rim:'#8a4a34',steel:'#ece6d6',trail:'#d9e0c4',sleeve:.7,set:'Head',weapon:'katana',size:1}
-export const headless={id:'head',name:'The Headless One',sign:'首',land:'cedar',r:13,points:4,from:2,task:'Find the headless one',why:'In the dark forest, among the old graves.',keep:'head',
+export const headless={id:'head',name:'The Headless One',sign:'首無',land:'cedar',r:13,points:4,from:2,task:'Find the headless one',why:'In the dark forest, among the old graves.',keep:'head',
  letter:{title:'A letter with blood on it',to:'To my brother',text:'They took an officer\'s head for something he did not do, and they buried him without it.\n\nHe has found it. He carries it by the hair, and it looks around for him. What it sees, he cuts.\n\nKnock it out of his hand. Then he is only a body.'},
  guard:'headclash',pose:'headtalk',way:'across',build:ground,
- make:h=>{const n=h.level(),e=h.fight.spawn({name:'The Headless One',hp:44+4.6*n,rest:[.55,1.05],pace:2.7,boss:true,skilled:true,armored:true,elite:true,look:LOOK,patterns:[[cutA(.5)]]},h.c.X,h.c.Z,{aware:false,danger:0,yaw:0});e.home=new V(h.c.X,e.pos.y,h.c.Z);teach(e,'Head');e.kuso_=true;e.fx.cut.value.set(0,-1,0,-NECK);return e},
+ make:h=>{const n=h.level(),e=h.fight.spawn({name:'The Headless One',hp:46+10*n,rest:[.55,1.05],pace:2.7,boss:true,skilled:true,armored:true,elite:true,look:LOOK,patterns:[[cutA(.5)]]},h.c.X,h.c.Z,{aware:false,danger:0,yaw:0});e.home=new V(h.c.X,e.pos.y,h.c.Z);teach(e,'Head');e.kuso_=true;e.fx.cut.value.set(0,-1,0,-NECK);return e},
  begin:(e,h)=>{const n=h.level(),{fight,P,fx}=h,k=1-.012*n,H=()=>h.head;let last=-1,blind=0
   const hand=[()=>[bite(1.05*k)],()=>[cutA(.54*k,{next:.28}),flail(.78*k)],()=>[flail(.8*k,{next:.3}),cutB(.5*k)],()=>[cutB(.52*k,{next:.26}),cutA(.48*k,{next:.3}),bite(.95*k)],()=>[flail(.76*k,{next:.32}),flail(.62*k,{next:.3}),over(.8*k,{red:true,big:true})],()=>[thrust(.62*k,{red:false,parry:true,reach:3.6,next:.3}),flail(.74*k)]],
    worn=[()=>[cutA(.5*k,{next:.24}),cutB(.46*k,{next:.24}),cutA(.46*k,{next:.26}),over(.76*k,{red:true,big:true})],()=>[thrust(.58*k,{red:false,parry:true,reach:3.7,next:.26}),cutB(.5*k)],()=>[cutB(.5*k,{next:.24}),cutA(.46*k,{next:.28}),special.pass(1.0*k,{run:8})[0]],()=>[over(.82*k,{red:true,big:true,next:.4}),cutA(.5*k)]]
   e.arts_=[...hand,...worn]
-  lone(e,fight,{school:'Head',n,hard:.2+.05*n,haste:1.05+.015*n,strings:[1,2],tired:.95,great:wake(h),first:[9,11],gap:[22,28],hurt:[1,1.4],bite:.55,
+  lone(e,fight,{school:'Head',n,hard:.2+.05*n,haste:1.05+.015*n,strings:[1,2],tired:.95,great:wake(h),first:[7,9],gap:[11,15],hurt:[1,1.4],bite:.55,
    onPhase:ph=>{if(ph!==3||!H()||H().at==='neck')return;const q=H();q.fly=null;blind=0;e.aimAt=null;q.at='neck';e.retune?.({haste:1.16+.015*n,strings:[2,3],tired:.85});sfx.play('body_fall',{at:e,volume:.5,rate:1.4});fx.burst(e.pos.clone().setY(e.pos.y+1.55),{count:50,color:BLOOD,speed:4,up:1.4,fall:4,life:.8,size:.1})},
    choose:()=>{if(blind>0){e.wait=.3;return true}const l=H()?.at==='neck'?worn:hand;let i;do i=Math.floor(Math.random()*l.length);while(i===last&&l.length>1);last=i;e.begin(l[i]());return true}})
   // Met with the blade in the last moment, it flies out of his hand.

@@ -5,10 +5,10 @@ import {state,changed} from './state.js'
 import {ISLES,landAt} from './territories.js'
 import {ROCK,NAME} from './rock.js'
 import {full,artFull,asked,opens,art} from './heads.js'
-import {nextArmor,hunting,armorOpen} from './strength.js'
+import {nextArmor,hunting,piece,news as waits} from './strength.js'
 export const DOT=11 // how close the mouse has to be, in pixels
 // Every kind of point has its own color (Jonathan, 2026-12-22), on the big map and the small one.
-export const COLORS={rock:'#ff9a3c',witch:'#ff9ed2',master:'#d9b083',armorer:'#ffb070',armor:'#e9e6da',place:'#c79bff',stand:'#ffe08a'}
+export const COLORS={rock:'#ff9a3c',witch:'#ff9ed2',master:'#d9b083',armorer:'#ffb070',armor:'#e9e6da',piece:'#e9e6da',place:'#c79bff',stand:'#ffe08a'}
 // The old places of the dead, what lies in each of them for the one who comes out again, and what they ask.
 export const PLACES={Death:['Ruined Castle',5,'Put down the dead in the castle'],Darkness:['Blind Reef',3,'Beat the man on the reef'],Blood:['Red Basin',3,'Put your hand in the red spring'],Fear:['White Bell',3,'Stand under the white bell'],
  Curse:['Split Lantern',3,'Cut the shadow loose'],Torment:['Briar Isle',3,'Break the three posts'],Possession:['Puppet Isle',3,'Put on the mask']}
@@ -19,8 +19,8 @@ function every(land){
  if(state.sins>0||state.rites.length){
   add('rock','rock',[...ROCK],NAME,null,full()||artFull()||opens().length>0&&!art()&&!f['arts:'+state.sins])
   for(const [k,name] of [['master','The old man'],['witch','The Lady of Seven Flames']])add(k,'person',[ISLES[k][2],ISLES[k][3]],name+' · practice fight')
-  if(nextArmor()&&land.armorerAt)add('armorer','person',[...land.armorerAt],armorOpen()&&!hunting()?'The armorer · better armor':'The armorer',null,armorOpen()&&!hunting())}
- {const a=hunting();if(a&&land.wearersAt)add('armor:'+a,'armor',[...land.wearersAt[a]],'Better armor')}
+  if(nextArmor()&&land.armorerAt)add('armorer','person',[...land.armorerAt],waits()?'The armorer · better armor':'The armorer',null,waits())}
+ {const a=hunting(),p=piece(),n=nextArmor();if(a&&land.wearersAt)add('armor:'+a,'armor',[...land.wearersAt[a]],'Better armor');else if((p==='ask'||p==='lies')&&land.piecesAt)add('piece:'+n,'armor',[...land.piecesAt[n]],'A piece of better armor')}
  // A place shows once you have walked in its land, and is gone when it is done.
  for(const m in PLACES){if(f['place:'+m])continue;const [name,n]=PLACES[m],s=land.map.site(name),l=s&&landAt(s.x,s.y)?.id;if(s&&(state.found.includes(name)||l&&f['seen:'+l]))add('place:'+m,'place',[s.x,s.y],name+' · '+n+' skill points')}
  for(const [id,kind,at,text,of] of land.clans?.points()||[])add(id,kind,at,text,of)
@@ -35,9 +35,8 @@ export function point(land,id){
  if(id==='forbidden'||id.startsWith('hidden:'))return land.hidden?.mission(id)||null
  const p=every(land).find(p=>p.pick===id);if(!p)return null
  const g=(text,why='')=>({id:p.id,at:p.at,color:p.color,text,why,name:p.text.split(' · ')[0]})
- if(id==='rock')return g(asked()&&!full()?'Go to the black rock':'Go back to the black rock',full()||artFull()?'It is enough.':'')
- if(id==='armorer')return g('Go to the armorer','He knows where better armor is.')
- if(id.startsWith('armor:'))return g(state.flags['won:'+id.slice(6)]?'Take the armor':'Take the armor from the man who wears it','He stands alone. Beat him.')
+ if(id==='rock')return g(asked()&&!full()?'Go to the black rock':'Go back to the black rock',full()?'Kneel there. It gives you magic for the heads.':artFull()?'It is enough.':asked()?'It gives you magic for '+asked().n+' heads.':'')
+ if(/^(armorer$|piece:|armor:)/.test(id))return g(...land.armory.words(id))
  if(id==='master')return g('Go to the old man','He fights you with wood. You learn from it.')
  if(id==='witch')return g('Go to the Lady of Seven Flames','She fights you with wood. You learn from it.')
  if(id.startsWith('place:')){const [name,n,text]=PLACES[id.slice(6)];return g(text,name+'. '+n+' skill points.')}

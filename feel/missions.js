@@ -5,7 +5,6 @@ import {state,changed,note,count} from './state.js'
 import {lands,landAt,dead,turn,wilds,scenes} from './territories.js'
 import {sins} from './sins.js'
 import {ORDERS} from './letters.js'
-import {rite} from './heads.js'
 
 // The seven, as the player comes to know them. line: what his land looks like. lands order: nearest first.
 export const SEVEN={
@@ -20,7 +19,7 @@ export const SEVEN={
 export const sinOf=id=>sins.find(s=>s.sin===id)
 // ---------------- the way to each Sin ----------------
 // Nobody writes down where a Sin sits (Jonathan, 2026-12-22). One of his soldiers has to tell you, on his knees (informant.js): one Sin at a
-// time, in their order. First the rock gets its heads and his town is free (Jonathan, 2026-12-24); path.js says what is next.
+// time, in their order, and only once his town is free (Jonathan, 2026-12-24); path.js says what is next.
 export const GATES={Greed:'Karasawa',Wrath:'Yuzen Village',Envy:'Sugimori',Gluttony:'Hanada',Sloth:'Isohama',Lust:'Okuyuki',Pride:'Sazanami Harbor'}
 const RED='#ff5f4d',short=v=>v.replace(/ (Village|Harbor)$/,'')
 // Unlocked once the order has been read to the end (the unread flag drops when the page is put down).
@@ -31,10 +30,14 @@ export const isFree=v=>!!(state.flags['free:'+v]||state.flags['had:'+v])
 export const town=()=>{const s=quarry();return s&&!isFree(GATES[s])?GATES[s]:null}
 export const TALES={}
 export const tale=()=>{const t=TALES[quarry()||'Temple'];return t&&!t.done()?t:null}
-// The Sin his men can be asked about: everything before that is done.
-export const nextSin=()=>{const s=quarry();return s&&!unlocked(s)&&!town()&&!rite()&&!tale()?s:null}
+// In the beginning one thing opens the next. Once the first of the seven is dead the world is open (Jonathan, 2026-12-24: "its a little to locked into
+// mission now. its good until the first boss is dead. then open it some more"): his men talk as soon as the next town is free. The rock, the armorer
+// and the big missions are there for whoever wants them (path.js).
+export const roams=()=>state.sins>0
+// The Sin his men can be asked about.
+export const nextSin=()=>{const s=quarry();return s&&!unlocked(s)&&!town()&&(roams()||!tale())?s:null}
 // Why he will not face you yet.
-export const notYet=sin=>{const n=lands.find(l=>l.sin&&!dead(l)),v=town();return !turn(sin)?n.who+' comes first.':v?'Free '+short(v)+' first.':rite()?'The black rock comes first.':tale()?.first||'Make one of his men talk first.'}
+export const notYet=sin=>{const n=lands.find(l=>l.sin&&!dead(l)),v=town();return !turn(sin)?n.who+' comes first.':v?'Free '+short(v)+' first.':!roams()&&tale()?.first||'Make one of his men talk first.'}
 // What a locked Sin says when you find him early. Text only.
 export const LOCKED={
  Greed:'Genzō: Nobody has paid me to see you. Off my bridge.',
@@ -109,12 +112,12 @@ export function explain(list,land){
 // Side stories that are under way. Each one only shows while it waits for you.
 export function sideGoals(land){
  const q=state.quests,f=state.flags,S=n=>{const s=land.map.site(n);return s?[s.x,s.y]:null},out=rescueGoals(land),add=(id,text,why,at,place)=>{if(at)out.push({id:'side:'+id,text,why,at,color:'#d9d0ba',name:text,where:place})}
- if(q.thief===1)add('thief','Catch the boy who took your bandage','He limps. He cannot have gone far.',[755,518],'Yuzen road')
- if(q.bones===1&&count('Box of Bones'))add('bones','Carry the bones to the black sand','An old man’s brother wanted the sea at Kurohama. Do not dash.',[408,746],'Kurohama')
+ if(q.thief===1)add('thief','Catch the boy who took your bandage','He limps. He cannot have gone far.',[862,602],'Yuzen road')
+ if(q.bones===1&&count('Box of Bones'))add('bones','Carry the bones to the black sand','An old man’s brother wanted the sea at Kurohama. Do not dash.',[482,872],'Kurohama')
  if(q.grave===1)add('grave','Kill the captain at the River Outpost','Noriko’s husband. Alive, remarried, wearing her father’s belt.',S('River Outpost'),'River Outpost')
- if(q.grave===2)add('grave','Bring the belt to Noriko','The name on her stone is wrong.',[539,741],'The Wrong Grave')
- if(q.horse===1)add('horse',count('Horse Bell')?'Bring the bell to Emi':'Find the bell on the old battlefield',count('Horse Bell')?'She still listens for it.':'Emi waits for a horse called Bell. South of the plains road.',count('Horse Bell')?[489,469]:[538,513],count('Horse Bell')?'Horse Shrine':'The old battlefield')
- if(q.snow===1)add('snow','Follow the footprints north','His wife walked into the snow. No prints come back.',[476,66],'North of Snowfield Pass')
+ if(q.grave===2)add('grave','Bring the belt to Noriko','The name on her stone is wrong.',[631,871],'The Wrong Grave')
+ if(q.horse===1)add('horse',count('Horse Bell')?'Bring the bell to Emi':'Find the bell on the old battlefield',count('Horse Bell')?'She still listens for it.':'Emi waits for a horse called Bell. South of the plains road.',count('Horse Bell')?[587,547]:[636,599],count('Horse Bell')?'Horse Shrine':'The old battlefield')
+ if(q.snow===1)add('snow','Follow the footprints north','His wife walked into the snow. No prints come back.',[568,80],'North of Snowfield Pass')
  if(q.grove===1)add('grove','Kill the spear cutters in the Bamboo Grove','Suzu will show you how to see.',S('Bamboo Grove'),'Bamboo Grove')
  if(q.grove===2&&!f.suzu)add('grove','Return to Suzu','The grove is quiet now.',S('Bamboo Grove'),'Bamboo Grove')
  // The man the dead point to, once every clue at a massacre is read.

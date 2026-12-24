@@ -116,7 +116,7 @@ const PIC={sign:S([-.5,-.8,-.06],[-.45,-.6,-.45],{drop:.02,lean:-.05,len:.22,wid
  lift1:S([-.44,-.82,0],[-.3,-.75,.3],{drop:.0,lean:-.08,len:.2,wide:.14,left:[.26,-.34,.3]})}
 // ---------------- the man ----------------
 const LOOK={robe:'#191620',body:'#0e0d11',accent:'#17141b',hat:'#121014',rim:'#7d1420',steel:'#ffecea',trail:'#ff5a64',sleeve:1.18,set:'Eyes',weapon:'katana',size:1}
-const rank=n=>{const k=1-.012*Math.max(0,n-5);return {name:'The Hundred Eyes',hp:60+6*Math.max(0,n-5),rest:[.5,1],pace:2.9,boss:true,skilled:true,armored:true,elite:true,look:LOOK,
+const rank=n=>{const k=1-.012*Math.max(0,n-5);return {name:'The Hundred Eyes',hp:100+8*Math.max(0,n-5),rest:[.5,1],pace:2.9,boss:true,skilled:true,armored:true,elite:true,look:LOOK,
  patterns:[[cutA(.5*k,{next:.2}),cutB(.42*k,{next:.2}),cutA(.44*k)],[cutB(.5*k,{next:.68}),cutA(.42*k,{next:.2}),cutB(.46*k,{big:true})],[cutA(.46*k,{next:.2}),over(.7*k,{red:true,big:true})],[cutB(.5*k,{next:.3}),thrust(.66*k,{red:false,parry:true,reach:3.6})]]}}
 // What you did last: your own cuts, as he does them.
 function copying(P){let was=null;const l=[]
@@ -140,7 +140,7 @@ export function hundred(e,fight,n=5){
  vanishing(e,fight,{ash:'#26222c',pale:'#ff8f96',ring:'#ff5a64',first:13,gap:[17,24],away:[.9,1.6]})
  e.damage=b=>(b?.big?1.5:1.05)*(b?.copied?.9:1)
  const update=e.update.bind(e);e.update=(dt,...a)=>{seen.see();e.gazeAt_=P.pos.clone().setY(P.pos.y+1.45);if(e.wide_>0)e.wide_-=dt;if(e.mine_&&!e.pattern&&!e.gathering&&!e.attacking){e.mine_=0;e.trail.mesh.material.color.set(LOOK.trail)}update(dt,...a)}
- signature(e,'Eyes',fight,{make:great,first:[6,8],gap:[20,26]})
+ signature(e,'Eyes',fight,{make:great,first:[5.5,7],gap:[11,14]})
  return e
 }
 // ---------------- what only he does ----------------
@@ -222,7 +222,7 @@ function gift(h,e){
    if(had)return
    P.stamina=P.maxStamina;sfx.play('skill',{volume:.8});hud.title(EYENAME,'','sin');const i=(state.slots||[]).indexOf(EYENAME);land.after(3,()=>hud.toast(i>=0?'Press '+keyName('tech'+(i+1))+' to use '+EYENAME+'.':'Put it on a key on the Arts page.'))}}
 }
-export const eyes={id:'eyes',name:'The Hundred Eyes',sign:'目',land:'west',r:15,sins:5,points:6,kind:'eye',of:['forbidden'],dot:'Forbidden art',task:'Take the forbidden art',why:'A man in the Far West has it. He will not give it to you.',
+export const eyes={id:'eyes',name:'The Hundred Eyes',sign:'百目',land:'west',r:15,sins:5,points:6,kind:'eye',of:['forbidden'],dot:'Forbidden art',task:'Take the forbidden art',why:'A man in the Far West has it. He will not give it to you.',
  owned:()=>owned(EYENAME),guard:'eyesclash',face:{seconds:3},pose:'eyestalk',way:'neck',at:[0,0],
  build:ground,
  make:h=>{const n=h.level(),e=h.fight.spawn(rank(n),h.c.X,h.c.Z,{aware:false,danger:0,yaw:0});e.home=new V(h.c.X,e.pos.y,h.c.Z);teach(e,'Eyes');e.kuso_=true;return e},

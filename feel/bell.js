@@ -113,10 +113,10 @@ function ground(c,h){
  h.gone=()=>{h.toll?.dispose();h.toll=null;land.trial(null)}
 }
 const LOOK={robe:'#2d2415',body:'#15110b',accent:'#6b5527',hat:'#4f5a3f',rim:'#b9a869',steel:'#f1e9cf',trail:'#e6cf8c',sleeve:1.1,set:'Bell',weapon:'katana',size:1}
-export const bell={id:'bell',name:'The Blind Bell',sign:'鐘',land:'plains',r:13,points:4,from:0,task:'Find the blind bell',why:'On a hill in the plains, where nobody goes.',keep:'bell',
+export const bell={id:'bell',name:'The Blind Bell',sign:'梵鐘',land:'plains',r:13,points:4,from:0,task:'Find the blind bell',why:'On a hill in the plains, where nobody goes.',keep:'bell',
  letter:{title:'A torn page',to:'To whoever still walks at night',text:'There is a bell house on the hill where no road goes. The bell is not in it any more.\n\nHe has no eyes. He does not need them. My brother ran, and he had him after three steps. I stood still, and he walked past me so close that I could smell the bronze.\n\nWalk softly there.'},
  guard:'bellclash',pose:'belltalk',way:'neck',build:ground,
- make:h=>{const n=h.level(),e=h.fight.spawn({name:'The Blind Bell',hp:32+4*n,rest:[.6,1.15],pace:2.5,boss:true,skilled:true,armored:true,elite:true,look:LOOK,
+ make:h=>{const n=h.level(),e=h.fight.spawn({name:'The Blind Bell',hp:38+8*n,rest:[.6,1.15],pace:2.5,boss:true,skilled:true,armored:true,elite:true,look:LOOK,
    patterns:[[thrust(.66,{red:false,parry:false,reach:3.4,next:.3}),cutA(.5)],[cutB(.56,{next:.3}),thrust(.62,{red:false,parry:true,reach:3.5})],[cutA(.56,{next:.26}),cutB(.48,{next:.26}),cutA(.5)],[cutB(.54,{next:.3}),over(.82,{red:true,big:true})]]},h.c.X,h.c.Z,{aware:false,danger:0,yaw:0});e.home=new V(h.c.X,e.pos.y,h.c.Z);teach(e,'Bell');e.kuso_=true;return e},
- begin:(e,h)=>{const n=h.level();lone(e,h.fight,{school:'Bell',n,hard:.1+.05*n,haste:1+.02*n,strings:[1,2],tired:1,great:toll(h),first:[8,10],gap:[24,30],hurt:[.95,1.3]});ears(e,h);h.land.trial('Be quiet and he loses you','He is blind. He hears you.')},
+ begin:(e,h)=>{const n=h.level();lone(e,h.fight,{school:'Bell',n,hard:.1+.05*n,haste:1+.02*n,strings:[1,2],tired:1,great:toll(h),first:[7,9],gap:[12,16],hurt:[.95,1.3]});ears(e,h);h.land.trial('Be quiet and he loses you','He is blind. He hears you.')},
  prize:h=>{h.land.trial(null);keep('bell')}}
