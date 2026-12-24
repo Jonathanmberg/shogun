@@ -106,15 +106,15 @@ export const ship=land=>{
  // ================= 1 · out =================
  const boat=async s=>{
   // Whoever falls out on the water does not have to take the pier a second time.
-  const taken=s.again&&!!state.flags.pier;await s.enter(X,taken?Z+9:Z-24,0);const c=await live(s),k=K();s.clear(.85);s.tell('Take one of their boats','They go out full. They come back empty.')
+  const taken=s.again&&!!state.flags.pier;await s.enter(X,taken?Z+9:Z-24,0);const c=await live(s),k=K();s.clear(.85);s.tell('Kill the men on the pier','Then take one of their boats.')
   const B=ferry(s);c.moored.visible=false;s.off(()=>{if(c.moored)c.moored.visible=true})
   // The next ones wait, on a rope.
   for(let i=0;i<5;i++){const q=puppet(s.person({x:X-.85,z:Z+2.6+i*1.25,yaw:0,look:ragged(i+7)}),0);k.act(q,[{t:.01,held:1,...k.DOWN,lean:.12,bow:.6,hl:[.05,.5,.3],hr:[-.05,.5,.3],wl:1,wr:1}])}
   const men=taken?[]:[s.foe('Recruit',X+.7,Z+4,{yaw:PI}),s.foe('Spearman',X+.6,Z+13,{yaw:0}),s.foe('Duelist',X-5,Z-5.4,{yaw:-.6}),s.foe('Recruit',X-7,Z-8.6,{yaw:.9}),s.foe('Recruit',X+4.4,Z-6,{yaw:2.6})];if(!taken){s.walks(men[0],[[X+.7,Z+3,0],[X+.7,Z+10.5,PI]],1);s.still(men[1]);s.still(men[2]);s.still(men[3]);s.walks(men[4],[[X+4.4,Z-6],[X-1,Z-2.6]],1)
-  await s.done(men);state.flags.pier=true;await s.say('ship_1')}s.tell('Take the oar','');await s.used({x:X-1.2,z:Z+16,r:2.6,label:'Take the oar',when:()=>!fight.near(P.pos,12)})
+  await s.done(men);state.flags.pier=true;await s.say('ship_1')}s.tell('Take the boat','The oar is at the back.');await s.used({x:X-1.2,z:Z+16,r:2.6,label:'Take the oar',when:()=>!fight.near(P.pos,12)})
   s.hold(true);await s.fade(1);P.draw(false);music.set('silent')
   // ---- on the water ----
-  Object.assign(B,{x:X-2.6,z:Z+21,h:0});oarsman(s,B);const eye=new V(B.x,.1,B.z+4);s.shot({pitch:21,yaw:180,distance:20,at:eye,ahead:0,fog:[26,96],cut:true,play:true});s.tick(dt=>{eye.x+=(B.x-1-eye.x)*Math.min(1,dt*2);eye.z=B.z+4.6;eye.y=.1});s.tell('Stay out of the light','Row to the ship. Left and right, forward and back.')
+  Object.assign(B,{x:X-2.6,z:Z+21,h:0});s.row_=oarsman(s,B);const eye=new V(B.x,.1,B.z+4);s.shot({pitch:21,yaw:180,distance:20,at:eye,ahead:0,fog:[26,96],cut:true,play:true});s.tick(dt=>{eye.x+=(B.x-1-eye.x)*Math.min(1,dt*2);eye.z=B.z+4.6;eye.y=.1});s.tell('Row to the black ship','Stay out of the light. Left and right, forward and back.')
   const lights=[[Z+28,2.7,8,.42,.4],[Z+36,2.9,9,.5,2.1],[Z+44,2.6,7.5,.66,4.2],[Z+51,2.5,8.5,.5,1.2]].map(([z,r,a,w,p])=>({z,r,a,w,p,m:pool(s),x:0,zz:z}))
   const hulks=[[X-7,Z+31,.7],[X+2,Z+39,-.5],[X-11,Z+45,1.2],[X-3.5,Z+53,.2]].map(([x,z,a])=>{const m=s.add(boatMesh());m.position.set(x,.3,z);m.rotation.set(PI-.25,a,.08);return {x,z,m}})
   // One of theirs on its way back. Nobody is in it.
@@ -135,10 +135,10 @@ export const ship=land=>{
 
  // ================= 2 · up the chain =================
  const climb=async s=>{
-  await s.enter(CHAIN,FACE-4,0);const c=await live(s),k=K();s.clear(.6);aboard(s);const B=ferry(s);c.moored.visible=false;Object.assign(B,{x:CHAIN+2.4,z:FACE-1.75,h:-PI/2,docked:true});land.knees.cast.get(P)?.off();s.hold(true);P.draw(false);music.set('silent')
+  await s.enter(CHAIN,FACE-4,0);const c=await live(s),k=K();s.clear(.6);aboard(s);const B=s.boat||ferry(s);c.moored.visible=false;Object.assign(B,{x:CHAIN+2.4,z:FACE-1.75,h:-PI/2,docked:true});land.knees.cast.get(P)?.off();s.hold(true);P.draw(false);music.set('silent')
   const zc=FACE-.2;if(!s.chain_)s.chain_=s.build(CHAIN,zc,0,b=>{b.origin.y=0;b.place();chain(b,[0,DY+1,.16],[0,-1.2,-.1],.02,'#8a8d90')},'anchor');hang(s)
   let y=.35,go=0,phase=0,state='climb';const a=k.act(P,[{t:.01,held:1,wl:1,wr:1,legs:1,fl:[.13,.35,.24],fr:[-.13,.12,.24],lean:.05,look:-.35,br:1}]),key=a.keys.at(-1),at=new V(CHAIN,1.4,zc-.2);a.left=()=>new V(CHAIN+.05,y+1.62+.2*Math.sin(phase),zc);a.right=()=>new V(CHAIN-.05,y+1.62-.2*Math.sin(phase),zc)
-  const lead=s.tick(dt=>{P.pos.set(CHAIN,y,zc-.3);P.yaw=P.goal=P.headYaw=0;key.fl=[.13,.24+.17*Math.sin(phase),.26];key.fr=[-.13,.24-.17*Math.sin(phase),.26];key.side=.07*Math.sin(phase);at.set(CHAIN+.4,Math.max(.7,y+.5),zc-.2)})
+  s.row_?.();const lead=s.tick(dt=>{P.pos.set(CHAIN,y,zc-.3);P.yaw=P.goal=P.headYaw=0;key.fl=[.13,.24+.17*Math.sin(phase),.26];key.fr=[-.13,.24-.17*Math.sin(phase),.26];key.side=.07*Math.sin(phase);at.set(CHAIN+.4,Math.max(.7,y+.5),zc-.2)})
   s.shot({pitch:3,yaw:151,distance:8.8,at,ahead:0,fog:[30,90],low:true,cut:true,play:true});s.tell('Climb the chain','Stop when he is above you.')
   // He walks the rail with a lamp in his hand.
   const g=s.person({name:'a guard',x:CHAIN+5,z:SZ-4.35,yaw:-PI/2,look:{...DARK,weapon:'none',unarmed:true}});g.always=true;const lp=lantern(s,g),li=s.lamp(new V(),'#ffb064',1.1);s.tick(()=>{li.p.copy(lp.position);li.k=g.gone_?0:1.1});let dir=-1,stay=0,heard=0
@@ -150,7 +150,7 @@ export const ship=land=>{
   s.tell('','');await s.until(()=>g.there&&Math.abs(g.pos.x-CHAIN)<.3)
   // He leans out over you.
   const loud=state==='heard';if(loud){s.loud=true;await s.until(dt=>{y=Math.min(TOP,y+dt*2.2);phase+=dt*8;return y>=TOP})}k.tips(g);g.turn_=PI;g.play({segments:[[900,'Idle_Loop',0,900]],length:900,loop:true,stay:true,grip:0,fade:.2});k.act(g,[{t:.7,held:1,lean:1.12,bow:.35,fl:[.15,.09,.12],fr:[-.15,.075,-.2],hl:[.34,.98,.42],hr:[-.3,.98,.45],wl:1,wr:1,legs:1}]);g.yaw=g.goal=PI
-  let won=false;for(let n=0;n<2&&!won;n++){const head=()=>g.bone.head.getWorldPosition(new V());s.tell('Pull him down','');const r=await s.ring({key:'finish',at:head,seconds:SHIP.rings[loud||n?1:0],good:.26,after:.12});if(r==='hit'){won=true;break}s.loud=true;s.hurt(g.pos,.8);fight.shake=.12;await s.wait(.5)}
+  let won=false;for(let n=0;n<2&&!won;n++){const head=()=>g.bone.head.getWorldPosition(new V());s.tell('Pull him down','Press when the ring closes.');const r=await s.ring({key:'finish',at:head,seconds:SHIP.rings[loud||n?1:0],good:.26,after:.12});if(r==='hit'){won=true;break}s.loud=true;s.hurt(g.pos,.8);fight.shake=.12;await s.wait(.5)}
   s.tell('')
   // Over the rail with him, one way or the other.
   state='fall';const p0=g.pos.clone();let q=0;a.right=()=>g.bone.spine003?g.bone.spine003.getWorldPosition(new V()):a.left();sfx.play('swish',{at:P,volume:.6});k.act(g,[{t:.28,held:1,lean:1.2,tip:.9},{t:.62,tip:2,hl:[.6,1.5,.3],hr:[-.6,1.4,.2]},{t:1.1,tip:2.9}]);g.settle=()=>{for(const r of g.cloths)r.floor=-3}
@@ -161,10 +161,10 @@ export const ship=land=>{
 
  // ================= 3 · on deck =================
  const deck=async s=>{
-  await s.enter(CHAIN,SZ-4,0);const c=await live(s);s.clear(.6);aboard(s);if(s.again)P.at(CHAIN,SZ-4,0);const rail=s.keep(board);s.off(rail);s.tell('Clear the deck','Nobody on the shore can hear it.');music.set(null)
+  await s.enter(CHAIN,SZ-4,0);const c=await live(s);s.clear(.6);aboard(s);if(s.again)P.at(CHAIN,SZ-4,0);const rail=s.keep(board);s.off(rail);s.tell('Kill everybody on deck','Nobody on the shore can hear it.');music.set(null)
   const foe=(k,x,z,o)=>s.foe(k,x,SZ+z,{look:DARK,...o}),men=[foe('Recruit',LAMP-1.6,-1.2,{yaw:PI/2}),foe('Recruit',LAMP-1.5,1.3,{yaw:PI/2}),foe('Spearman',HATCH-2.4,.2,{yaw:PI/2}),foe('Duelist',HATCH+.2,-2.6,{yaw:.1}),foe('Recruit',640,3.9,{yaw:PI/2}),foe('Knife Thrower',648,3.6,{yaw:-PI/2}),foe('Spearman',627,.4,{yaw:PI/2}),foe('Heavy',654.6,.6,{yaw:-PI/2})]
   for(const i of [0,1,2,3,5,7])s.still(men[i]);s.walks(men[4],[[632,SZ+3.7,-PI/2],[649,SZ+3.7,PI/2]],1.05);s.walks(men[6],[[626.4,SZ],[637,SZ-1.4]],1);if(s.loud){await s.wait(.8);s.rouse(men)}
-  await s.done(men);s.tell('Go below','');s.men=[];await s.used({x:HATCH-1.6,z:SZ,r:2.4,label:'Go below',when:()=>!fight.near(P.pos,14)});rail();sfx.play('door_slam',{at:P,volume:.4,rate:.7});await s.fade(1)}
+  await s.done(men);s.tell('Go below deck','');s.men=[];await s.used({x:HATCH-1.6,z:SZ,r:2.4,label:'Go below',when:()=>!fight.near(P.pos,14)});rail();sfx.play('door_slam',{at:P,volume:.4,rate:.7});await s.fade(1)}
 
  // ================= 4 · what she eats =================
  const hold=async s=>{
@@ -181,11 +181,11 @@ export const ship=land=>{
   // ---- the people ----
   const folk=[];for(let i=0;i<18;i++){const g=i%2?1:-1,u=9.2-(i>>1)*2.35,q=puppet(s.person({x:O.x+u,z:O.z+g*2.95,look:i%6===4?dress('woman',i):i===9?dress('child',3):ragged(i)}),g>0?PI:0);k.act(q,[{t:.01,held:1,...k.DOWN,lean:.1+.12*Math.sin(i*5),bow:.6,side:.08*Math.sin(i*3),hl:[.07,.66,.3],hr:[-.07,.66,.3],wl:1,wr:1}]);q.lot=i<6?0:i<12?1:2;q.g_=g;folk.push(q)}
   const up=q=>{q.turn_=q.yaw;k.act(q,[{t:rnd(.5,1.4)},{t:rnd(1.8,2.6),held:0,down:0,wl:0,wr:0}],[],()=>{land.knees.cast.get(q)?.off();strolls(q,[[q.pos.x,O.z+q.g_*1.7],[O.x+11.4,O.z+q.g_*.4]],{speed:rnd(1.15,1.6),then:()=>{s.tick(dt=>{if(!q.gone_&&(q.fx.gone.value+=dt*1.6)>=1)s.gone(q)})}})})}
-  const walls=s.keep((x,z)=>Math.abs(x-O.x)<14.2&&Math.abs(z-O.z)<3.7);s.off(walls);s.tell('Cut the three chains','');const men=[['Recruit',1.4,.8],['Recruit',-2.2,-1],['Heavy',-8.4,.6],['Duelist',-5,1.2]].map(([n,u,v])=>s.still(s.foe(n,...w(u,v),{look:DARK,yaw:-PI/2})))
+  const walls=s.keep((x,z)=>Math.abs(x-O.x)<14.2&&Math.abs(z-O.z)<3.7);s.off(walls);s.tell('Free the prisoners','Cut the three chains.');const men=[['Recruit',1.4,.8],['Recruit',-2.2,-1],['Heavy',-8.4,.6],['Duelist',-5,1.2]].map(([n,u,v])=>s.still(s.foe(n,...w(u,v),{look:DARK,yaw:-PI/2})))
   let cut=0;const spots=[[5.4,-2.6],[-1.2,2.6],[-9.4,1.9]],posts=spots.map(([u,v],i)=>s.build(...w(u,v),0,b=>{b.post(0,Math.sign(v)*.5,2.3,.12,'#6a5444');chain(b,[0,1.5,Math.sign(v)*.4],[.1,.1,Math.sign(v)*-.35],.05,'#a5a9ad')},'lock'+i))
-  await Promise.all(spots.map(async([u,v],i)=>{const [x,z]=w(u,v);await s.used({x,z,r:1.9,label:'Cut the chain',when:()=>!fight.near(P.pos,4.5)});cut++;s.hold(true);P.yaw=P.goal=Math.atan2(x-P.pos.x,z-P.pos.z);P.draw(true);P.play(chop);await s.wait(.34);s.wait(.5).then(()=>s.hold(false)).catch(()=>{});for(let j=0;j<3;j++)fx.burst(new V(x,y+.9+.2*j,z),{count:12,color:'#ffd9a0',speed:4,life:.35});sfx.play('clash',{at:P,volume:.7,rate:.9});sfx.play('coins',{at:P,volume:.35,rate:.5,delay:.1});posts[i].group.visible=false;for(const q of folk)if(q.lot===i)up(q);s.tell(cut<3?'Cut the three chains':'',cut<3?`${cut} of 3`:'')
+  await Promise.all(spots.map(async([u,v],i)=>{const [x,z]=w(u,v);await s.used({x,z,r:1.9,label:'Cut the chain',when:()=>!fight.near(P.pos,4.5)});cut++;s.hold(true);P.yaw=P.goal=Math.atan2(x-P.pos.x,z-P.pos.z);P.draw(true);P.play(chop);await s.wait(.34);s.wait(.5).then(()=>s.hold(false)).catch(()=>{});for(let j=0;j<3;j++)fx.burst(new V(x,y+.9+.2*j,z),{count:12,color:'#ffd9a0',speed:4,life:.35});sfx.play('clash',{at:P,volume:.7,rate:.9});sfx.play('coins',{at:P,volume:.35,rate:.5,delay:.1});posts[i].group.visible=false;for(const q of folk)if(q.lot===i)up(q);s.tell(cut<3?'Free the prisoners':s.alive(men).length?'Kill the last guards':'',cut<3?`Cut the chains. ${cut} of 3`:'')
    if(cut===1){const l=s.alive(men).filter(e=>!e.aware);if(l.length)s.wait(.6).then(()=>s.rouse(l)).catch(()=>{})}}))
-  await s.done(men);await s.say('ship_3');s.tell('Go up. Burn it.','');await s.used({x:O.x+11.6,z:O.z,r:2.2,label:'Go up'});walls();await s.fade(1);world.flood=1;s.ashore(HATCH-2.4,SZ,-PI/2)}
+  await s.done(men);await s.say('ship_3');s.tell('Go back up on deck','');await s.used({x:O.x+11.6,z:O.z,r:2.2,label:'Go up'});walls();await s.fade(1);world.flood=1;s.ashore(HATCH-2.4,SZ,-PI/2)}
 
  // ================= 5 · burn it =================
  const burn=async s=>{
@@ -193,8 +193,8 @@ export const ship=land=>{
   Object.assign(F,{on:false,front:656,house:0});c.mast.rotation.z=0;c.ropes.visible=true;c.basket.rotation.z=0;c.lit=true
   // The last of them are still going over the side.
   for(let i=0;i<4;i++){const q=s.person({x:643+i*1.5,z:SZ-1.4-.5*(i%2),look:ragged(i+3)});strolls(q,[[641+i*.9,SZ-4.4]],{speed:1.5,then:()=>{s.tick(dt=>{if(!q.gone_&&(q.fx.gone.value+=dt*2)>=1)s.gone(q)})}})}
-  s.tell('Tip over the lamp','They are all in the boats.');await s.used({x:LAMP-1.1,z:SZ,r:1.9,label:'Push it over'});s.hold(true);P.at(LAMP-1.05,SZ,PI/2);P.draw(false);s.shot({pitch:9,yaw:212,distance:12.5,at:new V(LAMP-.4,DY,SZ),ahead:0,fog:[40,120],low:true,cut:true});k.act(P,[{t:.3,held:1,lean:-.05,wl:1,wr:1,hl:[.2,1.2,.36],hr:[-.2,1.2,.36]},{t:.62,lean:.42,hl:[.2,1.25,.62],hr:[-.2,1.25,.62],fr:[-.16,.12,-.5],fl:[.16,.09,.2]},{t:1.3,held:0,wl:0,wr:0,lean:0}],[],()=>land.knees.cast.get(P)?.off());await s.wait(.5);sfx.play('wood',{at:P,volume:.7,rate:.6});let q=0;await s.until(dt=>{q+=dt/.75;c.basket.rotation.z=-1.45*smooth(q)**1.6;return q>=1})
-  c.lit=false;fight.shake=.25;sfx.play('beam_collapse',{at:P,volume:.7});for(let i=0;i<4;i++)fx.burst(new V(LAMP+1.6+i*.6,DY+.4,SZ+rnd(-1.5,1.5)),{count:40,color:'#ff9a3c',speed:5,up:3,fall:-.5,life:.9});F.on=true;F.front=LAMP+1.4;await s.wait(1.5);s.shot(null);s.hold(false);P.draw(true);Object.assign(window.feel.cam,{yaw:PI-.12,pitch:19,snap:2});music.set('battle');s.tell('Get to the bow','')
+  s.tell('Set the ship on fire','Tip over the big lamp.');await s.used({x:LAMP-1.1,z:SZ,r:1.9,label:'Push it over'});s.hold(true);P.at(LAMP-1.05,SZ,PI/2);P.draw(false);s.shot({pitch:9,yaw:212,distance:12.5,at:new V(LAMP-.4,DY,SZ),ahead:0,fog:[40,120],low:true,cut:true});k.act(P,[{t:.3,held:1,lean:-.05,wl:1,wr:1,hl:[.2,1.2,.36],hr:[-.2,1.2,.36]},{t:.62,lean:.42,hl:[.2,1.25,.62],hr:[-.2,1.25,.62],fr:[-.16,.12,-.5],fl:[.16,.09,.2]},{t:1.3,held:0,wl:0,wr:0,lean:0}],[],()=>land.knees.cast.get(P)?.off());await s.wait(.5);sfx.play('wood',{at:P,volume:.7,rate:.6});let q=0;await s.until(dt=>{q+=dt/.75;c.basket.rotation.z=-1.45*smooth(q)**1.6;return q>=1})
+  c.lit=false;fight.shake=.25;sfx.play('beam_collapse',{at:P,volume:.7});for(let i=0;i<4;i++)fx.burst(new V(LAMP+1.6+i*.6,DY+.4,SZ+rnd(-1.5,1.5)),{count:40,color:'#ff9a3c',speed:5,up:3,fall:-.5,life:.9});F.on=true;F.front=LAMP+1.4;await s.wait(1.5);s.shot(null);s.hold(false);P.draw(true);Object.assign(window.feel.cam,{yaw:PI-.12,pitch:19,snap:2});music.set('battle');s.tell('Run to the front of the ship','The fire is coming after you.')
   // ---- it comes after you ----
   const master=s.foe('Captain',625.8,SZ,{look:{...DARK,robe:'#4a1d18',accent:'#c9a043'},yaw:PI/2,name:'the master of the ship',greet:'',danger:.3});master.rank={...master.rank,captain:false,calls:false,skilled:true,name:'the master of the ship',hp:9};master.hp=master.max=9;s.still(master,master.yaw,true);land.lastcut.arm(master,{quick:true});const men=[],light=s.lamp(new V(),'#ff8a3c',2.2);let sore=0,came=0,mast=0,met=false
   const jump=(x,g)=>{const e=s.foe(came%2?'Recruit':'Duelist',x,SZ+g*4.2,{look:DARK,danger:0,yaw:g>0?PI:0,greet:''});e.fadeIn=.4;e.hp=e.max=came%2?1.6:2.4;men.push(e);came++;s.sends(e,x-1,SZ+g*1.6,{speed:3,run:.5});s.wait(.7).then(()=>s.rouse([e])).catch(()=>{});sfx.play('step_wood',{at:e,volume:.7})}
@@ -202,10 +202,10 @@ export const ship=land=>{
    if(P.pos.x>F.front-.45&&(sore-=dt)<=0){sore=.5;s.hurt(new V(F.front+1.5,DY,P.pos.z),SHIP.burn);fx.burst(fight.chest(P),{count:16,color:'#ff8a3c',speed:2.4,up:2,fall:-.6});P.pos.x=Math.max(623.4,P.pos.x-.5)}
    for(const [i,x] of [651,647.5,644,640.6,636.8].entries())if(came<=i&&F.front<x){jump(Math.min(F.front,P.pos.x)-rnd(2.4,4.5),i%2?1:-1)}
    // Her mast has burned through at the foot.
-   if(!mast&&F.front<MAST+2.2){mast=.001;s.tell('The mast','');for(let i=0;i<4;i++)sfx.play('crack',{at:{pos:new V(MAST,DY+3,SZ)},volume:.8,rate:rnd(.5,.7),delay:i*.22})}
-   if(mast>0&&mast<1){mast+=dt/2.5;const e=Math.min(1,mast)**2.4;c.mast.rotation.z=(PI/2-.03)*e;c.ropes.visible=mast<.3;if(mast>=1){fight.shake=.5;sfx.play('beam_collapse',{at:P,volume:1});sfx.play('slam',{at:P,volume:.8});for(let i=0;i<9;i++)fx.burst(new V(MAST-1.4*i-1,DY+.3,SZ+rnd(-.4,.4)),{count:16,color:i%2?'#ff9a4c':'#b09a7a',speed:4,up:2.4});const on=P.pos.x<MAST&&(Math.abs(P.pos.z-SZ)<.85&&P.pos.x>MAST-14.5||Math.abs(P.pos.x-(MAST-9.6))<.9);if(on){s.hurt(new V(P.pos.x+1,DY,P.pos.z),1.5)}for(const e of s.alive(men))if(Math.abs(e.pos.z-SZ)<.8&&e.pos.x<MAST)e.die?.(new V(-1,0,0),true);if(master.dead===undefined&&met&&Math.abs(master.pos.z-SZ)<.8&&master.pos.x>MAST-14.6){master.hp=Math.max(1,master.hp-4);master.stun?.(1.8);fx.burst(fight.chest(master),{count:26,color:'#ff9a4c',speed:4})}s.tell('Get to the bow','')}}
+   if(!mast&&F.front<MAST+2.2){mast=.001;s.tell('Get out of the way','The mast is falling.');for(let i=0;i<4;i++)sfx.play('crack',{at:{pos:new V(MAST,DY+3,SZ)},volume:.8,rate:rnd(.5,.7),delay:i*.22})}
+   if(mast>0&&mast<1){mast+=dt/2.5;const e=Math.min(1,mast)**2.4;c.mast.rotation.z=(PI/2-.03)*e;c.ropes.visible=mast<.3;if(mast>=1){fight.shake=.5;sfx.play('beam_collapse',{at:P,volume:1});sfx.play('slam',{at:P,volume:.8});for(let i=0;i<9;i++)fx.burst(new V(MAST-1.4*i-1,DY+.3,SZ+rnd(-.4,.4)),{count:16,color:i%2?'#ff9a4c':'#b09a7a',speed:4,up:2.4});const on=P.pos.x<MAST&&(Math.abs(P.pos.z-SZ)<.85&&P.pos.x>MAST-14.5||Math.abs(P.pos.x-(MAST-9.6))<.9);if(on){s.hurt(new V(P.pos.x+1,DY,P.pos.z),1.5)}for(const e of s.alive(men))if(Math.abs(e.pos.z-SZ)<.8&&e.pos.x<MAST)e.die?.(new V(-1,0,0),true);if(master.dead===undefined&&met&&Math.abs(master.pos.z-SZ)<.8&&master.pos.x>MAST-14.6){master.hp=Math.max(1,master.hp-4);master.stun?.(1.8);fx.burst(fight.chest(master),{count:26,color:'#ff9a4c',speed:4})}s.tell(...(met&&master.dead===undefined?['Kill the master of the ship','']:['Run to the front of the ship','The fire is coming after you.']))}}
    if(!met&&P.pos.x<634){met=true;s.say('ship_4').then(()=>{s.rouse([master]);if(master.dead===undefined)s.tell('Kill the master of the ship','')}).catch(()=>{})}})
-  await s.until(()=>master.dead!==undefined);s.tell('','');await s.until(()=>!land.lastcut.on);s.tell('Jump','');await s.used({x:BOW+.4,z:SZ,r:3.4,label:'Jump'})
+  await s.until(()=>master.dead!==undefined);s.tell('','');await s.until(()=>!land.lastcut.on);s.tell('Jump into the water','');await s.used({x:BOW+.4,z:SZ,r:3.4,label:'Jump'})
   // ---- off the bow ----
   rail();s.hold(true);chase();P.draw(false);P.safe=9;F.front=624.4;hang(s);const from=P.pos.clone();land.knees.cast.get(P)?.off();s.shot({pitch:1,yaw:-113,distance:21,at:new V(622.4,1.9,SZ-.4),ahead:0,fog:[60,170],low:true,cut:true});for(const e of s.alive())s.drop(e)
   P.yaw=P.goal=P.headYaw=-PI/2;k.act(P,[{t:.18,held:1,down:.35,lean:.5,wl:1,wr:1,hl:[.4,.9,-.3],hr:[-.4,.9,-.3]},{t:.42,down:-.05,lean:.15,hl:[.55,1.7,.2],hr:[-.55,1.75,.25],fl:[.13,.3,.42],fr:[-.13,.05,-.45],tr:1},{t:1.1,down:.4,lean:.6,hl:[.6,1.5,-.1],hr:[-.6,1.5,0],fl:[.14,.45,.3],fr:[-.14,.35,-.1]}]);q=0;fight.slow=.8;sfx.play('dash',{at:P,volume:.6})

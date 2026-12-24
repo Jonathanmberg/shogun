@@ -126,7 +126,7 @@ async function boot(){
  land.glance=(pos,t=2.6)=>{borrowed={e:{pos},t,glance:true}}
  markView.occluded=(a,b)=>cam.occluded(a,b,land)
  const menu=new Menu(land,{renderer,kit,lens});land.menu=menu
- const pause=new Pause({toast:t=>hud.toast(t),saving:()=>{if(player.dead||land.waking)return 'You cannot save while you lie dead.';if(land.busy||land.staged||!state.flags.prologue)return 'You cannot save right now.';state.pos=land.offmap||player.boat?.from||[player.pos.x,player.pos.z];return null},onExit:()=>{sessionStorage.setItem('skipCard','1');location.reload()}})
+ const pause=new Pause({toast:t=>hud.toast(t),saving:()=>{if(player.dead||land.waking)return 'You cannot save while you lie dead.';if(land.busy||land.staged||!state.flags.prologue)return 'You cannot save right now.';state.pos=land.tale.where()||player.boat?.from||[player.pos.x,player.pos.z];return null},onExit:()=>{sessionStorage.setItem('skipCard','1');location.reload()}})
  // Esc (or leaving the window) lets the pointer go: that pauses, as Esc always did.
  cam.onLost=()=>setTimeout(()=>{if(land.chat)hud.leave();if(!pause.open&&!menu.open&&free()&&!hud.talking&&!film.on&&!land.staged&&!land.shot){pause.toggle(true);held.clear();keyed.clear();player.release?.();player.poise?.(false)}},150)
  const multi=new Multikill({fight,player,effects,land,free:()=>free()&&!hud.talking})
@@ -372,10 +372,11 @@ async function boot(){
  // The seven are dead: the first time a save from then is opened it starts on the road under the temple (Jonathan, 2026-12-22).
  if(state.sins>6&&!rite()&&state.flags.prologue&&!state.flags.shogun&&!state.flags.underTemple){const s=map.site('Shogun’s Temple');state.flags.underTemple=true;state.pos=[s.x,s.y+50];state.canoe=state.canoe||null}
  if(state.shifted){state.pos=firm(map,state.pos);delete state.shifted}
+ if(state.pos)state.pos=land.tale.ashore(state.pos)
  const [x,z]=state.pos||[a.x-9,a.y+7];go(x,z);if(state.sins>6&&!state.flags.shogun)cam.behind(Math.PI);land.refreshLook();player.reset();status();hud.task('')
  $('#continue').onclick=()=>opening(()=>{if(!current(state)){wipe();land.clear();player.reset();land.refreshLook();land.begin();return}status();if(!state.flags.prologue)return land.grave();land.lastGoal=null;land.goalNow()})
  $('#new').onclick=()=>opening(()=>{wipe();land.clear();player.reset();land.refreshLook();land.begin()})
- addEventListener('beforeunload',()=>{if(state.flags.prologue&&!player.dead&&!land.quiet){state.pos=land.offmap||player.boat?.from||[player.pos.x,player.pos.z];save()}})
+ addEventListener('beforeunload',()=>{if(state.flags.prologue&&!player.dead&&!land.quiet){state.pos=land.tale.where()||player.boat?.from||[player.pos.x,player.pos.z];save()}})
  window.feel={pause,res,frame:dt=>menu.frame(dt),move,step,draw,player,fight,held,tune,moves,camera,canvas:renderer.domElement,views,setView:i=>{view=i;away=views[i].distance;cam.pitch=views[i].pitch},cam,renderer,scene,world,map,go,focus,land,hud,menu,state,opening,eagle,wake,status,kit,wipe,lens,film}
  // Frame-by-frame control for recordings: open with ?manual.
  if(!location.search.includes('manual'))requestAnimationFrame(frame);else paused=false

@@ -78,21 +78,21 @@ export const flags=land=>{
    for(const e of s.alive())if(Math.hypot(e.pos.x-x,e.pos.z-z)<r*.8&&Math.random()<.45)e.struck(1.4,from,{pierce:true})
    for(const p of s.war.pairs)if(!p.gone&&Math.hypot(p.x-x,p.z-z)<r+2)for(const q of p.men)if(q.dead===undefined&&Math.random()<.3)fell(s,q)}
   const V_=new Volley(s,84,{onFall:fall})
-  s.tick(dt=>{if(s.war.calm||P.dead)return;if(told>0&&(told-=dt)<=0)s.tell('Stop the drum','It drives them on.')
+  s.tick(dt=>{if(s.war.calm||P.dead)return;if(told>0&&(told-=dt)<=0)s.tell(...s.aim_)
    const v=ahead();if(v<-29||v>FLAGS.drum-8||Math.abs(aside())>27)return;if((next-=dt)>0)return;next=rnd(...FLAGS.volley);n++
    const from=spot((n%2?-1:1)*24,FLAGS.drum+13,2),lead=clamp(P.vel?.length?.()||0,0,5);V_.loose(from,P.pos.x+(P.vel?.x||0)*.7+rnd(-1,1),P.pos.z+(P.vel?.z||0)*.7+rnd(-1,1),{n:lead>3?34:30,r:6.4,T:2.35,h:19})
-   if(n<3){told=2.6;s.tell('Get behind a shield','Arrows.')}})}
+   if(n<3){told=2.6;s.tell('Get behind a shield','Arrows are coming.')}})}
 
  // ================= 1 · across =================
  const cross=async s=>{
-  await s.enter(...at(0,-36),A);war(s);drum(s);rain(s);s.tell('Stop the drum','It drives them on.')
+  await s.enter(...at(0,-36),A);war(s);drum(s);rain(s);s.aim_=['Cross the field to the drum','They fight until it stops.'];s.tell(...s.aim_)
   const [x,z]=at(-3.6,-25),man=s.person({name:'a soldier',x,z,yaw:A+PI,look:armed(false,2,{bare:true}),work:'Sitting_Idle_Loop'});man.bound=true;fx.pool(x,H(x,z),z,.9)
   let told=false;s.tick(()=>{if(!told&&!P.dead&&s.near(x,z,6.5)&&!fight.near(P.pos,6)){told=true;s.say('flags_1').catch(()=>{})}})
   await s.until(()=>ahead()>FLAGS.drum-15&&Math.abs(aside())<17)}
 
  // ================= 2 · the drum =================
  const stop=async s=>{
-  await s.enter(...at(0,FLAGS.drum-17),A);if(!s.war)war(s,{far:12});if(!s.drum)drum(s);s.tell('Stop the drum','')
+  await s.enter(...at(0,FLAGS.drum-17),A);if(!s.war)war(s,{far:12});if(!s.drum)drum(s);s.aim_=['Cut the drum','Kill the men around it first.'];s.tell(...s.aim_)
   const men=[['Spearman',-2.4,-4.6,1],['Spearman',2.4,-4.6,0],['Duelist',-5,-2.8,0],['Duelist',5,-2.8,1],['Heavy',0,-5.6,1]].map(([k,u,v,red],i)=>s.still(s.foe(k,...at(u,FLAGS.drum+v),{look:k==='Heavy'?{robe:RED.robe,accent:RED.accent}:armed(red,i*4+(k==='Spearman'?1:2)),yaw:A+PI,group:'the drum',danger:.05}),A+PI))
   const [x,z]=at(0,FLAGS.drum-1.9);await s.used({x,z,r:3,label:'Cut the drum',when:()=>!s.alive(men).some(e=>e.pos.distanceTo(P.pos)<8)})
   s.hold(true);const c=place(),D=s.drum;P.yaw=P.goal=A;P.draw(true);P.play(moves.fall||strike);await s.wait(.3)
@@ -107,7 +107,7 @@ export const flags=land=>{
  // ================= 3 · both armies =================
  const both=async s=>{
   await s.enter(...at(0,FLAGS.drum-6),A+PI);if(!s.war){place()?.split();war(s,{calm:true});hush(s)}
-  s.tell('Both armies want you now','');P.draw(true)
+  s.tell('Kill the two captains','Both armies want you now.');P.draw(true)
   const lead=[1,0].map(red=>{const [x,z]=at(red?-17:17,FLAGS.drum-17),e=s.foe('Captain',x,z,{look:{...(red?RED:BLUE),banner:red?'#c8352f':'#4b7fc0'},yaw:Math.atan2(P.pos.x-x,P.pos.z-z),group:'two flags',danger:.12});e.rank={...e.rank,calls:false};e.name=red?'the red captain':'the blue captain';s.still(e,e.yaw,true);return e})
   await s.say('flags_3');const near=()=>s.war.pairs.filter(p=>!p.gone&&p.men.some(q=>q.dead===undefined)).sort((a,b)=>Math.hypot(a.x-P.pos.x,a.z-P.pos.z)-Math.hypot(b.x-P.pos.x,b.z-P.pos.z))
   const come=n=>near().slice(0,n).flatMap(p=>turn(s,p))
@@ -119,7 +119,7 @@ export const flags=land=>{
   await s.say('drum_1');s.shot({pitch:4,yaw:(A+PI)*180/PI+16,distance:19,at:spot(0,FLAGS.drum,3),ahead:0,fog:[40,90],ease:1.6,cut:true});for(const q of rest){const [x,z]=at(q.red_?-44:44,rnd(-8,14));q.follow_=new V(x,0,z);q.onArrive=()=>s.gone(q)}
   await s.wait(1.6);await s.say('story_flags');await s.wait(1.2);s.shot(null);await s.wait(1)}
 
- return {id:'flags',sin:'Wrath',name:'The Two Banners',title:'Two flags',at:[X,Z],r:42,reach:34,back:[X,Z+36],text:'Stop the drum',why:'Two armies on one field. Neither of them stops.',first:'Stop the drum first.',
+ return {id:'flags',sin:'Wrath',name:'The Two Banners',title:'Two flags',at:[X,Z],r:42,reach:34,back:[X,Z+36],text:'Go to the battlefield',why:'Two armies, and neither of them stops.',first:'Stop the drum first.',
   clear:[[X,Z,20],[X-18,Z-18,13],[X+18,Z-18,13],[X-18,Z+16,13],[X+18,Z+16,13],[X,Z-30,12],[X,Z+28,10],[X-30,Z,11],[X+30,Z,11]],
   note:'Two armies and one drum. Both of them were his. He let them practice on each other.',place:build,parts:[cross,stop,both]}
 }

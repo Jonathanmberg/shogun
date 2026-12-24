@@ -93,11 +93,11 @@ export const salt=land=>{
   function lay(){return {on(){P.draw(false);P.hide(true);P.noDraw=true;sight.u.there.value=1},off(){P.hide(false);P.lift=0;P.noDraw=false;P.stop(.05);sight.u.there.value=0}}}
   const under=()=>{hidden=true;s.hold(true);body.on()},up=(dx,dz)=>{hidden=false;body.off();s.hold(false);P.at(pos.x+dx,pos.z+dz,PI);P.sure=null;s.shot(null)}
   s.off(()=>{if(hidden)body.off()})
-  s.tell('Get through the salt gate','They look into every cart that goes in.')
+  s.tell('Get through the salt gate','Hide under the salt in the cart.')
   const how=await s.race(Promise.race([s.used({x:x0,z:z0,r:2.6,label:'Climb under the salt',when:()=>out.every(e=>!e.aware)}).then(()=>'salt'),s.until(()=>!s.alive(out).length).then(()=>'blood'),s.until(()=>inside()).then(()=>'in')]))
   if(how==='in')return
   if(how==='blood')return force(s,g)
-  s.say('salt_8').catch(()=>{});await s.wait(.4);await s.fade(1);under();pos.set(x0,0,z0);s.tell('Lie still','');s.shot({pitch:50,yaw:24,distance:8.2,at:pos,ahead:0,fog:[13,38],ease:.6,cut:true,play:true});await s.wait(.5);await s.fade(0)
+  s.say('salt_8').catch(()=>{});await s.wait(.4);await s.fade(1);under();pos.set(x0,0,z0);s.tell('Lie still','The cart is going in.');s.shot({pitch:50,yaw:24,distance:8.2,at:pos,ahead:0,fog:[13,38],ease:.6,cut:true,play:true});await s.wait(.5);await s.fade(0)
   // ---- the road, and the two who stop him ----
   const L=out[0],R=out[1],kit=land.knees.kit,stand=(e,side)=>s.sends(e,pos.x+side*1.42,pos.z+.1,{yaw:-side*PI/2,near:.12,speed:1.5})
   await roll([[X,Z+4.6]]);sfx.play('stones_light',{at:man,volume:.3});stand(L,-1);stand(R,1);await s.say('salt_2');await s.until(dt=>L.there&&R.there||(shot_+=dt)>4);await s.say('salt_3')
@@ -113,41 +113,41 @@ export const salt=land=>{
    if(lanes.some(l=>Math.abs(shown-l*SALT.lane)<SALT.lane*.62))hit();await s.wait(.42)
    return hits<SALT.hits}
   const pos_=()=>({pos:new V(pos.x,H(pos.x,pos.z)+1,pos.z)})
-  const found=async()=>{for(const e of [L,R])land.knees.cast.get(e)?.off();s.say('salt_4').catch(()=>{});await s.wait(.7);up(0,2.1);P.draw(true);P.hp=Math.max(P.hp,Math.min(P.maxHp,2.2));P.safe=1.2;s.tell('They found you','Kill them.');s.rouse(out)}
-  s.tell('Keep away from the spears','Left and right.')
+  const found=async()=>{for(const e of [L,R])land.knees.cast.get(e)?.off();s.say('salt_4').catch(()=>{});await s.wait(.7);up(0,2.1);P.draw(true);P.hp=Math.max(P.hp,Math.min(P.maxHp,2.2));P.safe=1.2;s.tell('Kill the guards','They found you.');s.rouse(out)}
+  s.tell('Dodge the spears','Lean left and right.')
   let ok=await stab([0],SALT.lead[0]+.35);if(ok)ok=await stab([-1],SALT.lead[0]);if(ok)ok=await stab([1],SALT.lead[1]);if(ok)ok=await stab([0],SALT.lead[2]);if(ok)ok=await stab(pick([[-1,0],[0,1]]),SALT.lead[1]);
   // ---- he puts his ear to it ----
-  if(ok){s.tell('Do not move','');const z=1.42;kit.act(R,[{t:.5,held:1,lean:.72,bow:.5,side:.1,look:.5,down:.18,fl:[.16,.09,.3],fr:[-.16,.09,-.24],hl:[.2,1.14,z-.3],hr:[-.2,1.16,z-.34],wl:1,wr:1},{t:.5+SALT.still,lean:.76,look:.6},{t:.9+SALT.still,held:0,lean:0,down:0,wl:0,wr:0,bow:0,look:0}],[],()=>{});await s.wait(.75);let slip=0,quiet=0
+  if(ok){s.tell('Do not move','He is listening.');const z=1.42;kit.act(R,[{t:.5,held:1,lean:.72,bow:.5,side:.1,look:.5,down:.18,fl:[.16,.09,.3],fr:[-.16,.09,-.24],hl:[.2,1.14,z-.3],hr:[-.2,1.16,z-.34],wl:1,wr:1},{t:.5+SALT.still,lean:.76,look:.6},{t:.9+SALT.still,held:0,lean:0,down:0,wl:0,wr:0,bow:0,look:0}],[],()=>{});await s.wait(.75);let slip=0,quiet=0
    await s.until(dt=>{quiet+=dt;if(Math.abs(s.side())>.3){slip+=dt;if(Math.random()<dt*30)fx.burst(new V(pos.x+Math.sign(s.side())*.5,H(pos.x,pos.z)+1.1,pos.z),{count:3,color:'#f4f8f8',speed:.7,up:.3,fall:6,life:.6})}return slip>.16||quiet>SALT.still-.4})
    if(slip>.16){sfx.play('stones_light',{at:pos_(),volume:.5});ok=await stab([lie(),lie()?0:pick([-1,1])],.5)}else await s.wait(.5)}
-  if(ok){s.tell('Keep away from the spears','Left and right.');for(const [l,i] of [[[1],3],[[0,-1],2],[[0],4],[[-1],4],[[0,1],2],[[-1],6],[[0],7],[[1],7]]){ok=await stab(l,SALT.lead[i]);if(!ok)break}}
+  if(ok){s.tell('Dodge the spears','Lean left and right.');for(const [l,i] of [[[1],3],[[0,-1],2],[[0],4],[[-1],4],[[0,1],2],[[-1],6],[[0],7],[[1],7]]){ok=await stab(l,SALT.lead[i]);if(!ok)break}}
   if(!ok){await found();await s.done(out);return force(s,g)}
-  await s.wait(.3);s.tell('Lie still','');await s.say('salt_5');for(const e of [L,R])s.sends(e,e===L?X-3.6:X+3.6,Z+.4,{yaw:0})
+  await s.wait(.3);s.tell('Lie still','They are letting you in.');await s.say('salt_5');for(const e of [L,R])s.sends(e,e===L?X-3.6:X+3.6,Z+.4,{yaw:0})
   // ---- through the gate, and the one who digs with his hand ----
   g?.lift(1);sfx.play('door_slam',{at:pos_(),volume:.35,rate:.7});g?.set(1);await s.wait(1);await roll([[X,Z-6.6]]);g?.set(0);sfx.play('door_slam',{at:pos_(),volume:.5,rate:.8});await s.wait(.6);g?.lift(0)
   const boss=s.foe('Captain',X+4.6,Z-7.4,{yaw:-PI/2,group:'salt dig',danger:0});boss.rank={...boss.rank,calls:false};s.sends(boss,pos.x+1.28,pos.z+.1,{yaw:-PI/2,near:.12,speed:1.35})
   s.shot({pitch:24,yaw:48,distance:5.6,at:pos,ahead:0,fog:[11,30],ease:1.2});let late=0;await s.until(dt=>boss.there||(late+=dt)>5);if(boss.dead!==undefined)return
-  await s.say('salt_9');s.tell('Pull him in when he finds you','')
+  await s.say('salt_9');s.tell('Pull him in','Press when the ring closes.')
   boss.draw(false);kit.act(boss,[{t:.35,held:1,lean:.34,bow:.3,fl:[.17,.09,.3],fr:[-.17,.09,-.26],hl:[.34,1.02,.56],wl:1,el:[.8,.2,-.4],hr:[-.12,1.3,.6],wr:1,er:[-.8,.5,-.3]},{t:.8,lean:.5,hr:[-.02,1.04,.8]},{t:1.15,lean:.44,hr:[-.16,1.1,.72]},{t:1.5,lean:.56,hr:[.05,1,.84]},{t:SALT.dig,hard:true,lean:.68,hr:[.02,.9,.92]},{t:SALT.dig+.5,lean:.68}],[[.4,()=>sfx.play('step_snow',{at:boss,volume:.6,rate:.6})],[1.1,()=>sfx.play('step_snow',{at:boss,volume:.6,rate:.55})]],()=>{})
   await s.wait(.55);const r=await s.ring({key:'finish',seconds:SALT.dig-.5,good:.42,after:.24,at:()=>new V(pos.x+.1,H(pos.x,pos.z)+1.35,pos.z)})
-  if(r!=='hit'){boss.dead===undefined&&land.knees.cast.get(boss)?.off();P.hp=Math.max(.5,P.hp-1);land.hud.pain();s.say('salt_4').catch(()=>{});await s.wait(.35);up(-1.9,.6);P.draw(true);P.safe=1;s.tell('He found you','Kill him.');s.rouse([boss]);await s.done([boss]);return}
+  if(r!=='hit'){boss.dead===undefined&&land.knees.cast.get(boss)?.off();P.hp=Math.max(.5,P.hp-1);land.hud.pain();s.say('salt_4').catch(()=>{});await s.wait(.35);up(-1.9,.6);P.draw(true);P.safe=1;s.tell('Kill the captain','He found you.');s.rouse([boss]);await s.done([boss]);return}
   // You have his arm. Then you have him.
   sfx.play('stab_in',{at:boss,volume:.55});sfx.play('step_snow',{at:boss,volume:1,rate:.5});fight.shake=Math.max(fight.shake,.16);land.pad?.rumble?.(.8,.5,200);squeeze=1
   const from=boss.pos.clone();boss.fixed=true;kit.act(boss,[{t:.16,hard:true,held:1,lean:1.1,tip:.5,hr:[0,.86,1.3],hl:[.3,1,.9],wl:1,wr:1},{t:.42,tip:1.35,lean:.5,down:-.42,fl:[.2,.5,-.7],fr:[-.2,.7,-.66]},{t:2,tip:1.4}],[],()=>{})
   let k=0;await s.until(dt=>{k=Math.min(1,k+dt/.52);boss.pos.x=from.x+(pos.x-from.x)*smooth(k)*.9;boss.pos.z=from.z+(pos.z-from.z)*smooth(k);boss.sure=null;boss.fx.gone.value=clamp((k-.55)/.4);if(Math.random()<dt*50)fx.burst(new V(pos.x+rnd(-.4,.4),H(pos.x,pos.z)+1.1,pos.z+rnd(-.6,.6)),{count:6,color:'#8f9a9f',speed:2.6,up:2,fall:7,life:.5});return k>=1})
   land.knees.cast.get(boss)?.off();s.drop(boss);state.kills++;fx.burst(new V(pos.x,H(pos.x,pos.z)+1.15,pos.z),{count:14,color:'#c22b35',speed:1,up:.8,fall:4,life:.6});white.color.lerp(new THREE.Color('#b0646a'),.25)
-  s.tell('Lie still','');await s.wait(.9);await s.say('salt_6');await s.wait(.25);await s.say('salt_7');s.shot({pitch:46,yaw:20,distance:9.4,at:pos,ahead:0,fog:[13,38],ease:1})
+  s.tell('Lie still','They are looking for him.');await s.wait(.9);await s.say('salt_6');await s.wait(.25);await s.say('salt_7');s.shot({pitch:46,yaw:20,distance:9.4,at:pos,ahead:0,fog:[13,38],ease:1})
   await Promise.all([roll([[X-3.2,Z-11],[X-9.5,Z-12.4],[X-12.4,Z-15.4]],2),s.wait(4.2).then(()=>s.fade(1))]);up(1.5,1.2);P.at(X-17.6,Z-18.6,2.4);P.sure=null;land.cam?.behind?.(2.4);await s.wait(.3);await s.fade(0)}
  let shot_=0
  // The other way in: nobody left outside. Then they come out themselves, and leave it open behind them.
  const force=async(s,g)=>{
-  s.tell('Get through the salt gate','It is barred from inside.');await s.wait(2.6);const c=[['Captain',0,-4.4],['Recruit',-1.2,-5.4],['Recruit',1.2,-5.4]].map(([k,x,z])=>s.foe(k,X+x,Z+z,{yaw:0,group:'salt out',danger:0}));c[0].rank={...c[0].rank,calls:false}
-  sfx.play('door_slam',{at:c[0],volume:.5,rate:.7});g?.lift(1);g?.set(1);await s.wait(.8);s.rouse(c);await s.done(c);s.tell('Go in','');await s.until(()=>inside())}
+  s.tell('Kill the men who come out','The gate is barred from inside.');await s.wait(2.6);const c=[['Captain',0,-4.4],['Recruit',-1.2,-5.4],['Recruit',1.2,-5.4]].map(([k,x,z])=>s.foe(k,X+x,Z+z,{yaw:0,group:'salt out',danger:0}));c[0].rank={...c[0].rank,calls:false}
+  sfx.play('door_slam',{at:c[0],volume:.5,rate:.7});g?.lift(1);g?.set(1);await s.wait(.8);s.rouse(c);await s.done(c);s.tell('Go in through the gate','');await s.until(()=>inside())}
 
  // ================= 2 · the men who rake =================
  const yard=async s=>{
   await s.enter(X-17.6,Z-18.6,2.4);const men=rakers(s),w=watch(s);music.set(null);let rung=false
-  const say=()=>{const n=men.filter(q=>q.free).length;s.tell('Cut the chained men loose',n+' of 3')};say()
+  const say=()=>{const n=men.filter(q=>q.free).length;s.tell('Free the chained men',n+' of 3')};say()
   // Somebody shouts: the ones who slept come out too, once.
   s.tick(dt=>{if(rung||!w.some(e=>e.dead===undefined&&e.aware&&(e.shout_=(e.shout_||0)+dt)>6.5))return;rung=true;sfx.play('bell',{at:{pos:new V(X+12,H(X,Z)+3,Z-13)},volume:.45,rate:1.5});const m=[['Recruit',10.6,-11.6],['Recruit',10.6,-15.2],['Spearman',9.8,-13.4]].map(([k,x,z])=>{const e=s.foe(k,X+x,Z+z,{yaw:-PI/2,group:'salt sleepers',danger:0});e.fadeIn=.6;return e});s.rouse(m)})
   const cut=q=>new Promise((ok,no)=>{s.used({x:q.x,z:q.z,r:2.3,label:'Cut the chain',when:()=>!fight.near(P.pos,7)}).then(async()=>{s.hold(true);P.yaw=P.goal=Math.atan2(q.x-P.pos.x,q.z-P.pos.z);P.draw(true);P.play(chop);await s.wait(.34);const at=new V(q.x,H(q.x,q.z)+1.15,q.z);sfx.play('clash',{at:{pos:at},volume:.5});sfx.play('coins',{at:{pos:at},volume:.35,rate:.7});fx.burst(at,{count:26,color:'#ffd9a0',speed:4,up:1,fall:6,life:.4});loose(s,q);await s.wait(.5);s.hold(false);P.draw(false);say();if(men.filter(o=>o.free).length===1)s.say('salt_10').catch(()=>{});ok()}).catch(no)})
@@ -157,7 +157,7 @@ export const salt=land=>{
  // ================= 3 · the gate from inside =================
  const master=async s=>{
   await s.enter(X-13.6,Z-7.4,2);const g=gate();let men=s.men_;if(!men){men=rakers(s);for(const q of men)loose(s,q,true)}
-  s.tell('Lift the bar','Open the gate from inside.')
+  s.tell('Open the gate from inside','Lift the bar.')
   await s.used({x:X,z:G-1.5,r:2.4,label:'Lift the bar',when:()=>!fight.near(P.pos,6)})
   s.hold(true);P.yaw=P.goal=0;P.draw(false);P.play(stirs(land.kit,'Push_Loop'));sfx.play('beam_collapse',{at:P,volume:.25,rate:.8});let k=0;await s.until(dt=>{k+=dt/1.7;g?.lift(Math.min(.98,k*.55));return k>=.75})
   // ---- the one whose salt it is ----
@@ -171,7 +171,7 @@ export const salt=land=>{
   let next=5;s.tick(dt=>{if(b.dead!==undefined||b.kneels||!b.aware||b.foe)return;next-=dt;const d=b.pos.distanceTo(P.pos);if(next<=0&&!b.move&&d<6&&d>1.6&&!P.dead){next=rnd(9,13);b.wait=Math.max(b.wait,1.1);b.play(fling);fight.later(.42,()=>{if(b.dead!==undefined||!s.open)return;const a=Math.atan2(P.pos.x-b.pos.x,P.pos.z-b.pos.z);for(let i=0;i<7;i++)fx.puff(new V(b.pos.x+Math.sin(a+rnd(-.3,.3))*(.8+i*.6),b.pos.y+1.2,b.pos.z+Math.cos(a+rnd(-.3,.3))*(.8+i*.6)),'#f2f6f6',.9,3);sfx.play('swish',{at:b,volume:.8});sfx.play('step_snow',{at:b,volume:1,rate:1.3});if(b.pos.distanceTo(P.pos)<6.4&&!(P.safe>.3)){world.white=.82;fight.later(1.5,()=>{world.white=0});b.wait=.55}})}})
   await s.done(all)
   // ---- open ----
-  s.tell('Open the gate','');await s.used({x:X,z:G-1.5,r:2.6,label:'Open it'});s.hold(true);P.draw(false);P.yaw=P.goal=0;P.play(stirs(land.kit,'Push_Loop'));g?.lift(1);g?.set(1);sfx.play('beam_collapse',{at:P,volume:.35,rate:.7});await s.wait(1.7);P.stop(.4);s.hold(false)
+  s.tell('Open the gate','Let them out.');await s.used({x:X,z:G-1.5,r:2.6,label:'Open it'});s.hold(true);P.draw(false);P.yaw=P.goal=0;P.play(stirs(land.kit,'Push_Loop'));g?.lift(1);g?.set(1);sfx.play('beam_collapse',{at:P,volume:.35,rate:.7});await s.wait(1.7);P.stop(.4);s.hold(false)
   // They go home. The old man has been standing out there since the cart went in without him.
   const old=s.person({name:'the salt carrier',x:X+.6,z:Z+9,yaw:PI,look:dress('old',0)}),boy=men.flatMap(q=>q.men).find(m=>m.boy_),walk=[...men.flatMap(q=>q.men).filter(m=>s.folk.includes(m)&&m!==boy)]
   for(const e of mates)if(e.dead===undefined){const p=s.person({x:e.pos.x,z:e.pos.z,yaw:e.yaw,look:{...e.look_,weapon:'none',unarmed:true}}),i=fight.allies.indexOf(e);if(i>=0){fight.allies.splice(i,1);e.remove()}walk.push(p)}
@@ -180,6 +180,6 @@ export const salt=land=>{
   await s.wait(3.2);await s.say('salt_12');let t=0;await s.until(dt=>(t+=dt)>9||boy&&!boy.follow_);old.goal=PI;await s.wait(2)}
  const fling=move([[.4,'Sword_Regular_B',0,.2],[.16,'Sword_Regular_B',.2,.46],[.5,'Sword_Regular_B_Rec',.2,.8]],{grip:.4,fade:.1})
 
- return {id:'salt',sin:'Greed',name:'The Salt Gate',title:'Under the salt',at:[X,Z],r:40,reach:30,back:[X+2,Z+28],text:'Get through the salt gate',why:'His salt yard. Men went in there and did not come out.',clear:[[X-10,Z-14,11.5],[X+10,Z-14,11.5],[X,Z-8,9],[X-16,Z-22,6],[X+16,Z-22,6],[X-16,Z-6,6],[X+16,Z-6,6]],first:'Get through the salt gate first.',
+ return {id:'salt',sin:'Greed',name:'The Salt Gate',title:'Under the salt',at:[X,Z],r:40,reach:30,back:[X+2,Z+28],text:'Go to the salt yard',why:'Men went in there and did not come out.',clear:[[X-10,Z-14,11.5],[X+10,Z-14,11.5],[X,Z-8,9],[X-16,Z-22,6],[X+16,Z-22,6],[X-16,Z-6,6],[X+16,Z-6,6]],first:'Get through the salt gate first.',
   note:'I went through his gate under a load of salt. The men who raked it walked out the same way.',place:build,parts:[ride,yard,master]}
 }

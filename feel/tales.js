@@ -177,6 +177,9 @@ export function tales(land){
  T.key=c=>!!T.on?.key(c);T.click=()=>!!T.on?.click();T.draw=()=>T.on?.draw()
  // You fell: the same part again, from its beginning. Nobody takes a coin from you here.
  T.again=async()=>{const s=T.on;if(!s)return false;const {def,part}=s;s.close();T.on=null;land.clear();P.reset();P.calmFor=4;P.draw(false);P.gone=0;const n=begin(def,part,true);await Promise.race([n.ready,new Promise(r=>setTimeout(r,6000))]);return true}
- // Out at sea you stand nowhere the map knows.
- T.where=()=>land.offmap||null
+ // Out at sea you stand nowhere the map knows: what is remembered is the place the mission goes out from.
+ const home=d=>[...(d.back||d.at)].slice(0,2)
+ T.where=()=>{const d=T.on?.def;return land.offmap||(d&&!map.open(P.pos.x,P.pos.z)?home(d):null)}
+ // A journey that was saved out there (0.21.0 and 0.21.1) wakes on the shore.
+ T.ashore=([x,z])=>{if(map.open(x,z)||map.height(x,z)>-1)return [x,z];const d=[...defs].sort((a,b)=>Math.hypot(a.at[0]-x,a.at[1]-z)-Math.hypot(b.at[0]-x,b.at[1]-z))[0];return Math.hypot(d.at[0]-x,d.at[1]-z)<110?home(d):[x,z]}
 }

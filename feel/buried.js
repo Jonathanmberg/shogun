@@ -105,7 +105,7 @@ export const buried=land=>{
    await s.wait(.32)}
   // ---- it gives ----
   sfx.play('beam_collapse',{volume:.8});sfx.play('stones_light',{volume:1,rate:.7});fight.shake=.3;for(const q of lid){q.v=-.2-rnd(0,.6);q.w=rnd(-3,3)}for(let i=0;i<5;i++)g.spill(rnd(-.9,.9),-D+.9,40,{speed:1.6});air=Math.min(BURIED.air,air+12);u.open_.value=1
-  s.tell('Dig','Left. Right. Left.')
+  s.tell('Dig yourself out','Left. Right. Left.')
   k.act(me,[{t:.5,...back(),tip:-.9,down:.9,hl:[.2,1.1,-.1],hr:[-.2,1.1,-.1]},{t:1.25,held:1,tip:0,go:0,down:.62,lean:.05,bow:-.3,hl:[.17,1.5,.2],hr:[-.17,1.28,.2],wl:1,wr:1,fl:[.12,.09,.1],fr:[-.12,.09,-.1],br:1.4,el:[.8,.3,.2],er:[-.8,.3,.2]}])
   let climb=0,from=0,top=-D+.8;const goal=D-1.62;s.shot({pitch:1,yaw:0,distance:8.2,at:at(0,-D+.15),ahead:0,fog:[90,140],keep:true,low:true,ease:1.6});const Y=me.floor
   const lead=s.tick(dt=>{from+=(climb-from)*Math.min(1,dt*7);me.floor=Y+from;me.turn_+=(PI*.12-me.turn_)*Math.min(1,dt*3);const want=Math.max(top,-D+1.35+from+.62);top+=(want-top)*Math.min(1,dt*6);u.top_.value=top-.3;if(s.shot_)s.shot_.at.y=g.y0-D+.15+from*.75})
@@ -145,9 +145,9 @@ export const buried=land=>{
   // One of them came back to the graves.
   const w=s.person({name:'a woman',x:gx-4.4,z:gz-1.2,yaw:PI/2,look:dress('woman',3),work:'Idle_Loop'});w.face0=Math.atan2(P.pos.x-w.pos.x,P.pos.z-w.pos.z);if(!s.again){await s.wait(.5);s.shot(null);s.hold(false);w.bound=true;await s.say('buried_4');K().act(w,[{t:.4,held:1,turn:-.2,hr:[-.34,1.36,.62],wr:1,er:[-.8,-.4,0],look:-.6},{t:2.2,hr:[-.34,1.36,.62]},{t:2.8,held:0,wr:0}],[],()=>{land.knees.cast.get(w)?.off();w.bound=false;w.follow_=new V(X+20,0,Z+22);w.onArrive=()=>s.gone(w)})}
   else{s.shot(null);s.hold(false)}
-  s.tell('Find the man in your hat','He has your sword. Follow his steps.')
+  s.tell('Find the man in your hat','He has your sword. Follow his footprints.')
   const at=(kind,x,z,yaw,o={})=>s.still(s.foe(kind,X+x,Z+z,{yaw,danger:0,...o}),yaw),l=[at('Recruit',-21.5,-10.5,-2.2,{group:'cedar a'}),at('Recruit',-19,-15.6,-2.6,{group:'cedar a'}),at('Recruit',-35.6,-20,-1.6,{group:'cedar b'}),at('Spearman',-33.4,-26.4,-2.1,{group:'cedar b'})]
-  let told=0;s.tick(dt=>{if(told<1&&s.near(X-20,Z-12,15)){told=1;s.tell('Come from behind',`Crouch (${keyName('sneak')}). Then ${keyName('finish')}.`)}if(told===1&&!s.alive(l).length){told=2;s.tell('Find the man in your hat','Follow his steps.')}})
+  let told=0;s.tick(dt=>{if(told<1&&s.near(X-20,Z-12,15)){told=1;s.tell('Kill the soldiers from behind',`Crouch (${keyName('sneak')}). Then ${keyName('finish')}.`)}if(told===1&&!s.alive(l).length){told=2;s.tell('Find the man in your hat','Follow his footprints.')}})
   await s.until(()=>s.near(...LAIR,13))}
 
  // ================= 3 · the man in your hat =================
@@ -155,14 +155,14 @@ export const buried=land=>{
  const runs=(s,e,pts,speed=6.2)=>{let i=0;e.ran_=false;e.aware=false;e.still_=true;const was=e.struck;e.struck=()=>'passed';e.stop?.(.1);e.pattern=null;e.patrol=function(dt){if(this.move)this.stop(.1);const [x,z]=pts[i],a=x-this.pos.x,b=z-this.pos.z,d=Math.hypot(a,b);if(d<.8||this.blockedFor>1.5){this.blockedFor=0;if(++i>=pts.length){i=pts.length-1;this.ran_=true;this.locomote(dt,{dir:this.dir,speed:0,run:0,sneak:0},Math.atan2(P.pos.x-this.pos.x,P.pos.z-this.pos.z),.2);return}}this.locomote(dt,{dir:new V(a/d,0,b/d),speed,run:1,sneak:0},undefined,.12);if(Math.random()<dt*8)fx.puff(this,2)};return s.until(()=>e.ran_).then(()=>{e.struck=was;e.still_=false})}
  const ambush=(s,n,x,z)=>{const l=[];for(let i=0;i<n;i++){const a=Math.atan2(P.pos.x-x,P.pos.z-z)+PI/2+(i%2?PI:0)+rnd(-.4,.4),r=5+rnd(0,1.5),px=P.pos.x+Math.sin(a)*r,pz=P.pos.z+Math.cos(a)*r;if(!world.open(px,pz))continue;const e=s.foe('Masked',px,pz,{danger:0});e.yaw=e.goal=Math.atan2(P.pos.x-px,P.pos.z-pz);e.emerge?.();l.push(e)}s.rouse(l);for(const e of l)e.wait=1.2;return l}
  const hunt=async s=>{
-  await s.enter(LAIR[0]+13,LAIR[1]+2,-PI/2);P.hide(false);bare(true);s.tell('Take your sword back','')
+  await s.enter(LAIR[0]+13,LAIR[1]+2,-PI/2);P.hide(false);bare(true);s.tell('Beat the man in your hat','He has your sword.')
   const e=other(s,...LAIR,-PI/2);s.still(e,-PI/2,true);for(const q of s.men)if(q!==e&&q.dead===undefined&&!q.aware)s.drop(q)
   await s.until(()=>s.near(e.pos.x,e.pos.z,7.5)||e.hp<e.max);s.rouse([e]);e.wait=.9
   // Three times he fights, and twice he runs.
   await s.until(()=>e.hp<=4||e.dead!==undefined);if(e.dead!==undefined){e.dead=undefined}
-  s.tell('Do not lose him','');sfx.play('swish',{at:e});ambush(s,2,e.pos.x,e.pos.z);await runs(s,e,[[X-41,Z-28],[X-33,Z-24],SECOND])
-  await s.until(()=>s.near(e.pos.x,e.pos.z,7));s.rouse([e]);e.wait=.7;s.tell('Take your sword back','')
-  await s.until(()=>e.hp<=2);s.tell('Do not lose him','He is going home.');ambush(s,2,e.pos.x,e.pos.z);await runs(s,e,[[X-16,Z-6],[X-10,Z+2],HOME])
+  s.tell('Run after him','Do not lose him.');sfx.play('swish',{at:e});ambush(s,2,e.pos.x,e.pos.z);await runs(s,e,[[X-41,Z-28],[X-33,Z-24],SECOND])
+  await s.until(()=>s.near(e.pos.x,e.pos.z,7));s.rouse([e]);e.wait=.7;s.tell('Beat the man in your hat','He has your sword.')
+  await s.until(()=>e.hp<=2);s.tell('Run after him','He is going home.');ambush(s,2,e.pos.x,e.pos.z);await runs(s,e,[[X-16,Z-6],[X-10,Z+2],HOME])
   await s.until(()=>s.near(HOME[0],HOME[1],6.5))
   // ---- there is nowhere left to run ----
   const yaw=PI,x=e.pos.x,z=e.pos.z;s.drop(e);const f=s.person({name:'the man in your hat',x,z,yaw,look:mine({ghost:false,unarmed:false})}),k=K();f.bound=true;f.draw(true);f.goal=yaw;f.update=function(dt,p,time,wind){this.yaw=this.goal=this.headYaw=yaw;this.tick(dt);this.animate(dt,wind,time)}
@@ -181,7 +181,7 @@ export const buried=land=>{
   await s.enter(HOME[0],HOME[1]-1.2,PI);P.hide(false);bare(false);P.draw(true);P.calmFor=0
   const ring=n=>{const l=[];for(let i=0;i<n;i++){let q=null;for(let t=0;t<12&&!q;t++){const a=i*2.1+t*.5+(n>3?0:1),r=8.5+(t%3),x=P.pos.x+Math.sin(a)*r,z=P.pos.z+Math.cos(a)*r;if(world.open(x,z)&&Math.abs(H(x,z)-P.pos.y)<1.2)q=[x,z]}if(!q)continue
     const e=s.foe('Duelist',...q,{name:'the other hat',greet:'',danger:.1,group:'hats'}),lk=mine({ghost:false,robe:'#a9b8a6',accent:'#3f7a5c',rim:'#cfe3d2',hat:'#8fa394',set:undefined,first:false});e.rank={...e.rank,look:lk,name:'The other hat'};e.redress(lk);e.yaw=e.goal=Math.atan2(P.pos.x-q[0],P.pos.z-q[1]);e.fx.gone.value=1;e.fadeIn=1.1;l.push(e)}return l}
-  s.tell('Six men in your hat','');sfx.play('knife',{volume:.5});const a=ring(3);await s.wait(1.1);s.rouse(a);await s.until(()=>s.alive(a).length<2);const b=ring(3);await s.wait(.8);s.rouse(b);await s.done([...a,...b]);await s.wait(1.2)
+  s.tell('Kill the six men in your hat','');sfx.play('knife',{volume:.5});const a=ring(3);await s.wait(1.1);s.rouse(a);await s.until(()=>s.alive(a).length<2);const b=ring(3);await s.wait(.8);s.rouse(b);await s.done([...a,...b]);await s.wait(1.2)
   // ---- the ones who buried you ----
   // They stand behind their graves, and somebody small has found him.
   s.tell('');s.hold(true);await s.fade(1);const [hx,hz]=HOME,y=H(hx,hz);P.draw(false);s.place(hx+.6,hz-2.7,.1);P.draw(false);for(const e of s.men)if(e.dead!==undefined)e.keep=.01

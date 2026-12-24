@@ -29,8 +29,8 @@ export const NIGHT={
 const GATES=[{id:'road',a:PI*.75,name:'on the road',sign:'大',cloth:'#c9bfa6',ink:'.05,.05,.06'},{id:'hill',a:PI*1.25,name:'at the hill',sign:'山',cloth:'#7a2a25',ink:'.86,.82,.7'},{id:'field',a:PI*1.75,name:'at the field',sign:'田',cloth:'#4d5b3a',ink:'.86,.82,.7'}]
 const [ROAD,HILL,FIELD]=GATES,THINGS=['stakes','fire','bows']
 const WHY={
- road:{stakes:'They do not see the stakes in the dark.',fire:'Light the straw when they are close.',bows:'They shoot when you give the word.'},
- hill:{stakes:'Only a few of them fit through at once.',fire:'Light the straw when the gate is full.',bows:'They shoot when you give the word.'},
+ road:{stakes:'They run into the stakes. Kill the riders.',fire:'Light the straw when they are close.',bows:'They shoot when you give the word.'},
+ hill:{stakes:'Only a few fit through at once. Kill them.',fire:'Light the straw when the gate is full.',bows:'They shoot when you give the word.'},
  field:{stakes:'The stakes hold it up for a while.',fire:'Light the straw when the tree is over it.',bows:'They shoot when you give the word.'}}
 const at=(a,r,side=0)=>{const s=Math.sin(a),c=Math.cos(a);return [X+s*r+c*side,Z+c*r-s*side]}
 // How far out somebody is on the line through a gate, and how far beside it.
@@ -218,14 +218,14 @@ export const lastnight=land=>{
  const inside=(s,l)=>{const c=place_(),[x,z]=c.hall.door;l.forEach((q,i)=>{strolls(q,[[x+rnd(-.5,.5)-.9,z+rnd(-.5,.5)-.9],[x+.5,z+.5]],{speed:i%3?2.6:1.9,run:i%3?.7:0,then:q=>{q.gone1=0;const off=s.tick(dt=>{q.gone1+=dt*2;q.fx.gone.value=Math.min(1,q.gone1);if(q.gone1>=1){off();s.gone(q)}})}})})}
  const choose=async s=>{
   await s.enter(...at(FIELD.a,10),PI*1.25);const H_=host(s);H_.speed=2.2;crew(s);const people=folk(s),bowmen=s.archers=archers(s),n=freed();music.set(null);state.flags.night={}
-  if(!s.near(X,Z,17)){s.tell('Go in through a gate',n>1?n+' towns came. Everybody you ever set free.':'Everybody you ever set free.');await s.until(()=>s.near(X,Z,15))}
-  s.say('night_1').catch(()=>{});await s.wait(2.4);s.tell('Look out','From the tower.')
+  if(!s.near(X,Z,17)){s.tell('Go into the village',n>1?n+' towns came. Everybody you ever set free.':'Everybody you ever set free.');await s.until(()=>s.near(X,Z,15))}
+  s.say('night_1').catch(()=>{});await s.wait(2.4);s.tell('Go to the tower','Look who is coming.')
   await s.used({x:X+2.8,z:Z-7.2,r:2.7,label:'Look out'});await scout(s)
   // ---- three things, three ways in ----
   const put={},piles={stakes:[-3.6,4.4],fire:[.7,6],bows:[X+5.8,Z+1.6]};let load=null,busy=false
   const heap={stakes:s.build(X-3.6,Z+4.4,.5,b=>{for(let i=0;i<11;i++)b.add(STAKE.clone().rotateX(PI/2).translate(0,0,-1.1),i%3?WOOD:'#5f4836',-.5+.2*(i%6),.1+.17*Math.floor(i/6),0,[0,.05*(i%3-1),0]),b.add(POINT.clone().rotateX(PI/2).translate(0,0,-1.1),PALE,-.5+.2*(i%6),.1+.17*Math.floor(i/6),0,[0,.05*(i%3-1),0])}),fire:s.build(X+.7,Z+6,-.3,b=>{for(let i=0;i<9;i++)b.box(-.6+.28*(i%4),.02+.17*Math.floor(i/4),.4,1,.16,.36,['#a98f52','#8f7741','#bba468'][i%3],[0,h_(i)*.6-.3,0]);jar(b,.75,0,-.2);jar(b,.2,0,-.35,.9);jar(b,-.35,0,-.25,.85)})}
   const held=carry(s),left=()=>THINGS.filter(t=>!Object.values(put).includes(t))
-  const say=()=>{const k=3-left().length;if(k<3)s.tell('Choose what goes where',load?({stakes:'Put the stakes into one of the ways in.',fire:'Put the oil and the straw into one of the ways in.',bows:'They follow you. Put them at one of the ways in.'})[load]:k+' of 3. Stakes, fire and bows.');else s.tell('Ring the bell','When you are ready.')}
+  const say=()=>{const k=3-left().length;if(k<3)s.tell(load?({stakes:'Put the stakes at a gate',fire:'Put the straw at a gate',bows:'Lead the archers to a gate'})[load]:'Defend the three gates',load?'You choose which one.':k+' of 3. Take the stakes, the straw or the archers.');else s.tell('Ring the bell','When you are ready.')}
   const take_=t=>{load=t;if(t==='bows')for(const [i,o] of bowmen.entries()){o.q.home.copy(P.pos);const u=[[-1.2,-1.6],[1.2,-1.6],[-.7,-2.6],[.8,-2.7]][i];o.q.follow_={get pos(){const a=P.yaw;return new V(P.pos.x+Math.cos(a)*u[0]+Math.sin(a)*u[1],0,P.pos.z-Math.sin(a)*u[0]+Math.cos(a)*u[1])}}}else{heap[t].group.visible=false;held(t)}say()}
   const back=t=>{if(t==='bows')bowmen.forEach((o,i)=>{o.q.follow_=null;o.q.home.set(X+5.6+1.1*(i%2),0,Z+2.2-1.2*(i>>1))});else heap[t].group.visible=true}
   const lay=()=>{const t=load;load=null;held(null);return t}
@@ -233,7 +233,7 @@ export const lastnight=land=>{
   for(const g of GATES){const [x,z]=at(g.a,R-3.2);s.use({x,z,r:3.6,label:()=>load?({stakes:'Put the stakes ',fire:'Lay the fire ',bows:'Put the archers '})[load]+g.name:'Take the '+(put[g.id]==='bows'?'archers':put[g.id])+' away again',when:()=>!busy&&(load||put[g.id]),act:async()=>{
     busy=true;try{const was=put[g.id];if(was){dressGate(s,g,null);delete put[g.id]}if(load){const t=lay();put[g.id]=t;dressGate(s,g,t);sfx.play(t==='fire'?'step_grass':'wood',{at:P,volume:.8});if(was)back(was)}else if(was)take_(was);state.flags.night={...put};save()}finally{busy=false}say()}})}
   say();await s.used({x:X-4.6,z:Z-8.4,r:2.8,label:'Ring the bell',when:()=>!load&&!left().length})
-  s.hold(true);P.yaw=P.goal=Math.atan2(-.0,-1);sfx.play('bell',{at:{pos:new V(X-4.6,H(X-4.6,Z-9.9)+2,Z-9.9)},volume:1.2,near:30,range:120});fight.shake=Math.max(fight.shake,.05);await s.wait(.9);s.hold(false);inside(s,people);H_.speed=9;s.tell('It begins','');await s.wait(3.2)}
+  s.hold(true);P.yaw=P.goal=Math.atan2(-.0,-1);sfx.play('bell',{at:{pos:new V(X-4.6,H(X-4.6,Z-9.9)+2,Z-9.9)},volume:1.2,near:30,range:120});fight.shake=Math.max(fight.shake,.05);await s.wait(.9);s.hold(false);inside(s,people);H_.speed=9;s.tell('Get ready','The horses come first.');await s.wait(3.2)}
  // What you carry, on your shoulder or before your chest.
  const carry=s=>{
   const g=s.build(X,Z,0,b=>{for(let i=0;i<4;i++){b.add(STAKE.clone().rotateX(PI/2),i%2?WOOD:'#5f4836',-.09+.18*(i%2),.1+.15*(i>>1),-1.15);b.add(POINT.clone().rotateX(PI/2),PALE,-.09+.18*(i%2),.1+.15*(i>>1),-1.15)}}),j=s.build(X,Z,0,b=>{jar(b,0,0,0,1.05);for(let i=0;i<5;i++)b.box(0,.02+.09*i,-.62,.95,.1,.3,['#a98f52','#8f7741','#bba468'][i%3],[0,.1*(i-2),0])}),A={stakes:mover(g),fire:mover(j)},B={stakes:g,fire:j};let on=null;for(const b of [g,j]){world.release(b.owner_);b.group.visible=false}
@@ -286,7 +286,7 @@ export const lastnight=land=>{
   kit.act(e,[{t:.16,held:1,legs:0,lean:-.12,hl:[.34,1.72,.18],hr:[-.34,1.76,.12],wl:1,wr:1},{t:.5,hl:[.42,1.5,.36],hr:[-.3,1.84,0],side:.2},{t:.9,hl:[.26,1.8,.1],hr:[-.44,1.44,.36],side:-.2},{t:3,lean:.4}],[],()=>{});e.patrol=function(dt){this.locomote(dt,{dir:new V(Math.sin(a),0,Math.cos(a)),speed:3.6,run:1,sneak:0},undefined,.2)};e.aware=false
   s.wait(T).then(()=>{if(e.dead===undefined){kit.act(e,[{t:.1,held:0,wl:0,wr:0}],[],()=>land.knees.cast.get(e)?.off());e.hp=.1;e.die(new V(-Math.sin(a),0,-Math.cos(a)),false)}}).catch(()=>{})}
  const crowd=async s=>{
-  await s.enter(...at(HILL.a,8.6),HILL.a);const H_=host(s);H_.speed=14;setGates(s);crew(s);doors(s);watch(s);guard(s,HILL);const G=s.gates.hill,g=HILL,men=[];s.tell('Hold the hill gate',WHY.hill[G.what]);await s.wait(1.6);music.set('battle');H_.take(HILL,26)
+  await s.enter(...at(HILL.a,8.6),HILL.a);const H_=host(s);H_.speed=14;setGates(s);crew(s);doors(s);watch(s);guard(s,HILL);const G=s.gates.hill,g=HILL,men=[];s.tell('Defend the hill gate',WHY.hill[G.what]);await s.wait(1.6);music.set('battle');H_.take(HILL,26)
   const n=NIGHT.crowd;for(let i=0;i<n;i++){const [x,z]=at(g.a,56+1.9*Math.floor(i/3)+rnd(-.5,.5),(i%3-1)*1.9+rnd(-.4,.4)),e=s.foe(i%5===2?'Spearman':i%5===4?'Duelist':'Recruit',x,z,{yaw:g.a+PI,group:'the hill',danger:0,hp:i%5===4?2.4:1.6});e.rank={...e.rank,skilled:false};if(i%2===0)torch(s,e);e.k_=i;e.in_=false;men.push(e)
    e.blind_=true;const sway=(i%3-1)*1.5+rnd(-.4,.4);e.patrol=function(dt){if(this.move)return this.tick(dt);const [d,side]=out(g,this.pos),stand=()=>this.locomote(dt,{dir:this.dir,speed:0,run:0,sneak:0},g.a+PI,.2)
     if(G.what==='fire'&&G.up()&&d>R+3.2&&d<R+7+.5*(i%3))return stand()
@@ -305,7 +305,7 @@ export const lastnight=land=>{
  const bearers=(s,T,only)=>SLOTS.map(([u,w],i)=>{
   const c=Math.cos(T.yaw),n=Math.sin(T.yaw),x=T.x+c*u+n*w,z=T.z-n*u+c*w,e=only?s.person({x,z,yaw:T.yaw,look:soldier(i%2?'Recruit':'Duelist'),work:'Idle_Loop'}):s.foe('Recruit',x,z,{yaw:T.yaw,group:'the tree',danger:0,hp:1.1,look:soldier(i%2?'Recruit':'Duelist')});if(only){puppet(e,T.yaw);e.always=e.unseen_=true;e.fx.gone.value=0}else e.rank={...e.rank,skilled:false};e.draw(false);if(only)T.put(T.x,T.y,T.z,T.yaw);const k=u>0?-1:1;land.knees.kit.act(e,[{t:.2,held:1,legs:only?1:0,lean:.1,wl:1,wr:1,hl:k<0?[-.28,1.04,.42]:[.52,1,.1],hr:k<0?[-.52,1,.1]:[.28,1.04,.42]}],[],()=>{});e.slot_=[u,w];return e})
  const ram=async s=>{
-  await s.enter(...at(FIELD.a,8.6),FIELD.a);const H_=host(s);H_.speed=14;setGates(s);crew(s);const D=doors(s);D.k=Math.max(D.k,.75);D.down=false;watch(s);guard(s,FIELD);const G=s.gates.field,g=FIELD;s.tell('Stop the tree','Six men carry it to the door of the hall.');await s.wait(1.4);music.set('battle');H_.take(FIELD,16)
+  await s.enter(...at(FIELD.a,8.6),FIELD.a);const H_=host(s);H_.speed=14;setGates(s);crew(s);const D=doors(s);D.k=Math.max(D.k,.75);D.down=false;watch(s);guard(s,FIELD);const G=s.gates.field,g=FIELD;s.tell('Kill the men with the tree',WHY.field[G.what]);await s.wait(1.4);music.set('battle');H_.take(FIELD,16)
   // The way it goes: through the gate, past the fire, and then straight at the door.
   let down_=false;const turn=[X-5.2,Z+4.6],end=[D.at.x+D.f.x*5.1,D.at.z+D.f.z*5.1],path=[at(g.a,58),at(g.a,R-3),turn,end],[x0,z0]=path[0],T=tree(s,x0,z0,g.a+PI),men=bearers(s,T),guards=[]
   for(let i=0;i<6;i++){const [x,z]=at(g.a,52-2.6*Math.floor(i/2),(i%2?1:-1)*(2.6+.4*i)),e=s.foe(i===5?'Heavy':i%3===1?'Spearman':'Recruit',x,z,{yaw:g.a+PI,group:'the field',danger:0,hp:i===5?4:2});e.rank={...e.rank,skilled:i===5};guards.push(e);if(i<4){if(i%2)torch(s,e);walkIn(s,e,g,G);continue}
@@ -313,14 +313,14 @@ export const lastnight=land=>{
    const go=s.tick(()=>{if(e.dead!==undefined||e.gone_){go();return}if(e.aware&&!e.in_){e.in_=true;go();wild(s,e)}})}
   let i=1,stage='walk',hold=0,beat=1.2,swing_=0;const carriers=()=>men.filter(e=>e.dead===undefined&&!e.gone_&&!e.aware&&!e.burns_)
   for(const e of men){e.blind_=true;e.patrol=function(dt){if(this.move)return this.tick(dt);this.locomote(dt,{dir:new V(Math.sin(T.yaw),0,Math.cos(T.yaw)),speed:stage==='walk'?NIGHT.ram:0,run:0,sneak:0},T.yaw,.25)}}
-  const fallen=()=>{down_=true;for(const e of carriers()){e.in_=true;wild(s,e)}let k=0;const y0=T.y;s.until(dt=>{k=Math.min(1,k+dt/.32);T.y=y0-(y0-H(T.x,T.z)-.32)*k*k;T.put(T.x,T.y,T.z,T.yaw);return k>=1}).then(()=>{sfx.play('thump',{at:{pos:new V(T.x,0,T.z)},volume:1.4,rate:.4,near:20,range:90});fight.shake=Math.max(fight.shake,.2);for(let j=0;j<5;j++)fx.burst(new V(T.x+Math.sin(T.yaw)*(j-2)*1.2,T.y,T.z+Math.cos(T.yaw)*(j-2)*1.2),{count:9,color:'#7c715c',speed:2,up:.7,fall:2})}).catch(()=>{});s.tell('Kill the rest','')}
+  const fallen=()=>{down_=true;for(const e of carriers()){e.in_=true;wild(s,e)}let k=0;const y0=T.y;s.until(dt=>{k=Math.min(1,k+dt/.32);T.y=y0-(y0-H(T.x,T.z)-.32)*k*k;T.put(T.x,T.y,T.z,T.yaw);return k>=1}).then(()=>{sfx.play('thump',{at:{pos:new V(T.x,0,T.z)},volume:1.4,rate:.4,near:20,range:90});fight.shake=Math.max(fight.shake,.2);for(let j=0;j<5;j++)fx.burst(new V(T.x+Math.sin(T.yaw)*(j-2)*1.2,T.y,T.z+Math.cos(T.yaw)*(j-2)*1.2),{count:9,color:'#7c715c',speed:2,up:.7,fall:2})}).catch(()=>{});s.tell('Kill the rest of them','')}
   const off=s.tick(dt=>{
    if(down_)return;const alive=carriers();for(const e of men)if(e.aware&&!e.in_&&e.dead===undefined){e.in_=true;wild(s,e)}
    const [d,side]=out(g,{x:T.x,z:T.z});if(G.what==='fire'&&G.hot(d,side))for(const e of [...alive])if(Math.random()<dt*2.4)burns(s,e)
    if(alive.length<3){fallen();return}
    if(stage==='walk'){
     if(G.what==='stakes'&&!G.broken&&d<R+6.6){hold+=dt;if(hold<11){if(Math.random()<dt*2.2){const e=pick(alive.slice(0,2));sfx.play('wood',{at:e,volume:.8,rate:.7});fx.burst(spot(g,R+2.6,rnd(-2,1),.7),{count:6,color:PALE,speed:2.6,up:1,fall:6})}return pin(dt,true)}G.split()}
-    const [x,z]=path[i],a=x-T.x,b=z-T.z,l=Math.hypot(a,b),want=Math.atan2(a,b),e=Math.atan2(Math.sin(want-T.yaw),Math.cos(want-T.yaw));T.yaw+=clamp(e,-dt*.75,dt*.75);const v=NIGHT.ram*(alive.length/6*.5+.5)*(Math.abs(e)>.5?.35:1)*dt;T.x+=a/l*v;T.z+=b/l*v;if(l<.5&&++i>=path.length){stage='door';T.yaw=Math.atan2(-D.f.x,-D.f.z);s.tell('Get the tree away from the door','');D.show()}}
+    const [x,z]=path[i],a=x-T.x,b=z-T.z,l=Math.hypot(a,b),want=Math.atan2(a,b),e=Math.atan2(Math.sin(want-T.yaw),Math.cos(want-T.yaw));T.yaw+=clamp(e,-dt*.75,dt*.75);const v=NIGHT.ram*(alive.length/6*.5+.5)*(Math.abs(e)>.5?.35:1)*dt;T.x+=a/l*v;T.z+=b/l*v;if(l<.5&&++i>=path.length){stage='door';T.yaw=Math.atan2(-D.f.x,-D.f.z);s.tell('Kill the men with the tree','They are breaking the door.');D.show()}}
    else if((beat-=dt)<=0){beat=NIGHT.blow[0];swing_=1e-3}
    if(swing_){swing_+=dt/1.15;if(swing_>=1)swing_=0}
    pin(dt)})
@@ -335,13 +335,13 @@ export const lastnight=land=>{
  // ================= 5 · the door =================
  const last=async s=>{
   await s.enter(X+3,Z+3,PI*1.25);const H_=host(s);H_.speed=14;setGates(s);crew(s);const D=doors(s);D.k=Math.max(D.k,.8);D.down=false;watch(s);for(const [i,e] of crew(s).entries())post(s,e,X+4.4+1.6*Math.sin(i*2.2)-1.1*(i%3),Z+4.4+1.6*Math.cos(i*2.2)-1.1*((i+1)%3),PI*1.25,1)
-  for(const g of GATES)s.gates[g.id].split?.();s.tell('Hold the door','They come from everywhere now.');D.show();await s.wait(2);music.set('battle');const men=[];let axes=0
+  for(const g of GATES)s.gates[g.id].split?.();s.tell('Defend the door of the hall','They come from everywhere now.');D.show();await s.wait(2);music.set('battle');const men=[];let axes=0
   // The first ones of a wave (door) go straight for the door. Most of the others come for you.
   const wave=(g,l,door=1)=>l.forEach((k,i)=>{const [x,z]=at(g.a,33+1.8*i,(i-1)*1.6),e=s.foe(k,x,z,{yaw:g.a+PI,group:'the last',danger:0});e.rank={...e.rank,skilled:k==='Duelist'&&i===1};men.push(e);if(i%2===0)torch(s,e);H_.take(g,3);i<door?enters(s,e,g,axes++):walkIn(s,e,g,{share:.28})}),few=n=>s.until(()=>s.alive(men).length<n)
   // Through the gate first, then to the door.
   const enters=(s,e,g,n)=>{e.blind_=true;s.sends(e,...at(g.a,R-3,rnd(-1.5,1.5)),{speed:3.5,run:1,near:1});s.until(()=>e.there||e.aware||e.dead!==undefined).then(()=>{if(e.dead!==undefined)return;if(e.aware)wild(s,e);else breaker(s,e,n)}).catch(()=>{})}
   wave(ROAD,['Recruit','Duelist','Recruit','Spearman'],2);await s.wait(5);wave(FIELD,['Recruit','Recruit','Duelist','Recruit']);await few(5);wave(HILL,['Recruit','Heavy','Duelist','Recruit','Spearman']);await s.wait(5);await few(5)
-  wave(FIELD,['Recruit','Duelist','Recruit']);wave(ROAD,['Recruit','Duelist','Spearman']);await s.wait(5);await few(4);s.tell('Hold the door','The last of them.');for(const g of GATES)wave(g,['Recruit','Duelist','Recruit'])
+  wave(FIELD,['Recruit','Duelist','Recruit']);wave(ROAD,['Recruit','Duelist','Spearman']);await s.wait(5);await few(4);s.tell('Defend the door of the hall','These are the last of them.');for(const g of GATES)wave(g,['Recruit','Duelist','Recruit'])
   await s.done(men);music.set(null);s.bar(null);D.seen=false;await quiet(s)}
 
  // ================= 6 · him, and the morning =================

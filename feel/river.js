@@ -255,13 +255,13 @@ export const river=land=>{
   else{k.act(q,[{t:1,held:1,legs:0,...(held?pose:{wl:0,wr:0,bow:.3,down:0,lean:.05})},{t:99}]);b.step_=(dt,d)=>{b.sp=1.05;b.u-=1.05*dt;b.v+=clamp(R.v+by*1.5-b.v,-1,1)*dt*1.1;b.yaw=-PI/2}}}
  const stretch=j=>async s=>{
   const u0=U0+LEG*j;await s.enter(u0,0,PI/2,'river');const R=water(s,j)
-  s.tell('Walk between them',j===0?'They cannot be cut. Not again.':'');land.trial_.more=[{text:'The dead',n:R.all(),of:R.N}]
+  s.tell('Walk between the dead',j===0?'They cannot be cut. Not again.':'');land.trial_.more=[{text:'The dead',n:R.all(),of:R.N}]
   if(j===0&&!s.again){await s.wait(.3);s.fade(0).catch(()=>{})}
   await meet(s,R,j);await s.until(()=>R.u>u0+LEG-.6)}
 
  // ================= 1 · into the water =================
  const walk=async s=>{
-  await s.enter(X+5,Z+12,PI);s.tell('Walk into the water','The gate stands in it.')
+  await s.enter(X+5,Z+12,PI);s.tell('Walk into the water','Go to the gate.')
   await s.until(()=>Math.hypot((P.pos.x-POOL.x)/1.2,P.pos.z-POOL.z+.4)<1.9);s.tell('','');sfx.play('bell',{at:P,volume:.7,rate:.8});music.set('silent');await s.fade(1);await s.stage('river',U0,0,PI/2)}
 
  // ================= 9 · somebody small =================

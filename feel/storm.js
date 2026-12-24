@@ -26,7 +26,7 @@ export const STORM={
  gust:5,           // seconds the wind takes his track away
  run:2.5,          // faster than this the ice does not hold
  hands:[[244,1.25],[263,1.1],[281,.95]]} // where one of them reaches through the ice, and how long you have
-const ICE=['#4a6070','#3f5463','#566c7b','#46596a']
+const ICY=['Cross the ice','Crouch. It breaks when you run.'],ICE=['#4a6070','#3f5463','#566c7b','#46596a']
 // Men who stood too long, and what is left of travellers. Snow lies on every hat.
 const frozen=(i,o={})=>({robe:ICE[i%4],body:'#273642',accent:'#c4dbe6',hat:i%3?'#dfeaf0':'#8ba1ad',rim:'#f2f9fc',steel:'#e4f6ff',trail:'#d8eef8',lite:true,weapon:i%4===1?'spear':'katana',...o})
 const folk=(i,o={})=>({...dress(['man','old','woman','man'][i%4],i),robe:ICE[(i+1)%4],body:'#2c3b47',accent:'#9fb7c3',hair:'#dfe9ee',...o})
@@ -140,7 +140,7 @@ export const storm=land=>{
   statue(s,21,-1.9,way(21)+1.1,POSES.sit,folk(0));{const p=spot(s,19.4,-3.4);s.build(p.x,p.z,way(19)+.5,b=>{b.cart();b.add(new THREE.SphereGeometry(1,10,5,0,6.283,0,PI/2).scale(1,.4,1.3),'#e3ecf0',0,.55,0,[0,0,0],.25)})}
   const l=lamp(s,66,1.7),man=statue(s,66.3,3.05,way(66)+PI*.62,(q,k)=>k.act(q,[{t:.01,hard:true,held:1,...POSES.sit,sh:.8,br:1.4}]),folk(4,{hair:'#3b444a',robe:'#5a6a74'}))
   s.wait(1.5).then(()=>s.until(()=>q.m>27)).then(async()=>{gust(s);await s.wait(.7);await call(s,spot(s,34,-10),'storm_1');await s.wait(1.6);if(q.m<50)await call(s,spot(s,34,-10),'storm_1')}).catch(()=>{})
-  let told=false;s.tick(()=>{if(q.cold>.55&&!told){told=true;s.tell('Follow the small footprints','You are freezing. Find a lamp.')}})
+  let told=false;s.tick(()=>{if(q.cold>.55&&!told){told=true;s.tell('Find a lamp','You are freezing. Follow the small footprints.')}})
   await s.until(()=>s.near(l.p.x,l.p.z,5.4));s.tell('Light the lamp','');await kindle(s,l,.62);s.tell('','')
   if(man.q){const m=man.q;m.update=function(dt,p,t,w){this.yaw=this.goal=this.headYaw=this.turn_;this.tick(dt);this.animate(dt,w,t)};K().act(m,[{t:.8,bow:.1,look:.3,held:1}]);await s.wait(.6);await s.say('storm_6');K().act(m,[{t:1.6,bow:.95,look:0,sh:0,br:0,lean:.62}]);await s.wait(1.4)}else await s.wait(1.5)}
 
@@ -162,12 +162,12 @@ export const storm=land=>{
   // The lamp they all came to for its warmth.
   const l=lamp(s,205,1.6),ring=[];for(let i=0;i<13;i++){const a=i/13*6.283+.25*Math.sin(i*5),r=2.9+1.5*(i%3)+.4*Math.sin(i*3.1),x=Math.sin(a)*r,z=Math.cos(a)*r,c=way(205),m=205+z,off=1.6+x;if(Math.abs(off)<1&&z<0)continue;ring.push(statue(s,m,off,Math.atan2(-(-Math.cos(c)*x+Math.sin(c)*z),-(Math.sin(c)*x+Math.cos(c)*z)),[POSES.beg,POSES.reach,POSES.hug,POSES.kneel][i%4],frozen(i,i%4===0||i%4===3?{weapon:'none',unarmed:true}:{})))}
   // Three of the column were not dead. They let you go by first.
-  await s.until(()=>q.m>112);{const l=[men[8],men[6],men[4]].map((h,i)=>wake(s,h,['Recruit','Spearman','Duelist'][i],.8+.7*i)).filter(Boolean);if(l.length){s.tell('Behind you','');q.near=-2.5;await s.done(l);q.near=0;s.tell('Follow the small footprints','')}}
-  let told=false;s.tick(()=>{if(q.cold>.62&&!told){told=true;s.tell('Follow the small footprints','You are freezing. Find a lamp.')}})
+  await s.until(()=>q.m>112);{const l=[men[8],men[6],men[4]].map((h,i)=>wake(s,h,['Recruit','Spearman','Duelist'][i],.8+.7*i)).filter(Boolean);if(l.length){s.tell('Kill the frozen men','They are behind you.');q.near=-2.5;await s.done(l);q.near=0;s.tell('Follow the small footprints','')}}
+  let told=false;s.tick(()=>{if(q.cold>.62&&!told){told=true;s.tell('Find a lamp','You are freezing. Follow the small footprints.')}})
   await s.until(()=>s.near(l.p.x,l.p.z,5.4));s.tell('Light the lamp','');await kindle(s,l,.36);s.tell('','');await s.wait(2.6)
   // They want the fire.
   sfx.play('crack',{at:P,volume:.5,rate:.8});await s.wait(.7);q.thick=.8;q.hush=.3;const up=ring.filter(h=>h.q&&h.q.pos.distanceTo(P.pos)>1.6).sort((a,b)=>a.q.pos.distanceTo(P.pos)-b.q.pos.distanceTo(P.pos)),kinds=['Recruit','Duelist','Spearman','Recruit','Duelist','Recruit'];let i=0
-  s.tell('They want the fire','');const a=[0,1,2].map(()=>wake(s,up[i],kinds[i++],.7)).filter(Boolean);await s.until(()=>s.alive(a).length<2);const b=[0,1,2].map(()=>wake(s,up[i],kinds[i++],.8)).filter(Boolean);await s.done([...a,...b]);await s.wait(1.1);q.thick=1;q.hush=0}
+  s.tell('Kill the frozen men','They want the fire.');const a=[0,1,2].map(()=>wake(s,up[i],kinds[i++],.7)).filter(Boolean);await s.until(()=>s.alive(a).length<2);const b=[0,1,2].map(()=>wake(s,up[i],kinds[i++],.8)).filter(Boolean);await s.done([...a,...b]);await s.wait(1.1);q.thick=1;q.hush=0}
 
  // ================= 3 · the lake =================
  const sheet=s=>{
@@ -192,7 +192,7 @@ export const storm=land=>{
   const on=()=>lake(P.pos.x-S.x,P.pos.z-S.z)<LAKE.r-1.4
   // It holds a man who goes slowly.
   s.tick(dt=>{
-   if(!told&&lake(P.pos.x-S.x,P.pos.z-S.z)<LAKE.r+3.4){told=true;q.hush=.75;s.tell('Cross the ice','Crouch. It breaks when you run.')}
+   if(!told&&lake(P.pos.x-S.x,P.pos.z-S.z)<LAKE.r+3.4){told=true;q.hush=.75;s.tell(...ICY)}
    if(!on()||held){if(!held)stress=Math.max(0,stress-dt);mark=Math.min(mark,stress);return}
    const v=P.speed;stress=Math.max(0,stress+dt*(v>STORM.run?.34+.16*(v-STORM.run):v>.3?-.1:-.22));const step=[.22,.48,.74][Math.round(mark*10)]??9
    if(stress>=step){mark+=.1;crack(s,P.pos,.8+mark*5,.25,6+mark*20|0);sfx.play('crack',{at:P,volume:.5+mark*1.4,rate:.8-mark});fight.shake=Math.max(fight.shake,.1+mark*.4)}
@@ -203,7 +203,7 @@ export const storm=land=>{
    const tx=P.pos.x-(l[0]*Math.cos(y)+l[1]*Math.sin(y))+Math.sin(y)*.12,tz=P.pos.z-(-l[0]*Math.sin(y)+l[1]*Math.cos(y))+Math.cos(y)*.12;let t=0;const x0=b.pos.x,z0=b.pos.z;s.shot({pitch:17,yaw:lens(),distance:5.4,at:P.pos.clone(),ahead:0,fog:[6,16],ease:.35,play:true})
    await s.until(dt=>{t+=dt/.4;const e=smooth(t);b.pos.x=x0+(tx-x0)*e;b.pos.z=z0+(tz-z0)*e;return t>=1});crack(s,P.pos,1.5,.16,9);sfx.play('crack',{at:P,volume:1,rate:.7});sfx.play('wade',{at:P,volume:.6,rate:.8});fight.shake=.35;fx.burst(P.pos.clone().setY(LAKE.y+.1),{count:40,color:'#dcecf3',speed:3.4,up:2,fall:8,life:.6,size:.1})
    k.act(b,[{t:.14,hr:[-.12,.8,-.42],hl:[.2,.46,-.5],wl:1,wr:1}]);k.act(P,[{t:.18,held:.8,lean:.55,bow:.5,fl:[.16,.09,.24],fr:[-.16,.09,-.2]}]);await s.wait(.16)
-   const r=await s.ring({key:'attack',at:()=>new V(P.pos.x,LAKE.y+.5,P.pos.z),seconds:T,good:.28,after:.12});land.knees.cast.get(P)?.off()
+   s.tell('Cut the hand off','Press when the ring closes.');const r=await s.ring({key:'attack',at:()=>new V(P.pos.x,LAKE.y+.5,P.pos.z),seconds:T,good:.28,after:.12});s.tell(...ICY);land.knees.cast.get(P)?.off()
    if(r==='hit'){P.draw(true);P.play(chop);await s.wait(.32);sfx.play('cut',{at:P,volume:.8});fx.burst(P.pos.clone().setY(LAKE.y+.3),{count:26,color:'#8fb2c2',speed:3.4,up:1.2,fall:7,life:.5,size:.09});stress=Math.min(.7,stress+.1)}
    else{s.hurt(b.pos,.8);stress=Math.min(.9,stress+.3);await s.wait(.3)}
    k.act(b,[{t:.35,...o.low}]);await s.wait(.35);o.up=0;o.flee=3;P.draw(false);s.shot(null);s.hold(false);held=false}
@@ -213,9 +213,9 @@ export const storm=land=>{
    const hole=s.add(new THREE.Mesh(new THREE.CircleGeometry(.95,11),new THREE.MeshBasicMaterial({color:'#020507'})));{const a=hole.geometry.attributes.position;for(let i=1;i<a.count;i++){const f=rnd(.78,1.2);a.setXYZ(i,a.getX(i)*f,a.getY(i)*f,0)}}hole.rotation.x=-PI/2;hole.position.set(p.x,y+.05,p.z);hole.renderOrder=2
    P.settle=()=>{for(const c of P.cloths)c.floor=y-1.5};const undo=s.off(()=>{delete P.settle});s.shot({pitch:20,yaw:lens(),distance:5.6,at:new V(p.x,y-.35,p.z),ahead:0,fog:[6,17],ease:.3,play:true});k.act(P,[{t:.16,held:1,hl:[.5,1.55,.1],hr:[-.5,1.55,.1],wl:1,wr:1},{t:.5,hl:[.42,1.16,.46],hr:[-.42,1.16,.46],lean:.3,sh:1,br:3}])
    let t=0,low=1.02;await s.until(dt=>{t+=dt/.3;P.pos.y=y-low*smooth(t);return t>=1});sfx.play('wade',{at:P,volume:1,rate:.7});fx.burst(p.clone().setY(y+.1),{count:70,color:'#b9d3de',speed:4.2,up:2.6,fall:8,life:.8,size:.12});s.snow.cold=Math.min(1,s.snow.cold+.35)
-   const bob=s.tick(()=>{P.pos.y=y-low+.03*Math.sin(s.t*6)});await s.wait(.5)
+   const bob=s.tick(()=>{P.pos.y=y-low+.03*Math.sin(s.t*6)});s.tell('Climb out','Press when the ring closes.');await s.wait(.5)
    for(let n=0;n<2;){const r=await s.ring({key:'interact',at:()=>new V(p.x,y+.75,p.z),seconds:1.25-.15*n,good:.3,after:.12});if(r==='hit'){n++;low-=.3;sfx.play('wade',{at:P,volume:.6});k.act(P,[{t:.12,lean:.55,hl:[.34,1.06,.5],hr:[-.34,1.06,.5]},{t:.4,lean:.36}])}else{sfx.play('wade',{at:P,volume:.8,rate:.6});s.hurt(p.clone().add(new V(0,0,1)),.8)}await s.wait(.3)}
-   bob();t=0;const f=new V(Math.sin(yaw),0,Math.cos(yaw));k.act(P,[{t:.5,...kneeling,down:.96,lean:.8,hl:[.26,.12,.6],hr:[-.26,.12,.6],bow:.5}]);await s.until(dt=>{t+=dt/.7;const e=smooth(t);P.pos.set(p.x+f.x*1.35*e,y-low*(1-e),p.z+f.z*1.35*e);return t>=1});undo();sfx.play('step_snow',{at:P,volume:.6})
+   bob();s.tell(...ICY);t=0;const f=new V(Math.sin(yaw),0,Math.cos(yaw));k.act(P,[{t:.5,...kneeling,down:.96,lean:.8,hl:[.26,.12,.6],hr:[-.26,.12,.6],bow:.5}]);await s.until(dt=>{t+=dt/.7;const e=smooth(t);P.pos.set(p.x+f.x*1.35*e,y-low*(1-e),p.z+f.z*1.35*e);return t>=1});undo();sfx.play('step_snow',{at:P,volume:.6})
    await s.wait(.7);k.act(P,[{t:.5,held:0,lean:.2}],[],()=>land.knees.cast.get(P)?.off());await s.wait(.5);P.sure=null;s.shot(null);s.hold(false)}
   for(const [m,T] of STORM.hands){await s.until(()=>q.m>=m&&!held&&on()&&!s.locked);await grab(T)}
   await s.until(()=>q.m>292);q.hush=0;s.tell('Follow the small footprints','');await s.until(()=>s.near(shore.p.x,shore.p.z,5.4));s.tell('Light the lamp','');await kindle(s,shore,.6);await s.wait(1.6);q.thick=1;q.hush=0}
@@ -235,7 +235,7 @@ export const storm=land=>{
    s.hold(true);P.draw(false);P.yaw=P.goal=Math.atan2(p.x-P.pos.x,p.z-P.pos.z);const k=K(),mid=P.pos.clone().lerp(p,.6);k.act(P,[{t:.9,held:1,hr:[-.12,1.3,.6],wr:1,lean:.14}]);const round=men.filter(h=>h.q).map(h=>h.q.pos);s.shot({pitch:5,yaw:freeSide(mid,P.yaw+PI,5.2,round,.75)*180/PI,distance:5.2,at:mid.setY(mid.y+.35),ahead:0,fog:[7,15],ease:.6});await s.wait(1.5)
    // She turns round.
    let t=0;const a=face,b=Math.atan2(P.pos.x-p.x,P.pos.z-p.z),d=Math.atan2(Math.sin(b-a),Math.cos(b-a));const turn=s.until(dt=>{t+=dt/1.7;she.turn_=a+d*smooth(t);return t>=1});sfx.play('crack',{at:{pos:p},volume:.35,rate:.5});await turn;s.shot({pitch:2,yaw:freeSide(p,b,2.3,[...round,P.pos],.5)*180/PI,distance:2.3,at:p.clone().setY(p.y+.62),ahead:0,fog:[7,15],cut:true});await s.wait(.5);await s.say('storm_5');await s.wait(.35);went();q.cold=Math.max(q.cold,.7);q.hush=0
-   land.knees.cast.get(P)?.off();await s.wait(.5);s.shot(null);s.hold(false);q.near=-1.5;const l=men.map((h,i)=>wake(s,h,['Duelist','Recruit','Spearman','Recruit','Duelist'][i],.5+.3*i)).filter(Boolean);s.tell('They touched her too','');await s.done(l);q.near=0;s.tell('Follow the small footprints','');await s.wait(.8)}
+   land.knees.cast.get(P)?.off();await s.wait(.5);s.shot(null);s.hold(false);q.near=-1.5;const l=men.map((h,i)=>wake(s,h,['Duelist','Recruit','Spearman','Recruit','Duelist'][i],.5+.3*i)).filter(Boolean);s.tell('Kill the frozen men','They touched her too.');await s.done(l);q.near=0;s.tell('Follow the small footprints','');await s.wait(.8)}
   else{call(s,p,'storm_5');await s.wait(1.2);s.until(()=>q.m>357).then(went).catch(()=>{});q.hush=0}
   // ---- the end of it ----
   await s.until(()=>q.m>368);let boy=null;q.todo.push({m:0,f:()=>{const g=spot(s,401,0);boy=s.person({x:g.x,z:g.z,yaw:way(400),look:son(),work:'Idle_Loop'});boy.unseen_=boy.always=true;puppet(boy,way(400));boy.fx.gone.value=.05}})
@@ -244,6 +244,6 @@ export const storm=land=>{
   // As always when you come near.
   let g=.05;await s.until(dt=>{g+=dt/1.5;boy.fx.gone.value=g;return g>=1.05});s.gone(boy);await s.wait(1.9);await s.fade(1);s.after();s.ashore(X-7.6,Z+4.4,-PI/2);await s.wait(.3);land.hud.fade(0)}
 
- return {id:'storm',sin:'Lust',name:'The White Road',title:'The white storm',at:[X,Z],r:13,reach:16,leash:50,back:[X+6.4,Z-9.6],clear:[[X,Z,9]],text:'Follow the white road',why:'Whoever walks it at night does not come down again.',first:'Cross the white road first.',place,
+ return {id:'storm',sin:'Lust',name:'The White Road',title:'The white storm',at:[X,Z],r:13,reach:16,leash:50,back:[X+6.4,Z-9.6],clear:[[X,Z,9]],text:'Go to the white road',why:'Whoever walks it at night does not come down again.',first:'Cross the white road first.',place,
   note:'It called in her voice. I followed the small feet and not the voice. Everybody who did otherwise is still standing there.',parts:[walk,line,ice,her]}
 }
