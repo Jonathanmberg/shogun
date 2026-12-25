@@ -95,9 +95,9 @@ The main story takes about five hours if you go straight for it, and a lot longe
 
 Get the file for your computer from the [latest release](../../releases/latest).
 
-- **Mac (Apple Silicon):** `Shogun-0.23.0-mac-arm64.dmg`. Open it and drag Shogun into Applications.
-- **Mac (Intel):** `Shogun-0.23.0-mac-x64.dmg`. Open it and drag Shogun into Applications.
-- **Windows:** `Shogun-Setup-0.23.0.exe`. Run it to install.
+- **Mac (Apple Silicon):** `Shogun-0.23.1-mac-arm64.dmg`. Open it and drag Shogun into Applications.
+- **Mac (Intel):** `Shogun-0.23.1-mac-x64.dmg`. Open it and drag Shogun into Applications.
+- **Windows:** `Shogun-Setup-0.23.1.exe`. Run it to install.
 
 The first time you open it, your computer may warn you about it.
 

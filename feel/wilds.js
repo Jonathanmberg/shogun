@@ -224,6 +224,9 @@ export function territories(land){
   // The ones who would not kneel: two or three villagers with tools and old swords, fighting his men by their dead.
   if(HELD.includes(name)&&land.skirmish){const R=c.layout_,A=R?.anchors,w=A?.fire||A?.well||[c.X+4,c.Z+4],ent=A?.entries?.[0]||[c.X+12,c.Z],x=(w[0]*2+ent[0])/3,z=(w[1]*2+ent[1])/3,a=Math.atan2(ent[0]-w[0],ent[1]-w[1])
    try{land.skirmish(c,{x,z,a,allies:2+(rand(c.X,c.Z,77)<.5?1:0),foes:2+(rand(c.X,c.Z,78)<.5?1:0),gid:'raid fight '+name})}catch(e){console.error('raid fight',e)}}
+  // While a village is not free, the man who holds it is there. (Karasawa, 2026-12-25: its officer is an ordinary soldier. He ran from an
+  // execution, his men counted as beaten, and nobody was left to kill. He came back never, and the story stood still.)
+  delete f()['clear:hold '+name]
   const g=c.group('hold '+name,list,{again:1e9}),o=g?.members[0];if(!o)return null
   const kneel=c.people.filter(p=>p.held||/^an? /.test(p.name));for(const p of kneel){p.was=[p.work,p.route];p.route=null;p.bound=true;p.set('Fixing_Kneeling')}
   // One of his men stands over a kneeling villager, sword raised overhead, until you come close.
@@ -240,7 +243,7 @@ export function territories(land){
     ex.pos.set(vq.pos.x+d.x*1.15,ex.pos.y,vq.pos.z+d.z*1.15);vq.face0=Math.atan2(d.x,d.z);vq.goal=vq.face0
     const was=ex.patrol,face=Math.atan2(-d.x,-d.z);ex.draw?.(true)
     ex.patrol=function(dt,...rest){if(this.aware||this.pos.distanceTo(P.pos)<9){this.raised=0;this.patrol=was;return was?.call(this,dt,...rest)}this.raised=1;this.locomote(dt,{dir:this.dir,speed:0,run:0,sneak:0},face,.2)}}}
-  o.name='the officer';const was=o.onFall
+  o.name='the officer';o.holds=true;const was=o.onFall
   // The officer does not stagger under every cut, so he keeps fighting back: armored, and never weaker than a captain.
   // Karasawa is the first one: the story's opening fight, kept easy (no armor, his usual strength).
   if(name!=='Karasawa'){o.rank={...o.rank,armored:true};o.hp=o.max=Math.max(o.max,6)}
@@ -255,7 +258,12 @@ export function territories(land){
    land.timers.push({f:()=>{const n=performance.now();waited+=Math.min(100,n-last);last=n;return gone()||waited>30000},r:()=>{befriend(name,2);land.hud.freed(name.replace(/ (Village|Harbor)$/,''));land.point('');f()['again:'+name]=true;{const s=scenes.find(s=>s.land===landAt(c.X,c.Z).id);if(s&&!state.found.includes(s.name)){state.found.push(s.name);hud_(s.name+' is on your map now.')}}
     for(const p of kneel){p.bound=false;p.stop(.3);[p.work,p.route]=p.was}save()}})
   }
-  c.tick(()=>{for(const e of g.members)if(e.ran&&e.dead===undefined&&e.pos.distanceTo(P.pos)>24&&fight.enemies.includes(e)){e.remove();fight.enemies.splice(fight.enemies.indexOf(e),1)}})
+  // Should anything but your sword ever take him away, the village is free all the same: without him nobody could get past it.
+  let lost=0
+  c.tick(dt=>{
+   if(f()[key]||P.dead||land.staged||land.quiet||land.apart||o.dead===undefined&&(fight.enemies.includes(o)||fight.allies.includes(o))){lost=0;return}
+   if((lost+=dt)>5){lost=0;o.onFall?.()}})
+  c.tick(()=>{for(const e of g.members)if(e!==o&&e.ran&&e.dead===undefined&&e.pos.distanceTo(P.pos)>24&&fight.enemies.includes(e)){e.remove();fight.enemies.splice(fight.enemies.indexOf(e),1)}})
   return g
  }
  land.townsfolk=(id,name)=>async(t,q)=>{const a=f()['free:'+name]?free[id]:held;let s=pick(a);for(let i=0;i<6&&s===q.said;i++)s=pick(a);q.said=s;return t.say(q.name,s)}

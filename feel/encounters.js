@@ -340,7 +340,7 @@ export function encounters(land){
   return {allies:A,foes:F,wake(){if(calm_){calm_=false;engage()}}}
  }
  // A friend's blow: lighter than a soldier's, so the fight lasts long enough for you to join it.
- function allyStrike(e,b){const t=e.foe;if(!t||t.dead!==undefined||flat(e.pos,t.pos)>b.reach*e.span+.5)return;const r=t.struck(.8,e.pos,{pierce:true});fx.burst(fight.chest(t),{count:12,color:'#ff6a50',speed:4});if(r!=='killed'&&!t.foe&&Math.random()<.5)t.foe=e}
+ function allyStrike(e,b){const t=e.foe;if(!t||t.dead!==undefined||flat(e.pos,t.pos)>b.reach*e.span+.5)return;const d=fight.spare(t,.8);if(d<=0)return fight.parried(t);const r=t.struck(d,e.pos,{pierce:true});fx.burst(fight.chest(t),{count:12,color:'#ff6a50',speed:4});if(r!=='killed'&&!t.foe&&Math.random()<.5)t.foe=e}
  land.skirmish=(c,o)=>skirmish(c,o);land.encounters.skirmish=skirmish;land.encounters.camp=camp
 
  // ================= ghostly strangers =================

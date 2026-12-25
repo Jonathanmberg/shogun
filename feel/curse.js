@@ -112,7 +112,7 @@ export function curse(land){
   const e=make(s[0],s[1],true);e.home=new V((s[0]+P.pos.x)/2,P.pos.y,(s[1]+P.pos.z)/2);e.word=()=>{};e.yaw=e.headYaw=e.goal=Math.atan2(P.pos.x-s[0],P.pos.z-s[1]);e.fx.gone.value=1;e.fadeIn=1.02
   const stands=e.patrol;e.patrol=function(dt){this.fadeIn=1.02;const d=P.pos.clone().sub(this.pos).setY(0),l=d.length()||1;this.locomote(dt,{dir:d.divideScalar(l),speed:l>HUNT.behind-.6?Math.min(6.5,(P.speed||0)+.8*(l-HUNT.behind+.6)+.4):0,run:0,sneak:0},Math.atan2(d.x,d.z),.2)}
   me={e,stands,t:0,foot:.25,made:.3,begun:false,on:false,ending:false,dead:0};land.ambushing=true
-  for(const o of fight.alive)if(o!==e&&!o.rank.boss&&!o.foe&&!o.bounty&&!(o.fleeing>0)&&o.pos.distanceTo(P.pos)<42){o.pattern=null;o.stop?.(.1);o.aware=true;o.fleeing=99;o.ran=true}
+  for(const o of fight.alive)if(o!==e&&!o.rank.boss&&!o.holds&&!o.foe&&!o.bounty&&!(o.fleeing>0)&&o.pos.distanceTo(P.pos)<42){o.pattern=null;o.stop?.(.1);o.aware=true;o.fleeing=99;o.ran=true}
   // Your sword does it, all of it (Jonathan, 2026-12-23). The Rift is still the best thing you have against him: it takes more and holds him.
   const step=e.update;e.update=(dt,...a)=>{step(dt,...a);if(me?.e!==e)return;if(!e.low&&e.hp<=e.max*.5){e.low=true;e.haste+=.07;blow(e);land.glare?.show(e);fight.shake=.15}
    // The air closes slower here: he is not from this side either.

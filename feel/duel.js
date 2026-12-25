@@ -73,7 +73,7 @@ export function duel(e,fight,{phases=true,onPhase=null,lines=[],segs=4,allow,ope
    fight.soon=[...(fight.soon||[]),{t:1.3,f:()=>{P.rooted=false}}]}
   if(back){const k=Math.min(back.left,back.v*dt);e.pos.addScaledVector(back.dir,k);back.left-=k;if(back.left<1e-4)back=null}
   if(opening&&!e.ringless_)ring(dt) // practice (sparring.js): you may walk away from it
-  if(opening&&(each-=dt)<=0){each=.5;for(const o of fight.alive)if(o!==e&&!o.rank.boss&&!o.foe&&!(o.fleeing>0)&&o.pos.distanceTo(e.pos)<40){o.pattern=null;o.stop?.(.1);o.aware=true;o.fleeing=99;o.ran=true}}
+  if(opening&&(each-=dt)<=0){each=.5;for(const o of fight.alive)if(o.holds){if(o!==e&&o.aware){o.pattern=null;o.wait=Math.max(o.wait,1.2)}}else if(o!==e&&!o.rank.boss&&!o.foe&&!(o.fleeing>0)&&o.pos.distanceTo(e.pos)<40){o.pattern=null;o.stop?.(.1);o.aware=true;o.fleeing=99;o.ran=true}}
   calm+=dt;if(calm>2.5)e.posture=Math.max(Math.floor(e.posture*e.segs+1e-6)/e.segs,e.posture-dt*.06)
   if(!phases)return
   const q=e.hp/e.max,M=e.marks_,ph=M?(e.hp>M[0]+1e-6?1:e.hp>M[1]+1e-6?2:3):q>2/3+1e-6?1:q>1/3+1e-6?2:3

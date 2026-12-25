@@ -223,7 +223,8 @@ export class Fight{
  after(){if(has('No Shadow'))this.player.hidden=4;if(has('Drag')&&this.doomed)this.doomed.keep=.4;for(const o of this.alive)if(!o.aware&&o.pos.distanceTo(this.player.pos)<6&&!has('No Shadow'))o.alarm=Math.max(o.alarm||0,.45)}
  // ---- executions ----
  // Who has to stay when the others run: there is always a man or two left to talk to (Jonathan, 2026-12-22).
- stays(o){if(o.rank.captain||o.rank.boss)return false;const left=this.alive.filter(e=>e!==o&&!e.ally&&!e.fake&&!e.kneels&&!(e.fleeing>0)&&!e.rank.captain&&!e.rank.boss&&flat(e.pos.clone().sub(o.pos)).length()<34).length;return left<(this.keep_||=1+(Math.random()<.5))}
+ // The man who holds a village never runs: with him gone nobody could free it (Karasawa, 2026-12-25).
+ stays(o){if(o.holds)return true;if(o.rank.captain||o.rank.boss)return false;const left=this.alive.filter(e=>e!==o&&!e.ally&&!e.fake&&!e.kneels&&!(e.fleeing>0)&&!e.rank.captain&&!e.rank.boss&&flat(e.pos.clone().sub(o.pos)).length()<34).length;return left<(this.keep_||=1+(Math.random()<.5))}
  canExecute(){
   // Not in a stand-off or while a film talks to you (refuse), and not while your hands are still busy with the last one (staging, kneel.js).
   const p=this.player;if(p.dead||p.refuse||p.move===moves.execute||p.grabbed||this.staging?.())return null
@@ -287,11 +288,14 @@ export class Fight{
   }
   this.shots=this.shots.filter(s=>{if(s.life>0)return true;this.scene.remove(s.mesh);s.mesh.geometry.dispose();return false})
  }
+ // Only you finish a captain, or the man who holds a village (Jonathan, 2026-12-25: "the villagers can never kill a captain").
+ spare(t,d){return t.rank?.captain||t.holds?Math.max(0,Math.min(d,t.hp-1)):d}
+ parried(t){this.effects.burst(this.chest(t),{count:9,color:'#ffe2a8',speed:4,life:.3})}
  // ---- being attacked ----
  strike(e,b){
   const p=this.player
   if(e.fake){this.puff(e,20);e.die();return}
-  if(e.foe){if(e.foe.dead===undefined&&e.pos.distanceTo(e.foe.pos)<b.reach*e.span+.4){this.others_=true;let r;try{r=e.foe.struck(1.5,e.pos,{heavy:false,pierce:true})}finally{this.others_=false}this.effects.burst(this.chest(e.foe),{count:14,color:'#ff6a50',speed:4});e.foe.foe||=r!=='killed'&&Math.random()<.6?e:undefined}return}
+  if(e.foe){if(e.foe.dead===undefined&&e.pos.distanceTo(e.foe.pos)<b.reach*e.span+.4){const d=this.spare(e.foe,1.5);if(d<=0){this.parried(e.foe);return}this.others_=true;let r;try{r=e.foe.struck(d,e.pos,{heavy:false,pierce:true})}finally{this.others_=false}this.effects.burst(this.chest(e.foe),{count:14,color:'#ff6a50',speed:4});e.foe.foe||=r!=='killed'&&Math.random()<.6?e:undefined}return}
   if(this.clash?.e===e)return
   if(b.special){e.special(b);return}
   if(b.ranged){this.shoot(this.chest(e).add(new V(0,.2,0)),p,{by:e});return}

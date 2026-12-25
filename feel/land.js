@@ -21,7 +21,7 @@ export class Land{
  constructor(ctx){
   Object.assign(this,ctx);this.defs=[];this.live=new Map();this.uses=[];this.people=[];this.visited=null;this.since=20;this.timers=[];this.systems=[]
   this.lights=[0,1].map(()=>{const l=new THREE.PointLight('#ffcf8a',0,11,1.6);this.scene.add(l);return l})
-  this.fight.onKill=e=>this.killed(e);this.fight.onRout=e=>this.beaten(e);this.fight.say=t=>this.hud.toast(t)
+  this.fight.onKill=e=>this.killed(e);this.fight.onRout=e=>{this.beaten(e);if(e.holds)e.onFall?.()};this.fight.say=t=>this.hud.toast(t)
   onChange(()=>this.unstick());this.unstick()
  }
  // Old saves: houses are closed now (plan/villages.md). A saved position inside a planned house goes to its door; inside a
