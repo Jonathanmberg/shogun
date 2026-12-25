@@ -31,7 +31,7 @@ add('node_modules/three/LICENSE'.replace('node_modules/three/','three/'),'node_m
 
 // ---- Page, styles, fonts, world.
 let html=read('index.html');html=swap(html,'./node_modules/three/','./three/',2);text('index.html',html)
-add('style.css');add('map.json');add('map.bin');add('character.glb');add('fonts/fonts.css')
+add('style.css');add('map.json');add('map.bin');add('book.json');add('character.glb');add('fonts/fonts.css')
 for(const m of read('fonts/fonts.css').matchAll(/url\(([^)]+)\)/g))add('fonts/'+m[1])
 for(const f of fs.readdirSync(path.join(SRC,'fonts')))if(/^(OFL|LICENSE).*\.txt$/.test(f))add('fonts/'+f)
 for(const m of read('style.css').matchAll(/url\(['"]?([^'")]+)['"]?\)/g))if(!m[1].startsWith('data:'))add(m[1])

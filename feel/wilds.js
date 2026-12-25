@@ -21,7 +21,7 @@ import {HELD} from './missions.js'
 import {glow} from './structures.js'
 import {paint} from './nature.js'
 import {layoutOf,village as laid,houseAt} from './villages.js'
-import {buildVillage} from './vkit.js'
+import {buildVillage,villageStages} from './vkit.js'
 import {encounters} from './encounters.js'
 import {shades} from './shades.js'
 import {lore} from './lore.js'
@@ -271,6 +271,8 @@ export function territories(land){
   Shirane:[post('Captain',0,7),post('Knife Thrower',10,7),post('Spearman',-9,5,[[-9,5],[8,-5]]),post('Duelist',5,-8)],
   Okuyuki:[post('Captain',3,6),post('Heavy',-7,5),post('Knife Thrower',11,-4),post('Spearman',-9,-5,[[-9,-5],[9,-6]])]
  }
+ // How a planned village stands today: held (dark, few lamps), under the curse, or free.
+ const how=n=>{const cursed=!!f()['cursed:'+n];return {held:!f()['free:'+n]&&!cursed,cursed}}
  for(const w of wilds.filter(w=>w.kind==='village'))site(w.name,c=>{
   const id=w.land,n=w.name,seed=rand(w.x,w.y)
   if(layoutOf(n))return laidOut(c,w)
@@ -292,12 +294,14 @@ export function territories(land){
   folk.forEach(([k,dx,dz,work],i)=>{const p=c.person({name:k==='old'?'an old man':k==='man'?'a farmer':'a woman',look:dress(k,i+Math.floor(seed*9)),dx,dz,yaw:(i%2?.6:-.6)-q0+rand(w.x,w.y,40+i)*.8,work,brave:true,route:i===1?[[c.X+dx,c.Z+dz,work],[c.X+rot(8,-5)[0],c.Z+rot(8,-5)[1]],[c.X+rot(-6,8)[0],c.Z+rot(-6,8)[1],'Idle_FoldArms_Loop']]:undefined,talk:land.townsfolk(id,n)});p.held=true})
   land.hold(c,n,holders[n],h)
  })
+ // Built over a few pictures while you walk up to it (land.js stageIn), like the villages of places.js: in one go it stopped the game for 80 ms at every town.
+ for(const w of wilds)if(w.kind==='village'&&layoutOf(w.name)){const d=land.defs.find(d=>d.id===w.name);if(d)d.stage=c=>villageStages(c,how(w.name))}
  // A village with a plan (plan/villages.md): the houses, streets, terraces and props come from villages.js through vkit.
  // Its watch stands at the layout's guard anchors (the first is the officer), its villagers kneel on the kneeling stones,
  // and the burn order sets the houses alight on their real roofs.
  function laidOut(c,w){
   const id=w.land,n=w.name,seed=rand(w.x,w.y),free=!!f()['free:'+n],cursed=!!f()['cursed:'+n]
-  const R=buildVillage(c,{held:!free&&!cursed,cursed});c.layout_=R
+  const R=c.staged_?laid(n,map):buildVillage(c,how(n));c.layout_=R
   const A=R.anchors,loc=([x,z])=>[x-c.X,z-c.Z]
   const rest=R.houses.find(h=>h.id===R.restHouse)
   if(rest)c.use({x:rest.door[0],z:rest.door[1],r:2.2,label:()=>'Sleep here',when:()=>!!f()['free:'+n],act:()=>land.rest()})

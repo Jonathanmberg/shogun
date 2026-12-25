@@ -6,7 +6,7 @@ import {Person,dress} from './people.js'
 import {state,save,note,give,take,count,befriend,has,changed,price,trust,now,onChange,grantPoint} from './state.js'
 import {village as plan,houseAt,KEYS,inPoly} from './villages.js'
 import {items} from './data.js'
-import {Fighter} from './fighter.js'
+import {Fighter,ready} from './fighter.js'
 import {moves} from './player.js'
 import {rand} from './world.js'
 import {lands,landAt,danger,dead} from './territories.js'
@@ -15,7 +15,7 @@ import {sins} from './sins.js'
 let talkable=()=>true;import('./voice.js').then(m=>{talkable=m.talkable}).catch(()=>{})
 import {took} from './heads.js'
 import {earned} from './growth.js'
-import {explain,sideGoals,placeLine,begin,tell,via,unlocked} from './missions.js'
+import {explain,sideGoals,placeLine,begin,via,unlocked} from './missions.js'
 const V=THREE.Vector3,LEAVE=4.2
 export class Land{
  constructor(ctx){
@@ -112,6 +112,7 @@ export class Land{
  stageIn(d,all){
   let s=this.staging
   if(!s){const c=this.ctx(d);let steps;try{steps=d.stage(c)}catch(e){console.error('Place '+d.id+' failed to stage:',e);c.b.remove();this.enter(d);return}s=this.staging={def:d,c,steps,i:0}}
+  if(!all)ready(this.kit,26,3) // the bodies of its people
   do{if(s.i<s.steps.length)try{s.steps[s.i++]()}catch(e){console.error('Place '+d.id+' stage failed:',e)}}while(all&&s.i<s.steps.length)
   if(s.i>=s.steps.length){this.staging=null;s.c.staged_=true;this.enter(d,s.c)}
  }
@@ -168,7 +169,7 @@ export class Land{
   if(state.sins>6&&!f.shogun&&!this.over_&&(f.duel||f.templeOpen))out.unshift({id:'shogun',text:'Climb the temple steps',why:'He wants to fight you himself. He will wait.',at:S('Shogun’s Temple'),color:'#ffffff',name:'The Shogun'})
   // The next step of the story is always on the map too (path.js).
   const s=this.step?.();if(s?.at&&!out.some(g=>g.id===s.id))out.unshift(s)
-  // So is whatever else you may do now: big missions you went past, his men, the samurai the rock wants.
+  // So is whatever else you may do now: a mission an older journey went past, the samurai the rock wants.
   for(const d of this.tale?.left?.()||[])if(!out.some(g=>g.id==='tale:'+d.id))out.push({id:'tale:'+d.id,text:d.text,why:d.why,at:d.at,color:'#ff5f4d',name:d.name,story:true})
   for(const o of this.others?.()||[])if(!out.some(g=>g.id===o.id))out.push(o)
   return explain(out,this)
@@ -188,33 +189,32 @@ export class Land{
  goalNow(){
   if(this.way&&!this.way.want)this.way.want=()=>{const [t,at,g]=this.goalStep();return t&&at?(!g?.picked&&via(this,g)?.at||at):null}
   if(this.quiet)return
-  // Below it what counts (heads), then small what you may do besides (path.js), and at most one line of news.
-  const [t,,g]=this.goalStep(),sub=g?.where&&g.sin?g.where:g?.why||'',more=g?.more||[],side=g?.id!=='trial'&&g?.side||[],note=t&&g?.id!=='trial'&&this.noted?.()||'',key=[t,sub,note,...[...more,...side].map(m=>m.text+m.n+'/'+m.of)].join('|')
+  // One order, one line of how, and what is counted for it. Nothing else ever stands there (Jonathan, 2026-12-24: "you should only have objective top left").
+  const [t,,g]=this.goalStep(),sub=g?.where&&g.sin?g.where:g?.why||'',more=g?.more||[],key=[t,sub,...more.map(m=>m.text+m.n+'/'+m.of)].join('|')
   if(key===this.lastGoal)return;this.lastGoal=key
-  if(t)this.hud.task(t,sub,g?.color,more,note,side);else this.hud.task('')
-  tell(this,g)}
+  if(t)this.hud.task(t,sub,g?.color,more);else this.hud.task('')}
  // The one call that starts the story once the opening hands over (missions.js).
  beginStory(){return begin(this)}
  // ---- items ----
  use(n){
-  const p=this.player,f=this.fight,danger=f.near(p.pos,9),k=items[n]?.use,no=t=>{this.hud.toast(t);return false};if(!k||p.dead)return false;if(!count(n))return no('No '+n+' left.')
+  const p=this.player,f=this.fight,danger=f.near(p.pos,9),k=items[n]?.use,no=t=>{this.hud.toast(t,true);return false};if(!k||p.dead)return false;if(!count(n))return no('No '+n+' left.')
   if(k==='heal'){if(p.hp>=p.maxHp)return no('You are not hurt.');if(p.healing>0)return false;p.healing=2;let healed=false;p.onHealed=()=>{healed=true;this.hud.float('One health')};const watch=setInterval(()=>{if(p.healing>0)return;clearInterval(watch);if(!healed&&!p.dead)this.hud.toast(has('Field Dressing')?'The bandage tore. A hit stops it.':'The bandage came loose. Stand still while it binds.')},100);if(!p.move&&!danger)p.play(moves.use)}
   // Also with a blade in front of you: half a second, and a hit on you stops it (Jonathan, 2026-12-24). It only leaves the bag when it is down.
   else if(k==='rice'){if(p.hp>=p.maxHp)return no('You are not hurt.');p.bite(()=>{if(!take(n))return;p.hp=Math.min(p.maxHp,p.hp+1);f.effects.burst(p.pos.clone().setY(p.pos.y+1.1),{count:16,color:'#f3ead0',speed:.9,up:.7,fall:-.2,life:.7,size:.09});this.tech?.draw()});return false}
   else if(k==='root'){p.stamina=p.maxStamina;p.bitter=10}
   else if(k==='ash')f.ash()
-  else if(k==='tag'){f.tags=3;this.hud.toast('Your next three cuts can hurt the dead.')}
+  else if(k==='tag'){f.tags=3;this.hud.toast('Your next three cuts can hurt the dead.',true)}
   else if(k==='stone')f.edge=10
-  else if(k==='hat'){if(p.disguise)return false;p.disguise=true;this.hud.toast('From a distance you could be anyone.')}
-  else if(k==='token'){const v=this.map.where(p.pos.x,p.pos.z),ok=v&&(['village','port'].includes(v.icon)||v.name==='Hinata');if(!ok){this.hud.toast('Show it inside a village.');return false}if((state.trust[v.name]||0)>2){this.hud.toast('They trust you already.');return false}befriend(v.name);this.hud.toast(v.name+' · '+trust(v.name))}
+  else if(k==='hat'){if(p.disguise)return false;p.disguise=true;this.hud.toast('From a distance you could be anyone.',true)}
+  else if(k==='token'){const v=this.map.where(p.pos.x,p.pos.z),ok=v&&(['village','port'].includes(v.icon)||v.name==='Hinata');if(!ok){this.hud.toast('Show it inside a village.',true);return false}if((state.trust[v.name]||0)>2){this.hud.toast('They trust you already.',true);return false}befriend(v.name);this.hud.toast(v.name+' · '+trust(v.name),true)}
   take(n);return true
  }
  async sail(name,x,z){await this.hud.fade(1);this.go(x,z);this.hud.place(name);await this.hud.fade(0)}
  // ---- every frame ----
  update(dt,time){
-  const p=this.player;this.stream(p.pos);this.chatting()
+  const p=this.player;this.stream(p.pos);if(!this.staging)ready(this.kit);this.chatting()
   if(!this.frozenClock)state.clock+=dt/1500;if(state.clock>=1){state.clock-=1;state.days++}this.world.day=state.clock
-  for(const q of this.people){const far=q.pos.distanceTo(p.pos),on=far<(this.peopleFar||30)&&!q.inside&&!(this.alone&&!q.always);if(q.shown!==on){q.shown=on;for(const m of [q.root,...q.props,...q.cloths.map(c=>c.mesh)])m.visible=on;if(on)for(const c of q.cloths)c.first=true}if(on||q.follow_||q.always)q.update(dt,p,time,this.world.wind,this.fight)}
+  for(const q of this.people){const far=q.pos.distanceTo(p.pos),on=far<(this.peopleFar||30)&&!q.inside&&!(this.alone&&!q.always);if(q.shown!==on){q.shown=on;for(const m of [q.root,...q.props,...q.cloths.map(c=>c.mesh)])m.visible=on;if(on)for(const c of q.cloths)c.first=true}if(on||q.follow_||q.always)try{q.update(dt,p,time,this.world.wind,this.fight)}catch(e){if(!q.failed_){q.failed_=true;console.error(q.name+' failed (the others go on):',e?.stack||e)}}}
   // Water: splashes at your feet while you wade (you are slower there, player.js), and a word when it gets too deep to cross.
   if(!p.boat&&!p.dead&&!this.staged){const was=this.wasAt_||p.pos.clone(),moved=Math.hypot(p.pos.x-was.x,p.pos.z-was.z)/Math.max(dt,1e-3);this.wasAt_=p.pos.clone();this.wadeT=(this.wadeT||0)-dt;this.deepT=(this.deepT||0)-dt
    const ford=this.map.ford?.(p.pos.x,p.pos.z)||0
@@ -224,7 +224,7 @@ export class Land{
    if(p.intent>0&&this.anchorT_>.4&&this.deepT<=0&&p.dir){const M=this.map,ax=p.pos.x+p.dir.x*.9,az=p.pos.z+p.dir.z*.9,here=M.creekAt?.(p.pos.x,p.pos.z),there=M.creekAt?.(p.pos.x+p.dir.x*2.5,p.pos.z+p.dir.z*2.5)
     // Stopped on a creek bank facing the water (the bank slope can hold you a metre or two short of the no-entry band) counts too.
     const bank=!ford&&here&&there&&here[0]<5&&there[0]<here[0]-.5&&!M.stop(p.pos.x,p.pos.z)
-    if((M.height(ax,az)<=-.45||bank||[.9,1.6,2.5].some(d=>M.stop(p.pos.x+p.dir.x*d,p.pos.z+p.dir.z*d))&&!M.stop(p.pos.x,p.pos.z))&&!this.world.deckAt?.(ax,az)){this.deepT=9;this.hud.toast('Too deep to wade. Find a ford or a bridge.')}}}
+    if((M.height(ax,az)<=-.45||bank||[.9,1.6,2.5].some(d=>M.stop(p.pos.x+p.dir.x*d,p.pos.z+p.dir.z*d))&&!M.stop(p.pos.x,p.pos.z))&&!this.world.deckAt?.(ax,az)){this.deepT=9;this.hud.toast('Too deep to wade. Find a ford or a bridge.',true)}}}
   // Nobody walks through the villagers: fighters are eased out of them (not during scenes, which place people by hand).
   if(!this.busy&&!this.staged){const bodies=[...(p.boat?[]:[p]),...this.fight.alive.filter(e=>!(e.lift>.8)&&!e.unseen_)];for(const q of this.people){if(!q.shown||q.dead!==undefined||q.inside||q.thin_)continue;for(const b of bodies){const dx=b.pos.x-q.pos.x,dz=b.pos.z-q.pos.z,d=Math.hypot(dx,dz)||.01,min=.5*(b.size||1)+.55;if(d<min){const k=(min-d)/d*.5;b.pos.x+=dx*k;b.pos.z+=dz*k}}}}
   for(const [id,c] of this.live){try{for(const f of c.ticks)f(dt,time)}catch(e){if(!c.failed_){c.failed_=true;console.error('Place '+id+' tick failed:',e)}}for(const h of c.b.houses)if(h.mesh){const inside=h.has(p.pos);if(inside!==!!h.in_){h.in_=inside;h.mesh.visible=!inside}if(inside)this.indoors=true}}
@@ -256,7 +256,7 @@ export class Land{
    const g=new THREE.Group(),leaf=glyphs(new THREE.MeshStandardMaterial({color:'#7f9a5a',side:THREE.DoubleSide}),{cell:[.04,.06],space:'rest'}),bud=glyphs(new THREE.MeshBasicMaterial({color:'#e9e2c0'}),{cell:[.04,.06],space:'rest'})
    for(let n=0;n<7;n++){const m=new THREE.Mesh(new THREE.ConeGeometry(.05,.5,3),leaf);m.position.set(Math.sin(n*.9)*.16,.22,Math.cos(n*.9)*.16);m.rotation.set(Math.cos(n*.9)*.5,0,-Math.sin(n*.9)*.5);g.add(m);if(n<4){const f=new THREE.Mesh(new THREE.OctahedronGeometry(.055),bud);f.position.set(Math.sin(n*1.6)*.2,.5+.07*n,Math.cos(n*1.6)*.2);g.add(f)}}
    g.position.set(x,h,z);this.scene.add(g)
-   const u={x,z,r:1.8,label:()=>'Pick bitter root',act:async()=>{const n=has('Forager')?2:1;if(!give('Bitter Root',n))return this.hud.toast('Your satchel is full.');this.hud.float(n>1?'2 Bitter Root':'Bitter Root');this.picked[k]=now();this.weed(k)}};this.uses.push(u);this.herbs.set(k,{g,u})
+   const u={x,z,r:1.8,label:()=>'Pick bitter root',act:async()=>{const n=has('Forager')?2:1;if(!give('Bitter Root',n))return this.hud.toast('Your satchel is full.',true);this.hud.float(n>1?'2 Bitter Root':'Bitter Root');this.picked[k]=now();this.weed(k)}};this.uses.push(u);this.herbs.set(k,{g,u})
   }
   for(const [k,h] of this.herbs){const [a,b]=k.split(',').map(Number);if(Math.abs(a-ci)>2||Math.abs(b-cj)>2)this.weed(k)}
  }

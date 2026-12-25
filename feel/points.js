@@ -4,7 +4,7 @@
 import {state,changed} from './state.js'
 import {ISLES,landAt} from './territories.js'
 import {ROCK,NAME} from './rock.js'
-import {full,artFull,asked,opens,art} from './heads.js'
+import {full,artFull,asked,opens,art,tally} from './heads.js'
 import {nextArmor,hunting,piece,news as waits} from './strength.js'
 export const DOT=11 // how close the mouse has to be, in pixels
 // Every kind of point has its own color (Jonathan, 2026-12-22), on the big map and the small one.
@@ -17,7 +17,8 @@ function every(land){
  const f=state.flags,out=[];if(!f.prologue)return out
  const add=(id,kind,at,text,of,next=false)=>out.push({id,kind,at,text,pick:of?.[0]||id,next,color:COLORS[of?.[0]||id.split(':')[0]]||COLORS.place})
  if(state.sins>0||state.rites.length){
-  add('rock','rock',[...ROCK],NAME,null,full()||artFull()||opens().length>0&&!art()&&!f['arts:'+state.sins])
+  const r=asked(),ready=full()||artFull(),arts=opens().length>0&&!art()&&!f['arts:'+state.sins]
+  add('rock','rock',[...ROCK],NAME+(ready?' · ready for you':r?' · '+tally().heads+' of '+r.n+' heads':arts?' · can teach you an art':''),null,ready||arts)
   for(const [k,name] of [['master','The old man'],['witch','The Lady of Seven Flames']])add(k,'person',[ISLES[k][2],ISLES[k][3]],name+' · practice fight')
   if(nextArmor()&&land.armorerAt)add('armorer','person',[...land.armorerAt],waits()?'The armorer · better armor':'The armorer',null,waits())}
  {const a=hunting(),p=piece(),n=nextArmor();if(a&&land.wearersAt)add('armor:'+a,'armor',[...land.wearersAt[a]],'Better armor');else if((p==='ask'||p==='lies')&&land.piecesAt)add('piece:'+n,'armor',[...land.piecesAt[n]],'A piece of better armor')}
@@ -45,25 +46,31 @@ export function point(land,id){
 // Something else is the mission now. Only pressing it does that, never walking past (Jonathan, 2026-12-24). mark: a plain spot on the map.
 export function choose(id,mark){state.track=id||null;state.mark=id==='mark'?mark:null;delete state.flags.checkMap;changed();if(land_){land_.lastGoal=null;land_.goalNow()}}
 export const unchoose=()=>choose(null)
-// Called every step from game.js. Notices a point that was not there before: one small line under the mission says so until you have looked at the map.
+// Called every step from game.js. Notices a point that was not there before. Nothing at the top left says so (Jonathan, 2026-12-24: "just show new locations
+// on map tbh. then you choose one"): one short word at the top right, and the new ones beat white the first time you open the map.
 // A clan's nearest banner changes as you walk. That is not news.
-let beat=0,land_=null
+let beat=0,land_=null,seen_=false
 const newsOf=p=>/^(clanpost|more):/.test(p.id)?p.pick:p.id
 export function news(land){
  if(land_!==land){land_=land;land.choose=choose;land.unchoose=unchoose}
- if(beat++%30)return;const f=state.flags;if(!f.prologue||land.quiet)return
+ if(seen_){seen_=false;delete state.flags.fresh}
+ if(beat++%30)return;const f=state.flags;if(!f.prologue||land.quiet||!state.sins&&!f['free:Karasawa'])return // the first village first, nothing else
  const known=f.known||[],fresh=every(land).filter(p=>p.kind!=='stand'&&!known.includes(newsOf(p)));if(!fresh.length)return
- f.known=[...known,...new Set(fresh.map(newsOf))];f.checkMap=true;land.lastGoal=null;changed();land.goalNow()
+ const ids=[...new Set(fresh.map(newsOf))];f.known=[...known,...ids];f.fresh=[...(f.fresh||[]),...ids]
+ if((!f.checkMap||f.newsAt!==state.sins)&&!(ids.length===1&&ids[0]==='armorer')){f.checkMap=true;f.newsAt=state.sins;land.hud.toast('New on your map')}changed()
 }
-export function looked(land){if(!state.flags.checkMap)return;delete state.flags.checkMap;land.lastGoal=null;changed();land.goalNow()}
+// The map is open: whatever is new on it beats until you put it away again.
+export function looked(){seen_=true;if(state.flags.checkMap){delete state.flags.checkMap;changed()}}
 const spot=(ch,p)=>ch.screen(p.at[0],p.at[1])
 export function drawPoints(g,ch,t){
- const goal=ch.land.goalStep()[2]
+ const goal=ch.land.goalStep()[2],fresh=state.flags.fresh||[]
  // The one you are on the way to is bigger, inside a bright ring that beats. Where something waits for you the ring is small. The others are quiet.
  for(const p of every(ch.land).map(p=>({p,lead:goal?.id===p.id})).sort((a,b)=>a.lead-b.lead||a.p.next-b.p.next)){const {p:q,lead}=p,[x,y]=spot(ch,q),big=lead||q.next
   g.save();g.globalAlpha=.8;g.fillStyle='#050608';g.beginPath();g.arc(x,y,lead?12:8,0,7);g.fill()
   if(big){const k=(t*.5)%1;g.globalAlpha=(1-k)*.9;g.strokeStyle=lead?'#fff4d8':q.color;g.lineWidth=lead?2:1.2;g.beginPath();g.arc(x,y,(lead?11:6)+(lead?22:12)*k,0,7);g.stroke()}
   if(lead){g.globalAlpha=.75+.25*Math.sin(t*3.2);g.strokeStyle='#fff4d8';g.lineWidth=1.6;g.beginPath();g.arc(x,y,11,0,7);g.stroke()}
+  // New since you last looked.
+  if(!lead&&fresh.length&&fresh.includes(newsOf(q)))for(const o of [0,.5]){const k=(t*.6+o)%1;g.globalAlpha=(1-k);g.strokeStyle='#ffffff';g.lineWidth=1.5;g.beginPath();g.arc(x,y,7+17*k,0,7);g.stroke()}
   g.globalAlpha=big?1:.8;g.fillStyle=g.shadowColor=q.color;g.shadowBlur=lead?14:7;g.translate(x,y);if(lead)g.scale(1.5,1.5);shape(g,q.kind,0,0);g.restore()}
 }
 // The rock is a broken stone, a person a head and shoulders, a place a round point.

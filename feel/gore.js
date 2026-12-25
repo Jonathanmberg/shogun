@@ -28,8 +28,9 @@ export class Gore{
  // quiet: a scene draws its own (lastcut.js).
  blood(at,n,dir,up=1.2){if(this.quiet)return;this.fight.effects.burst(at,{count:n,color:'#d8261c',speed:2.4,dir,up,fall:2.2,life:.9,size:.09})}
  // Stabbed through the chest, the blade dragged up and out: he comes apart down the middle.
+  // (Two halves cannot stumble on: he falls where he stands. falls.js)
  split(e){
-  if(!this.can(e))return;const t=this.twin(e),g={kind:'split',e,t,age:0,base:new M(),side:Math.random()<.5?1:-1}
+  if(!this.can(e))return;e.onward_?.();const t=this.twin(e),g={kind:'split',e,t,age:0,base:new M(),side:Math.random()<.5?1:-1}
   e.root.traverse(k=>k.castShadow=false)
   e.bent=r=>{const k=ease(g.age/.9);r.updateMatrix();g.base.copy(r.matrix);r.translateX(.34*k*g.side);r.rotateZ(-.75*k*g.side);r.updateMatrix();slice(e,new V(g.side,0,0),0,r.matrix)}
   this.list.push(g)
@@ -79,6 +80,8 @@ export class Gore{
  // The robe left on the legs ends where the legs do, whichever way they fall.
  belt(e){const a=(e.bone.pelvis||e.bone.hips||e.bone.spine001||e.bone.neck).getWorldPosition(new V()),n=e.bone.neck.getWorldPosition(new V()).sub(a).normalize().negate();e.fx.wcut.value.set(n.x,n.y,n.z,n.dot(a)-.06)}
  step(dt,time=0){
+  // (In the red ending time comes back slowly: what shot up out of him would hang there in the air.)
+  const jet=this.fight.still!=null?.5:1
   for(let i=this.list.length;i--;){
    const g=this.list[i],{e,t}=g;g.age+=dt
    if(e.gone>=1||!this.fight.enemies.includes(e)){t.remove();this.list.splice(i,1);continue}
@@ -95,7 +98,7 @@ export class Gore{
     const m=new M().makeTranslation(g.p.x,g.p.y,g.p.z).multiply(new M().makeRotationFromQuaternion(g.q)).multiply(new M().makeTranslation(-g.p0.x,-g.p0.y,-g.p0.z)).multiply(g.m0)
     const r=t.root;r.matrixAutoUpdate=false;r.matrix.copy(m);r.updateMatrixWorld(true);slice(t,new V(0,1,0),WAIST,m)
     t.pos.copy(g.p);t.drape(dt,new V(),time);this.belt(e)
-    if(g.age<1.4*(g.much||1)&&Math.random()<dt*24)this.blood(new V().set(-e.fx.wcut.value.x,-e.fx.wcut.value.y,-e.fx.wcut.value.z).multiplyScalar(.05).add((e.bone.pelvis||e.bone.neck).getWorldPosition(new V())),5,undefined,2.2)
+    if(g.age<1.4*(g.much||1)&&Math.random()<dt*24)this.blood(new V().set(-e.fx.wcut.value.x,-e.fx.wcut.value.y,-e.fx.wcut.value.z).multiplyScalar(.05).add((e.bone.pelvis||e.bone.neck).getWorldPosition(new V())),5,undefined,2.2*jet)
     if(!g.rest&&Math.random()<dt*14)this.blood(g.p,3,undefined,.3)
    }else{
     // The head: thrown, spinning, then it rolls to a stop.
@@ -106,7 +109,7 @@ export class Gore{
     const m=new M().makeTranslation(g.p.x,g.p.y,g.p.z).multiply(new M().makeRotationFromQuaternion(g.q)).multiply(new M().makeTranslation(-g.p0.x,-g.p0.y,-g.p0.z)).multiply(g.m0)
     const r=t.root;r.matrixAutoUpdate=false;r.matrix.copy(m);r.updateMatrixWorld(true);slice(t,new V(0,1,0),NECK,m);this.crown(t,g.p,m)
     t.pos.copy(g.p);t.drape(dt,new V(),time)
-    if(g.age<1.3*(g.much||1)&&Math.random()<dt*26){const n=e.bone.neck.getWorldPosition(new V());this.blood(n,4,undefined,2.6)}
+    if(g.age<1.3*(g.much||1)&&Math.random()<dt*26){const n=e.bone.neck.getWorldPosition(new V());this.blood(n,4,undefined,2.6*(.3+.7*jet))}
     if(!g.rest&&Math.random()<dt*10)this.blood(g.p,2,undefined,.2)
    }
   }

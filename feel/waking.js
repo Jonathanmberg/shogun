@@ -1,6 +1,6 @@
 // Where you wake after you died (Jonathan, 2026-12-23: "respawn close to where you died. in the start. after 5 sins the last village you were in").
 // Close is quiet ground you could have walked to from where you fell, out of their way. After five dead Sins it is the last village you were in.
-// A Sin keeps his own rule: you are back at his ground, and the duel goes on from the part you had reached (game.js wake).
+// A Sin keeps his own rule: you are back at his ground, and the duel starts over (game.js wake, stories.js).
 import {state,now} from './state.js'
 import {village as plan} from './villages.js'
 import {HELD} from './missions.js'

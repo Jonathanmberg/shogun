@@ -228,7 +228,7 @@ Object.assign(P,{
   return this
  },
  lightPool(r=2.6,color='#ffcf8a',k=.5){
-  const c=new THREE.Color(color),Pp=[],C=[],rings=6,seg=28,h0=(()=>{const w=this.to(0,0);return Math.max(this.ground(0,0),this.world.height(w.x,w.z)-this.origin.y)})(),at=(i,j)=>{const rr=r*i/rings,q=j/seg*PI*2,x=Math.cos(q)*rr,z=Math.sin(q)*rr;const w=this.to(x,z);const y=Math.max(this.ground(x,z),this.world.height(w.x,w.z)-this.origin.y);return [x,y<h0-.25?h0+.045:y+.045,z,y<h0-.25]},f=(i,p)=>{const t=1-i/rings;return p[3]?0:k*t*t}
+  const c=new THREE.Color(color),Pp=[],C=[],rings=6,seg=28,h0=this.ground(0,0),net=[],at=(i,j)=>net[i*(seg+1)+j]||=(()=>{const rr=r*i/rings,q=j/seg*PI*2,x=Math.cos(q)*rr,z=Math.sin(q)*rr,y=this.ground(x,z);return [x,y<h0-.25?h0+.045:y+.045,z,y<h0-.25]})(),f=(i,p)=>{const t=1-i/rings;return p[3]?0:k*t*t}
   for(let i=0;i<rings;i++)for(let j=0;j<seg;j++){const a=at(i,j),b=at(i+1,j),cc=at(i+1,j+1),d=at(i,j+1);for(const [p,ii] of [[a,i],[b,i+1],[cc,i+1],[a,i],[cc,i+1],[d,i]]){Pp.push(p[0],p[1],p[2]);const s=f(ii,p);C.push(c.r*s,c.g*s,c.b*s)}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(Pp,3));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(new Float32Array(Pp.length).map((v,i)=>i%3===1?1:0),3));return this.raw_(g,this.xl_('glow'))
  },

@@ -12,21 +12,13 @@ document.head.append(Object.assign(document.createElement('style'),{textContent:
 #task span{display:block;margin:3px 0 0 21px;font-size:13px;color:#b9b3a3}
 #task .count{margin-top:7px;font-size:15px;letter-spacing:.3px;color:#f2eee2}#task .count em{font-style:normal;margin-left:10px;color:var(--c,#e6e3d6);font-variant-numeric:tabular-nums}#task .count+.count{margin-top:4px}#task .count.full{color:#fff}
 #task .count.up em{animation:counted .9s ease-out}@keyframes counted{0%{color:#fff;text-shadow:0 0 14px #fff}100%{text-shadow:none}}
-#task .note{margin-top:8px;font-size:12px;color:#97917f}
-#task .side{position:relative;margin:5px 0 0 21px;padding-left:17px;color:#a8a293}#task span:not(.side)+.side,#task b+.side{margin-top:12px}#task .side::before{content:"";position:absolute;left:1px;top:5px;width:5px;height:5px;transform:rotate(45deg);border:1px solid var(--k,#97917f)}#task .side em{font-style:normal;margin-left:8px;color:var(--k,#97917f);font-variant-numeric:tabular-nums}#task .side.up em{animation:counted .9s ease-out}
-#goalcard{position:fixed;left:0;top:104px;padding:16px 90px 18px 49px;max-width:560px;pointer-events:none;opacity:0;transform:translateX(-12px);transition:opacity .9s,transform .9s;background:linear-gradient(90deg,#040606ea 0,#040606d0 72%,#04060600);text-shadow:0 1px 3px #000,0 0 8px #000}
-#goalcard.on{opacity:1;transform:none}
-#goalcard b{display:block;font:400 30px/1.15 "Spectral SC",Copperplate,serif;letter-spacing:6px;color:var(--c);text-shadow:0 0 18px #000,0 2px 6px #000}
-#goalcard i{display:block;font-style:normal;margin:2px 0 10px;font:400 14px/1.4 "Spectral SC",Copperplate,serif;letter-spacing:3px;color:#cfc8b6}
-#goalcard p{margin:4px 0 0;font-size:14px;line-height:1.45;color:#ddd6c4}#goalcard p:last-child{color:#9f9a8b;margin-top:8px}
-.menu #goalcard,.scene #goalcard,.paused #goalcard{visibility:hidden}
 /* The camera puts the player low on screen, so prompts sit at the very bottom, on the line of the health bars, never on him. */
-#hint{bottom:22px}#place{z-index:4}body.titled #marks,body.titled #tags{opacity:.25;transition:opacity .3s}body.fallen #marks,body.fallen #tags,body.fallen #goal{visibility:hidden}#hint.yield{visibility:hidden}body.dark #marks,body.dark #tags,body.dark #charms,body.dark #use,body.dark #goal,body.dark #hint,body.dark #task,body.dark #goalcard{visibility:hidden}#use{bottom:max(74px,7.4vh);transition:bottom .16s}
+#hint{bottom:22px}#place{z-index:4}body.titled #marks,body.titled #tags{opacity:.25;transition:opacity .3s}body.fallen #marks,body.fallen #tags,body.fallen #goal{visibility:hidden}#hint.yield{visibility:hidden}body.dark #marks,body.dark #tags,body.dark #charms,body.dark #use,body.dark #goal,body.dark #hint,body.dark #task{visibility:hidden}#use{bottom:max(74px,7.4vh);transition:bottom .16s}
 /* While somebody speaks, the prompt stands above the words. */
 body:has(#sub.on) #use{bottom:max(116px,12.2vh)}
 #sub{bottom:max(62px,6.5vh)}
 /* Boss fights: only the boss name and bar on top, his lines, and your own bars. No goal, no key hints. */
-body.bossfight #hint,body.bossfight #goal,body.bossfight #place,body.bossfight:not(.told) #task,body.bossfight #goalcard{visibility:hidden!important}
+body.bossfight #hint,body.bossfight #goal,body.bossfight #place,body.bossfight:not(.told) #task{visibility:hidden!important}
 #sub,#sub p{font-size:15px}
 #say b{display:block;font:400 24px/1.3 "Spectral SC",Copperplate,serif;letter-spacing:4px;color:#cfc6b2;text-shadow:0 0 18px #000,0 2px 6px #000}#say small{display:block;margin-top:16px;font:500 11px/1 Inter,sans-serif;letter-spacing:2.5px;color:#7f7a6e;text-transform:uppercase}
 /* Round 3: no key hints in any fight, bosses or not. The marks over heads, your bars and your item slot stay. */
@@ -73,7 +65,7 @@ export class Hud{
  scene(){const c=this.chat;if(c&&!c.scene&&!c.left){c.scene=true;c.hold?.()}}
  done(v){if(performance.now()-this.shown<(this.choices?320:140)&&!this.fast)return;if(this.choices?.[v]?.off_)return this.deny(this.choices[v]);const n=this.next;this.next=null;this.choices=null;$('#talk').hidden=true;n(v)}
  // Crossed out: it stays, shakes its head, and the message at the top right says when it opens. Pressed again, the same message, not a second one.
- deny(c){if(!c.why_)return;[...$('#toasts').children].find(t=>t.textContent===c.why_)?.remove();this.toast(c.why_);c.classList.remove('no');void c.offsetWidth;c.classList.add('no')}
+ deny(c){if(!c.why_)return;[...$('#toasts').children].find(t=>t.textContent===c.why_)?.remove();this.toast(c.why_,true);c.classList.remove('no');void c.offsetWidth;c.classList.add('no')}
  select(i){this.option=i;this.choices.forEach((c,k)=>c.classList.toggle('on',k===i))}
  // The next one, up (-1) or down (1).
  turn(d){const n=this.choices.length;this.select((this.option+d+n)%n)}
@@ -94,25 +86,32 @@ export class Hud{
  sub(who,text,seconds=3.6){const s=$('#sub');s.textContent=(who?who+': ':'')+text;s.classList.add('on');clearTimeout(this.timers.sub);this.timers.sub=setTimeout(()=>s.classList.remove('on'),seconds*1000)}
  // While somebody great dies nothing is written on the picture (lastcut.js). What there was to say comes when the colour is back.
  held(f){if(!document.body.classList.contains('lastcut'))return false;(this.notes_||=[]).push(f);this.timers.notes||=setInterval(()=>{if(document.body.classList.contains('lastcut'))return;clearInterval(this.timers.notes);this.timers.notes=null;const l=this.notes_;this.notes_=[];for(const f of l)f()},120);return true}
- toast(text){if(this.held(()=>this.toast(text)))return;const t=el('div','toast',text);$('#toasts').append(t);setTimeout(()=>t.classList.add('off'),7500);setTimeout(()=>t.remove(),8200);while($('#toasts').children.length>4)$('#toasts').firstChild.remove()}
+ // Never more than two at a time (they had piled up to four after a boss, 2026-12-24). The next one waits until the oldest could be read.
+ // now: an answer to what you just pressed. That one does not wait.
+ toast(text,now=false){
+  if(this.held(()=>this.toast(text,now)))return;const box=$('#toasts'),line=this.line_||=[],up=()=>[...box.children].filter(t=>!t.classList.contains('off'))
+  const off=t=>{t.classList.add('off');setTimeout(()=>t.remove(),700)},put=s=>{const t=el('div','toast',s);t.at_=performance.now();box.append(t);setTimeout(()=>off(t),7500)}
+  if(now){const l=up();if(l.length>1)l[0].remove();return put(text)}
+  if(!line.length&&box.children.length<2)return put(text);if(line.includes(text)||up().some(t=>t.textContent===text))return;line.push(text)
+  this.timers.line||=setInterval(()=>{const l=up();if(!line.length){clearInterval(this.timers.line);this.timers.line=null}else if(box.children.length<2)put(line.shift());else if(l.length>1&&performance.now()-l[0].at_>3600)off(l[0])},160)}
  float(text){if(this.held(()=>this.float(text)))return;const t=el('div','gain','+ '+text.replace(/^\+/,''));$('#gains').append(t);setTimeout(()=>t.remove(),2400)}
  // over: the small line stands above the big one, as the beginning of it, and the big one may have its own color.
- title(big,small,cls='',over=null){if(cls!=='sin'&&this.naming())return this.wait(()=>this.title(big,small,cls));if(this.cardOn&&cls==='sin'){clearTimeout(this.timers.card);$('#goalcard').className='';this.carding=null;this.cardOn=false}if(this.cardOn){this.pendingTitle=[big,small,cls,$('#place').style.getPropertyValue('--land')];return}this.titleAt=performance.now();document.body.classList.add('titled');clearTimeout(this.timers.titled);this.timers.titled=setTimeout(()=>document.body.classList.remove('titled'),this.fast?1:5000);if(cls==='land')this.landShown=this.titleAt;if(cls==='sin')this.sinShown=this.titleAt;const p=$('#place');p.className='';void p.offsetWidth;$('#place b').textContent=big;{const q=/^<s>(.*)<\/s>$/.exec(small||'');$('#place span').replaceChildren(q?el('s','gone',q[1]):small||'')}p.className='on '+cls+(over?' over':'');if(over)p.style.setProperty('--own',over)}
+ title(big,small,cls='',over=null){if(cls!=='sin'&&this.naming())return this.wait(()=>this.title(big,small,cls));this.titleAt=performance.now();document.body.classList.add('titled');clearTimeout(this.timers.titled);this.timers.titled=setTimeout(()=>document.body.classList.remove('titled'),this.fast?1:5000);if(cls==='land')this.landShown=this.titleAt;if(cls==='sin')this.sinShown=this.titleAt;const p=$('#place');p.className='';void p.offsetWidth;$('#place b').textContent=big;{const q=/^<s>(.*)<\/s>$/.exec(small||'');$('#place span').replaceChildren(q?el('s','gone',q[1]):small||'')}p.className='on '+cls+(over?' over':'');if(over)p.style.setProperty('--own',over)}
  // A place name is dropped during a boss fight and just after it, and when it was shown in the last three minutes.
  place(name,trust){const t=performance.now(),seen=this.placeAt||(this.placeAt={});if(this.foe||t-(this.bossAt??-1e9)<8000||t-(seen[name]??-1e9)<180000)return;seen[name]=t;this.title(name,trust||'')}
  // The big name card (#name, e.g. SHOGUN at world start) holds every other title back until it is gone.
  naming(){const n=$('#name');return !!n&&!n.hidden}
  wait(f){clearTimeout(this.timers.naming);this.timers.naming=setTimeout(f,500)}
  // fear: how much of it you have there, 0 to 100, as a bar under the name.
- land(name,who,color,fear){if(this.naming())return this.wait(()=>this.land(name,who,color,fear));if(this.cardOn){this.pendingTitle=[name,who,'land',color,fear];return}this.title(name,who,'land')
+ land(name,who,color,fear){if(this.naming())return this.wait(()=>this.land(name,who,color,fear));this.title(name,who,'land')
   let q=$('#place .fear');if(!q){q=el('div','fear');$('#place').append(q)}q.hidden=fear===undefined;if(fear!==undefined){const n=Math.round(fear/5);q.replaceChildren(el('i','','Fear'),el('u','','|'.repeat(n)),el('s','','·'.repeat(20-n)))}
   $('#place').style.setProperty('--land','#ff5f4d')}
  sin(name,text){this.title(name,text,'sin')}
  // A village is free: its name in the middle, and a red seal pressed down beside it. It waits for any other title to go first.
  freed(name){clearTimeout(this.timers.free);if(this.naming()||performance.now()-(this.titleAt||-1e9)<4600||document.body.classList.contains('scene')||document.body.classList.contains('menu')){this.freeing=true;this.timers.free=setTimeout(()=>this.freed(name),300);return}
-  if(this.cardOn){clearTimeout(this.timers.card);$('#goalcard').className='';this.carding=null;this.cardOn=false}this.freeing=false;this.title(name,'Free','free');this.landShown=this.titleAt;const s=seal('解放'),q=s.cloneNode();q.getContext('2d').drawImage(s,0,0);q.className='seal';$('#place b').append(q)}
+  this.freeing=false;this.title(name,'Free','free');this.landShown=this.titleAt;const s=seal('解放'),q=s.cloneNode();q.getContext('2d').drawImage(s,0,0);q.className='seal';$('#place b').append(q)}
  // One big title at a time: a village name waits while a land banner (or one queued behind the goal card) is up, and for 6 s after it.
- titleBusy(){const t=performance.now();return !!(this.freeing||this.cardOn||this.pendingTitle||this.naming()||this.talking||t-(this.landShown??-1e9)<6000||t-(this.sinShown??-1e9)<6000)}
+ titleBusy(){const t=performance.now();return !!(this.freeing||this.naming()||this.talking||t-(this.landShown??-1e9)<6000||t-(this.sinShown??-1e9)<6000)}
  timer(text,part=1){const t=$('#timer');t.hidden=!text;if(text){t.firstElementChild.textContent=text;t.lastElementChild.style.setProperty('--p',Math.max(0,Math.min(1,part))*100+'%')}}
  boss(e,s){if(e){const p=$('#place');if(!p.classList.contains('sin'))p.className=''}else if(this.foe)this.bossAt=performance.now();this.foe=e;$('#boss').hidden=!e;document.body.classList.toggle('bossfight',!!e);if(e)$('#boss b').textContent=s?s.name+' · '+s.title:e.name}
  pain(){this.pain_=1}
@@ -124,21 +123,9 @@ export class Hud{
  vista(on){if(on)this.scene();this.wide=on;return new Promise(r=>setTimeout(r,this.fast?1:900))}
  goal(at,text){this.target=at;$('#goal').hidden=!at;if(at)$('#goal span').textContent=text||''}
  // The goal, top left: what to do, and under it, smaller, where or why.
- // more: what is being counted, as {text,n,of}. side: what you may do besides, small, each with the color it has on the map. note: one last line of news.
- task(text,sub,color,more=[],note='',side=[]){const t=$('#task');if(this.carding&&this.carding!==text){clearTimeout(this.timers.card);this.carding=null;const c=$('#goalcard');if(c)c.className='';this.cardDone()}t.replaceChildren();t.classList.toggle('on',!!text);const was=this.counts_||{},now=this.counts_={};if(!text)return;const b=el('b','',text);if(color)t.style.setProperty('--c',color);else t.style.removeProperty('--c');t.append(b);if(sub)t.append(el('span','',sub))
-  for(const m of more){const s=el('span','count'+(m.n>=m.of?' full':'')+(was[m.text]!==undefined&&was[m.text]<m.n?' up':''),m.text);s.append(el('em','',m.n+' / '+m.of));t.append(s);now[m.text]=m.n}
-  for(const m of side){const s=el('span','side'+(m.of&&was[m.text]!==undefined&&was[m.text]<m.n?' up':''),m.text);if(m.color)s.style.setProperty('--k',m.color);if(m.of){s.append(el('em','',m.n+' / '+m.of));now[m.text]=m.n}t.append(s)}
-  if(note)t.append(el('span','note',note))}
- // A banner held back while the card showed comes once the card has gone.
- cardDone(){if(!this.cardOn)return;this.cardOn=false;const q=this.pendingTitle;this.pendingTitle=null;if(q)setTimeout(()=>{if(q[2]==='land')this.land(q[0],q[1],q[3],q[4]);else this.title(q[0],q[1],q[2])},this.fast?1:1000)}
- // A new target: who he is, what he holds, where. Shown under the goal for a few seconds, never over a scene or a talk.
- card(c){
-  if(!c)return;clearTimeout(this.timers.card);this.carding=c.goal||null;const box=$('#goalcard')||document.body.appendChild(el('div','',''));box.id='goalcard'
-  const show=()=>{if(performance.now()-(this.titleAt||-1e9)<5200||document.body.classList.contains('scene')||document.body.classList.contains('menu')||this.next||this.cardWait?.()||+getComputedStyle($('#fade')).opacity>.4){this.timers.card=setTimeout(show,400);return}
-   box.replaceChildren(el('b','',c.big||''),el('i','',c.small||''),...(c.lines||[]).map(l=>el('p','',l)));box.style.setProperty('--c',c.color||'#e6e3d6');box.style.top=Math.round(($('#task').getBoundingClientRect().bottom||90)+6)+'px';box.className='';void box.offsetWidth;box.className='on';this.cardOn=true
-   this.timers.card=setTimeout(()=>{box.className='';this.carding=null;this.cardDone()},this.fast?10:(c.seconds||10)*1000)}
-  this.timers.card=setTimeout(show,this.fast?1:900)
- }
+ // more: what is being counted for it, as {text,n,of}.
+ task(text,sub,color,more=[]){const t=$('#task');t.replaceChildren();t.classList.toggle('on',!!text);const was=this.counts_||{},now=this.counts_={};if(!text)return;const b=el('b','',text);if(color)t.style.setProperty('--c',color);else t.style.removeProperty('--c');t.append(b);if(sub)t.append(el('span','',sub))
+  for(const m of more){const s=el('span','count'+(m.n>=m.of?' full':'')+(was[m.text]!==undefined&&was[m.text]<m.n?' up':''),m.text);s.append(el('em','',m.n+' / '+m.of));t.append(s);now[m.text]=m.n}}
  hint(html){const h=$('#hint');h.hidden=!html;this.hintRaw=html;if(html)h.innerHTML=keyText(html)}
  // Three marks close in. Strike as each one meets the edge.
  async strikes(){

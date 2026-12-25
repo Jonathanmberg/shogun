@@ -11,6 +11,10 @@ export const solidMaterial=glyphs(std(),{cell:[.055,.095],space:'rest',gap:.36,c
 const roofMaterial=glyphs(std(),{cell:[.075,.13],space:'rest',gap:.3,clear:true,land:true,grey:.66})
 export const glow=glyphs(new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide}),{cell:[.05,.085],space:'rest',gap:.62,clear:true})
 const WOOD='#6a503a',DARK='#3d3129',PLASTER='#a59e8c',TILE='#4c565a',STONE='#7b7a74',STRAW='#93804f',ROPE='#a89468'
+// A box, ready to be painted: the same 36 corners every time, only stretched. (Making one from nothing took longer than all the rest of it, and a boss arena has 700.)
+const B1=new THREE.BoxGeometry(1,1,1).toNonIndexed(),BP=B1.attributes.position.array,BN=B1.attributes.normal.array,BU=B1.attributes.uv.array
+const block=(w,h,d)=>{const g=new THREE.BufferGeometry(),p=new Float32Array(108);for(let i=0;i<108;i+=3){p[i]=BP[i]*w;p[i+1]=BP[i+1]*h;p[i+2]=BP[i+2]*d}
+ g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('normal',new THREE.BufferAttribute(BN.slice(),3));g.setAttribute('uv',new THREE.BufferAttribute(BU.slice(),2));return g}
 export class Builder{
  constructor(world,owner){this.world=world;this.owner=owner;this.parts=[];this.lit=[];this.group=new THREE.Group();this.houses=[];this.lamps=[];this.at=new M();this.angle=0;this.origin=new V()}
  // Everything after this is placed relative to x, z, facing angle.
@@ -32,7 +36,7 @@ export class Builder{
  box(x,y,z,w,h,d,color=WOOD,r,list){
   // A box that starts at the ground reaches down to the lowest ground under it.
   if(this.auto&&y<=.05&&y>-.8&&(!list||list===this.parts)&&!(r&&(Math.abs(r[0])>.2||Math.abs(r[2])>.2))){const g=this.low(x,z,w/2,d/2,r?.[1]||0)-.08;if(g<y){h+=y-g;y=g}}
-  return this.add(new THREE.BoxGeometry(w,h,d),color,x,y+h/2,z,r,.25,list)}
+  return this.add(block(w,h,d),color,x,y+h/2,z,r,.25,list)}
  post(x,z,h,r=.08,color=WOOD,y=0){if(this.auto&&y<=0&&y>-1){const g=this.ground(x,z)-.12;if(g<y){h+=y-g;y=g}}return this.add(new THREE.CylinderGeometry(r*.9,r,h,7),color,x,y+h/2,z)}
  // (low: you see over it, a table or a bench.)
  wall(x,z,hx,hz,a=0,low){const p=this.to(x,z);this.world.solid({x:p.x,z:p.z,hx,hz,a:this.angle+a,low},this.owner);return this}

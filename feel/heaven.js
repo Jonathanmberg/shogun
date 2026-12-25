@@ -45,7 +45,7 @@ export function heaven(e,fight){
  // and then every rush at you was refused and he just stood there (found 2026-12-23, Genzō).
  const slide=(d,n)=>{const A=e.arena,h=A||e.home,q=e.pos.clone().addScaledVector(d,n),R=A?A.r+2.5:11.5,far=p=>Math.hypot(p.x-h.x,p.z-h.z);if(h&&far(q)>R&&far(q)>far(e.pos))return;e.pos.copy(q)}
  const start=b=>{
-  now=b;left_=false;from.copy(e.pos);to.copy(P.pos)
+  now=b;left_=false;e.past_=false;e.early_=b?.run?.12:0;from.copy(e.pos);to.copy(P.pos)
   if(b?.run){gone=0;run=0;passed=false;tell()}
   fight.sky=b?.kills?1.45:b?.run||b?.special==='wave'?1.25:0
  }
@@ -94,12 +94,15 @@ export function heaven(e,fight){
    // He ends just behind you, not across the field, so his opening is yours.
    if(left>.3||!run)run=Math.max(4.2,Math.min(b.run,e.pos.distanceTo(at)+2))
    if(left>0)from.copy(e.pos)
+   // How long before the end of the rush he is at you. The mark, the dash and the guard are timed for that moment: they used to be timed for the end of it,
+   // and from close by the triangle was only there half as long as for any other blow (found 2026-12-25).
+   if(!passed){const gap=left>0?e.pos.distanceTo(P.pos):P.pos.clone().sub(from).setY(0).dot(dir),x=Math.max(0,Math.min(1,(gap-1.2)/run));e.early_=RUSH*(.5+Math.sin(Math.asin(1-2*x)/3))}
    else{
     if(!gone){fx.burst(e.pos.clone().setY(e.pos.y+.2),{count:26,color:pale,speed:4,up:2,life:.6});fight.shake=Math.max(fight.shake,.07)}
     const k=run*ease((e.t+dt-go)/RUSH);slide(dir,Math.max(0,k-gone));gone=Math.max(k,.001);e.lean+=(.8-e.lean)*Math.min(1,dt*18)
     for(let i=0;i<3;i++)fx.burst(e.pos.clone().addScaledVector(dir,-Math.random()*1.5).setY(e.pos.y+rnd(.3,1.6)),{count:1,color:pale,speed:.5,up:.2,fall:0,life:.6,size:.12})
     const d=P.pos.clone().sub(from).setY(0),along=d.dot(dir),side=d.addScaledVector(dir,-along).length(),real=e.pos.clone().sub(from).setY(0).dot(dir)
-    if(!passed&&!P.dead&&along>-.4&&along<real+1.2&&along<run+.8){passed=true;if(b.parry&&side<b.wide&&fight.guarding(.52)){const at=P.pos.clone().setY(P.pos.y+1.3);fx.burst(at,{count:70,color:'#9fe6ff',speed:8});fx.slash(at,.1,{length:9,color:'#bdefff',life:.4});P.gain();P.perfect=true;fight.freeze=.2;fight.shake=.14;e.parried_=(e.parried_||0)+1;e.stun(2)}else if(side<b.wide&&!(P.safe>0))wound(b)}
+    if(!passed&&!P.dead&&along>-.4&&along<real+1.2&&along<run+.8){passed=e.past_=true;if(b.parry&&side<b.wide&&fight.guarding(Math.max(.52,e.duel?fight.win(e)+.08:0))){const at=P.pos.clone().setY(P.pos.y+1.3);fx.burst(at,{count:70,color:'#9fe6ff',speed:8});fx.slash(at,.1,{length:9,color:'#bdefff',life:.4});P.gain();P.perfect=true;fight.freeze=.2;fight.shake=.14;e.parried_=(e.parried_||0)+1;e.stun(2)}else if(side<b.wide&&!(P.safe>0))wound(b)}
    }
   }
   else if(run&&!b?.run){run=0;fight.sky=false}

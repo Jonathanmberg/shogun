@@ -21,10 +21,10 @@ export const learnable=()=>skills.filter(s=>s.kind!=='mastery'&&!blocked(s.name)
 export function growth(land){
  const freed=land.freed;land.freed=(n,x,z)=>{freed?.(n,x,z);land.after(3.4,()=>{grantPoint(GIVES.town,n.replace(/ (Village|Harbor)$/,'')+' is free.');save()})}
  // One short line, in quiet moments only: when there is something to learn that was not there before, and again after a good while.
- let t=0,since=GIVES.told
+ let t=0,since=GIVES.told,had=-1,rest=0
  land.systems.push(dt=>{
   since+=dt;if((t-=dt)>0)return;t=1.5;const f=F();if(!f.prologue||land.busy||land.staged||land.apart||land.quiet||land.fight.hostile.length||land.hud?.talking)return
-  const n=state.skills.length,p=state.points,w=f.learnAt;if(p<1){return}
+  const n=state.skills.length,p=state.points,w=f.learnAt;if(p!==had){had=p;rest=12}if((rest-=1.5)>0||p<1)return // not in the same breath as the points themselves
   if(w&&w.n===n&&p<w.p+4&&since<GIVES.told||since<40)return;if(!learnable().length)return
   since=0;f.learnAt={n,p};changed();land.callSkills=performance.now()+20000;land.hud.toast((p===1?'You have a skill point.':'You have '+p+' skill points.')+' Learn something: '+keyName('menu')+', Skills.')
  })

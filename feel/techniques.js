@@ -91,7 +91,7 @@ export class Techniques{
  // An art you have just learned goes in the first empty slot by itself, once. The Rift takes the third if all are full.
  settle(){
   const s=this.slots;s.length=TECH.slots;for(let i=0;i<s.length;i++)if(!s[i]||!ARTS.includes(s[i])||!owned(s[i]))s[i]=null
-  for(const n of this.learned()){if(state.flags['slot:'+n])continue;state.flags['slot:'+n]=true;if(s.includes(n))continue;let i=s.indexOf(null);if(i<0){if(n!==RIFT)continue;i=TECH.slots-1}s[i]=n;this.hud.toast(n+' is on '+this.key_(i)+'.')}
+  for(const n of this.learned()){if(state.flags['slot:'+n])continue;state.flags['slot:'+n]=true;if(s.includes(n))continue;let i=s.indexOf(null);if(i<0){if(n!==RIFT)continue;i=TECH.slots-1}s[i]=n;this.hud.toast(n+' is on '+this.key_(i)+'.',true)}
  }
  // The key the Rift is on now, or null.
  get riftKey(){const i=this.slots.indexOf(RIFT);return i<0?null:'tech'+(i+1)}
@@ -157,7 +157,7 @@ export class Techniques{
   if((p.dashing>0||p.dashedAt<.22)&&has('Shoulder Break')&&!(this.cool['Shoulder Break']>0)){const e=shoulderTarget(F);if(e){this.cool['Shoulder Break']=TECH['Shoulder Break'].rest;shoulder(F,e)}}
   if(p.sneak>.5&&has('Straw Man')&&!(this.cool['Straw Man']>0)&&!F.lure){const T=TECH['Straw Man'],e=F.alive.find(e=>!e.aware&&!e.rank.boss&&!e.rank.ghost&&!e.fake&&!e.ally&&(e.alarm||0)>T.notice&&e.pos.distanceTo(p.pos)<T.range);if(e&&this.straw(e))this.cool['Straw Man']=T.rest}
  }
- say(t){const n=performance.now();if(n-this.last<900&&t===this.said)return;this.last=n;this.said=t;this.hud.toast(t)}
+ say(t){const n=performance.now();if(n-this.last<900&&t===this.said)return;this.last=n;this.said=t;this.hud.toast(t,true)}
  // ---- the pouch ----
  // Food first: it is what you reach for in a fight.
  pouch(){const l=Object.keys(items).filter(n=>items[n].use&&count(n)),i=l.indexOf('Rice Ball');if(i>0)l.unshift(...l.splice(i,1));return l}
@@ -191,5 +191,5 @@ export class Techniques{
   const po=q.querySelector('.pouch');if(po)po.classList.toggle('open',this.shown>0)
  }
  // The Arts page puts one on a key.
- pick(menu,name,i){if(this.locked()){menu.land.hud.toast(this.locked());return false}const ok=this.assign(name,i);if(ok)menu.draw();return ok}
+ pick(menu,name,i){if(this.locked()){menu.land.hud.toast(this.locked(),true);return false}const ok=this.assign(name,i);if(ok)menu.draw();return ok}
 }

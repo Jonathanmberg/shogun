@@ -136,7 +136,7 @@ export function read(id){
 }
 // The button makes it your mission, as pressing its point on the map would (points.js choose).
 const goalOf=id=>{const L=letter(id);return L.duel?'shogun':L.hidden?'hidden:'+L.hidden:L.order||(L.clan?'clan:'+L.clan:'mark')}
-export function seek(id){const s=step(id),L=landRef;if(!s.at||!L)return;L.choose?.(goalOf(id),{name:s.find,x:s.at[0],z:s.at[1]});L.way?.follow(L.player.pos);save();L.hud.toast('The wind blows to '+s.find+'.')}
+export function seek(id){const s=step(id),L=landRef;if(!s.at||!L)return;L.choose?.(goalOf(id),{name:s.find,x:s.at[0],z:s.at[1]});L.way?.follow(L.player.pos);save();L.hud.toast('The wind blows to '+s.find+'.',true)}
 // ---------------- the golden bird ----------------
 // Sometimes, near something worth finding, a small gold bird flies past toward it.
 function bird(land,from,to){

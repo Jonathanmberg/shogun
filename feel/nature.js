@@ -4,8 +4,8 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {glyphs,hero,pale} from './ascii.js'
 let seed=5;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647}
 export function paint(g,color,shade=0){
- const c=new THREE.Color(color),n=g.attributes.position.count,a=new Float32Array(n*3),N=g.attributes.normal
- for(let i=0;i<n;i++){const k=1+shade*(N.getY(i)*.5);a.set([c.r*k,c.g*k,c.b*k],i*3)}
+ const c=new THREE.Color(color),n=g.attributes.position.count,a=new Float32Array(n*3),N=g.attributes.normal.array
+ for(let j=0;j<n*3;j+=3){const k=1+shade*(N[j+1]*.5);a[j]=c.r*k;a[j+1]=c.g*k;a[j+2]=c.b*k}
  g.setAttribute('color',new THREE.BufferAttribute(a,3));return g.index?g.toNonIndexed():g
 }
 export const limb=(a,b,r0,r1,color)=>{

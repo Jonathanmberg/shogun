@@ -7,7 +7,7 @@
 // hand and blade from the head, x his left, y up, d forward.
 import {move} from './fighter.js'
 import {S,CUT} from './schools.js'
-import {sets} from './player.js'
+import {sets,lone} from './player.js'
 const TAU=Math.PI*2
 // When each of the four lands, when the next may follow, when walking may break it off, and how long it is (player.js cuts).
 const TIME=[{contact:.23,chain:.4,free:.6,L:.95,from:.13},{contact:.26,chain:.43,free:.62,L:.97,from:.13},{contact:.43,chain:.64,free:.8,L:1.16,from:.14},{contact:.3,chain:.58,free:.7,L:1.1,from:.2}]
@@ -46,4 +46,7 @@ const flow=[
 {const m=flow[2],[w,,h]=m.keys,sink={...w[1],hand:[-.3,-.5,.1],dir:[-.2,.5,-.8],drop:.34,lean:.3},air={...w[1],drop:.02,feet:[[.16,-.3],[-.2,-.12]],knee:[[.4,.3,1],[-.4,.5,1]],up:[.16,.3]}
  m.keys=[[0,sink],[.11,sink,'out'],[.27,air,'out'],[.35,air],[.43,h[1],'in'],[.53,m.keys[3][1],'out'],[.72,m.keys[3][1]],[1.14,GUARD]];m.sweep=[.33,.55]}
 sets.push(close,low,flow)
+// The fourth one before you have learned to turn with it: everything you have, into one man. As long as the round one, and it lands when that lands.
+const one=(pics,o)=>cut(3,pics,{wide:0,one:true,smash:true,force:1.3,gore:'split',...o})
+lone.push(one(CUT.cleave(),{angle:1.45}),one(CUT.kesa({drop:.26,len:.6}),{angle:-.7}),one(CUT.liftL({len:.58}),{angle:-1.1,gore:'head'}),one(CUT.back({len:.6,drop:.26}),{angle:.7}))
 export const STRINGS={close,low,flow}

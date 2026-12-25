@@ -97,6 +97,9 @@ export const moves={
 // Four cuts are one string. nth: which of the four. The other strings are in strings.js (sets); each time you begin one, another comes up.
 ;[...moves.cuts,moves.spin].forEach((m,i)=>{m.nth=i})
 export const sets=[[...moves.cuts,moves.spin]]
+// The fourth cut goes round you, through everybody, only once you have learned it (Flowing Cut). Until then it is one heavy blow into one man: strings.js fills
+// this, one for each string (Jonathan, 2026-12-24: "hits more opponents than 1. this must be a skill later. too powerful now").
+export const lone=[]
 const NEXT=new Map([[moves.breaker,{go:'skewer'}],[moves.draw,{go:'about'}],[moves.pommel,{go:'cleave'}],[moves.riposte,{go:'shove'}],[moves.shove,{go:'reave',pass:true}]])
 const SEVER={go:'sever'}
 export const executions=[{...moves.execute,spin:undefined},{...move([[.12,'Crouch_Idle_Loop',.2,.3],[.14,'Crouch_Idle_Loop',.3,.4],[.07,'Sword_Regular_C',.2,.4],[.07,'Sword_Regular_C',.4,.545],[.35,'Sword_Regular_C',.545,.56],[.5,'Sword_Regular_A_Rec',.2,.98]],{contact:.38,beats:[],sweep:[.26,.42],grip:.3,fade:.05,lethal:true,angle:1.3,kind:'head'}),spin:undefined},
@@ -159,7 +162,7 @@ export class Player extends Fighter{
   if(this.comboTime>0&&this.combo>0&&near&&this.wish?.lengthSq()>0){const d=near.pos.clone().sub(this.pos).setY(0).normalize();if(d.dot(this.wish)<-.55){this.combo=0;return this.strike(moves.back,fight,aim)}}
   if(this.crouch&&this.reed(fight,aim))return
   if(this.comboTime<=0)this.combo=0
-  const n=this.combo%4;if(n===0)this.set_=this.nextSet();const c=(sets[this.set_]||sets[0])[n];this.combo++
+  const n=this.combo%4;if(n===0)this.set_=this.nextSet();const c=n===3&&!has('Flowing Cut')&&lone[this.set_]||(sets[this.set_]||sets[0])[n];this.combo++
   this.strike(c,fight,aim)
  }
  // No sword: the hands, the sheath, everything that shows one.

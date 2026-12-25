@@ -14,7 +14,7 @@ const FAMS=[['pc','PC'],['ps','PlayStation'],['xbox','Xbox']]
 // Text size for the couch: one variable scales the HUD, subtitles, prompts and menus (Large is for a TV across the room).
 document.head.append(Object.assign(document.createElement('style'),{textContent:`
 :root{--ui:1}body.bigtext{--ui:1.35}
-#hud,#task,#goalcard,#use,#hint,#toasts,#gains,#sub,#talk,#mercy,#refuse,#say,#place,#boss,#timer,#skip,#padlost,#tags .tag>*,#goal>*,#menu>header,#menu>footer,#pause>nav,#pause>section,#title .tmenu,#title .tnote{zoom:var(--ui)}
+#hud,#task,#use,#hint,#toasts,#gains,#sub,#talk,#mercy,#refuse,#say,#place,#boss,#timer,#skip,#padlost,#tags .tag>*,#goal>*,#menu>header,#menu>footer,#pause>nav,#pause>section,#title .tmenu,#title .tnote{zoom:var(--ui)}
 #pause>section{max-height:calc(80vh / var(--ui))}
 `}))
 
@@ -91,14 +91,14 @@ export class Options{
   if(name==='keys')return {title:'Keybindings',cls:'keys',rows:[
    ...ACTIONS.map(([a,l])=>({label:l,kind:'key',action:a})),
    {label:'Mouse: look around, click cut, right click stance',kind:'info'},
-   {label:'Reset to default',go:()=>{reset();this.toast('Keys reset.');this.draw();tick()}},{label:'Back',back:true}]}
+   {label:'Reset to default',go:()=>{reset();this.toast('Keys reset.',true);this.draw();tick()}},{label:'Back',back:true}]}
   if(name==='slots'){const rows=[];for(let n=1;n<=SLOTS;n++){const t=slotText(n);rows.push({label:t.label+(n===slot?' · in use':''),note:t.note,dim:t.empty,go:()=>this.open('slot',n)})}
    rows.push({label:'Back',back:true});return {title:'Save slots',rows}}
   if(name==='slot'){const n=arg,t=slotText(n),rows=[],here=this.where==='pause',mine=n===slot
    if(!t.empty&&!(here&&mine))rows.push({label:'Load this journey',go:()=>here?this.confirm('Load slot '+n+'? Anything you have not saved is lost.',()=>switchTo(n)):mine&&this.go?this.go('continue'):switchTo(n)})
    if(t.empty&&!here)rows.push({label:'Start a new journey here',go:()=>{useSlot(n);this.go?this.go('new'):switchTo(n,'new')}})
-   if(here)rows.push({label:mine?'Save here':'Save here and play on in this slot',go:()=>{const done=()=>{useSlot(n);save();this.toast('Saved in slot '+n+'.');this.pop();this.redraw()};t.empty||mine?done():this.confirm('Save over slot '+n+'? The journey in it is lost.',done)}})
-   if(!t.empty&&!(here&&mine))rows.push({label:'Delete',go:()=>this.confirm('Delete slot '+n+'? It cannot be undone.',()=>{erase(n);this.toast('Slot '+n+' deleted.');if(mine&&!here){sessionStorage.setItem('skipCard','1');freeze();location.reload();return}this.pop();this.redraw()})})
+   if(here)rows.push({label:mine?'Save here':'Save here and play on in this slot',go:()=>{const done=()=>{useSlot(n);save();this.toast('Saved in slot '+n+'.',true);this.pop();this.redraw()};t.empty||mine?done():this.confirm('Save over slot '+n+'? The journey in it is lost.',done)}})
+   if(!t.empty&&!(here&&mine))rows.push({label:'Delete',go:()=>this.confirm('Delete slot '+n+'? It cannot be undone.',()=>{erase(n);this.toast('Slot '+n+' deleted.',true);if(mine&&!here){sessionStorage.setItem('skipCard','1');freeze();location.reload();return}this.pop();this.redraw()})})
    if(here&&mine&&!t.empty)rows.push({label:'This is the journey you are playing',kind:'info'})
    rows.push({label:'Back',back:true});return {title:t.label+(t.empty?'':' · '+t.note),rows}}
   if(name==='confirm')return {title:arg.text,rows:[{label:'No',back:true},{label:'Yes',go:()=>{this.pop();arg.yes()}}]}
@@ -141,7 +141,7 @@ export class Options{
    removeEventListener('keydown',take,true);removeEventListener('mousedown',cancel,true)
    const a=this.wait;this.wait=null;this.skip=performance.now()
    if(e.code==='Escape'||RESERVED.has(e.code)){this.draw();return}
-   const other=bind(a,e.code);if(other){const n=ACTIONS.find(x=>x[0]===other)[1];this.toast(n+' moved to '+label(K[other])+'.')}
+   const other=bind(a,e.code);if(other){const n=ACTIONS.find(x=>x[0]===other)[1];this.toast(n+' moved to '+label(K[other])+'.',true)}
    this.draw();tick()}
   const cancel=e=>{if(e.target.closest?.('.opt')&&this.rows[+e.target.closest('.opt').dataset.i]?.action===this.wait)return;removeEventListener('keydown',take,true);removeEventListener('mousedown',cancel,true);this.wait=null;this.draw()}
   addEventListener('keydown',take,true);addEventListener('mousedown',cancel,true)

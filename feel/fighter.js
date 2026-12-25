@@ -64,20 +64,27 @@ export async function loadKit(){
 // [duration, clip, from, to]. contact: when the blade lands. free: when walking may interrupt. sweep: trail window.
 export const move=(segments,o)=>({segments,length:segments.reduce((s,a)=>s+a[0],0),fade:.07,grip:1,...o})
 
+// How big a body is, for sorting only (it is never culled). Left empty, three.js measures it point by point through every bone at its first drawing: 2 ms a man.
+const TALL=new THREE.Sphere(new V(0,.95,0),1.3)
+const PARTS={},part=(k,make)=>{const q=PARTS[k]||=make();q.dispose=()=>{};return q}
+// Half of what a new body costs is the same for everybody: his bones and the clips on them. A few such bare bodies are kept ready and refilled beside the
+// game (land.js), more of them while a town is being built, so its twenty people do not all have to be made in the picture that shows them first.
+const bare=kit=>{
+ const root=clone(kit.root),restQ={},restP={},act={};root.updateMatrixWorld(true)
+ const bone=bones(root),mixer=new THREE.AnimationMixer(root)
+ for(const k in bone){restQ[k]=bone[k].getWorldQuaternion(new Q());restP[k]=bone[k].getWorldPosition(new V())}
+ for(const k in kit.clip)for(const part of ['low','high','full'])if(kit.clip[k][part]){const a=mixer.clipAction(kit.clip[k][part]);a.play();a.weight=0;a.enabled=true;act[k+part]=a}
+ return {root,bone,restQ,restP,mixer,act}
+}
+export const ready=(kit,want=6,n=1)=>{const s=kit.ready||=[];while(n-->0&&s.length<want)s.push(bare(kit))}
 export class Fighter{
  constructor(scene,kit,look){
   this.scene=scene;this.kit=kit;this.weapon=look.weapon||'katana';this.size=look.size||1;this.lite=look.lite;this.clips=kit.clip
-  const root=this.root=clone(kit.root)
-  scene.add(root);root.updateMatrixWorld(true)
-  const bone=this.bone=bones(root)
-  this.restQ={};this.restP={}
-  for(const k in bone){this.restQ[k]=bone[k].getWorldQuaternion(new Q());this.restP[k]=bone[k].getWorldPosition(new V()).multiplyScalar(this.size)}
+  const own=kit.ready?.pop()||bare(kit),root=this.root=own.root
+  scene.add(root);this.bone=own.bone;this.restQ=own.restQ;this.restP=own.restP;this.mixer=own.mixer;this.act=own.act
+  for(const k in own.restP)own.restP[k].multiplyScalar(this.size)
   root.scale.setScalar(this.size)
   this.dress(root,look)
-  this.mixer=new THREE.AnimationMixer(root);this.act={}
-  for(const k in kit.clip)for(const part of ['low','high','full'])if(kit.clip[k][part]){
-   const a=this.mixer.clipAction(kit.clip[k][part]);a.play();a.weight=0;a.enabled=true;this.act[k+part]=a
-  }
   const c=kit.clip;this.pace={walk:c.Walk_Loop.speed*c.Walk_Loop.length/(2*STEP),run:c.Jog_Fwd_Loop.speed*.82,sneak:c.Crouch_Fwd_Loop.speed}
   this.still=new V();this.pos=new V();this.vel=new V();this.dir=new V(0,0,1)
   this.yaw=this.headYaw=this.goal=0;this.yawV=this.headV=0
@@ -98,7 +105,7 @@ export class Fighter{
  play(m,then){this.blend(m.fade&&Math.max(m.fade,.055));this.move=m;this.t=0;this.then=then;this.trail.cut();this.travel=0;this.slide=null}
  stop(time=.18){if(!this.move)return;this.blend(time);this.move=null;this.trail.cut()}
  // Glide to a spot by the time of contact.
- reach(distance,dir,from=0,to=this.move.contact){this.slide={distance,dir:dir.clone(),from,to};this.travel=0}
+ reach(distance,dir,from=0,to=this.move?.contact??.2){this.slide={distance,dir:dir.clone(),from,to};this.travel=0}
  // Two clips in one move that do not meet: he goes over from the one to the other instead of jumping there.
  seam(m){
   let t=this.t,i=0;while(i<m.segments.length-1&&t>m.segments[i][0])t-=m.segments[i++][0]
@@ -271,9 +278,9 @@ export class Fighter{
    vertex:'transformed+=normal*.028;',
    fragment:'if(vRest.y<.9||vRest.y>1.5||abs(vRest.x)>.36)discard;'})
   for(const m of this.skins){
-   m.material=dark;m.castShadow=true;m.frustumCulled=false
+   m.material=dark;m.castShadow=true;m.frustumCulled=false;m.boundingSphere=TALL
    const coat=new THREE.SkinnedMesh(m.geometry,jacket)
-   coat.bind(m.skeleton,m.bindMatrix);coat.castShadow=true;coat.receiveShadow=true;coat.frustumCulled=false
+   coat.bind(m.skeleton,m.bindMatrix);coat.castShadow=true;coat.receiveShadow=true;coat.frustumCulled=false;coat.boundingSphere=TALL
    m.parent.add(coat);this.coats.push(coat)
   }
   const ring=(rx,rz,y)=>(u,v,o)=>o.set(Math.sin(u*2*Math.PI)*rx(v),y(v),Math.cos(u*2*Math.PI)*rz(v)).multiplyScalar(z)
@@ -307,17 +314,17 @@ export class Fighter{
    mesh.castShadow=true;const g=new THREE.Group();g.add(mesh);g.bone=bone;g.offset=new V(...offset).multiplyScalar(z);g.scale.setScalar(z)
    this.scene.add(g);this.props.push(g);return mesh
   }
+  // The plain parts are the same for everybody: made once, and never thrown away (six men walking into view used to cost a picture).
   const profile=look.helmet?[[0,.16],[.05,.15],[.1,.11],[.125,.05],[.13,.01],[.2,-.05],[.205,-.065],[.12,-.01],[0,.02]]:[[.0,.15],[.05,.145],[.085,.125],[.1,.075],[.17,.052],[.3,.008],[.315,-.012],[.3,-.014],[.1,.04],[0,.05]]
-  const hat=new THREE.LatheGeometry(profile.map(([x,y])=>new THREE.Vector2(x,y)),40)
-  const hu=hat.attributes.uv,hp=hat.attributes.position
-  for(let i=0;i<hu.count;i++)hu.setXY(i,hu.getX(i)*1.1,Math.hypot(hp.getX(i),hp.getZ(i))+hp.getY(i))
+  const hat=part('hat'+!!look.helmet,()=>{const g=new THREE.LatheGeometry(profile.map(([x,y])=>new THREE.Vector2(x,y)),40),hu=g.attributes.uv,hp=g.attributes.position
+   for(let i=0;i<hu.count;i++)hu.setXY(i,hu.getX(i)*1.1,Math.hypot(hp.getX(i),hp.getZ(i))+hp.getY(i));return g})
   this.hat=prop('head',new THREE.Mesh(hat,glyphs(std(look.hat),{cell:[.0183,.03],gap:.16})),[0,.135,.01])
-  const rim=new THREE.Mesh(new THREE.TorusGeometry(look.helmet?.2:.31,.009,6,48),glyphs(new THREE.MeshBasicMaterial({color:look.rim}),{cell:[.02,.02],gap:1}))
+  const rim=new THREE.Mesh(part('rim'+!!look.helmet,()=>new THREE.TorusGeometry(look.helmet?.2:.31,.009,6,48)),glyphs(new THREE.MeshBasicMaterial({color:look.rim}),{cell:[.02,.02],gap:1}))
   rim.rotation.x=Math.PI/2;rim.position.y=look.helmet?-.055:-.005;this.hat.add(rim)
-  const wrapMesh=prop('neck',new THREE.Mesh(new THREE.TorusGeometry(.095,.05,10,24),red),[0,.02,0]);wrapMesh.rotation.x=Math.PI/2-.12
-  const sash=prop('hips',new THREE.Mesh(new THREE.CylinderGeometry(.175,.178,.085,28,1,true),red),[0,.1,0]);sash.scale.z=.84
+  const wrapMesh=prop('neck',new THREE.Mesh(part('wrap',()=>new THREE.TorusGeometry(.095,.05,10,24)),red),[0,.02,0]);wrapMesh.rotation.x=Math.PI/2-.12
+  const sash=prop('hips',new THREE.Mesh(part('sash',()=>new THREE.CylinderGeometry(.175,.178,.085,28,1,true)),red),[0,.1,0]);sash.scale.z=.84
   const sheath=this.sheath=new THREE.Group()
-  const tube=(r,l,col)=>new THREE.Mesh(new THREE.CylinderGeometry(r,r,l,10),glyphs(std(col),{cell:[.06,.03],gap:.35}))
+  const tube=(r,l,col)=>new THREE.Mesh(part('tube '+r+' '+l,()=>new THREE.CylinderGeometry(r,r,l,10)),glyphs(std(col),{cell:[.06,.03],gap:.35}))
   if(look.unarmed)sheath.visible=false
   const body=tube(.02,.74,'#5c2a28');body.position.y=-.37
   const grip=tube(.018,.25,'#c9c6ba');grip.position.y=.15
@@ -326,23 +333,23 @@ export class Fighter{
   sheath.rotation.set(1.02,0,-.14);prop('hips',sheath,[.2,.1,.1])
   // The drawn katana follows the right hand. Its blade runs along the hand's rest-pose +Z.
   const sword=this.sword=new THREE.Group(),edge=[]
-  const shape=new THREE.PlaneGeometry(1,.034,12,1).rotateY(-Math.PI/2),sp=shape.attributes.position
-  for(let i=0;i<sp.count;i++){const a=sp.getZ(i)+.5;sp.setXYZ(i,0,sp.getY(i)*(a>.95?.35:1)+.045*a*a,.14+a*.78)}
+  const shape=part('blade',()=>{const g=new THREE.PlaneGeometry(1,.034,12,1).rotateY(-Math.PI/2),sp=g.attributes.position
+   for(let i=0;i<sp.count;i++){const a=sp.getZ(i)+.5;sp.setXYZ(i,0,sp.getY(i)*(a>.95?.35:1)+.045*a*a,.14+a*.78)}return g})
   const steel=new THREE.Mesh(shape,glyphs(new THREE.MeshBasicMaterial({color:look.steel,side:THREE.DoubleSide}),{cell:[.045,.04],gap:.6,exact:true,line:1.12}))
   const held=tube(.017,.27,'#c9c6ba');held.rotation.x=Math.PI/2
   const disk=tube(.044,.012,'#c7a15a');disk.rotation.x=Math.PI/2;disk.position.z=.135
   if(this.weapon==='spear'){
    for(const m of [steel,held,disk])m.visible=false
    const pole=tube(.017,2.1,'#6b5136');pole.rotation.x=Math.PI/2;pole.position.z=.45
-   const tip=new THREE.Mesh(new THREE.ConeGeometry(.04,.34,4),steel.material);tip.rotation.x=Math.PI/2;tip.position.z=1.65;tip.scale.z=.4
-   const tuft=new THREE.Mesh(new THREE.ConeGeometry(.06,.2,8),red);tuft.rotation.x=-Math.PI/2;tuft.position.z=1.42;sword.add(pole,tip,tuft);sheath.visible=false
+   const tip=new THREE.Mesh(part('spear',()=>new THREE.ConeGeometry(.04,.34,4)),steel.material);tip.rotation.x=Math.PI/2;tip.position.z=1.65;tip.scale.z=.4
+   const tuft=new THREE.Mesh(part('tuft',()=>new THREE.ConeGeometry(.06,.2,8)),red);tuft.rotation.x=-Math.PI/2;tuft.position.z=1.42;sword.add(pole,tip,tuft);sheath.visible=false
   }
   if(this.weapon==='knives'){steel.scale.setScalar(.36);steel.position.z=.06;held.scale.y=.5;disk.visible=false;sheath.visible=false}
   if(this.weapon==='none'){sheath.visible=false;sword.scale.setScalar(.0001)}
   if(look.bare){this.hat.visible=false}
   sword.add(steel,held,disk);this.blades=[steel]
   // A second face across the blade, so its color shows from every side.
-  if(!lite&&this.weapon==='katana'){const g=new THREE.PlaneGeometry(1,.03,12,1).rotateX(-Math.PI/2).rotateY(-Math.PI/2),q=g.attributes.position;for(let i=0;i<q.count;i++){const a=q.getZ(i)+.5;q.setXYZ(i,q.getX(i)*(a>.95?.2:1),.045*a*a,.14+a*.78)}const m=new THREE.Mesh(g,steel.material);sword.add(m);this.blades.push(m)}
+  if(!lite&&this.weapon==='katana'){const g=part('blade across',()=>{const g=new THREE.PlaneGeometry(1,.03,12,1).rotateX(-Math.PI/2).rotateY(-Math.PI/2),q=g.attributes.position;for(let i=0;i<q.count;i++){const a=q.getZ(i)+.5;q.setXYZ(i,q.getX(i)*(a>.95?.2:1),.045*a*a,.14+a*.78)}return g}),m=new THREE.Mesh(g,steel.material);sword.add(m);this.blades.push(m)}
   this.extra?.(prop,glyphs,std,look);sword.traverse(o=>o.castShadow=true);prop('handR',sword,[-.085,-.03,0])
   this.drawn=false;this.draw(false)
  }

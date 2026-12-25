@@ -4,7 +4,8 @@ import {glyphs} from './ascii.js'
 import {Fighter,move,follow} from './fighter.js'
 const V=THREE.Vector3
 const longs={}
-const clip=(kit,name)=>longs[name]||=move([[kit.clip[name].length*400,name,0,kit.clip[name].length*400]],{loop:true,grip:0,fade:.35,stay:true})
+// (A pose the body does not have is standing still: it must never stop the world.)
+const clip=(kit,name)=>{if(!kit.clip[name])name='Idle_Loop';return longs[name]||=move([[kit.clip[name].length*400,name,0,kit.clip[name].length*400]],{loop:true,grip:0,fade:.35,stay:true})}
 const once=(kit,name,t)=>move([[t||kit.clip[name].length,name,0,kit.clip[name].length]],{grip:0,fade:.2})
 const tones={man:['#6b7361','#8a6f52','#5b6574','#7a5f5a','#746a50'],woman:['#8d5f67','#6a6f8c','#8a7c5a','#5f7d78','#94705a'],old:['#8b8a80','#75706a']}
 export const dress=(kind='man',i=0,o={})=>{

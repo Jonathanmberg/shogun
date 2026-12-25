@@ -65,10 +65,10 @@ export function riders(land){
   return null}
  const beside=([x,z,a])=>[x+Math.sin(a+1.57)*2.2,z+Math.cos(a+1.57)*2.2]
  async function choose(t,who,here){
-  const R=regions(here);if(!R.length){hud.toast('No other land has a free village yet.');return null}
+  const R=regions(here);if(!R.length){hud.toast('No other land has a free village yet.',true);return null}
   const i=await t.ask(who,'',[...R.map(r=>r.l.name),'Stay']);if(i>=R.length)return null;const l=R[i].list;if(l.length===1)return l[0]
   const k=await t.ask(who,'',[...l.map(s=>short(s.name)),'Stay']);return k<l.length?l[k]:null}
- const ride=async s=>{if(fight.near(P.pos,14)){hud.toast('Not while they are watching you.');return}
+ const ride=async s=>{if(fight.near(P.pos,14)){hud.toast('Not while they are watching you.',true);return}
   const at=spot(s.name),p=at?beside(at):land.landing(s);await land.sail(s.name,p[0],p[1]);const h=land.live.get(s.name)?.horse_;if(h){const q=beside(h.at);if(map.open(...q)){P.pos.x=q[0];P.pos.z=q[1]}}state.pos=[P.pos.x,P.pos.z];save()}
  // In a village nobody ever held he is there from the start, before you have been in it.
  const stands=v=>open(v)||!HELD.includes(v)&&!F()['cursed:'+v]

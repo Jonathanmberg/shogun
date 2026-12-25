@@ -8,7 +8,7 @@
 
 You are Sanada Yukimura. You were one of the Shogun's men, and when he said kill, you killed. Then they came for your son. They told you to kill your own wife and boy, and you refused. They killed them in front of you, and because you had been one of them, they let you go. Now all seven of the Shogun's commanders hunt you, and you hunt them.
 
-The country is split into seven lands, each ruled by one of the Shogun's commanders. It's an open world: you go wherever you like. The commanders themselves come in order. The first one you take step by step: free the village that burns, do what has to be done there, then beat one of his soldiers to his knees and make him talk. That's the only way to find out where a commander sits. After him it opens up. Free the next village and make a soldier talk, and everything else is there if you want it: a line on the left always says what comes next, and small lines below it say what else you could do.
+The country is split into seven lands, each ruled by one of the Shogun's commanders. It's an open world: you go wherever you like. The commanders themselves come in order, and the way to each of them is the same: free the village that burns, do what has to be done in his land, then beat one of his soldiers to his knees and make him talk. That's the only way to find out where a commander sits. One line at the top left says what comes next, and that's all that ever stands there. Everything else is on your map. New places show up on it as you go, and you choose the ones you want.
 
 What has to be done is different every time, and nothing in one land plays like it does in the next. You take a salt yard and set its slaves free. You cross a battlefield to stop a drum. You wake up in a box under the ground. You sit down to dinner with ten men who mean to kill you. You row out to a ship that has never sailed. You follow footprints through a storm that talks to you. You hold a village for one night, and you choose how. And before the last door there's a river, and everybody you've killed is in it.
 
@@ -25,13 +25,15 @@ Combat is close and deadly: you cut, block, lunge and dash. Ordinary soldiers go
 - **Captains:** you know them by the crest on their helmet. Beaten, they go down on their knees, and you choose: kill or humiliate. While you choose, and while you finish somebody, everybody else stands still.
 - **The dead:** they stand still in the tall grass and in the ruined castle. Then they're behind you.
 
-Each commander waits in an arena of his own: a toll bridge, a graveyard gate, a sea torii, a snowy summit, a moonlit shrine. You can find the arena early, but he isn't there until you've earned the right to face him. The last ones are hard.
+Each commander waits in an arena of his own: a toll bridge, a graveyard gate, a sea torii, a snowy summit, a moonlit shrine. You can find the arena early, but he isn't there until you've earned the right to face him. Every one of them is faster and less forgiving than the one before, and the last third of each fight is the worst. Don't expect to beat the later ones the first time.
 
 Every fight with a commander opens with a clash of blades. Win it and he loses a third of his life; lose it and you lose half of yours. Each one has his own stance, his own way with the sword and one great attack nobody else has. Some of its blows you block, others you have to dash away from.
 
-You always know when somebody like that stands in front of you: he turns, he says what he has to say, and his name stands beside his face in big letters. Then, just before his great attack, his eyes fill the screen. And every duel ends the same way, whether he's a commander, a samurai or a captain on his knees: the world goes black and red for the last cut.
+From the second commander on there's something else they do now and then. It goes dark and quiet, and his blows come one after another, high and low. The high ones you block, the low ones you turn aside with the dash button. Answer them all, and his sword goes up over his head. That's your moment: go in under it. Every commander has a rhythm of his own for this, and the later ones lie to you.
 
-Three cuts in a row without being hit, and your blade takes light: the next one counts almost double. Every stance has a cut of its own that goes through any guard. And your strongest blow has to be earned: every kill fills it, and in a duel every cut that lands.
+You always know when somebody like that stands in front of you: he turns, he says what he has to say, and his name stands beside his face in big letters. Then, just before his great attack, his eyes fill the screen. And every duel ends the same way, whether he's a commander, a samurai or a captain on his knees: the world goes black and red for the last cut. Then the color comes back, and he falls the way that cut sends him.
+
+Three cuts in a row without being hit, and your blade takes light: the next one counts almost double for the man it lands on. Later you can learn to hit everybody around you with it. Every stance has a cut of its own that goes through any guard. And your strongest blow has to be earned: every kill fills it, and in a duel every cut that lands.
 
 Lone samurai fight you like that too. Each is sent by a commander who is still alive, and you can see and hear which one: he wears his colors and knows one of his blows. Some come looking for you. Others stand at a bridge, on a mountain pass or on an empty stretch of road and wait. You never know if one is there, and you can always walk away.
 
@@ -39,7 +41,7 @@ When you die, you wake close to where you fell. Once five of the commanders are 
 
 More people are worth looking for:
 
-- **The clans:** the Ash Crows, the Iron Oxen, the White Foxes and the Black Eels. Leave their banners alone and some of their camps let you pass. Cut one down and all of that clan attacks you on sight. Cut down all of them and its leader comes out to meet you.
+- **The clans:** the Ash Crows, the Iron Oxen, the White Foxes and the Black Eels. Their banners stand all over the country, and somebody guards every one. Cut one down and that clan keeps a better lookout for you. Cut down all of them and you can go and find its leader.
 - **The armorer:** after each of the first four commanders he knows about better armor. Somebody carries a piece of it: kill him and bring the piece back. Then the armorer shows you who wears the rest. Beat that man and it's yours. It's worth it: commanders cut right through plain steel.
 - **The masters:** eight swordsmen who each had a school in one of the lands, until the Shogun took their students. They never just turn up. Choose one on your map, look for him where his school stood, and hear what he has to say. They fight like commanders.
 - **The ones in no story:** some of the people you kill carry a letter, and a letter leads you to somebody who lives far from every road. A monk with a bell for a head who can only hear you. A ferryman with an anchor. A man made of paper. Every one of them fights by a rule of his own and leaves something that stays with you. Against one of them your sword never gets through: you block and wait until he lifts his blade, and then you dive under it.
@@ -93,9 +95,9 @@ The main story takes about five hours if you go straight for it, and a lot longe
 
 Get the file for your computer from the [latest release](../../releases/latest).
 
-- **Mac (Apple Silicon):** `Shogun-0.22.0-mac-arm64.dmg`. Open it and drag Shogun into Applications.
-- **Mac (Intel):** `Shogun-0.22.0-mac-x64.dmg`. Open it and drag Shogun into Applications.
-- **Windows:** `Shogun-Setup-0.22.0.exe`. Run it to install.
+- **Mac (Apple Silicon):** `Shogun-0.23.0-mac-arm64.dmg`. Open it and drag Shogun into Applications.
+- **Mac (Intel):** `Shogun-0.23.0-mac-x64.dmg`. Open it and drag Shogun into Applications.
+- **Windows:** `Shogun-Setup-0.23.0.exe`. Run it to install.
 
 The first time you open it, your computer may warn you about it.
 

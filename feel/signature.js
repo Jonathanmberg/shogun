@@ -18,12 +18,13 @@ import {moves} from './player.js'
 import {S,CUT,teach} from './schools.js'
 import {POSE,pose} from './stances.js'
 import * as sfx from './sfx.js'
+import {chain} from './chain.js'
 import {crescent,firewall,Coins,Quake,lantern,Sign,Streaks,Blades} from './bigfx.js'
 const V=THREE.Vector3,PI=Math.PI,TAU=PI*2,rnd=(a,b)=>a+(b-a)*Math.random(),ease=u=>{u=Math.max(0,Math.min(1,u));return u*u*(3-2*u)}
 // A block counts this long before it lands, a dash this long, and a slip through a red one opens this early.
-const BLOCK=.52,DASH=.5,SLIP=.62
+// (BLOCK, DASH and SLIP in signature() below: .52, .5 and .62 for the kindest of them.)
 // The whole attack runs this much slower than it was made (Jonathan, 2026-12-24: more time to see it coming).
-const TIME=.9
+const PACE=.9
 // ---- pictures (schools.js S: hand and blade from the head, x his left, y up, d forward) ----
 const big={wide:.42,len:.6},W=(a,b,o)=>S(a,b,{wide:.42,len:.54,...o})
 export const PIC={
@@ -54,9 +55,11 @@ export const PIC={
 // ---- one great attack: the bookkeeping they all share ----
 // o: for the men a Sin sends after you (senders.js). They know a small part of what their master can do: small (one beat of it, the slowest one),
 // soft (how much of the darkness is his: 0 none, 1 all), make (a kit of his own instead), first and gap (seconds), quiet (no close-up of his eyes).
+// pace: how fast it runs. tight: 0 to 1, how much of the time to answer is gone (the later a Sin comes, the less he leaves you). chain: every other one is a string instead (chain.js).
 export function signature(e,name,fight,o={}){
  const o_=o,make=o.make||GREAT[name],soft=o.soft??1,sky=v=>1-(1-v)*soft;if(!make||e.signature)return e
  const P=fight.player,fx=fight.effects,H=(x,z)=>Fighter.world?.height(x,z)??e.pos.y,box=new THREE.Group(),air=[];fight.scene.add(box)
+ const TIME=o.pace??PACE,hard=o.tight||0,BLOCK=.52-.18*hard,DASH=.5-.09*hard,SLIP=DASH+.12
  let w=null,clock=0,next=rnd(...(o.first||[4.5,6])),part=1,dim=null,was=9,now=0,wind=null,night=0
  const far=()=>Math.hypot(P.pos.x-e.pos.x,P.pos.z-e.pos.z),to=()=>{const d=new V(P.pos.x-e.pos.x,0,P.pos.z-e.pos.z);return d.lengthSq()<1e-4?d.set(0,0,1):d.normalize()},angle=()=>Math.atan2(e.pos.x-P.pos.x,e.pos.z-P.pos.z),chest=(q=P,y=1.2)=>q.pos.clone().setY(q.pos.y+y*(q.size||1))
  // Open ground inside his ring, without a hole in it (halves.js, Daigo's stage).
@@ -123,6 +126,7 @@ export function signature(e,name,fight,o={}){
  // The mark over whoever is next. who: a likeness instead of himself.
  e.sigAsk_=()=>{
   if(!w&&!air.length)return undefined
+  if(w?.chain)return w.chain.ask()
   e.askAt_=null;let b=null;for(const s of air)if(!s.done&&!s.past&&s.eta<9&&s.eta>-.05&&(!b||s.eta<b.eta))b=s
   if(!b&&w?.soon&&w.soon.at>w.t&&w.early!==w.soon)b={red:w.soon.red,eta:(w.soon.at-w.t)/TIME,who:w.soon.who}
   if(!b)return e.attacking?w?.slipped===e.blow?null:undefined:null
@@ -132,11 +136,11 @@ export function signature(e,name,fight,o={}){
  // ---- the tools each of them works with ----
  const k={e,P,fx,fight,box,H,far,to,angle,chest,good,spot,near,round,act,swing,wait,blows:blowsOf,travel,room,come,stalk,gather,shoot,throwAt,air,rnd,
   // v: how much of the sky is left. shut: how far everything goes black that does not shine by itself.
-  light:(v,shut=0,fast=4.5)=>{w.light=sky(v);w.shut=shut*soft;w.fast=fast},small:!!o.small,soon:(red,t,who)=>{w.soon={red,at:w.t+t,who}},tint:c=>e.trail.mesh.material.color.set(c),ink:e.rank.look.trail||'#ffffff',get w(){return w},get time(){return now},get wind(){return wind}}
- const kit=make(k)
+  light:(v,shut=0,fast=4.5)=>{w.light=sky(v);w.shut=shut*soft;w.fast=fast},small:!!o.small,soon:(red,t,who)=>{w.soon={red,at:w.t+t,who}},tint:c=>e.trail.mesh.material.color.set(c),ink:e.rank.look.trail||'#ffffff',parried,pace:TIME,get w(){return w},get time(){return now},get wind(){return wind}}
+ const kit=make(k),string=o.chain?chain(k,o.chain):null;let turn_=0
  fight.warm?.(box)
- const quit=()=>{if(!w)return;const o=w;w=null;e.stand_=null;e.twirl_=0;e.askAt_=null;if(e.move&&(e.move.stay||e.move.keys&&!e.move.attack))e.stop(.18);if(o.gone){e.fx.gone.value=0;o.gone=false}k.tint(k.ink);sfx.burn(0);if(o.hush)sfx.still(false);kit.clear?.();for(const s of air)if(!s.done||s.when)s.gone=true;next=clock+rnd(...(o.gap||[8,11]))}
- const start=n=>{if(w)quit();e.pattern=null;e.counter_=0;e.stand_=null;e.hot_=false;w={t:0,ph:e.phase_,light:sky(.4),shut:.2*soft,fast:4.5,k:o.small?1:n||Math.min(3,Math.max(1,e.phase_||1))};w.run=kit.run(w.k);if(!o.quiet)fight.onGreat?.(e);return true}
+ const quit=()=>{if(!w)return;const o=w;w=null;e.stand_=null;e.twirl_=0;e.askAt_=null;if(e.move&&(e.move.stay||e.move.keys&&!e.move.attack))e.stop(.18);if(o.gone){e.fx.gone.value=0;o.gone=false}k.tint(k.ink);sfx.burn(0);if(o.hush)sfx.still(false);(o.chain||kit).clear?.();for(const s of air)if(!s.done||s.when)s.gone=true;next=clock+rnd(...(o.gap||[8,11]))}
+ const start=n=>{if(w)quit();e.pattern=null;e.counter_=0;e.stand_=null;e.hot_=false;w={t:0,ph:e.phase_,light:sky(.4),shut:.2*soft,fast:4.5,k:o.small?1:n||Math.min(3,Math.max(1,e.phase_||1))};w.chain=string&&(n==='chain'||n===undefined&&++turn_%2===0)?string:null;if(w.chain)w.k=Math.min(3,Math.max(1,e.phase_||1));w.run=(w.chain||kit).run(w.k);if(!o.quiet)fight.onGreat?.(e);return true}
  // Not later than the next time he may choose.
  e.sigSoon_=()=>{next=Math.min(next,clock)}
  // For tests: this one, now. n: as if in that part of the fight.
@@ -148,13 +152,14 @@ export function signature(e,name,fight,o={}){
   else if(dim!==null){W.flood=dim;W.flood_+=(dim-W.flood_)*Math.min(1,dt*3.2);if(Math.abs(dim-W.flood_)<.03)dim=null}}
  const update=e.update.bind(e),choose=e.choose?.bind(e)||(()=>e.begin()),struck=e.struck,stun=e.stun,strain=e.strain,deflected=e.deflected,damage=e.damage,remove=e.remove.bind(e),pace=e.pace_,edge=e.edge
  e.pace_=dt=>w?w.walk?.(dt)||{dir:e.dir,speed:0}:pace?.(dt)
- e.choose=(p,f)=>{if(w)return;if(clock>=next&&far()<10&&!e.trick_?.()&&!(P.hidden>0)&&!P.dead&&!(Math.abs(e.twirl_||0)>.3&&Math.abs(e.twirl_)<TAU-.3))return start();choose(p,f)}
+ // (Not while you are still held or cannot be hurt, after the picture between two parts: it begins when your hands are your own again.)
+ e.choose=(p,f)=>{if(w)return;if(clock>=next&&far()<10&&!e.trick_?.()&&!(P.hidden>0)&&!P.dead&&!(Math.abs(e.twirl_||0)>.3&&Math.abs(e.twirl_)<TAU-.3)){if(P.locked||P.safe>.5){e.wait=Math.max(e.wait||0,.12);return}return start()}choose(p,f)}
  e.update=(dt,p,time,wi,...a)=>{now=time;wind=wi
   if(w){
    if(over())quit()
    else{e.counter_=0;e.wait=Math.max(e.wait,1);w.t+=dt*TIME;if(!w.still&&!e.attacking){const d=to();e.goal=Math.atan2(d.x,d.z)}
     for(const o of fight.hostile)if(o!==e&&!o.attacking)o.wait=Math.max(o.wait,.7)
-    if(w.run.next(dt*TIME).done){quit();e.stun(2.2)}}}
+    if(w.run.next(dt*TIME).done){const c=w.chain;quit();e.stun(c?c.rest:2.2-.7*hard)}}}
   else if(e.aware&&e.dead===undefined&&!P.dead){clock+=dt;if((e.phase_||1)!==part){part=e.phase_||1;if(!o.small)next=Math.min(next,clock)}}
   update(dt,p,time,wi,...a);fly(dt);kit.draw?.(dt);lights(dt)}
  // Your sword counts all the time, at half its worth or less (o.worth), and it does not stop him.
@@ -165,11 +170,12 @@ export function signature(e,name,fight,o={}){
  // A cut of his that you met: the next one comes all the same.
  e.deflected=function(from){
   if(!w)return deflected.call(this,from)
-  w.met=(w.met||0)+1;if(this.pattern&&this.beat<this.pattern.length-1)return Enemy.prototype.deflected.call(this,from)
+  w.met=(w.met||0)+1;if(w.chain)return w.chain.met(from);if(this.pattern&&this.beat<this.pattern.length-1)return Enemy.prototype.deflected.call(this,from)
   this.pattern=null;this.rate=1;this.play(parried);this.reach(.3,this.pos.clone().sub(from).setY(0).normalize(),0,.12);return false}
  // Whoever is caught by one of these is likely to be caught by the next one too. So each hurts less than the one before: it takes a lot, never everything.
  e.damage=b=>damage.call(e,b)*(b?.weak||1)*(w?Math.max(.3,1-.22*(w.hit_=(w.hit_??-1)+1)):1)
  e.edge=function(){edge.call(this);kit.edge?.(this)}
+ const landed=e.landed;e.landed=function(){landed?.call(this);w?.chain?.hurt()}
  e.remove=()=>{quit();fight.night=night=0;if(dim!==null&&Fighter.world){Fighter.world.flood=dim;dim=null}for(const s of air)s.off?.();air.length=0;kit.gone?.();fight.scene.remove(box);box.traverse(o=>{o.geometry?.dispose();for(const m of [o.material].flat())m?.dispose?.();if(o.isInstancedMesh)o.dispose()});remove()}
  return e
 }

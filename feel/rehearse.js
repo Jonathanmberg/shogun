@@ -39,7 +39,7 @@ const acts={
  *'Still Point'(s){const e=s.foe('Recruit',1,-.35);s.foe('Recruit',1.1,1);yield .5;yield*guard(s,e);yield 2},
  *'Return the Knife'(s){s.place(-2,0);const e=s.foe('Knife Thrower',2.2,0);yield .4;e.begin();yield()=>s.F.shots.some(k=>k.mesh.position.distanceTo(s.P.pos)<2.6);s.key('F');s.F.block();yield 2},
  *'Iron Wrist'(s){const e=s.foe('Heavy',1,0,{hp:9,max:9});yield .4;e.begin(e.rank.patterns[0]);yield*guard(s,e);yield .12;const t=s.t;while(e.opened){s.say(e,'open '+(s.t-t).toFixed(1));yield .05}yield 1},
- *'Flowing Cut'(s){s.place(0,0);const l=[[1.3,0],[-.7,1.35],[-.7,-1.35]].map(([x,z])=>s.foe('Recruit',x,z,{hp:4,max:4}));yield .5;for(let i=0;i<3;i++){cut(s,l[0]);yield .5}yield 1.3},
+ *'Flowing Cut'(s){s.place(0,0);const l=[[1.3,0],[-.7,1.35],[-.7,-1.35]].map(([x,z])=>s.foe('Recruit',x,z,{hp:7,max:7}));yield .5;for(let i=0;i<4;i++){cut(s,l[0]);yield i<2?.45:.68}yield 1.4},
  *'Last Stand'(s){s.show='hp lives';s.P.hp=1;s.P.exec=3;const l=[s.foe('Recruit',.9,0,{hp:.5,max:.5}),s.foe('Recruit',2.4,.4,{hp:.5,max:.5})];yield .7;cut(s,l[0]);yield .9;s.walk(1,.2);yield()=>s.P.pos.distanceTo(l[1].pos)<1.7;s.walk();cut(s,l[1]);yield 1.9},
  *'High Stance'(s){s.place(-2.6,0);const e=s.foe('Heavy',1.4,0);yield .3;yield*stance(s,e);yield 1.6},
  *'Reed Cutter'(s){s.place(-3,0);const l=[s.foe('Recruit',-.4,0,{hp:1.2}),s.foe('Recruit',1.4,.2,{hp:1.2})];s.low=true;yield .6;reed(s,l[0]);yield 1.8},

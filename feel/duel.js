@@ -77,7 +77,7 @@ export function duel(e,fight,{phases=true,onPhase=null,lines=[],segs=4,allow,ope
   calm+=dt;if(calm>2.5)e.posture=Math.max(Math.floor(e.posture*e.segs+1e-6)/e.segs,e.posture-dt*.06)
   if(!phases)return
   const q=e.hp/e.max,M=e.marks_,ph=M?(e.hp>M[0]+1e-6?1:e.hp>M[1]+1e-6?2:3):q>2/3+1e-6?1:q>1/3+1e-6?2:3
-  if(ph>e.phase_){
+  if(ph>e.phase_&&!e.wounded_){
    e.phase_=ph;e.posture=0;e.pattern=null;e.stop?.(.15)
    // He steps back and gathers himself. He does not come for you while he does.
    const away=e.pos.clone().sub(P.pos).setY(0);if(away.lengthSq()<1e-4)away.set(0,0,1);away.normalize();if(!e.planted_)back={dir:away,left:2.4,v:2.4/.45}

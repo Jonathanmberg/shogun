@@ -86,8 +86,9 @@ export function campfire(land){
   const g=new THREE.Group();g.position.set(F.x,F.y+.1,F.z);scene.add(g)
   const parts=[[.2,.75,'#b8431a'],[.14,1.0,'#ff8a30'],[.12,.7,'#ffb050'],[.08,.5,'#ffe2a0'],[.15,.6,'#e8662a'],[.1,.85,'#ff9a3a'],[.11,.55,'#d4521e'],[.07,.4,'#ffd080']]
   fire.flames=parts.map(([r,h,col],i)=>{const m=new THREE.Mesh(flame(r,h,col),glow),a=i*2.4,d=i?.12+.1*(i%3):0;m.position.set(Math.sin(a)*d,0,Math.cos(a)*d);m.lean=[Math.cos(a)*d*.9,-Math.sin(a)*d*.9];m.phase=i*1.7;g.add(m);return m})
-  const light=fire.light=new THREE.PointLight('#ff8a3a',0,22,1.4);light.position.set(F.x,F.y+1.1,F.z);scene.add(light)
-  c.onLeave=()=>{scene.remove(g);scene.remove(light);for(const m of fire.flames)m.geometry.dispose();fire.flames=[];fire.light=null}
+  // The hearth of the villages lends its light (hamlet.js). One light more in the land, and every surface in it would need a new program at once.
+  const light=fire.light=land.hearth,lent=[light.distance,light.decay];light.color.set('#ff8a3a');light.distance=22;light.decay=1.4;light.position.set(F.x,F.y+1.1,F.z)
+  c.onLeave=()=>{scene.remove(g);[light.distance,light.decay]=lent;light.intensity=0;for(const m of fire.flames)m.geometry.dispose();fire.flames=[];fire.light=null}
   c.tick((dt,time)=>{
    const night=world.night||0,flick=.75+.15*Math.sin(time*13.1)+.1*Math.sin(time*29.7+1)+.08*(Math.random()-.5)
    light.intensity=(24+56*night)*flick;light.position.x=F.x+.08*Math.sin(time*7);light.position.z=F.z+.08*Math.cos(time*5.3)

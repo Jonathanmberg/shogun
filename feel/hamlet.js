@@ -26,19 +26,20 @@ Land.prototype.ctx=function(def){const c=ctx0.call(this,def),h0=c.house;c.homes=
 export function hamlet(land){
  const {map,world,effects:fx,player:P}=land
  const hearth=new THREE.PointLight('#ff8f48',0,15,1.7);land.scene.add(hearth)
- land.hearths=[];land.hamlet={on:true}
+ land.hearths=[];land.hamlet={on:true};land.hearth=hearth
  // A laid-out village is bare trodden ground over its whole core (houses, yards, streets, plots): no tall grass up to the
  // eaves and no trees. The clearing reaches the core radius before it starts to fade (world.room: d<.78 is bare).
  // Paddies, orchards and water are map.stop and carry no grass blades anyway, only the field kit's own rows.
  {const {KEYS,LAYOUTS}=VIL;for(const k of KEYS){const V=LAYOUTS[k],s=map.site(V.name);if(!s)continue;world.clearings.push({x:s.x,y:s.y,r:(V.core||34)/.76,village:k})
    for(const [key,ch] of world.chunks)if(Math.hypot((ch.ci+.5)*32-s.x,(ch.cj+.5)*32-s.y)<90)world.dirty?.add(key)}}
  land.systems.push((dt,time)=>{
-  hearth.visible=land.hamlet.on;const n=world.night||0;ember.color.setScalar(.1+.95*n);flame.color.setRGB(1,.56+.06*Math.sin(time*9),.23)
+  const n=world.night||0;ember.color.setScalar(.1+.95*n);flame.color.setRGB(1,.56+.06*Math.sin(time*9),.23)
   land.hearths=land.hearths.filter(h=>land.live.get(h.place)===h.c)
   let best=null,d0=1e9;for(const h of land.hearths){const d=h.p.distanceTo(P.pos);if(d<d0){d0=d;best=h}}
   const flick=.82+.1*Math.sin(time*11.3)+.08*Math.sin(time*23.7+1.3)
+  if(land.fire?.light){land.hearthNear=0;return} // (the camp fire has it: campfire.js)
   if(best){hearth.position.copy(best.p).setY(best.p.y+1.1);hearth.color.set(best.grim?'#ff7a3a':'#ff9a52')}
-  const want=best&&d0<40?(best.grim?2+7*n:3+13*n)*flick:0;hearth.intensity+=(want-hearth.intensity)*Math.min(1,dt*6)
+  const want=best&&d0<40&&land.hamlet.on?(best.grim?2+7*n:3+13*n)*flick:0;hearth.intensity+=(want-hearth.intensity)*Math.min(1,dt*6)
   land.hearthNear=best?Math.max(0,1-d0/14):0
  })
  const prev=land.onEnter

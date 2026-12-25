@@ -1,24 +1,23 @@
-// The road through the story. Until the first of the seven is dead one thing opens the next (Jonathan, 2026-12-24: "its good until the first boss is
-// dead. then open it some more tbh"). From then on the line at the top left is only the shortest way on, and what you may do besides stands small below it:
-// the black rock, the armorer, a mission you went past. Nobody is carried anywhere: "dont spawn them back to rock. but suggest they can go back to
-// rock. they dont have to right. they can keep going and try."
+// The road through the story. One thing opens the next: the town, the mission before him, a soldier who talks, the Sin. Nobody goes past a part of it
+// (Jonathan, 2026-12-24: "or else i can just skip half story every time"). Everything else, the black rock, the armorer, better armor, the masters, the
+// clans, is a dot on the map and yours to choose: "just show new locations on map tbh. then you choose one". At the top left stands one order and nothing
+// besides. Nobody is carried anywhere: "they dont have to right. they can keep going and try."
 // It is never saved: it follows from what is done, so any save picks up where it is. Nothing you walk past changes it. Only what you press on the
 // map does, or what you choose at the rock.
 import {state,changed,save} from './state.js'
 import {landAt} from './territories.js'
 import {sins} from './sins.js'
-import {quarry,town,tale,nextSin,unlocked,roams} from './missions.js'
-import {rite,asked,tally,full,ask,art,artFull,opens,PRICE} from './heads.js'
+import {quarry,town,tale,nextSin} from './missions.js'
+import {rite,asked,tally,ask,art,artFull,opens,PRICE} from './heads.js'
 import {ROCK,NAME} from './rock.js'
 import {point,COLORS} from './points.js'
 import {say,speaking} from './voice.js'
+import {ARMORS,nextArmor,news as armorNews,piece,weak} from './strength.js'
 import * as sfx from './sfx.js'
 export const PATH={
  after:6.5,       // seconds between the end of a Sin and the voice
  calm:14,         // nobody after you is nearer than this when it speaks
- stay:80,         // the camp you were sent to stays the one until another is this many meters nearer
- aside:22,        // seconds a line about something else stays under the mission
- besides:3}       // so many small lines at most below the mission
+ stay:80}         // the camp you were sent to stays the one until another is this many meters nearer
 const RED='#ff5f4d',short=v=>v.replace(/ (Village|Harbor)$/,''),who=sin=>sins.find(s=>s.sin===sin)
 export function path(land){
  const {player:P,hud,fight,map}=land,F=()=>state.flags,pause=t=>new Promise(r=>land.timers.push({t,r}))
@@ -38,29 +37,15 @@ export function path(land){
  const step=()=>{
   const f=F();if(!f.prologue||!f.seven)return null
   const v=town();if(v)return {id:'free:'+v,text:'Free '+short(v),why:'His men hold it. Kill their officer.',at:place(v),color:RED,name:v}
-  // His mission, until somebody has told you where he is. One you are in the middle of goes first.
-  const t=tale(),q=quarry();if(t&&(!q||!unlocked(q)||f['part:'+t.def.id]))return {color:RED,story:true,...t.step(land)}
+  // The mission before him.
+  const t=tale(),q=quarry();if(t)return {color:RED,story:true,...t.step(land)}
   const n=nextSin();if(n)return talk(n)
   if(q){const s=who(q);return {id:q,text:'Kill '+s.name+', Sin of '+q,at:s.at,color:RED,name:s.name}}
   return !f.shogun&&!land.over_&&(f.duel||f.templeOpen)?{id:'shogun',text:'Climb the temple steps',why:'He wants to fight you himself. He will wait.',at:place('Shogun’s Temple'),color:'#ffffff',name:'The Shogun'}:null}
  // ---- what you may do besides ----
  // Pressed on the map, each of them is your mission. The samurai whose head the rock wants waits at one of his places (posts.js) for as long as it asks.
  const wants=()=>{const r=asked();return r?.sam&&tally().sam<r.sam?{id:'sam',text:'Take a samurai’s head',why:'One of them is waiting for you.',at:land.posts?.nearest?.()||null,color:COLORS.rock,name:'A samurai',story:true}:null}
- const others=()=>{const s=step(),n=nextSin(),out=[];if(n&&s?.id!=='order:'+n)out.push(talk(n));const w=wants();if(w)out.push(w);return out.filter(o=>o.at)}
- const besides=main=>{
-  if(!F().prologue||!F().seven||!roams())return []
-  const out=[],add=(id,text,color,n,of)=>{if(id!==main&&!out.some(o=>o.id===id))out.push({id,text,color,n,of})}
-  const s=step(),n=nextSin(),t=tale()
-  // You follow something else: the story waits in the first line. Otherwise the other way on: past his mission, or back to it.
-  if(s&&s.id!==main)add(s.id,s.text,s.color)
-  else if(s&&n&&s.id!=='order:'+n)add('order:'+n,'Or make a soldier talk. He knows where '+who(n).name+' is.',RED)
-  else if(t&&!town())add('tale:'+t.def.id,t.def.text,RED)
-  const r=asked(),a=art(),T=tally()
-  if(r)full()?add('rock','The black rock is ready for you',COLORS.rock):T.heads<r.n?add('rock','Heads for the black rock',COLORS.rock,T.heads,r.n):add('sam','A samurai’s head for the black rock',COLORS.rock,T.sam,r.sam)
-  else if(a)artFull()?add('rock','The black rock is ready for you',COLORS.rock):add('art',(PRICE[a.name].k==='captain'?'Captains’ heads for ':'Heads for ')+a.name,COLORS.rock,a.n,PRICE[a.name].n)
-  else if(opens().length&&!F()['arts:'+state.sins])add('rock','The black rock can teach you an art',COLORS.rock)
-  const g=land.armory?.offer?.();if(g)add(g.id,g.text,g.color)
-  return out.slice(0,PATH.besides)}
+ const others=()=>[wants()].filter(o=>o?.at)
  // ---- an art you chose at the rock ----
  const lesson=a=>{const p=PRICE[a.name],v=town(),caps=p.k==='captain'
   return {id:'art',text:caps?'Take '+['','one captain’s head','two captains’ heads','three captains’ heads','four captains’ heads','five captains’ heads'][p.n]:'Take '+p.n+' heads',
@@ -78,10 +63,7 @@ export function path(land){
  land.mission=()=>{
   let g=picked();const by=!!g
   if(!g){const a=art(),s=step();g=a&&artFull()?{id:'rock',text:'Go back to the black rock',why:'It is enough for '+a.name+'.',at:[...ROCK],color:COLORS.rock,name:NAME}:a?lesson(a):s&&(land.goals().find(o=>o.id===s.id)||s)}
-  return g&&{...g,picked:by,more:counts(g.id),side:besides(g.id)}}
- // ---- one small line about something else ----
- let note=null;land.aside=(text,seconds=PATH.aside)=>{note={text,t:seconds};land.lastGoal=null;land.goalNow()}
- land.noted=()=>note?.text||(state.flags.checkMap?'There is a new place on your map.':'')
+  return g&&{...g,picked:by,more:counts(g.id)}}
  // It is enough: the voice says so once.
  land.enough=()=>{sfx.play('bell',{volume:.3,rate:.5});land.timers.push({t:1.4,r:()=>say('rock_enough')})}
  // ---- the voice ----
@@ -94,16 +76,24 @@ export function path(land){
   if(!F().rockWaits){F().rockWaits=true;await pause(.6);await say('rock_wait')}}
  const teaches=async k=>{F()['artsaid:'+k]=true;changed();await say(k===3?'rock_teach3':'rock_arts'+k)}
  const due=()=>{const r=rite();if(r&&state.given!==r.m)return ()=>call(r);const k=lessons();return k?()=>teaches(k):null}
+ // ---- better armor ----
+ // Nobody may miss it (Jonathan, 2026-12-24: "make sure people know that they should get better armor too"). When the armorer has something new, one line at
+ // the top right says so, his dot beats on the map, and he says himself that what he wears will not hold. Once more for every Sin who cut straight through it.
+ const quietNow=()=>!(land.quiet||land.apart||land.staged||land.busy||land.chat||land.reading||land.waking||P.dead||P.grabbed||land.lastcut?.on||hud.foe||speaking()||fight.near(P.pos,PATH.calm))
+ const fallen=land.fallen;land.fallen=(k,...a)=>{fallen?.(k,...a);const s=k?.sin_,w=s&&s===quarry()&&weak();if(!w||F()['thin:'+s])return;F()['thin:'+s]=true
+  land.timers.push({f:quietNow,r:()=>land.timers.push({t:3,r:()=>hud.toast(who(s).name+' cut straight through this armor. '+w)})})}
+ let smith=6
+ land.systems.push(dt=>{if((smith-=dt)>0)return;smith=1;const a=nextArmor();if(!a||on||F()['armorsaid:'+a]||!armorNews()||piece()||due()||!quietNow())return
+  F()['armorsaid:'+a]=true;changed();save();hud.toast('The armorer knows better armor. He is on your map.');land.about?.(['me_armor_'+(1+ARMORS.indexOf(a))],{t:120})})
  let look=0
  land.systems.push(dt=>{
-  if(note&&(note.t-=dt)<=0){note=null;land.lastGoal=null}
   if((look-=dt)<=0){look=.5
    // Reached, or no longer there: the story goes on by itself.
    const t=state.track;if(t&&!land.quiet){const g=picked();if(!g||g.at&&/^(mark|rock|master|witch|armorer)$/.test(t)&&!(t==='armorer'&&land.armory?.news())&&flat(...g.at)<(t==='mark'?9:5)){state.track=state.mark=null;land.lastGoal=null;changed()}}
    land.goalNow()}
   const d=due();if(!d){wait=Math.max(wait,PATH.after);return}
-  if(on||!F().prologue||land.quiet||land.apart||land.staged||land.busy||land.chat||land.reading||P.dead||P.grabbed||land.lastcut?.on||hud.foe||hud.cardOn||hud.talking||speaking()||fight.near(P.pos,PATH.calm))return
+  if(on||!F().prologue||land.quiet||land.apart||land.staged||land.busy||land.chat||land.reading||P.dead||P.grabbed||land.lastcut?.on||hud.foe||hud.talking||speaking()||fight.near(P.pos,PATH.calm))return
   if((wait-=dt)>0)return
   on=true;d().catch(e=>console.error(e)).finally(()=>{on=false;wait=PATH.after})})
- land.path={step,call,camp,picked,besides,talk,get waits(){return !!rite()&&!asked()}}
+ land.path={step,call,camp,picked,talk,get waits(){return !!rite()&&!asked()}}
 }

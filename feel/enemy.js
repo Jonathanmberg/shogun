@@ -96,6 +96,7 @@ export function trim(prop,glyphs,std,look){
 Fighter.prototype.extra=trim
 
 export class Enemy extends Fighter{
+ static fall=fall
  constructor(scene,kit,rank){
   const r=typeof rank==='number'?ranks[rank]:rank.look?rank:{...ranks[rank.kind],...rank.over}
   super(scene,kit,r.look)
@@ -107,8 +108,8 @@ export class Enemy extends Fighter{
  get span(){return this.rank.span||this.size}
  get blow(){return this.move?.attack?this.move:null}
  get attacking(){return !!this.blow&&this.t<this.blow.contact&&!this.fake}
- // Seconds until the blow lands.
- get left(){return (this.blow.contact-this.t)/this.rate}
+ // Seconds until the blow lands (9 while there is none). A rush lands when he reaches you, not when he has run past you (heaven.js early_).
+ get left(){const b=this.blow;return b?(b.contact-this.t-(b.run?this.early_||0:0))/this.rate:9}
  get window(){return this.blow.window/this.rate}
  get opened(){return !!this.move?.open}
  get solid(){return !(this.lift>.8)&&(!this.rank.ghost||this.mode!=='mist'||this.opened||!!this.blow||this.move===hurt)}
@@ -154,12 +155,15 @@ export class Enemy extends Fighter{
    if(!this.blow&&!(this.eager&&(this.move===guard||this.move?.like===guard))){this.rate=1;this.play(guard)}this.reach?.(.25,away,0,.15);this.wait=Math.min(this.wait,this.eager?0:r.captain?.1:.35);return 'blocked'}
   if(r.armored&&!r.boss&&!opened&&!pierce&&!lethal&&!heavy&&!third)damage*=.5
   this.took_=(this.took_||0)+1;this.hp=lethal?0:this.hp-damage;this.fx.flash.value=.9;this.aware=true;this.search_=this.trail_=null
-  if(this.hp<=0.01){this.die(away,heavy);return 'killed'}
+  if(this.hp<=0.01){this.spine_=behind;this.die(away,heavy);this.spine_=false;return 'killed'}
   if((!r.armored||this.move?.open)&&!r.boss){if(!this.move?.open){this.play(hurt);this.pattern=null;this.wait=Math.max(this.wait,.5)}if(!this.slide||this.move===hurt)this.reach(.35,away,this.t,this.t+.15)}
   return 'hit'
  }
  die(away=new V(Math.sin(this.yaw),0,Math.cos(this.yaw)).negate(),heavy){
-  this.hp=0;this.dead=0;this.broken=!!heavy;this.pattern=null;this.rate=1;this.mode='';this.play(heavy?thrown:fall);this.goal=Math.atan2(-away.x,-away.z);this.reach(heavy?1.6:.5,away,0,.35);this.onDeath?.(this)
+  this.hp=0;this.dead=0;this.broken=!!heavy;this.pattern=null;this.rate=1;this.mode=''
+  // Cut down from behind he does not turn round for it: he goes on the way he was going (falls.js onward).
+  if(!(this.spine_&&this.onward?.(away,heavy))){this.play(heavy?thrown:fall);this.goal=Math.atan2(-away.x,-away.z);this.reach(heavy?1.6:.5,away,0,.35)}
+  this.onDeath?.(this)
  }
  stun(seconds=1.15){this.pattern=null;this.rate=1.15/seconds;this.mode='';this.play(this.upright?reel:has('Iron Wrist')?longOpen:open)}
  deflected(from){
@@ -254,7 +258,9 @@ export class Enemy extends Fighter{
   // Seen: the beat first (awareness.js), then the fight.
   if(this.alarm>=1){spot(this,fight,player);return}
   const posts=this.posts||[this.home||(this.home=this.pos.clone())];this.post=(this.post||0)%posts.length
-  const lure=fight.lure&&fight.lure.pos.distanceTo(this.pos)<14?fight.lure.pos:null,goal=(lure||posts[this.post]).clone().sub(this.pos).setY(0),D=goal.length()
+  // A corner of his round (routines.js) is walked past without a stop.
+  if(posts[this.post].pass&&Math.hypot(posts[this.post].x-this.pos.x,posts[this.post].z-this.pos.z)<.8)this.post=(this.post+1)%posts.length
+  const lure=fight.lure&&fight.lure.pos.distanceTo(this.pos)<14?fight.lure.pos:null,goal=(lure||posts[this.post]).clone().sub(this.pos).setY(0),D=goal.length()-(this.blockedFor>.1?.6:0) // (somebody stands on his spot: near enough)
   // A post he cannot reach (a wall, a cart, a friend in the way): give up on it instead of walking in place.
   if(this.blockedFor>1&&!lure&&this.alarm<.25){this.blockedFor=0;if(posts.length<2)(this.home=this.pos.clone());else{this.post++;this.rest_=1+Math.random()*2}}
   if(this.alarm>.25||D<.5||this.rest_>0){

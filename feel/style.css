@@ -203,7 +203,7 @@ body.gold #pain{visibility:hidden}
 #place.land span .gone{color:#d8cdbf;opacity:.95;font-size:24px;letter-spacing:4px;text-decoration-thickness:3px}
 
 /* The clash: the two of them and nothing else. */
-.clashing #task,.clashing #goalcard,.clashing #minimap,.clashing #mini,.clashing #map-mini{opacity:0!important;transition:opacity .25s}
+.clashing #task,.clashing #minimap,.clashing #mini,.clashing #map-mini{opacity:0!important;transition:opacity .25s}
 /* lastcut.js: nothing on the picture but the two of them. It is pale, so what is said is written in ink. */
 body.lastcut #toasts,body.lastcut #gains,body.wordless #sub,body.fell #pain{visibility:hidden}
 body.scene.lastcut #sub p{color:#141210;text-shadow:0 0 2px #ebe7e0,0 0 4px #ebe7e0,0 0 8px #ebe7e0,0 0 13px #ebe7e0,0 0 20px #ebe7e0}body.scene.lastcut #sub b.them{color:#8e1216}

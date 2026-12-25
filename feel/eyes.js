@@ -220,7 +220,7 @@ function gift(h,e){
   if(go>0)fx.burst(at,{count:3,color:RED,speed:1.2,up:.2,fall:0,life:.6,size:.13})
   if(go>=1){done=true;one.dispose();h.gone=end;fx.burst(to,{count:90,color:'#ff2b20',speed:6,up:1,fall:0,life:.9,size:.14});h.fight.shake=Math.max(h.fight.shake,.14)
    if(had)return
-   P.stamina=P.maxStamina;sfx.play('skill',{volume:.8});hud.title(EYENAME,'','sin');const i=(state.slots||[]).indexOf(EYENAME);land.after(3,()=>hud.toast(i>=0?'Press '+keyName('tech'+(i+1))+' to use '+EYENAME+'.':'Put it on a key on the Arts page.'))}}
+   P.stamina=P.maxStamina;sfx.play('skill',{volume:.8});hud.title(EYENAME,'','sin');const i=(state.slots||[]).indexOf(EYENAME);land.after(3,()=>hud.toast(i>=0?'Press '+keyName('tech'+(i+1))+' to use '+EYENAME+'.':'Put it on a key on the Arts page.',true))}}
 }
 export const eyes={id:'eyes',name:'The Hundred Eyes',sign:'百目',land:'west',r:15,sins:5,points:6,kind:'eye',of:['forbidden'],dot:'Forbidden art',task:'Take the forbidden art',why:'A man in the Far West has it. He will not give it to you.',
  owned:()=>owned(EYENAME),guard:'eyesclash',face:{seconds:3},pose:'eyestalk',way:'neck',at:[0,0],

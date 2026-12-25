@@ -29,7 +29,7 @@ const names=Object.keys(regions)
 export const rand=(x,y,k=0)=>{let n=Math.imul(x|0,374761393)+Math.imul(y|0,668265263)+Math.imul(k,1442695041);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296}
 export class World{
  constructor(scene,map){
-  this.scene=scene;this.map=map;this.chunks=new Map();this.solids=new Map();this.decks=[];this.queue=[];this.clearings=map.sites.filter(s=>s.icon!=='flower'&&s.icon!=='reed');this.clearings.push({x:360,y:273,r:8},{x:1260,y:750,r:11,wild:true});this.marks=[];this.dirty=new Set()
+  this.scene=scene;this.map=map;this.chunks=new Map();this.solids=new Map();this.held=new Map();this.decks=[];this.floors=new Map();this.queue=[];this.clearings=map.sites.filter(s=>s.icon!=='flower'&&s.icon!=='reed');this.clearings.push({x:360,y:273,r:8},{x:1260,y:750,r:11,wild:true});this.marks=[];this.dirty=new Set()
   scene.background=new THREE.Color('#050808');scene.fog=new THREE.Fog('#050808',24,50)
   this.sky=new THREE.HemisphereLight('#a3b7c4','#2b322f',1.75);scene.add(this.sky)
   this.moon=new THREE.DirectionalLight('#dfe9f2',2.5)
@@ -68,8 +68,10 @@ export class World{
  }
  height(x,z){const d=this.deckAt(x,z),y=this.map.height(x,z);return d?Math.max(d.y,y):y}
  // Piers, stages and floors that stand above the ground.
- deck(d){this.decks.push(d)}
- deckAt(x,z){let best=null;for(const d of this.decks){const dx=x-d.x,dz=z-d.z,c=Math.cos(d.a),s=Math.sin(d.a);if(Math.abs(dx*c-dz*s)<d.hx&&Math.abs(dx*s+dz*c)<d.hz&&(!best||d.y>best.y))best=d}return best}
+ // They are kept in squares of 8 m: the height of the ground is asked for hundreds of times a picture, and thousands of times while a place is built.
+ deck(d){this.decks.push(d);d.cos_=Math.cos(d.a);d.sin_=Math.sin(d.a);d.cells_=[];const r=Math.hypot(d.hx,d.hz)
+  for(let i=Math.floor((d.x-r)/8);i<=Math.floor((d.x+r)/8);i++)for(let j=Math.floor((d.z-r)/8);j<=Math.floor((d.z+r)/8);j++){const k=i*8192+j,l=this.floors.get(k);d.cells_.push(k);if(l)l.push(d);else this.floors.set(k,[d])}}
+ deckAt(x,z){const l=this.floors.get(Math.floor(x/8)*8192+Math.floor(z/8));if(!l)return null;let best=null;for(const d of l){const dx=x-d.x,dz=z-d.z;if(Math.abs(dx*d.cos_-dz*d.sin_)<d.hx&&Math.abs(dx*d.sin_+dz*d.cos_)<d.hz&&(!best||d.y>best.y))best=d}return best}
  open(x,z){return !!this.deckAt(x,z)||this.map.open(x,z)}
  // Is there something solid between two points?
  hidden(a,b,tall=0){const n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/.5);for(let i=1;i<n;i++){const x=a.x+(b.x-a.x)*i/n,z=a.z+(b.z-a.z)*i/n;for(const s of this.solids.get(Math.floor(x/8)+','+Math.floor(z/8))||[]){if(s.low||tall&&!s.tall)continue;const dx=x-s.x,dz=z-s.z;if(s.r!==undefined?Math.hypot(dx,dz)<s.r:(()=>{const c=Math.cos(s.a||0),q=Math.sin(s.a||0);return Math.abs(dx*c-dz*q)<s.hx&&Math.abs(dx*q+dz*c)<s.hz})())return true}}return false}
@@ -77,10 +79,12 @@ export class World{
  inside(x,z,r){for(const s of this.solids.get(Math.floor(x/8)+','+Math.floor(z/8))||[]){const dx=x-s.x,dz=z-s.z;if(s.r!==undefined){const m=s.r+r;if(dx*dx+dz*dz<m*m)return true;continue}const c=Math.cos(s.a||0),q=Math.sin(s.a||0);if(Math.abs(dx*c-dz*q)<s.hx+r&&Math.abs(dx*q+dz*c)<s.hz+r)return true}return false}
  // ---- solid things ----
  solid(s,owner){
-  s.owner=owner;const r=s.r??Math.hypot(s.hx,s.hz)
-  for(let i=Math.floor((s.x-r-1)/8);i<=Math.floor((s.x+r+1)/8);i++)for(let j=Math.floor((s.z-r-1)/8);j<=Math.floor((s.z+r+1)/8);j++){const k=i+','+j;if(!this.solids.has(k))this.solids.set(k,[]);this.solids.get(k).push(s)}
+  s.owner=owner;const r=s.r??Math.hypot(s.hx,s.hz);let mine=this.held.get(owner);if(!mine)this.held.set(owner,mine=new Set())
+  for(let i=Math.floor((s.x-r-1)/8);i<=Math.floor((s.x+r+1)/8);i++)for(let j=Math.floor((s.z-r-1)/8);j<=Math.floor((s.z+r+1)/8);j++){const k=i+','+j;mine.add(k);if(!this.solids.has(k))this.solids.set(k,[]);this.solids.get(k).push(s)}
  }
- release(owner){this.decks=this.decks.filter(d=>d.owner!==owner);for(const [k,l] of this.solids){const m=l.filter(s=>s.owner!==owner);if(m.length)this.solids.set(k,m);else this.solids.delete(k)}}
+ release(owner){
+  const off=this.decks.filter(d=>d.owner===owner);if(off.length){this.decks=this.decks.filter(d=>d.owner!==owner);for(const d of off)for(const k of d.cells_){const l=(this.floors.get(k)||[]).filter(q=>q!==d);if(l.length)this.floors.set(k,l);else this.floors.delete(k)}}
+  for(const k of this.held.get(owner)||[]){const m=(this.solids.get(k)||[]).filter(s=>s.owner!==owner);if(m.length)this.solids.set(k,m);else this.solids.delete(k)}this.held.delete(owner)}
  push(p,r){
   for(const s of this.solids.get(Math.floor(p.x/8)+','+Math.floor(p.z/8))||[]){
    let dx=p.x-s.x,dz=p.z-s.z

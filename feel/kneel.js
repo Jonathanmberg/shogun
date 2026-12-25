@@ -56,7 +56,10 @@ export function knees(land){
   // What just happened was his end, and that has its own picture (lastcut.js): these hands are done.
   if(cast.get(a.f)!==a)return
   const n=a.now=sample(a.keys,a.t),f=a.f,z=f.size,B=f.restP;a.drop||=(B.hipsL??B['hips']).y-B['thighL'].distanceTo(B['shinL'])-.075*z
-  f.lift=-n.down*a.drop*n.held;if(a.done&&a.t>=a.keys.at(-1).t){const d=a.done;a.done=null;d()}}
+  f.lift=-n.down*a.drop*n.held
+  // The blow turns him while he goes down (falls.js).
+  if(a.twist){const w=a.twist;f.yaw=f.goal=f.headYaw=w.y+w.by*smooth((a.t-w.t0)/(w.t1-w.t0));f.yawV=f.headV=0}
+  if(a.done&&a.t>=a.keys.at(-1).t){const d=a.done;a.done=null;d()}}
  const bend=(f,name,axis,ang)=>{if(Math.abs(ang)<1e-4)return;const b=f.bone[name],now=b.getWorldQuaternion(new Q()),turn=new Q().setFromAxisAngle(axis,ang),p=b.parent.getWorldQuaternion(new Q());b.quaternion.copy(p.invert().multiply(turn.multiply(now)));b.updateMatrixWorld(true)}
  const apply=a=>{
   const {f}=a,n=a.now,z=f.size,B=f.bone,w=n.held;if(w<.002)return;const R=new Q().setFromAxisAngle(UP,f.yaw),loc=(p)=>new V(...p).applyQuaternion(R),at=p=>loc(p).multiplyScalar(z).add(f.pos)
@@ -318,7 +321,7 @@ export function knees(land){
   land.systems.unshift(go)
   const steps=[[W*.35,()=>sfx.play('step_dirt',{at:P,volume:.22})],[W*.75,()=>sfx.play('step_dirt',{at:P,volume:.22})],[Math.max(.04,W-.13),()=>P.play(poised)]].sort((p,q)=>p[0]-q[0])
   return {z,yaw,r,W,S,D,steps}}
- const shadow=e=>{const captain=!!(e.rank.captain&&e.spares_),{z,yaw,r,W,S,steps}=sneak(e,captain?1.5:3.1)
+ const shadow=e=>{e.hushed_=!(e.rank.captain&&e.spares_);const captain=!!(e.rank.captain&&e.spares_),{z,yaw,r,W,S,steps}=sneak(e,captain?1.5:3.1)
   const a=drive(P),mouth=()=>{const h=e.bone.head.getWorldPosition(new V());return h.add(new V(r.x*.13*z,.045*z,r.z*.13*z))},nape=()=>neck(e).add(new V(-r.x*.07,-.05*z,-r.z*.07));a.left=mouth
   a.now={...REST,held:0};const y=1.1*z,quiet=n=>{fight.freeze=Math.max(fight.freeze||0,n)}
   const grab=[

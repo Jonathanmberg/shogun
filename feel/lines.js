@@ -460,6 +460,11 @@ export const lines=[
  L('me_free_1','you','You','They are free. They do not know it yet.','自由だ。……まだ、気づいていない。','A village has just been freed.'),
  L('me_free_2','you','You','Lock your doors tonight.','今夜は……戸を、閉めておけ。','A village has just been freed.'),
  L('me_shame_1','you','You','Live with it.','それを背負って、生きろ。','He has let a broken man go.'),
+ // The armorer has something better, one line for each armor (path.js). He says it when nobody is near.
+ L('me_armor_1','you','You','One more like that, and this armor is finished.','もう一撃で……この鎧は、終わりだ。','Looks at his own cracked armor. Flat.'),
+ L('me_armor_2','you','You','The next one hits harder. This will not hold.','次の奴は、もっと重い。……これでは、もたん。','Knows it. Flat.'),
+ L('me_armor_3','you','You','I can feel the wind through this plate.','この胴……風が、通る。','Dry, tired.'),
+ L('me_armor_4','you','You','There has to be something better than this.','これより上が……あるはずだ。','Quiet. Not a hope, a fact.'),
  L('me_1','you','You','My feet know this road. I do not.','足は、この道を知っている。……俺は、知らん。','Walking.'),
  L('me_2','you','You','He used to ask why the moon follows us.','なぜ月がついて来るのかと……よく、聞かれた。','Walking. His son.'),
  L('me_3','you','You','I have forgotten her voice. Not her hands.','声は、忘れた。……手は、覚えている。','Walking. His wife. Hold it back.'),

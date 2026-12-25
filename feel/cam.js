@@ -4,7 +4,7 @@
 import * as THREE from 'three'
 import {follow,wrap,clothEye} from './fighter.js'
 import {first,any,boxOf} from './rays.js'
-import {cutaway,day,lensRoom,lensTurn,lensSide} from './ascii.js'
+import {cutaway,glade,day,lensRoom,lensTurn,lensSide} from './ascii.js'
 const V=THREE.Vector3,D=Math.PI/180,clamp=THREE.MathUtils.clamp
 
 // fov: degrees, free camera. shotFov: the lens staged shots were framed with. distance: meters from the look point.
@@ -108,6 +108,7 @@ export class Cam{
   {let home=false;if(land&&this.roofs[0])for(const l of land.live.values())for(const h of l.b?.houses||[])if(h.has(player.pos)){home=true;break}
    this.under=this.roofs[0]&&(home||this.roofs.filter(Boolean).length>=4)}
   this.inside=snap?(this.under?1:0):this.inside+((this.under?1:0)-this.inside)*follow(.3,dt);const P0=player.pos;cutaway.value.set(P0.x,P0.y+2.25,P0.z,this.inside>.3?7.5:0)
+  {const U=land?.lens?.last?.uniforms;if(U&&(U.kill.value.x>.02||U.neg.value>0))glade.value.copy(U.stand.value);else glade.value.w=0}
   // When a scene gives the camera back, the free view starts from the side the scene looked from: no swing back.
   const eyes=this.eyes;this.eyes=null
   if(shot){if(!this.inShot)this.hold(stick);this.inShot=true;this.av=0;return}

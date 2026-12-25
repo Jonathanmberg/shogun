@@ -128,20 +128,24 @@ export function rankOf(s){return {name:s.name,lose:s.lose,hp:tuning(s).hp||s.hp,
 // How hard each Sin is, in the order you meet them. Change the order here and every number follows.
 // haste: how fast his tells run (higher = shorter tells). strings: blows per string. chain: from phase 2, every n-th string is a red-red-blue chain (0: phase 3 only).
 // allow: while he is open, how many cuts land before he turns one aside (duel.js), the same every time; Pride keeps the chance (guard). segs: segments of his guard bar.
-// guard: while he is open, the share of your cuts he still turns aside (and answers). hp: his health (this wins over the hp in his entry). p3: extra haste in his last third. dmg: what a hit costs, times the base (later Sins guard more and fight longer, so each cut costs a little less; their big blows still cost 1.5 × this). perfect: the perfect-parry window (s). red: how early the red mark shows (s).
+// guard: while he is open, the share of your cuts he still turns aside (and answers). hp: his health (this wins over the hp in his entry). dmg: what a hit costs, times the base (later Sins guard more and fight longer, so each cut costs a little less; their big blows still cost 1.5 × this). perfect: the perfect-parry window (s). red: how early the red mark shows (s).
 export const ORDER=['Greed','Wrath','Envy','Gluttony','Sloth','Lust','Pride']
 // The first one is as he was ("First boss was the right pace"). From the second on each one is harder than the one before ("now it should become harder and harder", Jonathan,
 // 2026-12-24): your swords get better all the time, so his health has to grow faster than they do. rows: how many cuts into his guard land; turns: how many after that he takes on the blade
 // (tempo.js); bite: what one of those that land is worth. The cuts that count are the ones after his string, when you have blocked it or dashed out of it.
 // great: seconds between two of his great attacks. cut: the part of his health one Q takes.
+// (2026-12-24, late, after the next playtest: "I almost beat izamu guy with not better armor also btw. maybe a little stronger and more attacks happening" and "the bosses or sins
+// need to strike faster and faster, less room for error at the end right, people shouldnt be able to get the later ones on first try".) So from the second one on: haste goes up in even
+// steps, grow is what he adds to it at two thirds and at one third of his health, perfect and red get shorter, and in his last third there is only this much left of them: tight.
+// pace: how fast his great attack runs (signature.js).
 export const TUNING=[
- {guard:0.35,allow:3,rows:3,turns:1,bite:.5,cut:.09,segs:4,hp:34,haste:1.05,strings:[1,2],chain:0,p3:.04,dmg:.75,perfect:.42,red:.65,great:[10,13]},
- {guard:0.4,allow:3,rows:2,turns:3,bite:.42,cut:.08,segs:4,hp:64,haste:1.13,strings:[2,3],chain:5,p3:.05,dmg:1,perfect:.4,red:.62,great:[9.5,12]},
- {guard:0.45,allow:3,rows:2,turns:4,bite:.38,cut:.075,segs:4,hp:72,haste:1.16,strings:[2,3],chain:5,p3:.05,dmg:1,perfect:.38,red:.6,great:[9,11.5]},
- {guard:0.5,allow:2,rows:1,turns:5,bite:.36,cut:.07,segs:5,hp:88,haste:1.18,strings:[2,3],chain:4,p3:.06,dmg:1,perfect:.36,red:.57,great:[8.5,11]},
- {guard:0.52,allow:2,rows:1,turns:6,bite:.34,cut:.065,segs:5,hp:102,haste:1.23,strings:[2,3],chain:4,p3:.06,dmg:1.05,perfect:.34,red:.54,great:[8,10.5]},
- {guard:0.56,allow:2,rows:1,turns:9,bite:.32,cut:.06,segs:5,hp:120,haste:1.26,strings:[3,3],chain:4,p3:.07,dmg:1.1,perfect:.32,red:.51,great:[7.5,10]},
- {guard:0.6,rows:1,turns:9,bite:.3,cut:.05,segs:6,hp:166,haste:1.28,strings:[3,4],chain:3,p3:.08,dmg:1.3,perfect:.3,red:.48,great:[7,9]}
+ {guard:0.35,allow:3,rows:3,turns:1,bite:.5,cut:.09,segs:4,hp:34,haste:1.05,grow:[0,.04],strings:[1,2],chain:0,dmg:.75,perfect:.42,red:.65,tight:1,great:[10,13],pace:.9},
+ {guard:0.42,allow:3,rows:2,turns:3,bite:.42,cut:.08,segs:4,hp:86,haste:1.18,grow:[.04,.06],strings:[3,4],chain:4,dmg:1.05,perfect:.37,red:.6,tight:.96,great:[8.5,11],pace:.93},
+ {guard:0.47,allow:3,rows:2,turns:4,bite:.38,cut:.075,segs:4,hp:102,haste:1.23,grow:[.04,.07],strings:[3,4],chain:4,dmg:1.1,perfect:.34,red:.56,tight:.94,great:[8.5,11],pace:.96},
+ {guard:0.5,allow:2,rows:1,turns:5,bite:.36,cut:.07,segs:5,hp:120,haste:1.28,grow:[.05,.08],strings:[3,4],chain:4,dmg:1.12,perfect:.315,red:.53,tight:.93,great:[8,10.5],pace:1},
+ {guard:0.53,allow:2,rows:1,turns:6,bite:.34,cut:.065,segs:5,hp:138,haste:1.33,grow:[.05,.09],strings:[3,4],chain:3,dmg:1.15,perfect:.29,red:.5,tight:.92,great:[7.5,10],pace:1.03},
+ {guard:0.57,allow:2,rows:1,turns:9,bite:.32,cut:.06,segs:5,hp:172,haste:1.38,grow:[.06,.1],strings:[3,5],chain:3,dmg:1.25,perfect:.26,red:.47,tight:.91,great:[7,9.5],pace:1.06},
+ {guard:0.64,rows:1,turns:9,bite:.3,cut:.05,segs:6,hp:240,haste:1.5,press:.66,grow:[.06,.12],strings:[4,6],chain:3,dmg:1.5,perfect:.245,red:.43,tight:.9,great:[6,8.5],pace:1.13}
 ]
 export const tuning=s=>TUNING[Math.max(0,ORDER.indexOf(s.sin))]||TUNING[3]
 // quiet: nothing is said between the parts (the old man who copies them, sparring.js).
@@ -176,10 +180,11 @@ export function rouse(e,s,fight,{quiet}={}){
  }
  // Armor decides how much a mistake costs.
  // The later he comes, the less he rests between two rushes. That is what makes him hard now, not how little time you get to read a blow (fair.js).
- const far_=ORDER.indexOf(s.sin)/6;tempo(e,fight,{haste:T.haste,strings:T.strings,tired:(.6+.2*s.open)*(1-.34*far_),rows:T.rows,turns:T.turns,bite:T.bite,firm:far_>0,hold:[.6-.32*far_,1.25-.68*far_]})
- duel(e,fight,{lines:!quiet&&taunts[s.sin]||[],segs:T.segs,allow:T.allow,onPhase:ph=>{if(ph===3)e.haste+=T.p3}})
+ const far_=ORDER.indexOf(s.sin)/6;const press=T.press||1 // (less than 1: hardly a breath between his strings)
+ tempo(e,fight,{haste:T.haste,strings:T.strings,tired:(.6+.2*s.open)*(1-.34*far_)*press,rows:T.rows,turns:T.turns,bite:T.bite,firm:far_>0,hold:[(.6-.32*far_)*press,(1.25-.68*far_)*press]})
+ duel(e,fight,{lines:!quiet&&taunts[s.sin]||[],segs:T.segs,allow:T.allow,onPhase:ph=>{e.haste+=T.grow[ph-2]||0;if(ph===3){e.perfectWin=T.perfect*T.tight;e.redLead=T.red*T.tight}}})
  vanishing(e,fight,{ash:s.look.accent,pale:s.look.trail,ring:s.look.trail,first:F.first,gap:F.gap,away:F.away})
  e.damage=b=>{const gap=s.tier-armorTier();return gap<=0?(b.big?1.5:.9)*T.dmg:thin(gap,b.big)}
  // The one great attack that is his alone.
- signature(e,s.sin,fight,{gap:T.great,worth:T.bite});e.answers_=far_>.4
+ signature(e,s.sin,fight,{gap:T.great,worth:T.bite,pace:T.pace,tight:far_,chain:s.sin});e.answers_=far_>.4
 }

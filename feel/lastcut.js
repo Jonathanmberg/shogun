@@ -1,7 +1,8 @@
 // The last cut. When somebody worth a duel has nothing left, the world stops for it (Jonathan, 2026-12-23, from his clip: "kill like this, on boss battles").
 // The colour runs out of the picture and you are seen from the side. The blade comes down, and for one breath everything is white. Out of the white
-// comes one red picture: the two of you black in front of the light, the drops hanging in the air. Then white again, and it is quiet and pale: he stands
-// with his back to you and says the last thing he has to say. You take the blood off your sword. He lies down, and the colour comes back.
+// comes one red picture: the two of you black in front of the light, the drops hanging in the air. Then white again, and time runs on in the same picture, pale:
+// he goes on falling from what you did to him (falls.js), and in the middle of it he says the last thing he has to say. You take the blood off your sword, and the
+// colour comes back. (Until 2026-12-24 he was set down again with his back to you: "they always turn their backs. they should continue the fall they got killed by".)
 // The picture itself is made in lens.js (kill, sun, stand). How slow everything goes is fight.still (game.js).
 // Everybody who fights you alone ends like this (Jonathan, 2026-12-23: "every boss fight or samurai fight has the red ending. even executing captains").
 // arm(e,{way,words,quick,then}): from now on every way of killing him ends in it. quick: shorter, for the ones who are many. then: nothing kills him, somebody
@@ -18,6 +19,7 @@ import {still as hushMusic} from './music.js'
 import {atlas,ROWS} from './ascii.js'
 import * as sfx from './sfx.js'
 import {hush} from './voice.js'
+import {falls} from './falls.js'
 const V=THREE.Vector3,PI=Math.PI,flat=v=>v.clone().setY(0),clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),smooth=u=>{u=clamp(u,0,1);return u*u*(3-2*u)}
 export const LAST={
  grey:.16,        // seconds until the colour is gone
@@ -25,8 +27,6 @@ export const LAST={
  hang:.035,       // and while the red picture stands
  white:.13,       // seconds of nothing but white, each time
  red:2.75,        // how long the red picture stands
- rest:1.5,        // from the pale picture to his last words
- stand:2,         // how much of them he says on his feet
  most:40,         // never longer than this, whatever happens
  quick:1.75,      // the red picture for one of many
  kneel:2,         // for a man on his knees
@@ -113,7 +113,7 @@ export function lastcuts(land){
  const unspill=(a,b)=>{const L=fx.blood.l;for(let k=Math.max(a,b-L.length);k<b;k++){const i=k%L.length,t=L[i];t.age=1e9;t.rest=true;t.s=0;fx.blood.fly.delete(i);fx.blood.set(i,t,0)}fx.blood.mesh.instanceMatrix.needsUpdate=true}
  // Off the blade, to your right.
  const shake=(D,r)=>{say('swing_light',{volume:.5});const st=P.steelAt?.(),a=st?st.at:fight.chest(P),o=r.clone().negate().addScaledVector(D,.25);for(let i=0;i<54;i++)fx.blood.one(a.clone().addScaledVector(st?st.dir:D,(Math.random()-.3)*.6),o.clone().multiplyScalar(1.2+3.4*Math.random()).addScaledVector(D,(Math.random()-.5)*.8).setY(.7*Math.random()-.5),.012+.04*Math.random()**2);say('blood',{delay:.16,volume:.16})}
- const bloodless=e=>!!(e.rank.ghost||e.rank.spirit)
+ const bloodless=e=>!!(e.rank.ghost||e.rank.spirit),falls_=()=>land.falls||falls(land)
  let on=null,short=null,clock=0,red=false,mute=false
  const chest=e=>fight.chest(e),ground=(x,z)=>world.height(x,z),there=e=>fight.enemies.includes(e)
  // ---- where to stand and from where to look ----
@@ -177,33 +177,28 @@ export function lastcuts(land){
    if(land.shot===shot)land.shot=null;B.remove('lastcut');quiet(false);q.handed=q.free=q.fell=true;q.then()
    t=0;while(t<1.1){t+=yield;K.z=Math.pow(Math.max(0,1-t/.9),1.4);K.x=1-smooth((t-.15)/.95)}
    return}
-  // ---- pale and quiet ----
-  K.z=1;K.y=0;fight.still=1;brush.off();q.out?.removeFromParent();yield
-  const D=f.clone(),near=back?null:P.pos.clone(),yaw=s.a
-  if(!back){const e2=near.clone().addScaledVector(D,2.35+.5*z).addScaledVector(r,-s.side*.35);put(e,e2.x,e2.z,yaw+.18*s.side);put(P,near.x,near.z,yaw)}
-  else{const p2=P.pos.clone();put(P,p2.x,p2.z,yaw);const e2=p2.clone().addScaledVector(D,-(2.2+.45*z)).addScaledVector(r,-s.side*.4);put(e,e2.x,e2.z,yaw+PI-.16*s.side)}
-  // The legs still stand. The rest of him lies in front of them.
-  if(q.half){const g=q.half,x=e.pos.x-D.x*1.0,y=e.pos.z-D.z*1.0;g.p.set(x,ground(x,y)+.2*z,y);g.v.set(0,0,0);g.q.setFromAxisAngle(g.axis,1.5);g.turned=1.52;g.rest=g.hit=true;for(const c of g.t.cloths)c.first=true}
-  const from=mine[mine.length-1][1];P.play(film([[0,from],...rises(from)],{fade:0}));e.play(film(stands(pair,q.headless),{fade:0,pair,grip:0}));e.from_=null;fight.gore.quiet=false
-  // Over your shoulder at him; or into your face, with him behind you.
-  const c=P.pos.clone().lerp(e.pos,.42),y0=back?yaw+s.side*.62:yaw+PI-s.side*.5,alt=back?yaw-s.side*.62:yaw+PI+s.side*.5,pick=blind(P.pos,y0,4.6,yaw,[0,back?-2.6:2.6])<=blind(P.pos,alt,4.6,yaw,[0,back?-2.6:2.6])?y0:alt
-  Object.assign(shot,{cut:true,yaw:pick*180/PI,pitch:4,distance:6.1+.7*(z-1),at:new V(c.x,m.y+.2+.2*(z-1),c.z),ease:.5});MID.set(c.x,m.y,c.z,5);yield;yield;shot.cut=false;light(c.clone().setY(m.y),1)
-  q.said=true;yield*wait(LAST.white*.6);quiet(false);hushMusic(true)
-  let flick=false;const pale=function*(t0){while(t0>0){const gone=yield;t0-=gone;K.z=Math.max(0,K.z-gone/.95);light(c.clone().setY(m.y),.1);shot.distance-=.054*gone
-   if(!flick&&P.t>FLICK-.02){flick=true;if(!bloodless(e))shake(D,r)}}}
-  yield*pale(quick?.8:LAST.rest+.35)
-  // ---- he lies down ----
-  let lies=false,down=false,over=!words?.length
-  const go=()=>{if(down)return;down=true;land.knees.sink(e,{pair:pair||q.headless,stay:words?.length?()=>!over:null,fallen:()=>{q.fell=true;e.dying_=null;e.hushed_=true;const s=land.staged;land.staged=false;try{q.die.call(e,new V(Math.sin(e.yaw),0,Math.cos(e.yaw)).negate(),false)}finally{land.staged=s}},done:()=>{lies=true}})}
-  // What he still has to say. He begins it on his feet; then his knees go, and he says the rest of it down there.
-  if(!over){e.said_=true;const last=words.length-1
-   for(const [k,l] of words.entries()){const i=l.indexOf(': '),t0=q.t;let done=false;const p=hud.say(l.slice(0,i),l.slice(i+2));(p?.then?p:Promise.resolve()).then(()=>{done=true})
-    while(!done&&q.t<t0+11&&!P.dead){if(k===last&&q.t-t0>(last?LAST.stand*.35:LAST.stand))go();yield*pale(.001)}
+  // ---- and time runs again ----
+  // The same place, seen from the same side. Nobody is moved and nobody is turned round: he goes on falling from what you did to him (falls.js).
+  K.z=1;K.y=0;fight.still=.3;brush.off();q.out?.removeFromParent();fight.gore.quiet=false
+  const from=mine[mine.length-1][1],talks=!!words?.length;let over=!talks,lies=false,flick=false,gone_=0,close=0
+  P.play(film([[0,from],...rises(from)],{fade:0}))
+  const way=falls_().start(e,{way:q.way,talks,stay:()=>!over,done:()=>{lies=true},fallen:()=>{q.fell=true;e.dying_=null;e.hushed_=true;const s=land.staged;land.staged=false;try{q.die.call(e,new V(Math.sin(e.yaw),0,Math.cos(e.yaw)).negate(),false)}finally{land.staged=s}}})
+  if(way.back){let far=way.back;for(let d=.3;d<=far;d+=.3)if(!world.open(P.pos.x-f.x*d,P.pos.z-f.z*d)){far=Math.max(0,d-.4);break}P.reach(far,f.clone().negate(),.04,.46)}
+  q.said=true;quiet(false);hushMusic(true)
+  // Time comes back out of nothing. While he talks the lens goes to him.
+  const at0=shot.at.clone(),d0=shot.distance,look=new V(),pale=function*(t0){while(t0>0){
+   const gone=yield;t0-=gone;gone_+=gone;fight.still=.3+.7*smooth(gone_/.4);K.z=Math.pow(Math.max(0,1-gone_/.5),1.5);light(m,.1);if(talks)close=Math.min(1,close+(over?-gone/1.4:gone_>way.rest*.75?gone/1.9:0))
+   // (Thrown on his back he would leave the picture: it goes along a little.)
+   const u=smooth(close),b=way.face<0?.5*z*smooth(gone_/.8)*(1-u):0;e.bone.head.getWorldPosition(look);shot.at.set(at0.x+f.x*b+(look.x-at0.x)*.7*u,at0.y+(Math.max(m.y-.45,look.y-1.35)-at0.y)*.75*u,at0.z+f.z*b+(look.z-at0.z)*.7*u);shot.distance=d0-.06*gone_-(d0-4.3*Math.sqrt(z))*u*.8
+   if(!flick&&P.t>FLICK-.02){flick=true;if(!bloodless(e))shake(f,r)}}}
+  if(talks){
+   yield*pale(way.rest+.15);e.said_=true
+   for(const l of words){const i=l.indexOf(': '),t0=q.t;let done=false;const p=hud.say(l.slice(0,i),l.slice(i+2));(p?.then?p:Promise.resolve()).then(()=>{done=true})
+    while(!done&&q.t<t0+11&&!P.dead)yield*pale(.001)
     if(!done&&hud.talking)hud.done();yield*pale(.2)}
    over=true}
-  else yield*pale(quick?.1:.9)
-  go()
-  {const until_=q.t+6;while(!lies&&q.t<until_)yield*pale(.001)}
+  {const until_=q.t+7;while(!lies&&q.t<until_)yield*pale(.001)}
+  yield*pale(quick?.15:.7);fight.still=1
   // The colour comes back, and so do you.
   const back_=quick?1.1:1.5;hushMusic(false);t=0;while(t<back_){t+=yield;K.x=1-smooth(t/back_);if(t>back_*.6&&!q.free){q.free=true;free()}}
  }

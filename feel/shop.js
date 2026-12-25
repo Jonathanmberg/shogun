@@ -31,8 +31,8 @@ export function shops(land){
    T.classList.add('shop')
    list.forEach((n,i)=>{const o=hud.choices[i],p=price(n,v),t=el('div'),m=el('em',p+' coins');t.append(el('b',n),el('small',items[n].text));m.append(el('small','you have '+count(n)));o.replaceChildren(picture('item',n),t,m);o.classList.toggle('dear',p>state.coins)})
    hud.select(at);const i=await wait;T.classList.remove('shop');if(i===undefined||i>=list.length)return;at=i;const n=list[i],p=price(n,v)
-   if(state.coins<p){hud.toast('Not enough coins.');sfx.play('ui_close');continue}
-   if(!give(n)){hud.toast(laden(n)?'You cannot carry more of those.':'Your satchel is full.');continue}
+   if(state.coins<p){hud.toast('Not enough coins.',true);sfx.play('ui_close');continue}
+   if(!give(n)){hud.toast(laden(n)?'You cannot carry more of those.':'Your satchel is full.',true);continue}
    state.coins-=p;sfx.play('coins',{volume:.7});hud.float(n);changed();save()
   }
  }

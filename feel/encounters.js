@@ -1,6 +1,7 @@
 // Life on the land between the villages (owner, round 3: "game feels empty").
 //  · Camps: 3-5 small enemy camps in every land, off the roads but near them, men sitting round a glyph fire.
-//    Each visit rolls: they know you (the 2 s recognition beat, awareness.js) or they let you pass (they watch, one spits).
+//    They look into their fire until they see or hear you (awareness.js), and then they come (Jonathan, 2026-12-24: "when sneaking they still look at me but
+//    no attack, but cant sneak up on them"). Half of them used to let you pass, and turned their heads after you wherever you crept.
 //    Cleared: loot, and the fire burns down to embers. Some captains carry a letter (letters.js carry()).
 //  · World events, spawned ahead of you every 150-250 m of travel, never on top of each other:
 //    a hanging or a kneeling execution in progress, guards beating a man, a skirmish of villagers or ronin against soldiers,
@@ -68,6 +69,8 @@ export function encounters(land){
   if(e.alarm>=1){wake(e);spot(e,fight,P);return false}
   return true
  }
+// Somebody has struck one of them. A man who went without a sound is only missed by those who see it (kneel.js, fight.js silent).
+ const struck=men=>men.some(e=>e.dead!==undefined?!e.hushed_:e.hp<e.max-.01)
  const wakeAll=(men)=>{for(const e of men)if(e.dead===undefined&&!e.aware){wake(e);fight.alert(e);e.aware=true;e.alarm=1}}
  // A captain is quicker and holds more.
  const harden=(e,k=1.25,pace=1.18)=>{e.hp=e.max=Math.round(e.max*k*10)/10;e.haste=(e.haste||1)*pace;e.rank={...e.rank,pace:e.rank.pace*pace,rest:e.rank.rest.map(t=>t/pace)}}
@@ -163,20 +166,13 @@ export function encounters(land){
   men.forEach((e,i)=>{const cap=e.rank.captain;if(cap)harden(e,1.15,1.12);e.draw(false);e.patrol=still
    const act=cap?'Idle_FoldArms_Loop':acts[(i+Math.floor(r(8)*6))%acts.length]
    e.script_={act};e.play(loop(act));if(/^Sitting/.test(act))e.lift=0})
-  // The roll, once a visit: they know you, or they let you go by. A clan that has lost a banner to you always knows you (Jonathan, 2026-12-23).
-  const roll=Math.random()<.5,angry=()=>!!own&&(land.clans.C(own).n||0)>0
-  let spat=false,waking=false
+  // A clan that has lost a banner to you looks about more than others do.
+  const angry=()=>!!own&&(land.clans.C(own).n||0)>0
+  let waking=false
   c.tick((dt,time)=>{
    if(!live())return
-   const mode=roll||angry()?'know':'pass'
-   const any=men.some(e=>e.dead===undefined&&(e.aware||e.spot_)),hurt=men.some(e=>e.dead!==undefined||e.hp<e.max-.01)
-   if((any||hurt)&&!waking){waking=true;if(mode==='pass'||hurt)wakeAll(men)}
-   for(const e of men){if(e.dead!==undefined)continue
-    if(mode==='know'||waking){e.wary=angry();watch(e,dt,time);continue}
-    // They let you pass: heads turn as you go by. One spits.
-    const d=flat(e.pos,P.pos);if(d<11&&!e.move?.oneshot_)e.goal=Math.atan2(P.pos.x-e.pos.x,P.pos.z-e.pos.z)
-    if(!spat&&d<6.5&&!e.rank.captain){spat=true;const head=e.pos.clone().setY(e.pos.y+1.25+(e.lift||0)),dir=new V(P.pos.x-e.pos.x,-.6,P.pos.z-e.pos.z).normalize();setTimeout(()=>fx.burst(head,{count:7,color:'#cfc9b8',speed:2.4,dir,size:.045,life:.55,fall:3,spread:.2}),350)}
-   }})
+   if(!waking&&struck(men)){waking=true;wakeAll(men)}
+   for(const e of men)if(e.dead===undefined){e.wary=angry();watch(e,dt,time)}})
  }
 
  // ================= world events =================
@@ -258,7 +254,7 @@ export function encounters(land){
     if(rope&&man.dead===undefined&&!ev.done){rope.scale.y=Math.max(.2,top-(y+.5+1.55));rope.position.set(man.pos.x,top,man.pos.z)}
     if(ev.dead){if(man.lift>.6){man.yaw=a+.18*Math.sin(time*1.3);if(rope){rope.position.set(man.pos.x,top,man.pos.z);rope.scale.y=Math.max(.2,top-(y+man.lift+1.5))}}return}
     if(ev.done)return
-    const angry=men.some(e=>e.aware||e.spot_||e.dead!==undefined)
+    const angry=men.some(e=>e.aware||e.spot_)||struck(men)||men.every(e=>e.dead!==undefined)
     if(angry){if(ex)ex.raised=0;if(t!==null){hud.timer(null);t=null}return}
     const d=flat(P.pos,{x:X,z:Z});if(t===null&&d<34){t=42}
     if(t===null)return
@@ -283,7 +279,7 @@ export function encounters(land){
    let woke=false
    c.tick((dt,time)=>{
     if(!live()||ev.done)return
-    if(!woke&&men.some(e=>e.aware||e.spot_||e.dead!==undefined)){woke=true;wakeAll(men);if(man.dead===undefined){man.stop(.2);man.play(loop('Crouch_Idle_Loop'))}}
+    if(!woke&&(men.some(e=>e.aware||e.spot_)||struck(men))){woke=true;wakeAll(men);if(man.dead===undefined){man.stop(.2);man.play(loop('Crouch_Idle_Loop'))}}
     for(const e of men){if(e.dead!==undefined||!e.script_)continue;if(!watch(e,dt,time))continue
      e.goal=Math.atan2(man.pos.x-e.pos.x,man.pos.z-e.pos.z)
      if((e.script_.t-=dt)<0&&!e.move){e.script_.t=1.3+Math.random()*1.8;e.play(pick(hits));setTimeout(()=>{if(ev.done||woke||man.dead!==undefined)return;man.play(once(Math.random()<.5?'Hit_Chest':'Hit_Head',1.2));if(Math.random()<.4)fx.burst(man.pos.clone().setY(man.pos.y+.7),{count:6,color:'#7a1c14',speed:1.6,size:.05,life:.5,fall:2})},380)}}

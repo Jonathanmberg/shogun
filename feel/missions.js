@@ -30,14 +30,11 @@ export const isFree=v=>!!(state.flags['free:'+v]||state.flags['had:'+v])
 export const town=()=>{const s=quarry();return s&&!isFree(GATES[s])?GATES[s]:null}
 export const TALES={}
 export const tale=()=>{const t=TALES[quarry()||'Temple'];return t&&!t.done()?t:null}
-// In the beginning one thing opens the next. Once the first of the seven is dead the world is open (Jonathan, 2026-12-24: "its a little to locked into
-// mission now. its good until the first boss is dead. then open it some more"): his men talk as soon as the next town is free. The rock, the armorer
-// and the big missions are there for whoever wants them (path.js).
-export const roams=()=>state.sins>0
-// The Sin his men can be asked about.
-export const nextSin=()=>{const s=quarry();return s&&!unlocked(s)&&!town()&&(roams()||!tale())?s:null}
+// The Sin his men can be asked about: the town first, then the mission before him, then a soldier talks. Nobody goes past a part of the story
+// (Jonathan, 2026-12-24: "i shouldnt be able to interrogate before the story thing inbetween. or else i can just skip half story every time").
+export const nextSin=()=>{const s=quarry();return s&&!unlocked(s)&&!town()&&!tale()?s:null}
 // Why he will not face you yet.
-export const notYet=sin=>{const n=lands.find(l=>l.sin&&!dead(l)),v=town();return !turn(sin)?n.who+' comes first.':v?'Free '+short(v)+' first.':!roams()&&tale()?.first||'Make one of his men talk first.'}
+export const notYet=sin=>{const n=lands.find(l=>l.sin&&!dead(l)),v=town();return !turn(sin)?n.who+' comes first.':v?'Free '+short(v)+' first.':tale()?.first||'Make one of his men talk first.'}
 // What a locked Sin says when you find him early. Text only.
 export const LOCKED={
  Greed:'Genzō: Nobody has paid me to see you. Off my bridge.',
@@ -69,16 +66,14 @@ function wire(land){
  land.freed=name=>{if(state.track==='free:'+name)state.track=null;state.flags['free:'+name]=true;land.lastGoal=null;changed();land.goalNow?.()}
  let t=0
  land.systems.push(dt=>{if((t-=dt)>0)return;t=1;const f=state.flags;if(!f.prologue||land.quiet||land.apart||land.staged)return
-  // Coming upon a village under attack: it goes on the map. The one you were sent to gets its card. Any other is one small line under
-  // your mission for a moment, never the mission itself (Jonathan, 2026-12-24: "that sucks so much").
+  // Coming upon a village under attack: it goes on the map. Nothing is said about it, and it never becomes the mission by itself (Jonathan, 2026-12-24).
   const P=land.player.pos
   for(const v of HELD){if(f['raid:'+v]||f['free:'+v])continue;const s=land.map.site(v);if(!s||Math.hypot(s.x-P.x,s.y-P.z)>60)continue
-   f['raid:'+v]=true;if(v===town())land.raidCard_=v;else land.aside?.(short(v)+' is burning too. It is on your map.');land.lastGoal=null;changed();land.goalNow();break}
+   f['raid:'+v]=true;land.lastGoal=null;changed();land.goalNow();break}
   if(land.busy||land.reading||land.hud.foe||land.shot||land.bounty?.duel)return
-  if(land.raidCard_){const v=land.raidCard_;land.raidCard_=null;const g=land.goals().find(q=>q.id==='free:'+v);if(g&&!f['free:'+v]){land.hud.card({big:short(v),small:'Under attack',lines:[g.why],color:RED,goal:g.text});return}}
   for(const sin of Object.keys(GATES)){
    // Taken: the Sin is unlocked. Track him unless you are following something else.
-   if(unlocked(sin)&&!f['sin:'+sin]&&!f['opened:'+sin]){f['opened:'+sin]=true;land.lastGoal=null;land.hud.toast(sinOf(sin).place+' is on your map now.');land.refresh?.('sin:'+sin);changed();land.goalNow();return}
+   if(unlocked(sin)&&!f['sin:'+sin]&&!f['opened:'+sin]){f['opened:'+sin]=true;land.lastGoal=null;land.refresh?.('sin:'+sin);changed();land.goalNow();return}
   }})
 }
 
@@ -100,9 +95,9 @@ export function explain(list,land){
  wire(land)
  for(const g of list){
   const id=g.id||''
-  if(id.startsWith('free:')){const v=id.slice(5),l=landAt(...g.at);Object.assign(g,{why:'The Shogun’s men are burning '+short(v)+'. Kill their officer and the rest run.',where:short(v)+(l?' · '+l.name:''),big:short(v),small:'Under attack'});continue}
+  if(id.startsWith('free:')){const v=id.slice(5),l=landAt(...g.at);Object.assign(g,{why:'Kill their officer. The rest will run.',where:short(v)+(l?' · '+l.name:'')});continue}
 
-  const s=sinOf(id);if(s){const l=landOfSin(id);Object.assign(g,{sin:s,color:RED,text:'Kill '+s.name+', Sin of '+s.sin,why:(state.flags['paper:order:'+id]?'The order came from '+(/’s /.test(s.place)?'':'the ')+s.place+'. ':'')+SEVEN[id],where:s.place+' · '+l.name,big:s.name,small:s.title+' · Sin of '+s.sin});continue}
+  const s=sinOf(id);if(s){const l=landOfSin(id);Object.assign(g,{sin:s,color:RED,text:'Kill '+s.name+', Sin of '+s.sin,why:(state.flags['paper:order:'+id]?'The order came from '+(/’s /.test(s.place)?'':'the ')+s.place+'. ':'')+SEVEN[id],where:s.place+' · '+l.name});continue}
   if(id.startsWith('armor:'))g.why=ARMOR[id.slice(6)]
   else if(id==='curse')g.why='He stands where the dead men walk. Only the Rift can hold him.'
   if(!g.where&&g.name&&g.why)g.where=g.name
@@ -158,16 +153,6 @@ export function begin(land){
  // The first step is the first town (path.js).
  state.track=null;land.way.clear?.();land.lastGoal=null;changed();land.goalNow()
  return null
-}
-// What the card says the first time a Sin becomes your goal.
-export function cardOf(g,land,first){
- const way=heading(land.player.pos,g.at),where=(g.sin?g.sin.place:g.big||g.name)+', '+(way==='close'?'close by.':way+'.')+(first?' '+first:'')
- return {big:g.big,small:g.small,lines:[g.why,where],color:g.color,goal:g.text}
-}
-// Called whenever the tracked goal changes: a Sin you have not been told about gets his card.
-export function tell(land,g){
- if(!g?.sin||state.flags['told:'+g.id])return
- state.flags['told:'+g.id]=true;land.hud.card(cardOf(g,land))
 }
 // What you know of the seven, for the journal.
 export function seven(){

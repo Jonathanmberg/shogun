@@ -19,7 +19,8 @@ import {kept} from './kept.js'
 // What Q takes from a boss. Less than it used to (.18), because eight cuts that land fill it in his fight (Jonathan, 2026-12-24). A samurai loses more of what little he has.
 export const BOSS_CUT=.08
 const cutOf=e=>e.max*(e.rank.boss?e.rank.cut||BOSS_CUT:e.rank.stout||.1)
-// Three cuts in a row that land while nobody touches you, and the blade takes light: the next one counts double. One hit on you and it is gone (Jonathan, 2026-12-24).
+// Three cuts in a row that land while nobody touches you, and the blade takes light: the next one counts double, for one man. One hit on you and it is gone
+// (Jonathan, 2026-12-24). For everybody it reaches only with Flowing Cut, late in the tree: "hits more opponents than 1. this must be a skill later".
 export const CRIT={row:3,times:1.8,idle:7,color:'#ffd27a'}
 // What makes one cut better than another does not multiply any more (Jonathan, 2026-12-24: "now im cruising through the game so easily … darkness too powerful"):
 // the best of it counts whole, each of the others a third. And one cut is one cut: nobody worth a duel loses more than a slice of his life to it.
@@ -102,14 +103,19 @@ export class Fight{
   if(m.act)return m.act(this)
   // The cut that counts double. It never adds up with the one after a clean block (keen).
   this.crit_=!!p.crit&&!m.silent&&!m.lethal&&!m.quick&&!p.fists&&!(this.keen>0)
-  const twice=this.double>0&&!m.lethal,hits=[],third=m.nth===2,wide=!!m.wide||third&&has('Flowing Cut')
+  const twice=this.double>0&&!m.lethal,hits=[],third=m.nth===2,wide=!!m.wide
+  // A blade that goes round, and one that is lit, are for one man until you have learned it. What a stance does, and what the crows teach, is something else.
+  const single=!m.lethal&&!m.own&&!m.fall&&!m.pass&&!m.heavy&&!this.round_&&(m.one||m.wide||this.crit_)&&!has('Flowing Cut')&&!p.fists,met=[]
   for(const e of this.enemies.filter(e=>e.dead===undefined)){
    const d=flat(e.pos.clone().sub(p.pos)),far=d.length();let reached
    if((m.heavy||m.pass)&&!m.fall){const s=p.slide,q=flat(e.pos.clone().sub(p.pos)),along=q.dot(s.dir)+p.travel;reached=along>-.4&&along<s.distance+.7&&q.addScaledVector(s.dir,p.travel-along).length()<1.15}
    else if(m.fall)reached=far<(p.full&&has('Falling Sky')?3.4:2.5)*Math.max(1,e.size*.95)&&(d.normalize().angleTo(dir)<(p.full&&has('Falling Sky')?1.5:.8)||far<1)
    else reached=far<(m.wide||(wide?2.6:m.smash?2.35:2.05))*Math.max(1,e.size*.95)&&(wide||d.normalize().angleTo(dir)<1.15)
    if(m.lethal)reached=e===this.doomed||(m===moves.counter&&this.spread?.includes(e))
-   if(reached){const w=this.wound(e,m,{third});if(w!=='passed')hit++;if(w==='hit'||w==='killed'){hits.push({e,d:this.lastCut_});if(!m.blunt&&!e.rank.ghost&&!e.rank.spirit&&!e.rank.jerks&&!practice.on)p.bloody_=true}}
+   if(reached)met.push([e,far])}
+  // The one you mean, or the nearest of them.
+  if(single&&met.length>1){const k=met.find(q=>q[0]===p.target)||met.reduce((a,b)=>a[1]<=b[1]?a:b);met.splice(0,9e9,k)}
+  for(const [e] of met){{const w=this.wound(e,m,{third});if(w!=='passed')hit++;if(w==='hit'||w==='killed'){hits.push({e,d:this.lastCut_});if(!m.blunt&&!e.rank.ghost&&!e.rank.spirit&&!e.rank.jerks&&!practice.on)p.bloody_=true}}
   }
   if(twice)echo(this,m,hits)
   if(this.crit_&&hit)this.critical(m,hits,dir);this.crit_=false
@@ -197,7 +203,7 @@ export class Fight{
  puff(e,n=70){this.effects.burst(this.chest(e),{count:n,color:'#cfe9f0',speed:1.8,fall:-2.2,life:1.1,spread:.8,size:.13,up:1})}
  died(e){
   const r=e.rank;if(this.clash?.e===e)this.clash=null
-  if(r.ghost||r.spirit)this.puff(e,90);else if(!r.jerks&&!r.wet){const d=new V(-Math.sin(e.goal),0,-Math.cos(e.goal));setTimeout(()=>{if(e.dead!==undefined&&!e.swallowed)this.effects.pool(e.pos.x+d.x*.4,e.pos.y,e.pos.z+d.z*.4,.8*e.size)},450)}
+  if(r.ghost||r.spirit)this.puff(e,90);else if(!r.jerks&&!r.wet){const k=e.onward_?-1:1,d=new V(-Math.sin(e.goal)*k,0,-Math.cos(e.goal)*k);setTimeout(()=>{if(e.dead!==undefined&&!e.swallowed)this.effects.pool(e.pos.x+d.x*.4,e.pos.y,e.pos.z+d.z*.4,.8*e.size)},450)}
   else this.effects.burst(this.chest(e),{count:60,color:r.wet?'#4d7a66':'#b98a55',speed:4,life:.8,spread:.6})
   if(r.splits)for(const o of this.enemies)if(o.fake)o.die()
   // Only your own dead count, and not the one Q itself has just killed.
@@ -210,7 +216,7 @@ export class Fight{
   if(!e||e.aware||e.rank.boss||e.rank.ghost)return false
   const most=tier('Stealth');if(!most||this.silents>=most)return false
   if(p.move&&p.t<(p.move.chain||9))return false
-  this.silents++;this.silentTime=3;this.doomed=e;p.ready();p.play(moves.silent);p.safe=.5;p.pressed=p.queued=null
+  this.silents++;this.silentTime=3;this.doomed=e;e.hushed_=true;p.ready();p.play(moves.silent);p.safe=.5;p.pressed=p.queued=null
   const d=flat(e.pos.clone().sub(p.pos)),far=d.length();d.normalize();p.goal=Math.atan2(d.x,d.z);if(far>3)p.freeze(d.clone().multiplyScalar(far-1),5)
   p.reach(Math.max(0,far-.9),d,0,.11);return true
  }
@@ -338,7 +344,7 @@ export class Fight{
  guarding(t){const p=this.player;return p.guarded<t&&(p.move===moves.block||!p.move)}
  // Could this blow reach you from where he stands now? Some of them cross a lot of ground on the way.
  reaches(e){const b=e.blow;return b.leap?20:b.ranged||b.run?12:b.reach*e.span+(e.cross_||b.rush?6.5:1.2)}
- get threats(){return this.alive.filter(e=>e.attacking&&!e.foe&&!e.blow.red&&!e.blow.cross&&!e.blow.ranged&&!e.blow.summon&&e!==this.clash?.e).sort((a,b)=>a.left-b.left)}
+ get threats(){return this.alive.filter(e=>e.attacking&&!e.past_&&!e.foe&&!e.blow.red&&!e.blow.cross&&!e.blow.ranged&&!e.blow.summon&&e!==this.clash?.e).sort((a,b)=>a.left-b.left)}
  get threat(){return this.threats[0]}
  dodge(){
   // As long as the red mark is bright a dash is in time (Jonathan, 2026-12-24: the mark has to be there for longer).
@@ -348,11 +354,11 @@ export class Fight{
   // A perfect dodge: through a red or yellow blow at the last moment. Time slows, and a soldier is left open.
   const b=e.blow;if(b&&(b.red||b.disarm)&&!b.ranged&&e.left<=PDODGE+.03&&!e.fake){this.slow=Math.max(this.slow,.6);this.effects.burst(this.chest(p),{count:30,color:TELL.red,speed:3,life:.5,size:.12});if(!e.rank.boss&&!e.duel)e.pdodge_=b}
   // Slow motion slows them, not your step: keep the dodge's cover until the blow it slowed has landed.
-  for(const o of this.alive)if(o.attacking&&o.blow&&!o.foe&&o.left<lead(o)&&o.pos.distanceTo(p.pos)<this.reaches(o)){const k=.35,s=this.slow,l=Math.max(0,o.left),real=l<=s*k?l/k:s+(l-s*k);p.safe=Math.max(p.safe,real+.08)}if(has('Second Wind'))p.stamina=Math.min(p.maxStamina,p.stamina+1);this.dodged=3
+  for(const o of this.alive)if(o.attacking&&o.blow&&!o.foe&&o.left<lead(o)&&o.pos.distanceTo(p.pos)<this.reaches(o)){const k=.35,s=this.slow,l=Math.max(0,o.left),real=l<=s*k?l/k:s+(l-s*k);p.safe=Math.max(p.safe,real+(o.blow.run?.2:.08))}if(has('Second Wind'))p.stamina=Math.min(p.maxStamina,p.stamina+1);this.dodged=3
  }
  // The perfect counter (a skill): how long before the blow F turns blue. In a duel it is the moment of the perfect parry.
  counterWin(e){const b=e.blow;return (e.duel?Math.min(.24,e.perfectWin||PERFECT):b.parry?PARRY:Math.min(COUNTER,e.window*.6))*stanceMul('perfect')}
- blue(e){const b=e.blow;return has('Perfect Counter')&&e.attacking&&!!b&&!e.circle_&&!b.red&&!b.ranged&&!b.summon&&!b.grabs&&!b.run&&!b.special&&!e.foe&&e.left<=this.counterWin(e)}
+ blue(e){const b=e.blow;return has('Perfect Counter')&&e.attacking&&!!b&&!e.circle_&&!e.chained_&&!b.red&&!b.ranged&&!b.summon&&!b.grabs&&!b.run&&!b.special&&!e.foe&&e.left<=this.counterWin(e)}
  // Which button answers this one right now. due: pressing it this moment works. blue: pressing it this moment counters.
  ask(e){if(e.threaded_)return null;const a=this.ask_(e);if(a?.key==='F'&&!a.hit&&this.blue(e))a.blue=true;if(a?.red&&!a.hit&&this.canUnder?.(e)){a.key='Q';a.also=true}return a}
  ask_(e){
@@ -364,11 +370,12 @@ export class Fight{
   // A blow at a place where you are not (e.aimAt) asks nothing of you.
   if(e.aimAt&&Math.hypot(e.aimAt.pos.x-p.pos.x,e.aimAt.pos.z-p.pos.z)>1.2)return null
   if(e.attacking){
+   if(e.past_)return null // his rush has gone by
    if(e.duel&&!(this.wail&&e.left>e.window*.55)&&!(e.untold&&e.left>e.window*e.untold)){const a=duelAsks(e,this);if(a!==undefined)return a}
    if(b.summon||(this.wail&&e.left>e.window*.55)||(e.untold&&e.left>e.window*e.untold))return null
    if(b.red&&!b.parry||b.disarm)return {key:'Space',red:true,due:e.left<this.redWin(e)}
    if(b.spin)return far<b.reach*e.span+.5?{key:'F',due:e.left<Math.max(.42,e.duel?this.win(e):0)}:null
-   if(b.parry)return {key:'F',due:e.left<(b.run?.4:this.blueWin(e)+.03)}
+   if(b.parry)return {key:'F',due:e.left<(b.run?e.duel?this.win(e)+.04:.4:this.blueWin(e)+.03)}
    if(b.ranged)return {key:'F',due:e.left+far/(b.special?13:17)<.36}
    return {key:'F'}
   }
@@ -454,7 +461,7 @@ export class Fight{
   // Dodged at the last moment: once his blow has gone past, he stands open (dodge).
   for(const e of this.enemies)if(e.pdodge_&&!e.attacking){e.pdodge_=null;if(e.dead===undefined)e.stun(1.2)}
   // The glint: GLINT s before a coloured blow lands, a flash on his steel and its own sound.
-  for(const e of this.enemies){if(e.dead!==undefined||e.fake||e.foe||!e.attacking||e.unseen_)continue;const b=e.blow,c=tellOf(b);if(!c||(e.glint_===b&&e.t>=e.glintT_))continue;if(e.left>(c==='red'?Math.max(GLINT,e.redLead||0):GLINT)+(b.run?.15:b.kills?.25:0))continue;e.glint_=b;e.glintT_=e.t;this.glint(e,c)}
+  for(const e of this.enemies){if(e.dead!==undefined||e.fake||e.foe||!e.attacking||e.unseen_)continue;const b=e.blow,c=tellOf(b);if(!c||(e.glint_===b&&e.t>=e.glintT_))continue;if(e.left>(c==='red'?Math.max(GLINT,e.redLead||0):GLINT)+(b.kills?.25:0))continue;e.glint_=b;e.glintT_=e.t;this.glint(e,c)}
   // Possession: the blade moves faster than your hand.
   this.quick_=bladeHas('Possession')?BITE.Possession[final('Possession')?1:0]*(pair('Death')?1.05:1):0
   if(p.grabbed){const g=p.grabbed;g.t-=dt;p.speed=0;if(g.e.dead!==undefined)p.grabbed=null;else if(g.t<=0){p.grabbed=null;this.hurt(g.e,1.25)}}

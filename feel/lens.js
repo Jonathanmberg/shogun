@@ -150,8 +150,9 @@ export class Lens{
     // lastcut.js. kill: how much of it, how red, how white, its clock. sun: where the light is on the screen, how wide, how strong. stand: the middle of the two of you and how far it reaches.
     letters:v(atlas),kill:v(new THREE.Vector4()),sun:v(new THREE.Vector4(.5,.55,.5,1)),stand:v(new THREE.Vector4(0,0,0,4)),back:v(new THREE.Matrix4()),neg:v(0)})
  }
- // Four-sample antialiasing only below 1.75 pixels per point: on a retina screen at full resolution it costs a third of the frame and shows nothing.
- size(w,h){const smp=w>=innerWidth*1.5-2?0:4;if(this.full.samples!==smp){this.full.dispose();this.full.samples=smp}this.full.setSize(w,h);this.W=w;this.H=h;for(const t of this.torn)t.setSize(w,h);const a=Math.max(1,w>>2),b=Math.max(1,h>>2);this.a.setSize(a,b);this.b.setSize(a,b);this.bright.uniforms.px.value.set(1/w,1/h);this.w=a;this.h=b;const t=Math.max(1,Math.round(h/900));this.last.uniforms.px.value.set(t/w,t/h)}
+ // Four-sample antialiasing only on a screen (or in a mode) that never gets 1.5 pixels per point: above that it costs a third of the frame and shows nothing.
+ // It goes by the mode and not by the size of the moment: changed in the middle of play, everything there is to draw would have to be prepared again at once.
+ size(w,h,soft=w<innerWidth*1.5-2){const smp=soft?4:0;for(const t of [this.full,this.beyond])if(t.samples!==smp){t.dispose();t.samples=smp}this.full.setSize(w,h);this.W=w;this.H=h;for(const t of this.torn)t.setSize(w,h);const a=Math.max(1,w>>2),b=Math.max(1,h>>2);this.a.setSize(a,b);this.b.setSize(a,b);this.bright.uniforms.px.value.set(1/w,1/h);this.w=a;this.h=b;const t=Math.max(1,Math.round(h/900));this.last.uniforms.px.value.set(t/w,t/h)}
  pass(m,to){this.quad.material=m;this.renderer.setRenderTarget(to);this.renderer.render(this.quad,this.camera)}
  // The same land from low on the ground, under a sun that is not ours.
  other(scene,camera,t){

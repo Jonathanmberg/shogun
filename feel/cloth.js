@@ -7,7 +7,7 @@ export class Cloth{
   this.rest=new Float32Array(n*3);this.p=new Float32Array(n*3);this.q=new Float32Array(n*3);this.goal=new Float32Array(n*3)
   const v=new THREE.Vector3(),links=[],index=[]
   for(let j=0;j<rows;j++)for(let i=0;i<cols;i++)rest(i/(closed?cols:cols-1),j/(rows-1),v).toArray(this.rest,(j*cols+i)*3)
-  const link=(a,b,k)=>links.push([a,b,Math.hypot(...[0,1,2].map(e=>this.rest[a*3+e]-this.rest[b*3+e])),k])
+  const R=this.rest,gap=(a,b)=>Math.hypot(R[a*3]-R[b*3],R[a*3+1]-R[b*3+1],R[a*3+2]-R[b*3+2]),link=(a,b,k)=>links.push([a,b,gap(a,b),k])
   const wrap=closed?cols:cols-1
   for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
    const a=j*cols+i,next=j*cols+(i+1)%cols
@@ -18,15 +18,14 @@ export class Cloth{
   this.links=links.filter(([a,b])=>a>=pinned*cols||b>=pinned*cols)
   // The seam column is duplicated so glyph rows stay continuous.
   const w=this.w=closed?cols+1:cols
-  const uv=new Float32Array(w*rows*2)
+  const uv=new Float32Array(w*rows*2),down=new Float64Array(w)
   for(let j=0;j<rows;j++){
    let along=0
    for(let i=0;i<w;i++){
     const a=(Math.min(j+0,rows-1))*cols+i%cols,m=Math.floor(rows*.6)*cols
-    if(i)along+=Math.hypot(...[0,1,2].map(e=>this.rest[(m+i%cols)*3+e]-this.rest[(m+i-1)*3+e]))
-    let down=0
-    for(let k=1;k<=j;k++)down+=Math.hypot(...[0,1,2].map(e=>this.rest[(k*cols+i%cols)*3+e]-this.rest[((k-1)*cols+i%cols)*3+e]))
-    uv.set([along,-down],(j*w+i)*2)
+    if(i)along+=gap(m+i%cols,m+i-1)
+    if(j)down[i]+=gap(a,a-cols)
+    uv[(j*w+i)*2]=along;uv[(j*w+i)*2+1]=-down[i]
     if(j+1<rows&&i+1<w){const b=j*w+i;index.push(b,b+w,b+1,b+1,b+w,b+w+1)}
    }
   }

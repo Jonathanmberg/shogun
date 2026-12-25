@@ -37,7 +37,7 @@ Object.assign(POSE,{
 const HIGH=POSE.ringhigh
 // It came down where you were. You were not there.
 const hold=(o={})=>S([-.32,-.84,.3],[-.2,-.92,.3],{lean:.74,drop:.15,turn:-.1,len:.44,wide:.24,left:[.08,-.5,.3],...o})
-const WOUND=(rest,L=1.3)=>({...move([[L,'Sword_Idle',0,L]],{grip:1,fade:.04,sweep:[.06,.24]}),keys:[[0,HIGH],[.05,{...HIGH,lean:-.2}],[.18,S([-.06,-.5,.58],[0,-.24,1],{lean:.44,len:.7,wide:.3,drop:.24}),'in'],[.27,S([-.05,-.92,.44],[0,-.64,.76],{lean:.66,len:.72,wide:.3,drop:.28}),'out'],[.5,hold({side:.07}),'io'],[.74,hold({side:-.06,lean:.68}),'io'],[.98,hold({side:.04,lean:.6,drop:.12}),'io'],[L,rest,'io']]})
+export const WOUND=(rest,L=1.3)=>({...move([[L,'Sword_Idle',0,L]],{grip:1,fade:.04,sweep:[.06,.24]}),keys:[[0,HIGH],[.05,{...HIGH,lean:-.2}],[.18,S([-.06,-.5,.58],[0,-.24,1],{lean:.44,len:.7,wide:.3,drop:.24}),'in'],[.27,S([-.05,-.92,.44],[0,-.64,.76],{lean:.66,len:.72,wide:.3,drop:.28}),'out'],[.5,hold({side:.07}),'io'],[.74,hold({side:-.06,lean:.68}),'io'],[.98,hold({side:.04,lean:.6,drop:.12}),'io'],[L,rest,'io']]})
 // ---------------- yours ----------------
 const GUARD=S([-.16,-.42,.38],[-.03,.5,.86],{drop:.09,len:.34})
 const turned=(a,b)=>({...move([[.54,'Sword_Idle',0,.54]],{free:.3,chain:.24,grip:1,fade:.04,sweep:[.03,.2]}),low:true,keys:[[0,a],[.045,a,'out'],[.19,b,'out'],[.32,{...b,drop:b.drop+.02}],[.54,GUARD,'io']]})
@@ -51,6 +51,18 @@ const DIVE={cut:.15,L:1.12},dive={...move([[DIVE.L,'Sword_Idle',0,DIVE.L]],{free
  keys:[[0,S([.26,-.5,.04],[.46,-.08,-.88],{turn:.86,lean:.44,drop:.36,lead:'L',len:.62})],[.06,S([.28,-.42,.02],[.44,-.02,-.9],{turn:.95,lean:.52,drop:.5,lead:'L',len:.7}),'out'],[DIVE.cut,S([.0,-.08,.6],[.56,.06,.83],{turn:.12,lean:.52,len:.8,drop:.52}),'in'],
   [.27,S([-.44,-.04,.42],[-.84,.1,.5],{turn:-.52,lean:.48,len:.92,drop:.55,left:[.42,-.5,-.36]}),'out'],[.52,S([-.48,-.02,.36],[-.88,.12,.4],{turn:-.56,lean:.45,len:.92,drop:.54,left:[.43,-.52,-.38]})],[.84,S([-.42,-.42,.26],[-.6,-.1,.7],{turn:-.3,lean:.2,len:.5,drop:.24,left:[.3,-.6,-.1]}),'io'],[DIVE.L,GUARD,'io']]}
 const blood='#d8261c'
+// A blow from below. side: r, l, or p for the point at your belly.
+export const lowCut=(e,w,side,o)=>{const [a,b,c]=LOW[side],q=w-.15,m=blows.cutA(w,{reach:3,next:.26,...o}),L=Math.max(m.length||0,w+.62),rest=POSE[e.school?.side]||GUARD;delete m.k
+ return Object.assign(m,{cross:side,segments:[[L,'Sword_Idle',0,L]],length:L,grip:1,pair:!!e.school?.pair,fade:.1,sweep:side==='p'?null:[q,w+.12],keys:[[0,a],[q*.62,a,'out'],[q,{...a,turn:a.turn*1.08,lean:a.lean+.03}],[w,b,'in'],[w+.11,c,'out'],[w+.34,{...c,drop:c.drop+.02}],[L,rest,'io']]})}
+// ✕ against it: the point goes down and round, and takes it at the height of your knees. False: nothing of his is coming from below, and the button is a dash as always.
+export const able=P=>!(P.dead||P.grabbed||P.boat||P.move===moves.hurt&&P.t<.16||P.move===moves.execute||P.locked)
+export function aside(fight,e){
+ const P=fight.player,b=e.blow,d=e.pos.clone().sub(P.pos).setY(0);if(!e.attacking||!b?.cross||fight.clash||d.length()>6.5)return false
+ if(!able(P))return true
+ const win=fight.win(e),early=e.left>win+.06;if(early){if(P.stamina<1){fight.broke?.();return true}P.stamina=Math.max(0,P.stamina-1)}
+ fight.answered(e,'Space');const s=Math.max(.06,Math.min(.1,e.left));e.hurry=Math.max(1,e.left/s);e.due_=s;d.lengthSq()<1e-4?d.set(0,0,1):d.normalize()
+ P.ready();P.play(TURN[b.cross]);P.goal=Math.atan2(d.x,d.z);P.pressed=P.queued=null;P.safe=Math.max(P.safe,.24);e.turned_=true
+ fight.clash={e,t:s,perfect:!early,sharp:!early&&e.left<=win*FAIR.sharp,tight:false,low:true,from:e.pos.clone(),to:P.pos.clone().addScaledVector(d,1.35*e.span).setY(e.pos.y)};return true}
 // The movement alone: from where you stand, under his arms and out behind him. at(): your blade is in him. For him it is up to you what follows.
 export function under(fight,e,at){
  const P=fight.player,d=e.pos.clone().sub(P.pos).setY(0),l=Math.max(.6,d.length()),z=e.size||1;d.normalize();const r=new V(d.z,0,-d.x)
@@ -87,8 +99,7 @@ export function circle(e,fight,{school,cuts=5,left=cuts,hard=.5,n=0,haste=1,hold
  const live=()=>e.aware&&e.dead===undefined&&!e.kneels&&!e.dying_&&!P.dead&&!e.held_by&&fight.enemies.includes(e),on=()=>live()&&!fight.truce&&!(P.hidden>0)
  const to=(m,s=0)=>{mode=m;t=0;T=s}
  // ---- his blows ----
- const low=(w,side,o)=>{const [a,b,c]=LOW[side],q=w-.15,m=blows.cutA(w,{reach:3,next:.26,...o}),L=Math.max(m.length||0,w+.62),rest=POSE[e.school?.side]||GUARD;delete m.k
-  return Object.assign(m,{cross:side,segments:[[L,'Sword_Idle',0,L]],length:L,grip:1,pair:!!e.school?.pair,fade:.1,sweep:side==='p'?null:[q,w+.12],keys:[[0,a],[q*.62,a,'out'],[q,{...a,turn:a.turn*1.08,lean:a.lean+.03}],[w,b,'in'],[w+.11,c,'out'],[w+.34,{...c,drop:c.drop+.02}],[L,rest,'io']]})}
+ const low=(w,side,o)=>lowCut(e,w,side,o)
  const build=s=>{let side=1;return [...s].map((q,i)=>{const w=i?RING.then:RING.first,o={next:.24};side=-side
   return q==='x'?low(w,side<0?'r':'l',o):q==='p'?low(w+.08,'p',{...o,reach:3.4}):q==='m'?blows.over(w+.16,{...o,red:false,parry:false,big:true,reach:3}):side<0?blows.cutA(w,{...o,reach:3}):blows.cutB(w,{...o,reach:3})})}
  const strike=(s,o={})=>{str=s;last_=s;e.stand_=null;e.cross_=far()>2.4;e.begin(build(s).map(b=>Object.assign(b,o)));to('string')}
@@ -97,15 +108,10 @@ export function circle(e,fight,{school,cuts=5,left=cuts,hard=.5,n=0,haste=1,hold
  // What comes next when a string is over.
  const next=()=>{if(well>=need[Math.min(need.length-1,cuts-left)]){raise();return}e.stand_=null;to('guard',rnd(h0,h1)*(1-.07*(cuts-left)));step()}
  // ---- your three answers ----
- const can=()=>!(P.dead||P.grabbed||P.boat||P.move===moves.hurt&&P.t<.16||P.move===moves.execute||P.locked)
+ const can=()=>able(P)
  const win=()=>fight.win(e)
  // ✕. False: nothing of his is coming from below, and the button is a dash as always.
- const across=()=>{const b=e.blow;if(!on()||!e.attacking||!b?.cross||fight.clash||far()>6.5)return false
-  if(!can())return true
-  const early=e.left>win()+.06;if(early){if(P.stamina<1){fight.broke?.();return true}P.stamina=Math.max(0,P.stamina-1)}
-  fight.answered(e,'Space');const s=Math.max(.06,Math.min(.1,e.left));e.hurry=Math.max(1,e.left/s);e.due_=s;const d=away()
-  P.ready();P.play(TURN[b.cross]);P.goal=Math.atan2(d.x,d.z);P.pressed=P.queued=null;P.safe=Math.max(P.safe,.24);e.turned_=true
-  fight.clash={e,t:s,perfect:!early,sharp:!early&&e.left<=win()*FAIR.sharp,tight:false,low:true,from:e.pos.clone(),to:P.pos.clone().addScaledVector(d,1.35*e.span).setY(e.pos.y)};return true}
+ const across=()=>on()&&aside(fight,e)
  const open_=()=>(mode==='raise'&&!faked&&t>.08||mode==='fall'&&e.attacking&&e.left>RING.late)&&far()<6.6
  // ○. False: he is not open, and the button means what it always means.
  const go=()=>{if(!on())return false

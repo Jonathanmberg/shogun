@@ -23,7 +23,7 @@ export function hunted(land){
  const village=s=>s&&['village','port'].includes(s.icon),held=n=>!f()['free:'+n]
  // ---------------- hiding your face ----------------
  land.hide=on=>{
-  if(on&&(fight.near(P.pos,12)||P.load)){hud.toast('Not now.');return}
+  if(on&&(fight.near(P.pos,12)||P.load)){hud.toast('Not now.',true);return}
   P.hooded=on;if(on){P.draw(false);P.calmFor=9}hud.sub('',on?'You pull the hat down.':'',on?1.6:.01);changed()
  }
  // ---------------- what stands in every village ----------------

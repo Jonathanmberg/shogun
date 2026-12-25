@@ -25,10 +25,11 @@ class Nav{
   this.world=world;this.map=map;this.n=Math.ceil(2*H/CELL);this.x0=X-H;this.z0=Z-H
   const N=this.n*this.n;this.block=new Uint8Array(N);this.g=new Float32Array(N);this.from=new Int32Array(N);this.seen=new Uint32Array(N);this.closed=new Uint32Array(N);this.stamp=0;this.row=0
  }
- // Built a few rows per frame so entering a village does not stutter.
- build(rows){
-  const {n,world,map}=this,h=(x,z)=>world.height(x,z)
-  for(let k=0;k<rows&&this.row<n;k++,this.row++){const j=this.row
+ // Built a few rows per frame so entering a village does not stutter. ms: at most so long at once.
+ build(rows,ms=1e3){
+  const {n,world,map}=this,h=(x,z)=>world.height(x,z),t0=performance.now()
+  if(this.row>=n){if(!this.pruned){this.pruned=true;this.prune();if(ms<1e3)return false}return true}
+  for(let k=0;k<rows&&this.row<n&&performance.now()-t0<ms;k++,this.row++){const j=this.row
    for(let i=0;i<n;i++){
     const x=this.x0+(i+.5)*CELL,z=this.z0+(j+.5)*CELL;let b=0
     if(!world.open(x,z)||map.height(x,z)<.35||map.stop?.(x,z))b=1
@@ -37,8 +38,7 @@ class Nav{
     this.block[j*n+i]=b
    }
   }
-  if(this.row>=n&&!this.pruned){this.pruned=true;this.prune()}
-  return this.row>=n
+  return ms<1e3?false:this.row>=n&&this.build(rows,ms)
  }
  // Nobody wanders into a house unless going home through its door (that is walked by hand, not on the grid),
  // and only the largest piece of open ground counts: a spot in a pocket behind a wall or over a creek is never picked.
@@ -95,7 +95,7 @@ class Nav{
 
 export function life(land){
  const {world,map,fight,player:P}=land
- const towns=new Map()
+ const towns=land.towns_=new Map()
  land.peopleFar=40
  // Every person who fades instead of popping at the edge of sight.
  const prev=land.onEnter
@@ -130,6 +130,17 @@ export function life(land){
  }
  const out=(L,clock)=>{const {wake,sleep}=L;return wake<sleep?clock>=wake&&clock<sleep:clock>=wake||clock<sleep}
 
+ // The rounds of the men who hold a village were drawn before all of its houses stood there: in eleven of fourteen towns one went through a wall, and now and
+ // then somebody stayed in it, out of your reach and still in the fight (Okuyuki, 2026-12-25). Every leg goes along the streets now. pass: a corner, no rest there.
+ function rounds(T){
+  const {nav,c}=T,put=(x,z)=>{const k=nav.nearest(x,z,16);if(k<0)return null;const q={x,z};world.push(q,.42);return nav.free(x,z)&&Math.abs(q.x-x)+Math.abs(q.z-z)<.02?[x,z]:nav.at(k)}
+  for(const g of c.groups)for(const e of g.members){
+   if(e.dead!==undefined||e.ally||e.move)continue
+   if(e.posts?.length>1){const L=e.posts.map(q=>put(q.x,q.z)).filter(Boolean),out=[];if(L.length<2)continue
+    for(let i=0;i<L.length;i++){const a=L[i],b=L[(i+1)%L.length];out.push(new THREE.Vector3(a[0],0,a[1]));for(const [x,z] of (nav.find(a[0],a[1],b[0],b[1])||[]).slice(0,-1))out.push(Object.assign(new THREE.Vector3(x,0,z),{pass:true}))}
+    e.posts=out;e.post=0}
+   // Somebody who stands in a pocket between a wall and a cart steps out of it (nobody is near enough to see it yet).
+   if(!nav.free(e.pos.x,e.pos.z)&&!e.aware&&P.pos.distanceTo(e.pos)>18){const q=put(e.pos.x,e.pos.z);if(q&&Math.hypot(q[0]-e.pos.x,q[1]-e.pos.z)<8.5&&Math.abs(world.height(q[0],q[1])-e.pos.y)<2){e.at(q[0],q[1],e.yaw);e.home?.copy(e.pos)}}}}
  // ---------------- places worth going to ----------------
  function spots(T){
   const {c,nav,X,Z}=T,S=T.spots={well:[],fire:[],doors:[],work:[],shore:[],open:[]}
@@ -307,7 +318,8 @@ export function life(land){
   for(const [c,T] of towns){
    if(land.live.get(T.id)!==c){towns.delete(c);continue}
    T.t+=dt
-   if(!T.ready){if(T.nav.build(14)){spots(T);T.ready=true}else continue}
+   // On foot the village is still behind the fog: there is time. Whoever is already in it (a jump, waking up) gets it at once.
+   if(!T.ready){if(T.nav.build(14,Math.hypot(P.pos.x-T.X,P.pos.z-T.Z)>T.R+4?2:1e3)){spots(T);T.ready=true;try{rounds(T)}catch(e){console.error('rounds',e)}}else continue}
    const clock=state.clock,danger=fight.near(new THREE.Vector3(T.X,P.pos.y,T.Z),T.R+12)
    for(const p of T.people){
     const L=p.life;p.id_??=++ids

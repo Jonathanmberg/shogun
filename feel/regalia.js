@@ -66,7 +66,7 @@ export function forge(f,prop,glyphs,std){
   // Lacquered plates laced in rows, shaped by the body itself. zone is GLSL on the rest pose.
   shell:(color,lace,zone,{out=.05,step=.062,gap=.22}={})=>{
    const c=new THREE.Color(lace),m=glyphs(std(color,{roughness:.42,metalness:.35}),{cell:[.018,.03],space:'rest',gap,vertex:'transformed+=normal*'+out.toFixed(3)+';',fragment:'if(!('+zone+'))discard;'+laces('vRest.y','abs(vRest.x)>.24?vRest.z:vRest.x',c,step)})
-   for(const k of f.skins){const q=new THREE.SkinnedMesh(k.geometry,m);q.bind(k.skeleton,k.bindMatrix);q.castShadow=q.receiveShadow=true;q.frustumCulled=false;k.parent.add(q);f.coats.push(q)}},
+   for(const k of f.skins){const q=new THREE.SkinnedMesh(k.geometry,m);q.bind(k.skeleton,k.bindMatrix);q.castShadow=q.receiveShadow=true;q.frustumCulled=false;q.boundingSphere=k.boundingSphere;k.parent.add(q);f.coats.push(q)}},
   // The hanging panels of the skirt armor. They swing with the hips.
   tassets:(color,lace,{n=7,len=.36,w=.15,r=.2,y=.05,flare=1.3}={})=>{for(let i=0;i<n;i++){const a=(i+.5)/n*PI*2;if(f.cape&&Math.cos(a)<-.45)continue;hang(new Cloth({cols:3,rows:8,closed:false,drag:.97,passes:5,shape:.02,material:glyphs(std(color,{roughness:.42,metalness:.35}),{cell:[.018,.03],gap:.22,fragment:laces('vSheet.y','vSheet.x',new THREE.Color(lace),.062)}),
    rest:(u,v,o)=>{const k=(u-.5)*w*(1+(flare-1)*v),R=r+.1*v;return o.set(Math.sin(a)*R+Math.cos(a)*k,y-len*v,Math.cos(a)*R*.86-Math.sin(a)*k).multiplyScalar(z)}}),'hips')}},

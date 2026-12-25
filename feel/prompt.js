@@ -25,7 +25,8 @@ function smoke(){
  return 'url('+c.toDataURL()+')'
 }
 let made=false
-const make=()=>{made=true;const s=document.documentElement.style;s.setProperty('--smoke',smoke());s.setProperty('--star',star('#ece0c4','#f3e6c8aa'));s.setProperty('--star-blue',star('#7fd0ff','#3fb2ffee'));s.setProperty('--star-red',star('#ff3a2c','#ff3326cc'))}
+// Drawing them takes a tenth of a second: done behind the title (ahead.js, soon), not when the first blow of the first fight comes.
+export const make=()=>{if(made)return;made=true;const s=document.documentElement.style;s.setProperty('--smoke',smoke());s.setProperty('--star',star('#ece0c4','#f3e6c8aa'));s.setProperty('--star-blue',star('#7fd0ff','#3fb2ffee'));s.setProperty('--star-red',star('#ff3a2c','#ff3326cc'))}
 // what: {key, due, hit, left, mark}. Nothing hides it.
 export function mark(b,what){
  if(!made)make()

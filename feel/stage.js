@@ -35,6 +35,9 @@ export class Stage{
   this.points=new THREE.Points(g,m);this.points.frustumCulled=false;this.scene.add(this.points)
  }
  dressed(a=state.armor,s=state.sword){const m=s===FIRST?null:magic(),c=m?magics[m].color:swords[s].color;return {...look,...sets[a],steel:swords[s].color,trail:c,first:s===FIRST}}
+ // What the first opening would wait for otherwise (half a second on the first evening): done behind the title, one piece a picture (ahead.js).
+ early(){return [()=>this.open(),()=>{this.step(1/60,0);this.up=true},...signs.map((_,i)=>()=>this.sign(i)),()=>{this.play||=new Rehearsal(this.scene,this.kit)}]}
+ sign(i){return this.maps[i]||=(()=>{const t=new THREE.CanvasTexture(sign(signs[i]));t.colorSpace=THREE.SRGBColorSpace;return t})()}
  // Letters gather into you.
  open(){this.shown=0;this.gather=1;this.spin=0;this.turn=-.35;this.wear(state.armor,state.sword,true)}
  wear(a,s,quiet){
@@ -63,7 +66,7 @@ export class Stage{
   if(this.man){const o=[this.man.root,...this.man.props,...this.man.cloths.map(c=>c.mesh)];if(this.up!==on){this.up=on;for(const m of o)m.visible=on}else if(on)for(const m of o)m.visible=true;this.man.trail.mesh.visible=false}this.floor.visible=on
   // The frame decides how far away you stand.
   const tall=at?at.h:h*.7,unit=2.62/tall*h,d=unit/(2*Math.tan(c.fov*Math.PI/360));c.aspect=w/h;c.position.set(0,1.45,d);c.lookAt(0,1.12,0);c.setViewOffset(w,h,at?w/2-at.x:0,at?h/2-at.y:0,w,h);c.updateProjectionMatrix();c.updateMatrixWorld()
-  const i=this.page,m=this.maps[i]||=(()=>{const t=new THREE.CanvasTexture(sign(signs[i]));t.colorSpace=THREE.SRGBColorSpace;return t})();if(this.wall.material.map!==m){this.wall.material.map=m;this.wall.material.needsUpdate=true}
+  const m=this.sign(this.page);if(this.wall.material.map!==m){this.wall.material.map=m;this.wall.material.needsUpdate=true}
   const size=unit*1.16;this.wall.scale.set(size,size,1);this.wall.position.set(on?.0:unit*w/h*.22,1.12,-3)
   if((this.page===2||this.page===4)&&at&&this.play?.on){this.wall.visible=false;this.points.visible=false;this.rimless=this.rim.intensity;this.key.position.set(-3,7,4);const k=this.key.shadow.camera;if(k.right!==6){k.left=k.bottom=-6;k.right=k.top=6;k.far=20;k.updateProjectionMatrix()}this.play.shoot(c,at,w,h,r.domElement.height,dt)}else{this.wall.visible=this.points.visible=true;const k=this.key.shadow.camera;if(k.right===6){this.key.position.set(-3,4,4);k.left=k.bottom=-2;k.right=2;k.top=2.4;k.far=12;k.updateProjectionMatrix()}}
   this.air.scale.value=r.domElement.height*(1/Math.tan(c.fov*Math.PI/360))*.5

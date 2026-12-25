@@ -13,7 +13,8 @@ const $=s=>document.querySelector(s),V=THREE.Vector3
 const el=$('#title')
 // Frame-by-frame recordings (?manual) skip the title, as before.
 if(location.search.includes('manual'))el.hidden=true
-export const title={get on(){return !el.hidden},menu:null}
+// covered: nothing of the title is to be seen yet, or any more (the opening card, the dark before the journey).
+export const title={get on(){return !el.hidden},get covered(){return !started||!!leaving},menu:null}
 window.titleScreen=title
 
 // ---------- shaders shared by the sky and the blade's reflection ----------
@@ -328,7 +329,16 @@ function note(t){let n=el.querySelector('.tnote');if(!n){n=document.createElemen
 function act(){rows[at]?.go?.()}
 // Leave the title: fade to black, then let game.js start the journey.
 function begin(kind){if(busy||!ready())return;busy=true;tick('ui_close',.6);leaving=performance.now()
- setTimeout(()=>{const f=window.feel;if(kind==='continue'){f?.hud?.dark?.(1);$('#continue').click();setTimeout(()=>f?.hud?.slow?.(0,1.4),60)}else $('#new').click()},kind==='continue'?620:40)}
+ setTimeout(()=>hold(()=>{const f=window.feel;if(kind==='continue'){f?.hud?.dark?.(1);$('#continue').click();setTimeout(()=>f?.hud?.slow?.(0,1.4),60)}else $('#new').click()}),kind==='continue'?620:40)}
+// The very first start of a new version: what the chip has never drawn before is drawn once now, in the dark, so that nothing stops later in play
+// (parade.js; Jonathan, 2026-12-24: "check for frame drops ingame too"). On every start after that it is long done when you press the button.
+function hold(go){
+ const show=window.feel?.show,t0=performance.now(),each=()=>{
+  const t=performance.now()-t0,left=show?.need||0;if(!left||t>25000){clearTimeout(noteT);el.querySelector('.tnote')?.classList.remove('on');return go()}
+  if(t>450){el.classList.remove('ready');note('Preparing the land  '+Math.round(100*(1-left))+' %')}
+  try{show.step(60,12)}catch(e){console.warn(e);return go()}setTimeout(each,0)}
+ each()
+}
 addEventListener('keydown',e=>{
  if(!title.on||!shown||busy)return
  if(opts&&page==='options'){if(opts.key(e))e.preventDefault();return}
@@ -353,7 +363,7 @@ function frame(t){
  const fade=leaving?0:started?Math.min(1,(t-started)/1900):0
  if(started)music.update(dt,{})
  // Sixty pictures a second, also on a screen that could show more; twenty when another window is in front.
- if(t-drawn>(document.hasFocus()?12:45)){drawn=t;view.render(clock,fade*fade*(3-2*fade));frames++}
+ if(t-drawn>(!fade?160:document.hasFocus()?12:45)){drawn=t;view.render(clock,fade*fade*(3-2*fade));frames++}
  if(!shown&&started&&ready()&&t-started>(pending?200:900)){shown=true;if(pending)begin(pending==='new'?'new':'continue');else{main();el.classList.add('ready')}}
  if(t-since>1000){title.fps=Math.round(frames*1000/(t-since));frames=0;since=t}
  requestAnimationFrame(frame)

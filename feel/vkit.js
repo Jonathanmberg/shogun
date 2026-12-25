@@ -136,24 +136,25 @@ export function villageStages(c,o={}){
  if(o.terrain!==false)steps.push(()=>{
   for(const box of R.colliders)world.solid({...box},owner)
   for(const d of R.decks)world.deck({x:d.x,z:d.z,hx:d.hx,hz:d.hz,a:d.a,y:d.y,owner})
+ },()=>{
   for(const W of R.walls)kit.wall(b,W)
   for(const S of R.stairs)kit.stairs(b,S,R)
   const byId={};for(const d of R.decks)(byId[d.id]||=[]).push(d);for(const id in byId)kit.bridge(b,byId[id])
   for(const w of R.water)kit.water(b,w)
-  for(const f of R.fields)kit.field(b,f)
+ },...R.fields.map(f=>()=>kit.field(b,f)),()=>{
   // fences and hedges
   for(const f of R.fences)for(let i=1;i<f.pts.length;i++){const [ax,az]=f.pts[i-1],[bx,bz]=f.pts[i]
    if(f.kind==='hedge'){const L=Math.hypot(bx-ax,bz-az),n=Math.max(1,Math.round(L/1.2));for(let k=0;k<n;k++){const x=ax+(bx-ax)*(k+.5)/n,z=az+(bz-az)*(k+.5)/n;b.frame(x,z,-Math.atan2(bz-az,bx-ax));b.box(0,0,0,L/n+.1,1.25+.15*jit(x,z,1),.8,'#3f5040')}b.frame(0,0);b.wall((ax+bx)/2,(az+bz)/2,L/2,.4,-Math.atan2(bz-az,bx-ax))}
    else{b.frame(0,0);b.fence(ax,az,bx,bz)}}
  })
- if(o.houses!==false){const H=R.houses;for(let i=0;i<H.length;i+=5)steps.push(()=>{for(const h of H.slice(i,i+5)){
+ if(o.houses!==false){const H=R.houses;for(let i=0;i<H.length;i+=2)steps.push(()=>{for(const h of H.slice(i,i+2)){
    const L=h.local
    if(ruin.has(h.id)){b.frame(h.x,h.z,h.a);b.house({w:h.w,d:h.d,ruin:1});built.houses.set(h.id,{id:h.id,ruin:true,floorY:h.floorY,eaveY:h.eaveY,ridgeY:h.ridgeY,door:h.door});continue}
    const lit=cursed?false:o.lit?o.lit(h):!held||h.id===H[0].id
    const info=house(b,{id:h.id,type:h.type,x:h.x,z:h.z,face:h.face,w:h.w,d:h.d,floors:h.floors,roof:h.roof,smoke:h.smoke&&!cursed,lit,lantern:cursed||held?false:undefined,
     ...(L.porch!=null?{porch:L.porch}:{}),...(L.steps!=null?{steps:L.steps}:{}),...(L.base!=null?{base:L.base}:{}),...(L.door!=null?{door:L.door}:{}),...(L.doorX!=null?{doorX:L.doorX}:{}),...(L.awning!=null?{awning:L.awning}:{})})
    built.houses.set(h.id,info);if(info){h.floorY=info.floorY;h.eaveY=info.eaveY;h.ridgeY=info.ridgeY;if(info.door)h.door=info.door}}
-  if(i+5>=H.length)for(const s of R.solids)if(/lean-to|fence/.test(s.what||''))leanTo(b,s.poly)})}
+  if(i+2>=H.length)for(const s of R.solids)if(/lean-to|fence/.test(s.what||''))leanTo(b,s.poly)})}
  if(o.props!==false)steps.push(()=>{
   let lamps=0
   for(const p of R.props){if(skip.has(p.kind))continue;const f=P[p.kind];if(!f){console.warn('village prop kind?',p.kind);continue}

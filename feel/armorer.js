@@ -95,19 +95,12 @@ export function armorer(land){
     end:e=>{const at=world.open(e.pos.x,e.pos.z)?[e.pos.x,e.pos.z]:[c.X,c.Z];f()['won:'+a]=true;quiet(false);grantPoint(1,K.name+' is dead.');land.dread?.add(8,'armor');changed();save();land.lastGoal=null;land.goalNow();land.timers.push({t:1.6,r:()=>{if(land.live.get('wearer '+a)===c)lay(...at)}})}})
   })}
  // ================= what the map and the line at the top left say =================
- const Cap=s=>s[0].toUpperCase()+s.slice(1)
  land.armory={news,
   // The order, and how. id: what you pressed.
   words(id){const a=nextArmor(),p=piece(),K=PIECES[a]
    if(id==='armorer')return p==='have'?['Bring '+K.what+' to the armorer','Then he can tell you who wears the rest.']:['Go to the armorer','He knows where better armor is.']
    if(id.startsWith('piece:'))return p==='lies'?['Take '+K.what,(K.many?'They lie':'It lies')+' where he fell.']:[K.order,K.how]
-   const W=WEARERS[id.slice(6)];return f()['won:'+id.slice(6)]?['Take the armor','It lies where he fell.']:[W.order,W.how]},
-  // One of the small lines under the mission: always the next step to better armor.
-  offer(){const a=nextArmor(),p=piece(),h=hunting(),K=PIECES[a];if(!a)return null
-   if(h)return {id:'armor:'+a,color:'#e9e6da',text:f()['won:'+a]?'Your better armor lies where he fell':'Better armor: beat '+WEARERS[a].name.replace(/^The/,'the')}
-   if(p==='have')return {id:'armorer',color:'#ffb070',text:'Better armor: bring '+K.what+' to the armorer'}
-   if(p)return {id:'piece:'+a,color:'#e9e6da',text:p==='lies'?Cap(K.what)+(K.many?' lie':' lies')+' where he fell':'Better armor: '+K.order[0].toLowerCase()+K.order.slice(1)}
-   return armorOpen()?{id:'armorer',color:'#ffb070',text:'The armorer knows better armor'}:null}}
+   const W=WEARERS[id.slice(6)];return f()['won:'+id.slice(6)]?['Take the armor','It lies where he fell.']:[W.order,W.how]}}
  // Old journeys followed other tracks to the armors. Those are over.
  for(const a of ARMORS)delete f()['lead:'+a]
 }

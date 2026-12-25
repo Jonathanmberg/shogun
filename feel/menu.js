@@ -134,11 +134,11 @@ export class Menu{
   state[kind]=n;this.pick=null;changed();land.refreshLook();this.stage.wear(state.armor,state.sword);this.stage.surge=1;if(kind==='sword')this.stage.hand(3);save();this.draw()
  }
  // ---- map ----
- map(b){looked(this.land);const s=E('div','sheet');b.append(s);const now=E('p','now'),say=()=>{const [t,,g]=this.land.goalStep();now.replaceChildren(E('b','',t||''));if(g?.why)now.append(E('span','',g.why))};say();this.chart.onPick=say;b.append(now);this.chart.open(s)}
+ map(b){looked();const s=E('div','sheet');b.append(s);const now=E('p','now'),say=()=>{const [t,,g]=this.land.goalStep();now.replaceChildren(E('b','',t||''));if(g?.why)now.append(E('span','',g.why))};say();this.chart.onPick=say;b.append(now);this.chart.open(s)}
  // ---- skills ----
  // The page opens on the first skill you can unlock now; else the next one in line; else the first.
  aim(){const l=skills.filter(s=>s.branch===branches[this.branch]),i=l.findIndex(s=>!blocked(s.name)),j=l.findIndex(s=>!has(s.name)&&reach(s));this.skill=i>=0?i:j>=0?j:0}
- unlock(s){if(!learn(s.name)){this.land.hud.toast(blocked(s.name));return}this.stage.surge=1;this.fresh=s.name;save();this.draw();this.fresh=null}
+ unlock(s){if(!learn(s.name)){this.land.hud.toast(blocked(s.name),true);return}this.stage.surge=1;this.fresh=s.name;save();this.draw();this.fresh=null}
  tree(b){
   const HUE={Combat:'#ff6a50',Execution:'#e0343a',Stealth:'#6f9bff',Survival:'#7fd08a',Hunting:'#ffcf5a',Clans:'#e6dcc6',Mastery:'#ffffff'},of=n=>skills.filter(s=>s.branch===n),name=branches[this.branch],clans=name==='Clans',master=name==='Mastery'
   const l=E('div','paths');b.append(l);branches.forEach((n,i)=>{const r=E('button',i===this.branch?'on':'',n),q=of(n),p=n==='Mastery'?q.reduce((a,s)=>a+rank(s.name),0)/(q.length*MASTERY):q.filter(s=>has(s.name)).length/q.length,bar=E('i');bar.style.setProperty('--p',p);bar.style.setProperty('--c',HUE[n]);r.append(bar);r.onclick=()=>{this.branch=i;this.aim();this.draw()};l.append(r)})
@@ -169,7 +169,7 @@ export class Menu{
   this.stage.guard=s.id
  }
  // ---- arts: five, learned out in the world, three of them on 1, 2 and 3 ----
- put(i){const n=ARTS[this.art];if(!owned(n)){this.land.hud.toast(where(n));return}this.tech.pick(this,n,i)}
+ put(i){const n=ARTS[this.art];if(!owned(n)){this.land.hud.toast(where(n),true);return}this.tech.pick(this,n,i)}
  arts(b){
   const on=this.tech.slots,own=ARTS.map(owned);if(this.art===undefined)this.art=Math.max(0,own.indexOf(true));const pad=onPad(),keys=[1,2,3].map(i=>pad?P('tech'+i):keyName('tech'+i))
   const l=E('div'),w=E('div','slots');b.append(l);l.append(w)

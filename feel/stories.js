@@ -15,6 +15,7 @@ import {ORDER as ORDER_,sins,rankOf,rouse} from './sins.js'
 import {unlocked,LOCKED,notYet} from './missions.js'
 import {weak} from './strength.js'
 import * as sfx from './sfx.js'
+import {say} from './voice.js'
 import {beckon} from './ritelight.js'
 import {standing} from './shades.js'
 import {kind,ranks,blows,bow} from './enemy.js'
@@ -183,7 +184,7 @@ export function stories(land){
     if(on())ready=true
    }
    // Locked (missions.js GATES): he will not fight you until his order has been found in his village.
-   const locked=async t=>{const l=LOCKED[s.sin]||'',i=l.indexOf(': ');await t.say(i>0?l.slice(0,i):'',i>0?l.slice(i+2):l);hud.toast(notYet(s.sin))}
+   const locked=async t=>{const l=LOCKED[s.sin]||'',i=l.indexOf(': ');await t.say(i>0?l.slice(0,i):'',i>0?l.slice(i+2):l);hud.toast(notYet(s.sin),true)}
    const A=ARENA[s.sin],AX=c.X+A[0],AZ=c.Z+A[1],SO=standoff(s.sin,c.X,c.Z),IDLE=idleAt(s.sin,c.X,c.Z)
    // talk: he has come to you by himself, so first it is said (stare.js, filmed). Strike him before that and there is nothing to say.
    const begin=talk=>{if(begun)return;begun=true;if(hud.talking)hud.done();const early=talk!==true&&bowed===1&&!!P.move,polite=talk===true&&bowed===1;called=true;bowed=2;e.stop(.3);e.draw(true);if(early)e.word(s.name+': Good.');e.arena={x:AX,z:AZ,r:9}
@@ -220,8 +221,9 @@ export function stories(land){
    c.tick(dt=>{
     const d=far(c);if(P.dead)lost=true;const over=lost&&(!P.dead||land.waking);if(!P.dead)lost=false
     if(!e&&(s.walks?land.retry?.sin===s.sin&&!P.dead:d>22||land.retry?.sin===s.sin&&!P.dead)&&unlocked(s.sin))bring(IDLE.x,IDLE.z,IDLE.yaw)
-    // Lost to him a moment ago (game.js wake): straight back into the duel, no words, from the phase you reached. (Isamu does not walk up the road twice.)
-    const r=land.retry;if(r?.sin===s.sin&&e&&!begun&&e.dead===undefined&&!land.busy&&!P.dead&&!land.waking){land.retry=null;thin();land.run(async t=>{await stage(t);if(r.phase>1){e.phase_=r.phase;e.hp=e.max*(r.phase===2?2/3:1/3);e.low=true}begin()})}land.world.hush=d<26&&!!e&&e.dead===undefined
+    // Lost to him a moment ago (game.js wake): straight back into the duel, no words. (Isamu does not walk up the road twice.) Genzō goes on from the part you had
+    // reached. With the others it starts over, or a second try is half won before it begins (Jonathan, 2026-12-24: "people shouldnt be able to get the later ones on first try").
+    const r=land.retry;if(r?.sin===s.sin&&e&&!begun&&e.dead===undefined&&!land.busy&&!P.dead&&!land.waking){land.retry=null;thin();land.run(async t=>{await stage(t);if(r.phase>1&&s.sin==='Greed'){e.phase_=r.phase;e.hp=e.max*(r.phase===2?2/3:1/3);e.low=true}begin()})}land.world.hush=d<26&&!!e&&e.dead===undefined
     if(comes&&!e&&unlocked(s.sin)&&!P.dead&&!land.busy&&!land.waking&&Math.hypot(P.pos.x-AX,P.pos.z-AZ)<11)comes()
     if(!e)return
     if(!called&&!begun&&!s.walks&&!land.waking&&!land.retry&&sees())notice()
@@ -332,7 +334,7 @@ export function stories(land){
   if(over('rope')){c.at(0,-3).platform(4.6,3.4,.7);if(state.flags.rope==='died')c.person({name:'the widow',look:dress('woman',0,{robe:'#6f6a64'}),dx:3,dz:1,yaw:PI,talk:async t=>t.say('','She looks at the sword, then at you. She has nothing to say about either.')});return}
   c.at(0,-3).platform(4.6,3.4,.7);c.at(1.9,-4.2).post(0,0,3.2,.12);c.at(-4,-5).banner();c.at(4.5,-5).banner()
   const man=c.person({name:'Haru',look:dress('man',1),dx:0,dz:-3,yaw:0,work:'Fixing_Kneeling',bound:true,brave:true}),wife=c.person({name:'Aki',look:dress('woman',0),dx:-2.6,dz:2.2,yaw:PI*.9,work:'Fixing_Kneeling',carry:'child',brave:true})
-  man.pos.y=land.world.height(man.pos.x,man.pos.z);man.work='kneel';man.play(move([[900,'Crouch_Idle_Loop',0,900]],{loop:true,grip:0,stay:true}))
+  man.pos.y=land.world.height(man.pos.x,man.pos.z);man.work='Crouch_Idle_Loop';man.play(move([[900,'Crouch_Idle_Loop',0,900]],{loop:true,grip:0,stay:true}))
   for(const [x,z,k,i] of [[4,4,'man',0],[5.4,3,'woman',3],[-5,4.6,'old',0],[6,5,'hat',2],[-6.4,3.4,'woman',4]])c.person({name:'a villager',look:dress(k,i),dx:x,dz:z,yaw:PI,talk:async(t,q)=>t.say(q.name,['He hid rice. Six bowls of it. That is the whole crime.','Do not look at her. If you look at her you will do something.','My husband built that stand. He thought it was for market day.'][Math.floor(Math.random()*3)])})
   const mk=(k,dx,dz,o)=>fight.spawn(k,c.X+dx,c.Z+dz,{aware:false,group:'rope',facing:0,yaw:0,...o}),men=[mk('Captain',1.4,-2.6,{name:'the executioner'}),mk('Recruit',-3.4,-1),mk('Recruit',3.6,-1),mk('Spearman',-5,-3),mk('Recruit',5,1.5)]
   men[0].rank={...men[0].rank,calls:false}
@@ -340,8 +342,9 @@ export function stories(land){
   for(const e of men){const was=e.struck;e.struck=function(...a){c.angry=true;return was.apply(this,a)}}
   let t0=null,asked=false
   c.onLeave=()=>{hud.timer(null);for(const e of men)if(fight.enemies.includes(e)){e.remove();fight.enemies.splice(fight.enemies.indexOf(e),1)}if(t0!==null&&!over('rope')){state.flags.rope='died';finish('rope','You heard the drum stop from the road.',0)}}
-  const free=async t=>{await t.say('Haru','My hands. I cannot feel my hands. Is she… are they here?');c.freed=true;man.bound=false;man.stop(.4);man.follow_=wife.pos.clone().add(new V(.9,0,-.2));wife.stop(.4);wife.work='Idle_Loop';await wait(2.2);await t.say('Aki','Give him the child. Haru, take her, I cannot stop shaking.');await t.say('Aki','We are in Yuzen. Whatever you need. I do not care what they ask us about you.')
-   state.flags.rope='saved';befriend('Yuzen Village',1);cheap('Yuzen Village');give('Village Token');note('The Rope','I stopped an execution by the river bridge. Haru, Aki and their daughter live in Yuzen. Prices there are lower for three days.');finish('rope','Yuzen will trade cheaper for three days.',2)}
+  // The rope is cut and you are free at once: they talk while you stand there, or walk away (Jonathan, 2026-12-24: "when cutting rope. i cant move and cursor is on").
+  const free=()=>{c.freed=true;state.flags.rope='saved';man.bound=false;man.work='Idle_Loop';man.stop(.4);wife.stop(.4);wife.work='Idle_Loop';land.timers.push({t:.7,r:()=>{man.follow_=wife.pos.clone().add(new V(.9,0,-.2))}});(async()=>{for(const id of ['haru_1','aki_1','aki_2'])await say(id)})()
+   befriend('Yuzen Village',1);cheap('Yuzen Village');give('Village Token');note('The Rope','I stopped an execution by the river bridge. Haru, Aki and their daughter live in Yuzen. Prices there are lower for three days.');finish('rope','Yuzen will trade cheaper for three days.',2)}
   c.use({dx:0,dz:-3,r:2.6,label:()=>'Cut the rope',when:()=>c.angry&&men.every(e=>e.dead!==undefined)&&!c.freed&&man.dead===undefined,act:free})
   c.use({dx:1.4,dz:0,r:2.4,label:()=>'Speak to the officer',when:()=>!c.angry&&!asked&&t0!==null&&man.dead===undefined,act:async t=>{asked=true;const i=await t.ask('Officer','He is guilty. She is loud. Stand with the others.',['Pay sixty coins','“Cut him down.”','Step back']);if(i===0){if(state.coins<60){asked=false;return t.say('Officer','Come back with money or do not come back.')}state.coins-=60;await t.say('Officer','A clerical error. It happens.');for(const e of men){e.dead=3.9;e.hp=0}c.angry=true;hud.timer(null)}else if(i===1){await t.say('Officer','Say that again with your hand off the sword.');c.angry=true}}})
   c.tick(dt=>{
